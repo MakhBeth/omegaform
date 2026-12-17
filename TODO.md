@@ -7,7 +7,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 
 ## Da dove riprendere
 
-- Il lavoro è sul branch `core`, solo in locale e non ancora unito a `main`. `pnpm verify` passa con 53 test.
+- Il lavoro è sul branch `core`, non ancora unito a `main`. `pnpm verify` passa con 53 test.
 - Il task 3 crea `src/core/draft.ts` e `test/core/draft.test.ts`. In `src/core/meta.ts` sostituisce `redacted: boolean` con `secret`, che dice anche come riavvolgere il valore. Regole, firme e test da scrivere sono nel piano.
 - Poi, in ordine: task 4 `validate`, task 5 `label`, task 6 `state`. Con questi il core è finito.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
@@ -30,7 +30,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lanc
 
 - [x] **1. Codice da riusare.** Il 2026-12-17 Davide ha dato l'ok ad adattare il codice di `@effect-app/vue-components`. Il pacchetto non dichiara una licenza: da chiarire con effect-app prima di pubblicare (fase 7).
 - [ ] **2. Campo numerico.** *Blocca `number` nella fase 4.* Il design vuole che `-` resti visibile dopo un submit fallito. Il `NumberField` del kit non emette il testo incompleto e lo scarta quando il campo perde il focus. Proposta: un `<input inputmode="decimal">` nostro con lettura del numero secondo la lingua.
-- [ ] **3. Remoto git.** Il repository locale c'è. Manca il remoto, e poi la CI.
+- [ ] **3. Remoto git.** Il remoto è [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), pubblico. Manca la CI.
 - [ ] **4. Funzioni di oggi che il design non cita.** Per ognuna: dentro la v1, dopo, o mai.
   - [ ] attributi HTML sull'input: `placeholder`, `autocomplete`, classe
   - [ ] pulsante per svuotare una select (`clearable`)
