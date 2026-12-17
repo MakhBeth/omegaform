@@ -3,7 +3,15 @@
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
 **Adesso:** il `core` ha path tipizzati e metadati dello Schema. Nessuna UI ancora.
-**Prossimo passo:** la bozza (`draft`), task 3 del [piano del core](docs/superpowers/plans/2026-12-17-core.md).
+**Prossimo passo:** la bozza, task 3 del [piano del core](docs/superpowers/plans/2026-12-17-core.md#task-3-bozza). Non è iniziata.
+
+## Da dove riprendere
+
+- Il lavoro è sul branch `core`, solo in locale e non ancora unito a `main`. `pnpm verify` passa con 53 test.
+- Il task 3 crea `src/core/draft.ts` e `test/core/draft.test.ts`. In `src/core/meta.ts` sostituisce `redacted: boolean` con `secret`, che dice anche come riavvolgere il valore. Regole, firme e test da scrivere sono nel piano.
+- Poi, in ordine: task 4 `validate`, task 5 `label`, task 6 `state`. Con questi il core è finito.
+- Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
+- Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4.
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
