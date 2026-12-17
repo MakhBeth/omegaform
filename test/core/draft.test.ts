@@ -83,6 +83,35 @@ describe("initial values", () => {
     assert.isTrue(Result.isSuccess(decode(Node, draft)))
   })
 
+  it("stops a recursive default that goes through a list", () => {
+    interface Tree {
+      readonly name: string
+      readonly children?: ReadonlyArray<Tree>
+    }
+    const children = Schema.optionalKey(Schema.Array(Schema.suspend((): Schema.Codec<Tree> => Tree)))
+    const withDefault = Schema.withConstructorDefault(Effect.succeed([{ name: "" }])) as unknown as (
+      schema: typeof children
+    ) => typeof children
+    const Tree: Schema.Codec<Tree> = Schema.Struct({ name: Schema.String, children: withDefault(children) })
+    const draft = draftOf(Tree)
+    assert.deepStrictEqual(draft, { name: "", children: [{ name: "" }] })
+    assert.isTrue(Result.isSuccess(decode(Tree, draft)))
+  })
+
+  it("keeps a recursive default that ends by itself", () => {
+    interface Tree {
+      readonly name: string
+      readonly child: Tree | null
+    }
+    const Tree: Schema.Codec<Tree> = Schema.Struct({
+      name: Schema.String,
+      child: Schema.NullOr(Schema.suspend((): Schema.Codec<Tree> => Tree)).pipe(
+        Schema.withConstructorDefault(Effect.succeed({ name: "default", child: null }))
+      )
+    })
+    assert.deepStrictEqual(draftOf(Tree), { name: "", child: { name: "default", child: null } })
+  })
+
   it("leaves out numbers, dates, selects and arrays with fixed rows", () => {
     const schema = Schema.Struct({
       n: Schema.Finite,
@@ -517,7 +546,14 @@ describe("tagged unions", () => {
     const early = initDraft(root, { choice: { pin: "secret" } })
     assert.isTrue(Redacted.isRedacted(get(early, "choice.pin")))
     const onB = write(root, initDraft(root, { choice: { _tag: "B", note: "" } }), "choice.pin", "secret")
+    assert.isTrue(Redacted.isRedacted(get(onB, "choice.pin")))
     assert.isTrue(Redacted.isRedacted(get(write(root, onB, "choice._tag", "A"), "choice.pin")))
+    const Tagged = Schema.Union([
+      Schema.TaggedStruct("B", { note: Schema.String }),
+      Schema.TaggedStruct("A", { pin: Schema.RedactedFromValue(Schema.String) })
+    ])
+    const tagged = describeSchema(Schema.Struct({ choice: Tagged }))
+    assert.isTrue(Redacted.isRedacted(get(initDraft(tagged, { choice: { pin: "secret" } }), "choice.pin")))
   })
 
   it("keep closed a secret that shares the union with a struct", () => {

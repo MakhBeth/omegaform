@@ -113,11 +113,15 @@ export const set = (value: unknown, path: string, next: unknown): unknown => {
 export const remove = (value: unknown, path: string): unknown => {
   const keys = segments(path)
   const key = keys.at(-1)
-  if (key === undefined || !has(value, path)) return value
+  if (key === undefined) return value
   const parentPath = keys.slice(0, -1).join(".")
   const parent = get(value, parentPath)
-  const next = Array.isArray(parent)
-    ? parent.filter((_, row) => row !== Number(key))
-    : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))
-  return set(value, parentPath, next)
+  if (Array.isArray(parent)) {
+    const row = Number(key)
+    if (!isIndex(key) || row >= parent.length) return value
+    // A hole a write past the end left is a row too, and `slice` keeps the other holes where they are.
+    return set(value, parentPath, parent.slice(0, row).concat(parent.slice(row + 1)))
+  }
+  if (!has(value, path)) return value
+  return set(value, parentPath, Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key)))
 }

@@ -171,20 +171,20 @@ const insideSecret = ({ ast, input }: SchemaIssue.Composite): SchemaIssue.Issue 
   return Result.isFailure(result) ? result.failure.issue : undefined
 }
 
+const isSecret = (issue: SchemaIssue.Issue): boolean =>
+  (issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")
+
 const collect = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey>,
   override: string | undefined,
-  around: Context
+  context: Context
 ): Array<FieldError> => {
-  const node = around.secret ? undefined : around.nodeAt(join(path))
-  // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it.
-  if (node !== undefined && "secret" in node && node.secret !== undefined) {
-    return collect(issue, path, override, { ...around, secret: true }).map((error) => ({ ...error, path: join(path) }))
+  // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it. The
+  // issue names the secret itself, with either codec and in any union.
+  if (!context.secret && isSecret(issue)) {
+    return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: join(path) }))
   }
-  // A union may hold a secret in its leaf member: its messages show no value either.
-  const leaf = node?.type === "union" ? node.leaf : undefined
-  const context = leaf !== undefined && "secret" in leaf && leaf.secret !== undefined ? { ...around, secret: true } : around
   const message = override ?? written(issue)
   switch (issue._tag) {
     case "Pointer":
@@ -193,11 +193,8 @@ const collect = (
       return collect(issue.issue, path, message, context)
     case "Composite": {
       const inside = insideSecret(issue)
-      // A secret is one value, so whatever failed inside it belongs to its own path.
-      if (inside !== undefined) {
-        return collect(inside, path, message, context).map((error) => ({ ...error, path: join(path) }))
-      }
-      return issue.issues.flatMap((inner) => collect(inner, path, message, context))
+      const issues = inside === undefined ? issue.issues : [inside]
+      return issues.flatMap((inner) => collect(inner, path, message, context))
     }
     case "Filter":
       return collect(issue.issue, path, message ?? checkMessage(issue, context), context)

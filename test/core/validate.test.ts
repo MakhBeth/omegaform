@@ -307,11 +307,24 @@ describe("secrets", () => {
     ])
   })
 
-  it("never show what a secret holds when it shares a union with a struct", () => {
-    const schema = Schema.Struct({ pin: Schema.Union([Schema.Redacted(Schema.Int), Schema.Struct({ open: Schema.String })]) })
-    const errors = errorsOf(schema, { pin: Redacted.make(123.4) })
-    assert.isNotEmpty(errors)
-    for (const error of errors) assert.notInclude(error.message, "123.4")
+  it("never show what a secret holds or what keys it has, whatever union it sits in", () => {
+    const cases: ReadonlyArray<readonly [Schema.Codec<unknown, unknown>, unknown]> = [
+      [Schema.Union([Schema.Redacted(Schema.Int), Schema.Struct({ open: Schema.String })]), Redacted.make(123.4)],
+      [Schema.Union([Schema.String, Schema.Redacted(Schema.Int)]), Redacted.make(123.4)],
+      [Schema.Union([Schema.Array(Schema.RedactedFromValue(Schema.Int)), Schema.Struct({ open: Schema.String })]), [123.4]],
+      [
+        Schema.Union([Schema.RedactedFromValue(Schema.Record(Schema.String, Schema.Int)), Schema.Struct({ open: Schema.String })]),
+        { privateKey: 123.4 }
+      ]
+    ]
+    for (const [key, value] of cases) {
+      const errors = errorsOf(Schema.Struct({ key }), { key: value })
+      assert.isNotEmpty(errors)
+      for (const error of errors) {
+        assert.notInclude(error.message, "123.4")
+        assert.notInclude(error.path, "privateKey")
+      }
+    }
   })
 
   it("report on the secret's own path whatever fails inside it, with either codec", () => {

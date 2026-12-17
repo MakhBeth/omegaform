@@ -55,7 +55,10 @@ const declaredDefault = (node: Node): { readonly value: unknown } | undefined =>
     const constructed = node.ast.context?.constructorDefault
     if (constructed !== undefined) {
       const exit = Effect.runSyncExit(constructed)
-      const found = Exit.isSuccess(exit) ? encoded(Schema.make<Codec>(node.ast), made(node.ast, exit.value)) : undefined
+      const codec = Schema.make<Codec>(node.ast)
+      const found = Exit.isSuccess(exit)
+        ? encoded(codec, exit.value) ?? encoded(codec, made(node.ast, exit.value))
+        : undefined
       if (found !== undefined) return found
     }
     if (!node.optionalKey) return undefined
@@ -83,24 +86,27 @@ const branchOf = (union: UnionNode, value: Fields): Branch | undefined =>
     ? union.branches.find((branch) => branch.tags.some((tag) => tag === value["_tag"]))
     : defaultBranch(union)
 
-// `building` holds the structs around the value being made. Meeting one of them again means a recursive
-// schema, and the key stays out instead of growing forever.
-type Building = ReadonlySet<AST.Objects>
-
-const repeats = (node: Node, value: unknown, building: Building): boolean => {
-  const struct = node.type === "struct"
-    ? node
-    : node.type === "union" && !isLeafValue(value)
-    ? branchOf(node, value as Fields)?.node
-    : undefined
-  return struct !== undefined && building.has(struct.shape)
+// What surrounds the value being made. Meeting one of its structs again means a recursive schema, and the
+// key stays out instead of growing forever. A default met again inside its own value would grow the same
+// way, so past the first one the plain rules apply.
+interface Building {
+  readonly shapes: ReadonlySet<AST.Objects>
+  readonly defaults: ReadonlySet<AST.AST>
 }
+
+const outside: Building = { shapes: new Set(), defaults: new Set() }
+
+const inside = (building: Building, struct: StructNode): Building => ({
+  ...building,
+  shapes: new Set(building.shapes).add(struct.shape)
+})
 
 /** The value a key gets when the draft doesn't have it yet. */
 const fresh = (node: Node, building: Building): unknown => {
-  const declared = declaredDefault(node)
-  // A default that holds the struct around it again would grow forever: the rules below stop it.
-  if (declared !== undefined && !repeats(node, declared.value, building)) return fill(node, declared.value, building)
+  const declared = building.defaults.has(node.ast) ? undefined : declaredDefault(node)
+  if (declared !== undefined) {
+    return fill(node, declared.value, { ...building, defaults: new Set(building.defaults).add(node.ast) })
+  }
   if (node.optionalKey) return absent
   if (node.nullable !== false) return node.nullable === "null" ? null : undefined
   switch (node.type) {
@@ -123,16 +129,16 @@ const fresh = (node: Node, building: Building): unknown => {
 }
 
 const create = (struct: StructNode, building: Building): unknown =>
-  building.has(struct.shape) ? absent : complete(struct, {}, building, false)
+  building.shapes.has(struct.shape) ? absent : complete(struct, {}, building, false)
 
 /** Gives the missing fields of a struct their initial values, and with `deep` completes the present ones too. */
 const complete = (struct: StructNode, value: Fields, building: Building, deep: boolean): Fields => {
-  const inside = new Set(building).add(struct.shape)
+  const within = inside(building, struct)
   let next: Record<string, unknown> | undefined
   for (const [key, field] of Object.entries(struct.fields)) {
     const present = Object.hasOwn(value, key)
     const before = value[key]
-    const after = present ? (deep ? fill(field, before, inside) : before) : fresh(field, inside)
+    const after = present ? (deep ? fill(field, before, within) : before) : fresh(field, within)
     if (after !== absent && !(present && Object.is(before, after))) put(next ??= { ...value }, key, after)
   }
   return next ?? value
@@ -180,9 +186,11 @@ const fill = (node: Node, value: unknown, building: Building): unknown => {
       if (isLeafValue(value)) return node.leaf === undefined ? value : fill(node.leaf, value, building)
       const fields = value as Fields
       const branch = branchOf(node, fields)
-      return branch === undefined
-        ? mapFields(fields, anyBranch(node), (field, inner) => fill(field, inner, building))
-        : complete(branch.node, fields, building, true)
+      const fillIn = (field: Node, inner: unknown) => fill(field, inner, building)
+      if (branch === undefined) return mapFields(fields, anyBranch(node), fillIn)
+      // What another branch left keeps the shape that branch gives it, secrets closed included.
+      const others = (key: string) => fieldOf(branch.node, key) === undefined ? anyBranch(node)(key) : undefined
+      return mapFields(complete(branch.node, fields, building, true), others, fillIn)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, (row, item) => fill(row, item, building)) : value
@@ -196,8 +204,8 @@ const fill = (node: Node, value: unknown, building: Building): unknown => {
  * A key `initial` has stays as it is, even when it holds `undefined`.
  */
 export const initDraft = (root: Node, initial?: unknown): unknown => {
-  if (initial !== undefined) return fill(root, initial, new Set())
-  const value = fresh(root, new Set())
+  if (initial !== undefined) return fill(root, initial, outside)
+  const value = fresh(root, outside)
   return value === absent ? undefined : value
 }
 
@@ -206,7 +214,7 @@ export const initDraft = (root: Node, initial?: unknown): unknown => {
 // already hold stays.
 const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown => {
   let next = after
-  let building: Building = new Set()
+  let building = outside
   for (let depth = 0; depth < keys.length; depth++) {
     const path = keys.slice(0, depth).join(".")
     const node = lookup(root, path, next)
@@ -217,7 +225,7 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
     const created = !Predicate.isObject(get(before, path))
     const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
     if (created || retagged) next = set(next, path, complete(struct, value, building, retagged))
-    building = new Set(building).add(struct.shape)
+    building = inside(building, struct)
   }
   return next
 }
@@ -277,8 +285,9 @@ export const clear = (root: Node, draft: unknown, path: string): unknown => {
  */
 export const write = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
   if (value === "" || value === null || value === undefined) return clear(root, draft, path)
-  const node = lookup(root, path, draft)
-  return change(root, draft, path, node === undefined ? value : fill(node, value, new Set()))
+  // A field of a branch other than the chosen one is still a field the schema knows.
+  const node = lookup(root, path, draft) ?? lookup(root, path)
+  return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
 }
 
 /** The text of a number still being typed at `path`, if there is one. */
