@@ -48,8 +48,7 @@ const reconcile = (draft: unknown, before: RowKeys, nextKey: number): Pick<FormS
   const visit = (value: unknown, keyPath: string): void => {
     if (Array.isArray(value)) {
       const known = keysAt(before, keyPath)
-      // `Array.from` also visits the holes a write past the end leaves, so every position gets a key.
-      const keys = known?.length === value.length ? known : Array.from(value, (_, index) => known?.[index] ?? String(next++))
+      const keys = known?.length === value.length ? known : value.map((_, index) => known?.[index] ?? String(next++))
       changed ||= keys !== known
       put(after, keyPath, keys)
       value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`)))

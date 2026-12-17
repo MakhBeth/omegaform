@@ -2,20 +2,20 @@
 
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** il `core` è completo: path, metadati, bozza, validazione, label e stato, senza UI. È sul branch `core`, non ancora unito.
-**Prossimo passo:** passaggi di Codex, Poteto e chicazzotelhachiesto sul branch `core`, poi l'unione in `main` e la fase 2.
+**Adesso:** il `core` è completo e unito in `main` (2026-12-17): path, metadati, bozza, validazione, label e stato, senza UI.
+**Prossimo passo:** la fase 2, form minimo.
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 167 test. La review finale del branch è fatta e le sue correzioni sono committate.
+- Tutti i task del core sono su `main`. `pnpm verify` passa con 158 test.
 - L'API pubblica del core sta in `src/core/index.ts`.
-- Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
+- Review del branch `core`, 2026-12-17: revisore finale (5 correzioni, più `__proto__`); Codex (15 rilievi, 11 corretti, 2 ritirati dopo la decisione 6; F12 e F14a respinti, Codex non li ha visti); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (tolte 6 aggiunte nate dai rilievi di Codex). Log di Codex: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 6 task su 6 e review finale corretta; mancano Codex, Poteto e chicazzotelhachiesto |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ✅ fatta, con review finale, Codex, Poteto e chicazzotelhachiesto |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
@@ -84,6 +84,19 @@ Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUn
 
 Nessun test del core resta da tradurre. `DefaultValuesPriority` prova solo `deepMerge` di TanStack e resta fuori, come le opzioni `defaultValuesPriority` di `Defaults`.
 
+Minori rimandati dalle review del core, da riprendere quando servono:
+
+- Un'annotazione scritta prima di `.check()` si perde: `String.annotate({ title }).check(...)` non dà la label, `format: "email"` prima del check non dà il messaggio sull'email. È in `meta`.
+- Una union che fallisce dà un messaggio per membro, anche uguali sullo stesso path.
+- Un numero a metà in un campo `optional` o `NullOr` dà "The entered value is not valid" invece di "Expected a number, actual -". `NullOr(Literals)` perde l'elenco delle opzioni.
+- `clear` su un campo già vuoto dentro una struct `null` crea la struct, con errori sui fratelli obbligatori.
+- Un `_tag` mancante in una union obbligatoria esce sul path della union, non su `X._tag`: la select del tag nella fase 2 deve mostrare gli errori della union.
+- La label di riserva del tag è `_tag`; `readable("URL")` dà `U R L`.
+- Un controllo senza testo perde la descrizione `expected` di Effect, che potrebbe diventare un parametro di `validation.not_a_valid`.
+- Un default parziale del costruttore si ignora, invece di completarlo con i default annidati come fa `make`.
+- Una union mista come `Union([Redacted(String), Int])` è descritta dal primo membro: un `3` viene chiuso in un `Redacted` e non si decodifica.
+- `makeValidator` usa `decodeUnknownResult`: uno Schema con un controllo asincrono (fuori dalla v1) fa lanciare il validatore invece di dare un errore. `decodeUnknownExit` lo terrebbe in un `Exit`, ma va deciso quale errore mostrare.
+
 Differenze volute rispetto a oggi:
 
 - `DateFromString` è riconosciuto come data; oggi risulta una stringa.
@@ -99,7 +112,6 @@ Differenze volute rispetto a oggi:
 - Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio.
 - Un errore su un segreto non mostra il valore: `Expected an integer, actual <redacted>`. Oggi il numero digitato compare nel messaggio.
 - Cambiare o svuotare il `_tag` di una union conta come modifica di tutta la union: gli errori del server sui suoi campi spariscono fino al submit successivo.
-- Un default del costruttore parziale si completa con i default annidati, come fa `make` dello Schema.
 - Riscrivere lo stesso valore, anche in un segreto, o svuotare un campo già vuoto non conta come modifica.
 - Un controllo scritto a mano senza testo dà `validation.not_a_valid`. Oggi esce l'inglese di Effect, per esempio `Expected a string matching the pattern @`.
 - Una select senza valore dà `validation.empty`; con un valore fuori elenco, anche `undefined`, dà l'elenco delle opzioni come oggi.

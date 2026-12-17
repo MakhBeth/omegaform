@@ -83,22 +83,6 @@ describe("rows", () => {
     assert.lengthOf(rows(state, "__proto__"), 2)
   })
 
-  it("all have a key, written in any order", () => {
-    const state = change(root, change(root, init(root), "users.1.email", "b@x"), "users.0.email", "a@x")
-    const keys = keysOf(state, "users")
-    assert.lengthOf(keys, 2)
-    for (const key of keys) assert.isString(key)
-  })
-
-  it("go one at a time, even when a write left a hole before them", () => {
-    const state = change(root, init(root), "users.1.email", "b@x")
-    for (const index of [0, 1]) {
-      const removed = removeRow(state, "users", index)
-      assert.lengthOf(usersOf(removed), 1)
-      assert.lengthOf(rows(removed, "users"), 1)
-    }
-  })
-
   it("never reuse a key, even after a reset", () => {
     const state = start()
     const before = keysOf(state, "users")

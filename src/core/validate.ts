@@ -55,16 +55,7 @@ interface Context {
   readonly secretAround: (path: string) => string | undefined
 }
 
-// `String` throws on an object that has no way to become text.
-const text = (input: unknown): string => {
-  try {
-    return String(input)
-  } catch {
-    return Object.prototype.toString.call(input)
-  }
-}
-
-const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : text(input)
+const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : String(input)
 
 const parseOptions: AST.ParseOptions = { errors: "all", reportInput: true }
 

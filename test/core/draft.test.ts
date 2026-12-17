@@ -56,76 +56,13 @@ describe("initial values", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ x: Schema.String, y: Schema.Boolean })), { x: "", y: false })
   })
 
-  it("completes a partial constructor default as the schema's own make does", () => {
-    const Profile = Schema.Struct({
-      name: Schema.String,
-      admin: Schema.Boolean.pipe(Schema.withConstructorDefault(Effect.succeed(true)))
-    })
+  it("ignores a default it can only read asynchronously", () => {
+    const later = Effect.promise(() => Promise.resolve("x"))
     const schema = Schema.Struct({
-      profile: Profile.pipe(Schema.withConstructorDefault(Effect.succeed({ name: "Ada" } as typeof Profile.Type)))
+      made: Schema.String.pipe(Schema.withConstructorDefault(later)),
+      decoded: Schema.optionalKey(Schema.String).pipe(Schema.withDecodingDefault(later))
     })
-    assert.deepStrictEqual(draftOf(schema), { profile: { name: "Ada", admin: true } })
-  })
-
-  it("stops a recursive default", () => {
-    interface Node {
-      readonly label: string
-      readonly child?: Node
-    }
-    const child = Schema.optionalKey(Schema.suspend((): Schema.Codec<Node> => Node))
-    // The types keep a constructor default off an optional key, but nothing stops it at runtime.
-    const withDefault = Schema.withConstructorDefault(Effect.succeed({ label: "" })) as unknown as (
-      schema: typeof child
-    ) => typeof child
-    const Node: Schema.Codec<Node> = Schema.Struct({ label: Schema.String, child: withDefault(child) })
-    const draft = draftOf(Node) as Node
-    assert.strictEqual(draft.label, "")
-    assert.isTrue(Result.isSuccess(decode(Node, draft)))
-  })
-
-  it("stops a recursive default that goes through a list", () => {
-    interface Tree {
-      readonly name: string
-      readonly children?: ReadonlyArray<Tree>
-    }
-    const children = Schema.optionalKey(Schema.Array(Schema.suspend((): Schema.Codec<Tree> => Tree)))
-    const withDefault = Schema.withConstructorDefault(Effect.succeed([{ name: "" }])) as unknown as (
-      schema: typeof children
-    ) => typeof children
-    const Tree: Schema.Codec<Tree> = Schema.Struct({ name: Schema.String, children: withDefault(children) })
-    const draft = draftOf(Tree)
-    assert.deepStrictEqual(draft, { name: "", children: [{ name: "" }] })
-    assert.isTrue(Result.isSuccess(decode(Tree, draft)))
-  })
-
-  it("uses a partial default as given where the schema is recursive, since make would never end", () => {
-    interface Tree {
-      readonly name: string
-      readonly children: ReadonlyArray<Tree>
-    }
-    let calls = 0
-    // Endless for `make`; the count only keeps the test from running out of memory when the guard is missing.
-    const rows = Effect.sync(() => (calls++ < 50 ? [{}] : []) as unknown as ReadonlyArray<Tree>)
-    const Tree: Schema.Codec<Tree> = Schema.Struct({
-      name: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("x"))),
-      children: Schema.Array(Schema.suspend((): Schema.Codec<Tree> => Tree)).pipe(Schema.withConstructorDefault(rows))
-    })
-    assert.deepStrictEqual(draftOf(Tree), { name: "x", children: [] })
-    assert.isAtMost(calls, 2)
-  })
-
-  it("keeps a recursive default that ends by itself", () => {
-    interface Tree {
-      readonly name: string
-      readonly child: Tree | null
-    }
-    const Tree: Schema.Codec<Tree> = Schema.Struct({
-      name: Schema.String,
-      child: Schema.NullOr(Schema.suspend((): Schema.Codec<Tree> => Tree)).pipe(
-        Schema.withConstructorDefault(Effect.succeed({ name: "default", child: null }))
-      )
-    })
-    assert.deepStrictEqual(draftOf(Tree), { name: "", child: { name: "default", child: null } })
+    assert.deepStrictEqual(draftOf(schema), { made: "" })
   })
 
   it("leaves out numbers, dates, selects and arrays with fixed rows", () => {
@@ -495,14 +432,6 @@ describe("writing", () => {
     assert.strictEqual(write(root, draft, "password", "hunter2"), draft)
   })
 
-  it("creates a missing struct as a struct, also when its key looks like a row", () => {
-    const schema = Schema.Struct({ field: Schema.NullOr(Schema.Struct({ "0": Schema.String, name: Schema.String })) })
-    const root = describeSchema(schema)
-    const draft = write(root, initDraft(root), "field.0", "ok")
-    assert.deepStrictEqual(draft, { field: { "0": "ok", name: "" } })
-    assert.deepStrictEqual(decoded(schema, draft), { field: { "0": "ok", name: "" } })
-  })
-
   it("completes a whole struct, row or list written at once", () => {
     const schema = Schema.Struct({
       creds: Schema.Struct({ user: Schema.String, password: Schema.Redacted(Schema.String), note: Schema.String }),
@@ -703,14 +632,6 @@ describe("secrets", () => {
     assert.deepStrictEqual(draft, { nulls: null, undefs: undefined })
     const value = decoded(schema, draft)
     assert.deepStrictEqual([Redacted.value(value.nulls), Redacted.value(value.undefs)], [null, undefined])
-  })
-
-  it("stay as initial gives them in a union with a struct, which they can't be told apart from once opened", () => {
-    const schema = Schema.Struct({
-      card: Schema.Union([Schema.Redacted(Schema.Struct({ pin: Schema.String })), Schema.Struct({ open: Schema.String })])
-    })
-    const draft = initDraft(describeSchema(schema), { card: Redacted.make({ pin: "1234" }) })
-    assert.deepStrictEqual(Redacted.value(decoded(schema, draft).card as Redacted.Redacted<{ pin: string }>), { pin: "1234" })
   })
 
   it("become a Redacted with the schema's label only for the decoder, and only where the schema wants one", () => {

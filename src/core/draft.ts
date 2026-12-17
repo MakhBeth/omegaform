@@ -1,4 +1,4 @@
-import { Effect, Equal, Exit, Predicate, Redacted, Result, Schema, SchemaAST as AST } from "effect"
+import { Effect, Equal, Exit, Predicate, Redacted, Schema, SchemaAST as AST } from "effect"
 import { type ArrayNode, type Branch, type FieldMeta, lookup, type Node, type StructNode, type UnionNode } from "./meta.ts"
 import { get, has, put, remove, segments, set } from "./path.ts"
 
@@ -29,68 +29,31 @@ const open = (node: Node | undefined, value: unknown): unknown =>
     ? Redacted.value(value)
     : value
 
-/** A value a union holds in its leaf member, not in one of its structs. */
-const isLeafValue = (value: unknown): boolean => !Predicate.isObject(value) || Redacted.isRedacted(value)
-
 type Codec = Schema.Codec<unknown, unknown>
 
-// Whether the node holds itself somewhere below: there Effect's `make` may never end.
-const isRecursive = (node: Node): boolean => {
-  const walk = (current: Node, seen: ReadonlySet<AST.AST>): boolean => {
-    const own = current.type === "struct" ? current.shape : current.ast
-    if (current.type !== "struct" && current.type !== "array" && current.type !== "union") return false
-    if (seen.has(own)) return true
-    const inner = new Set(seen).add(own)
-    switch (current.type) {
-      case "struct":
-        return Object.values(current.fields).some((field) => walk(field, inner))
-      case "array":
-        return [...current.elements, ...(current.rest === undefined ? [] : [current.rest])].some((row) => walk(row, inner))
-      case "union":
-        return current.branches.some((branch) => walk(branch.node, inner)) ||
-          (current.leaf !== undefined && walk(current.leaf, inner))
-    }
-  }
-  return walk(node, new Set())
-}
-
-// A default may leave out what has a default of its own, which the schema's `make` fills in.
-const made = (ast: AST.AST, value: unknown): unknown => {
-  try {
-    return Schema.make<Codec>(ast).make(value)
-  } catch {
-    return value
-  }
-}
-
 const encoded = (codec: Codec, value: unknown): { readonly value: unknown } | undefined => {
-  const result = Schema.encodeUnknownResult(codec)(value)
-  return Result.isSuccess(result) ? { value: result.success } : undefined
+  const exit = Schema.encodeUnknownExit(codec)(value)
+  return Exit.isSuccess(exit) ? { value: exit.value } : undefined
 }
 
-/** The default the schema declares for a node, on the side a form edits. */
+/**
+ * The default the schema declares for a node, on the side a form edits. One that is asynchronous or needs a
+ * service ends in a failed `Exit`, and counts as none.
+ */
 const declaredDefault = (node: Node): { readonly value: unknown } | undefined => {
-  try {
-    const constructed = node.ast.context?.constructorDefault
-    if (constructed !== undefined) {
-      const exit = Effect.runSyncExit(constructed)
-      const codec = Schema.make<Codec>(node.ast)
-      const found = Exit.isSuccess(exit)
-        ? encoded(codec, exit.value) ?? (isRecursive(node) ? undefined : encoded(codec, made(node.ast, exit.value)))
-        : undefined
-      if (found !== undefined) return found
-    }
-    if (!node.optionalKey) return undefined
-    // A decoding default fills a missing key, so decoding one and encoding the result back finds it.
-    const holder = Schema.Struct({ value: Schema.make<Codec>(node.ast) })
-    const decoded = Schema.decodeUnknownResult(holder)({})
-    if (Result.isFailure(decoded) || !Object.hasOwn(decoded.success, "value")) return undefined
-    const found = encoded(holder, decoded.success)?.value
-    return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
-  } catch {
-    // A default that is asynchronous or needs a service can't be read here.
-    return undefined
+  const constructed = node.ast.context?.constructorDefault
+  if (constructed !== undefined) {
+    const exit = Effect.runSyncExit(constructed)
+    const found = Exit.isSuccess(exit) ? encoded(Schema.make<Codec>(node.ast), exit.value) : undefined
+    if (found !== undefined) return found
   }
+  if (!node.optionalKey) return undefined
+  // A decoding default fills a missing key, so decoding one and encoding the result back finds it.
+  const holder = Schema.Struct({ value: Schema.make<Codec>(node.ast) })
+  const decoded = Schema.decodeUnknownExit(holder)({})
+  if (Exit.isFailure(decoded) || !Object.hasOwn(decoded.value, "value")) return undefined
+  const found = encoded(holder, decoded.value)?.value
+  return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
 }
 
 /** The first branch whose `_tag` the schema fills by itself, as `TaggedStruct` does. */
@@ -105,27 +68,18 @@ const branchOf = (union: UnionNode, value: Fields): Branch | undefined =>
     ? union.branches.find((branch) => branch.tags.some((tag) => tag === value["_tag"]))
     : defaultBranch(union)
 
-// What surrounds the value being made. Meeting one of its structs again means a recursive schema, and the
-// key stays out instead of growing forever. A default met again inside its own value would grow the same
-// way, so past the first one the plain rules apply.
-interface Building {
-  readonly shapes: ReadonlySet<AST.Objects>
-  readonly defaults: ReadonlySet<AST.AST>
-}
+// `building` holds the structs around the value being made. Meeting one of them again means a recursive
+// schema, and the key stays out instead of growing forever.
+type Building = ReadonlySet<AST.Objects>
 
-const outside: Building = { shapes: new Set(), defaults: new Set() }
+const outside: Building = new Set()
 
-const inside = (building: Building, struct: StructNode): Building => ({
-  ...building,
-  shapes: new Set(building.shapes).add(struct.shape)
-})
+const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.shape)
 
 /** The value a key gets when the draft doesn't have it yet. */
 const fresh = (node: Node, building: Building): unknown => {
-  const declared = building.defaults.has(node.ast) ? undefined : declaredDefault(node)
-  if (declared !== undefined) {
-    return fill(node, declared.value, { ...building, defaults: new Set(building.defaults).add(node.ast) })
-  }
+  const declared = declaredDefault(node)
+  if (declared !== undefined) return fill(node, declared.value, building)
   if (node.optionalKey) return absent
   if (node.nullable !== false) return node.nullable === "null" ? null : undefined
   switch (node.type) {
@@ -148,7 +102,7 @@ const fresh = (node: Node, building: Building): unknown => {
 }
 
 const create = (struct: StructNode, building: Building): unknown =>
-  building.shapes.has(struct.shape) ? absent : complete(struct, {}, building, false)
+  building.has(struct.shape) ? absent : complete(struct, {}, building, false)
 
 /** Gives the missing fields of a struct their initial values, and with `deep` completes the present ones too. */
 const complete = (struct: StructNode, value: Fields, building: Building, deep: boolean): Fields => {
@@ -198,10 +152,9 @@ const fill = (node: Node, value: unknown, building: Building): unknown => {
     case "struct":
       return Predicate.isObject(value) ? complete(node, value, building, true) : value
     case "union": {
-      // A value of the leaf member stays as given: a `Redacted` opened here could no longer be told from a struct.
-      if (isLeafValue(value)) return value
-      const branch = branchOf(node, value as Fields)
-      return branch === undefined ? value : complete(branch.node, value as Fields, building, true)
+      if (!Predicate.isObject(value)) return value
+      const branch = branchOf(node, value)
+      return branch === undefined ? value : complete(branch.node, value, building, true)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, (row, item) => fill(row, item, building)) : value
@@ -240,25 +193,10 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
   return next
 }
 
-// `set` guesses a missing container from the key after it, and a struct's key may look like a row: the
-// schema decides instead.
-const containers = (root: Node, draft: unknown, keys: ReadonlyArray<string>): unknown => {
-  let next = draft
-  for (let depth = 0; depth < keys.length; depth++) {
-    const path = keys.slice(0, depth).join(".")
-    const node = lookup(root, path, next)
-    if ((node?.type === "struct" || node?.type === "union") && !Predicate.isObject(get(next, path))) {
-      next = set(next, path, {})
-    }
-  }
-  return next
-}
-
 const change = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
   if (has(draft, path) && Equal.equals(get(draft, path), value)) return draft
-  const keys = segments(path)
-  const next = set(containers(root, draft, keys), path, value)
-  return next === draft ? draft : settle(root, draft, next, keys)
+  const next = set(draft, path, value)
+  return next === draft ? draft : settle(root, draft, next, segments(path))
 }
 
 const emptyValue = (node: Node | undefined, row: boolean): unknown => {
@@ -326,11 +264,10 @@ const prepare = (node: Node, value: unknown): unknown => {
     case "struct":
       return Predicate.isObject(value) ? mapFields(value, (key) => fieldOf(node, key), prepare) : value
     case "union": {
-      if (isLeafValue(value)) return node.leaf === undefined ? value : prepare(node.leaf, value)
-      const fields = value as Fields
-      const chosen = node.branches.filter((branch) => branch.tags.some((tag) => tag === fields["_tag"]))
+      if (!Predicate.isObject(value)) return node.leaf === undefined ? value : prepare(node.leaf, value)
+      const chosen = node.branches.filter((branch) => branch.tags.some((tag) => tag === value["_tag"]))
       const branches = chosen.length > 0 ? chosen : node.branches
-      return mapFields(fields, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean), prepare)
+      return mapFields(value, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean), prepare)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, prepare) : value

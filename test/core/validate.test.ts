@@ -38,12 +38,6 @@ describe("messages", () => {
     ])
   })
 
-  it("returns errors for a value that can't be turned into text", () => {
-    const schema = Schema.Struct({ age: Schema.Int, other: Schema.Finite })
-    const errors = errorsOf(schema, { age: { toString: "abc" }, other: Object.create(null) })
-    assert.deepStrictEqual(errors.map((error) => error.path), ["age", "other"])
-  })
-
   it("names what a number field got", () => {
     const schema = Schema.Struct({ score: Schema.Finite, count: Schema.Int })
     const draft = typed(schema, { score: pendingNumber("-"), count: 1.5 })
