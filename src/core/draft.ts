@@ -23,11 +23,10 @@ const isLeaf = (node: Node): node is FieldMeta => node.type !== "struct" && node
 const fieldOf = (struct: StructNode, key: string): Node | undefined =>
   Object.hasOwn(struct.fields, key) ? struct.fields[key] : undefined
 
-/** A secret lives in the draft as a `Redacted`, whatever the schema decodes. */
-const seal = (node: Node | undefined, value: unknown): unknown =>
-  node !== undefined && isLeaf(node) && node.secret !== undefined && value !== null && value !== undefined &&
-    !Redacted.isRedacted(value)
-    ? Redacted.make(value)
+/** A secret lives in the draft as the text typed: a `Redacted` from `initial` or from a default is opened. */
+const open = (node: Node | undefined, value: unknown): unknown =>
+  node !== undefined && isLeaf(node) && node.secret !== undefined && Redacted.isRedacted(value)
+    ? Redacted.value(value)
     : value
 
 /** A value a union holds in its leaf member, not in one of its structs. */
@@ -137,9 +136,9 @@ const fresh = (node: Node, building: Building): unknown => {
       return branch === undefined ? {} : create(branch.node, building)
     }
     case "string":
-      return seal(node, "")
+      return ""
     case "boolean":
-      return seal(node, false)
+      return false
     case "array":
       // A list starts with no rows; a tuple or a non-empty array waits for the ones it needs.
       return node.elements.length === 0 ? [] : absent
@@ -193,10 +192,6 @@ const mapFields = (
   return next ?? value
 }
 
-/** A field of a union with no branch chosen yet: the first branch that has it says what it is. */
-const anyBranch = (union: UnionNode) => (key: string): Node | undefined =>
-  union.branches.map((branch) => fieldOf(branch.node, key)).find(Boolean)
-
 /** Walks a value the draft already has and completes it everywhere. */
 const fill = (node: Node, value: unknown, building: Building): unknown => {
   switch (node.type) {
@@ -204,18 +199,13 @@ const fill = (node: Node, value: unknown, building: Building): unknown => {
       return Predicate.isObject(value) ? complete(node, value, building, true) : value
     case "union": {
       if (isLeafValue(value)) return node.leaf === undefined ? value : fill(node.leaf, value, building)
-      const fields = value as Fields
-      const branch = branchOf(node, fields)
-      const fillIn = (field: Node, inner: unknown) => fill(field, inner, building)
-      if (branch === undefined) return mapFields(fields, anyBranch(node), fillIn)
-      // What another branch left keeps the shape that branch gives it, secrets closed included.
-      const others = (key: string) => fieldOf(branch.node, key) === undefined ? anyBranch(node)(key) : undefined
-      return mapFields(complete(branch.node, fields, building, true), others, fillIn)
+      const branch = branchOf(node, value as Fields)
+      return branch === undefined ? value : complete(branch.node, value as Fields, building, true)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, (row, item) => fill(row, item, building)) : value
     default:
-      return seal(node, value)
+      return open(node, value)
   }
 }
 
@@ -229,9 +219,8 @@ export const initDraft = (root: Node, initial?: unknown): unknown => {
   return value === absent ? undefined : value
 }
 
-// A struct the write brought into being gets the initial values of the fields it lacks. A union whose tag
-// the write changed gets them too, and what it already holds is completed for the new branch. What they
-// already hold stays.
+// A struct the write brought into being, and a union whose tag it changed, get the initial values of the
+// fields they lack. What they already hold stays.
 const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown => {
   let next = after
   let building = outside
@@ -244,7 +233,7 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
     if (struct === undefined) continue
     const created = !Predicate.isObject(get(before, path))
     const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
-    if (created || retagged) next = set(next, path, complete(struct, value, building, retagged))
+    if (created || retagged) next = set(next, path, complete(struct, value, building, false))
     building = inside(building, struct)
   }
   return next
@@ -277,8 +266,8 @@ const emptyValue = (node: Node | undefined, row: boolean): unknown => {
   // A row keeps its place, so the ones after it don't move.
   if (node?.optionalKey) return row ? undefined : absent
   if (node?.nullable === "undefined") return undefined
-  if (node?.type === "string") return seal(node, "")
-  if (node?.type === "boolean") return seal(node, false)
+  if (node?.type === "string") return ""
+  if (node?.type === "boolean") return false
   if (node?.type === "array" && node.elements.length === 0) return []
   // Taking out a row would move the ones after it.
   return row ? undefined : absent
@@ -301,12 +290,11 @@ export const clear = (root: Node, draft: unknown, path: string): unknown => {
 
 /**
  * Writes a value at `path`. `""`, `null` and `undefined` empty the field as `clear` does. A struct, a row or a
- * list written whole gets its missing fields and its secrets wrapped, as `initDraft` gives them.
+ * list written whole gets its missing fields, as `initDraft` gives them.
  */
 export const write = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
   if (value === "" || value === null || value === undefined) return clear(root, draft, path)
-  // A field of a branch other than the chosen one is still a field the schema knows.
-  const node = lookup(root, path, draft) ?? lookup(root, path)
+  const node = lookup(root, path, draft)
   return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
 }
 
@@ -315,17 +303,17 @@ export const pendingText = (root: Node, draft: unknown, path: string): string | 
   const node = lookup(root, path, draft)
   if (node?.type !== "number") return undefined
   const value = get(draft, path)
-  const inner = node.secret !== undefined && Redacted.isRedacted(value) ? Redacted.value(value) : value
-  return isPendingNumber(inner) ? inner.text : undefined
+  return isPendingNumber(value) ? value.text : undefined
 }
 
 const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
   const bare = (inner: unknown) => meta.type === "number" && isPendingNumber(inner) ? inner.text : inner
-  if (meta.secret === undefined || !Redacted.isRedacted(value)) return bare(value)
-  const before = Redacted.value(value)
+  if (meta.secret === undefined || value === null || value === undefined) return bare(value)
+  const before = Redacted.isRedacted(value) ? Redacted.value(value) : value
   const inner = bare(before)
   if (!meta.secret.wrapped) return inner
-  return Object.is(before, inner) && value.label === meta.secret.label
+  // The schema wants a `Redacted` with its own label, and the draft holds the text.
+  return Redacted.isRedacted(value) && Object.is(before, inner) && value.label === meta.secret.label
     ? value
     : Redacted.make(inner, { label: meta.secret.label })
 }
@@ -350,6 +338,6 @@ const prepare = (node: Node, value: unknown): unknown => {
 
 /**
  * What the decoder receives for a draft: numbers still being typed as their text, so the schema reports
- * them, and secrets as the schema wants them.
+ * them, and secrets as the schema wants them, in a `Redacted` with its label or bare.
  */
 export const candidate = (root: Node, draft: unknown): unknown => prepare(root, draft)

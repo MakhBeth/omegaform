@@ -503,7 +503,7 @@ describe("writing", () => {
     assert.deepStrictEqual(decoded(schema, draft), { field: { "0": "ok", name: "" } })
   })
 
-  it("completes a whole struct written at once and wraps its secrets", () => {
+  it("completes a whole struct, row or list written at once", () => {
     const schema = Schema.Struct({
       creds: Schema.Struct({ user: Schema.String, password: Schema.Redacted(Schema.String), note: Schema.String }),
       range: Schema.NullOr(Schema.Struct({ min: Schema.NullOr(Schema.Finite), max: Schema.NullOr(Schema.Finite) })),
@@ -515,8 +515,7 @@ describe("writing", () => {
       ["range", { min: 1 }],
       ["rows", [{ token: "t" }]]
     ].reduce((draft, [path, value]) => write(root, draft, path as string, value), initDraft(root))
-    assert.isTrue(Redacted.isRedacted(get(draft, "creds.password")))
-    assert.isTrue(Redacted.isRedacted(get(draft, "rows.0.token")))
+    assert.strictEqual(get(draft, "creds.password"), "hunter2")
     assert.strictEqual(get(draft, "creds.note"), "")
     assert.deepStrictEqual(get(draft, "range"), { min: 1, max: null })
     assert.strictEqual(get(draft, "rows.0.on"), false)
@@ -553,32 +552,14 @@ describe("tagged unions", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ pet: Schema.NullOr(Pet) })), { pet: null })
   })
 
-  it("keep a secret closed before a branch is chosen, and in a branch left behind", () => {
-    const Choice = Schema.Union([
-      Schema.Struct({ _tag: Schema.Literal("A"), pin: Schema.RedactedFromValue(Schema.String) }),
-      Schema.Struct({ _tag: Schema.Literal("B"), note: Schema.String })
-    ])
-    const root = describeSchema(Schema.Struct({ choice: Choice }))
-    const early = initDraft(root, { choice: { pin: "secret" } })
-    assert.isTrue(Redacted.isRedacted(get(early, "choice.pin")))
-    const onB = write(root, initDraft(root, { choice: { _tag: "B", note: "" } }), "choice.pin", "secret")
-    assert.isTrue(Redacted.isRedacted(get(onB, "choice.pin")))
-    assert.isTrue(Redacted.isRedacted(get(write(root, onB, "choice._tag", "A"), "choice.pin")))
-    const Tagged = Schema.Union([
-      Schema.TaggedStruct("B", { note: Schema.String }),
-      Schema.TaggedStruct("A", { pin: Schema.RedactedFromValue(Schema.String) })
-    ])
-    const tagged = describeSchema(Schema.Struct({ choice: Tagged }))
-    assert.isTrue(Redacted.isRedacted(get(initDraft(tagged, { choice: { pin: "secret" } }), "choice.pin")))
-  })
-
-  it("keep closed a secret that shares the union with a struct", () => {
+  it("decode what was typed into a secret that shares the union with a struct", () => {
     const schema = Schema.Struct({
       key: Schema.Union([Schema.RedactedFromValue(Schema.String), Schema.Struct({ open: Schema.String })])
     })
     const root = describeSchema(schema)
-    assert.isTrue(Redacted.isRedacted(get(initDraft(root, { key: "abc" }), "key")))
-    assert.isTrue(Redacted.isRedacted(get(write(root, initDraft(root, { key: { open: "" } }), "key", "abc"), "key")))
+    const draft = initDraft(root, { key: "abc" })
+    assert.strictEqual(get(draft, "key"), "abc")
+    assert.strictEqual(Redacted.value(decoded(schema, draft).key as Redacted.Redacted<string>), "abc")
   })
 
   it("empty as a whole when their tag is emptied and they can be empty", () => {
@@ -703,22 +684,17 @@ describe("secrets", () => {
     maybe: Schema.NullOr(Schema.Redacted(Schema.String))
   })
   const root = describeSchema(schema)
-  const paths = ["password", "raw", "nested.pin", "rows.0.token", "rows.1.token"]
 
-  it("hold a Redacted in the draft from the start", () => {
-    const draft = initDraft(root, { rows: [{}, { token: "t" }] })
-    for (const path of paths) assert.isTrue(Redacted.isRedacted(get(draft, path)), path)
-    assert.strictEqual(Redacted.value(get(draft, "rows.1.token") as Redacted.Redacted), "t")
-    assert.isNull(get(draft, "maybe"))
+  it("hold the text in the draft, also when initial brings a Redacted", () => {
+    const draft = initDraft(root, { password: Redacted.make("p", { label: "password" }), rows: [{}, { token: "t" }] })
+    assert.deepStrictEqual(draft, { password: "p", raw: "", nested: { pin: "" }, rows: [{ token: "" }, { token: "t" }], maybe: null })
   })
 
-  it("wrap what is written", () => {
-    const draft = write(root, initDraft(root), "password", "hunter2")
-    assert.isTrue(Redacted.isRedacted(get(draft, "password")))
-    assert.strictEqual(Redacted.value(get(draft, "password") as Redacted.Redacted), "hunter2")
+  it("keep what is written as it is", () => {
+    assert.strictEqual(get(write(root, initDraft(root), "password", "hunter2"), "password"), "hunter2")
   })
 
-  it("open for the decoder only where the schema wants the bare value", () => {
+  it("become a Redacted with the schema's label only for the decoder, and only where the schema wants one", () => {
     const values = { password: "hunter2", raw: "abc", "nested.pin": "1234", "rows.0.token": "t0" }
     const draft = Object.entries(values).reduce(
       (draft, [path, value]) => write(root, draft, path, value),
@@ -727,7 +703,10 @@ describe("secrets", () => {
     const prepared = candidate(root, draft)
     assert.strictEqual(get(prepared, "raw"), "abc")
     assert.strictEqual(get(prepared, "rows.0.token"), "t0")
-    assert.isTrue(Redacted.isRedacted(get(prepared, "password")))
+    assert.strictEqual((get(prepared, "password") as Redacted.Redacted).label, "password")
+    assert.strictEqual(Redacted.value(get(prepared, "nested.pin") as Redacted.Redacted), "1234")
+    assert.isNull(get(prepared, "maybe"))
+    assert.strictEqual(get(draft, "password"), "hunter2")
 
     const value = decoded(schema, draft)
     assert.strictEqual(Redacted.value(value.password), "hunter2")

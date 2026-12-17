@@ -7,7 +7,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 165 test. La review finale del branch è fatta e le sue correzioni sono committate.
+- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 164 test. La review finale del branch è fatta e le sue correzioni sono committate.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
@@ -39,6 +39,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lanc
   - [ ] label personalizzata su un singolo `Input`
   - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`. Il core lo sa già fare: svuotare `_tag` svuota la union intera
   - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
+- [x] **6. Segreti nella bozza.** Il 2026-12-17 Davide ha deciso che nella bozza i segreti stanno in chiaro, come il resto del form. Il `Redacted` nasce alla decodifica, e i messaggi d'errore continuano a non mostrare il valore.
 - [ ] **5. Campo con lo stesso nome in due rami.** Al cambio di `_tag` i valori già presenti restano, come vuole il design. Se lo stesso nome ha tipi diversi nei due rami, per esempio una struct in uno e una stringa nell'altro, resta il valore vecchio e la decodifica fallisce finché non lo si cambia. Proposta: al cambio di ramo, dare il valore iniziale ai campi il cui nodo cambia tipo.
 
 ## Cosa sappiamo già
@@ -95,7 +96,7 @@ Differenze volute rispetto a oggi:
 - Un default del costruttore entra nella bozza codificato: `FiniteFromString` con `1000` dà `"1000"`, oggi `1000`.
 - Svuotare un numero, una data, una select o un campo `optional` toglie la chiave, così la bozza torna uguale a quella di partenza. Oggi un campo `optional` diventa `undefined`. Un `optionalKey(NullOr(...))` diventa invece `null`, perché lì `null` chiede di cancellare il valore e la chiave assente no. Una riga di un array diventa `undefined`, per non spostare le righe dopo.
 - Un array senza righe fisse parte da `[]` e svuotato torna `[]`, anche una select multipla. Oggi resta assente e il form non si invia finché non si aggiunge una riga.
-- Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio e chiude i suoi segreti in un `Redacted`.
+- Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio.
 - Un errore su un segreto non mostra il valore: `Expected an integer, actual <redacted>`. Oggi il numero digitato compare nel messaggio.
 - Cambiare o svuotare il `_tag` di una union conta come modifica di tutta la union: gli errori del server sui suoi campi spariscono fino al submit successivo.
 - Un default del costruttore parziale si completa con i default annidati, come fa `make` dello Schema.

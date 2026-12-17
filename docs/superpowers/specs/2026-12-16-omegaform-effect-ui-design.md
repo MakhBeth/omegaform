@@ -277,7 +277,7 @@ Oggi: [`submit.ts`](../../../../effect-app/libs/packages/vue-components/src/comp
 
 ### Campi segreti
 
-Un valore `Redacted` resta `Redacted` nei messaggi e nel Model, così log e devtools mostrano `<redacted>`; si apre solo alla decodifica (oggi [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). `Form` usa `restore: false`. Se lo Schema contiene segreti, anche lo Schema del Model deve dichiararlo, perché altrimenti lo stato finirebbe nell'HTML del server.
+Nella bozza, e quindi nel Model, un campo segreto tiene il testo digitato, in chiaro. Il `Redacted` nasce solo alla decodifica, con la `label` dello Schema (oggi [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Lo ha deciso Davide il 2026-12-17, al posto della regola precedente che teneva il `Redacted` anche nel Model. I messaggi d'errore non mostrano mai il valore di un segreto: al suo posto c'è `<redacted>`, anche quando l'errore viene da un altro membro della stessa union. `Form` usa `restore: false`. Se lo Schema contiene segreti, anche lo Schema del Model deve dichiararlo, perché altrimenti lo stato finirebbe nell'HTML del server.
 
 ## Prime verifiche da conservare nel progetto
 
