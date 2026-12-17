@@ -104,10 +104,10 @@ interface Source {
   readonly date: boolean
 }
 
-const representation = (annotated: { readonly annotations?: Schema.Annotations.Annotations | undefined }) =>
+export const representation = (annotated: { readonly annotations?: Schema.Annotations.Annotations | undefined }) =>
   annotated.annotations?.["representation"] as { readonly id: string; readonly payload: unknown } | undefined
 
-const isDeclared = (ast: AST.AST, id: string): ast is AST.Declaration =>
+export const isDeclared = (ast: AST.AST, id: string): ast is AST.Declaration =>
   AST.isDeclaration(ast) && representation(ast)?.id === id
 
 const labelOf = (ast: AST.AST): string | undefined => {
