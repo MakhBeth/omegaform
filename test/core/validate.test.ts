@@ -340,6 +340,19 @@ describe("secrets", () => {
     for (const error of errors) assert.notInclude(error.message, "123.4")
   })
 
+  it("never show a secret through a member that holds the same field as plain text", () => {
+    const schema = Schema.Struct({
+      account: Schema.Union([
+        Schema.Struct({ keys: Schema.RedactedFromValue(Schema.Record(Schema.String, Schema.Int)) }),
+        Schema.Struct({ keys: Schema.Record(Schema.String, Schema.Int) })
+      ]),
+      pins: Schema.Union([Schema.Array(Schema.RedactedFromValue(Schema.Int)), Schema.Array(Schema.Int)])
+    })
+    const errors = errorsOf(schema, { account: { keys: { privateKey: 123.4 } }, pins: [123.4] })
+    assert.deepStrictEqual([...new Set(errors.map((error) => error.path))], ["account.keys", "pins.0"])
+    for (const error of errors) assert.notInclude(error.message, "123.4")
+  })
+
   it("report on the secret's own path whatever fails inside it, with either codec", () => {
     const schema = Schema.Struct({
       card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.Int })),

@@ -198,7 +198,8 @@ const fill = (node: Node, value: unknown, building: Building): unknown => {
     case "struct":
       return Predicate.isObject(value) ? complete(node, value, building, true) : value
     case "union": {
-      if (isLeafValue(value)) return node.leaf === undefined ? value : fill(node.leaf, value, building)
+      // A value of the leaf member stays as given: a `Redacted` opened here could no longer be told from a struct.
+      if (isLeafValue(value)) return value
       const branch = branchOf(node, value as Fields)
       return branch === undefined ? value : complete(branch.node, value as Fields, building, true)
     }
@@ -308,7 +309,9 @@ export const pendingText = (root: Node, draft: unknown, path: string): string | 
 
 const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
   const bare = (inner: unknown) => meta.type === "number" && isPendingNumber(inner) ? inner.text : inner
-  if (meta.secret === undefined || value === null || value === undefined) return bare(value)
+  // `null` or `undefined` the field itself takes stays out of the `Redacted`; one only the inside takes goes in.
+  const empty = (value === null || value === undefined) && meta.nullable !== false
+  if (meta.secret === undefined || empty) return bare(value)
   const before = Redacted.isRedacted(value) ? Redacted.value(value) : value
   const inner = bare(before)
   if (!meta.secret.wrapped) return inner

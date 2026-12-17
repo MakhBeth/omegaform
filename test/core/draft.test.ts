@@ -694,6 +694,25 @@ describe("secrets", () => {
     assert.strictEqual(get(write(root, initDraft(root), "password", "hunter2"), "password"), "hunter2")
   })
 
+  it("decode a nullable value kept inside the Redacted", () => {
+    const schema = Schema.Struct({
+      nulls: Schema.Redacted(Schema.NullOr(Schema.String)),
+      undefs: Schema.Redacted(Schema.UndefinedOr(Schema.String))
+    })
+    const draft = initDraft(describeSchema(schema), { nulls: Redacted.make(null), undefs: Redacted.make(undefined) })
+    assert.deepStrictEqual(draft, { nulls: null, undefs: undefined })
+    const value = decoded(schema, draft)
+    assert.deepStrictEqual([Redacted.value(value.nulls), Redacted.value(value.undefs)], [null, undefined])
+  })
+
+  it("stay as initial gives them in a union with a struct, which they can't be told apart from once opened", () => {
+    const schema = Schema.Struct({
+      card: Schema.Union([Schema.Redacted(Schema.Struct({ pin: Schema.String })), Schema.Struct({ open: Schema.String })])
+    })
+    const draft = initDraft(describeSchema(schema), { card: Redacted.make({ pin: "1234" }) })
+    assert.deepStrictEqual(Redacted.value(decoded(schema, draft).card as Redacted.Redacted<{ pin: string }>), { pin: "1234" })
+  })
+
   it("become a Redacted with the schema's label only for the decoder, and only where the schema wants one", () => {
     const values = { password: "hunter2", raw: "abc", "nested.pin": "1234", "rows.0.token": "t0" }
     const draft = Object.entries(values).reduce(

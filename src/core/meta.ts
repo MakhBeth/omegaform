@@ -11,7 +11,7 @@ interface Base {
   readonly title: string | undefined
 }
 
-/** How a secret travels: the draft always holds it as a `Redacted`. */
+/** How a secret travels: the draft holds the text, and the decoder gets it as the schema wants it. */
 export interface Secret {
   /** The schema decodes a `Redacted` (`Schema.Redacted`), not the bare value (`Schema.RedactedFromValue`). */
   readonly wrapped: boolean

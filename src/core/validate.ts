@@ -51,6 +51,8 @@ interface Context {
   readonly nodeAt: (path: string) => Node | undefined
   /** Inside a secret, whose value no message may show. */
   readonly secret: boolean
+  /** The secret path that holds `path`, if one does. */
+  readonly secretAround: (path: string) => string | undefined
 }
 
 // `String` throws on an object that has no way to become text.
@@ -172,9 +174,25 @@ const insideSecret = ({ ast, input }: SchemaIssue.Composite): SchemaIssue.Issue 
 }
 
 const isSecret = (issue: SchemaIssue.Issue): boolean =>
-  ((issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")) ||
-  // The other members of a union with a secret one got the same value, and would show it.
-  (issue._tag === "AnyOf" && issue.issues.some(isSecret))
+  (issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")
+
+/** The paths where the issue names a secret. Other members of a union got the same value there. */
+const secretPaths = (issue: SchemaIssue.Issue, path: ReadonlyArray<PropertyKey>, found: Set<string>): Set<string> => {
+  if (isSecret(issue)) return found.add(join(path))
+  switch (issue._tag) {
+    case "Pointer":
+      return secretPaths(issue.issue, [...path, ...issue.path], found)
+    case "Encoding":
+    case "Filter":
+      return secretPaths(issue.issue, path, found)
+    case "Composite":
+    case "AnyOf":
+      for (const inner of issue.issues) secretPaths(inner, path, found)
+      return found
+    default:
+      return found
+  }
+}
 
 const collect = (
   issue: SchemaIssue.Issue,
@@ -182,10 +200,11 @@ const collect = (
   override: string | undefined,
   context: Context
 ): Array<FieldError> => {
-  // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it. The
-  // issue names it, with either codec and in any union.
-  if (!context.secret && isSecret(issue)) {
-    return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: join(path) }))
+  // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it, also
+  // when another member of a union got the same value.
+  const around = context.secret ? undefined : context.secretAround(join(path))
+  if (around !== undefined) {
+    return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: around }))
   }
   const message = override ?? written(issue)
   switch (issue._tag) {
@@ -229,11 +248,14 @@ export const makeValidator = <T, E>(
   return (draft) => {
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
+    const issue = result.failure.issue
+    const secrets = [...secretPaths(issue, [], new Set())]
     const context: Context = {
       say,
       nodeAt: (path) => lookup(root, path, draft),
-      secret: false
+      secret: false,
+      secretAround: (path) => secrets.find((secret) => secret === "" || path === secret || path.startsWith(`${secret}.`))
     }
-    return Result.fail(collect(result.failure.issue, [], undefined, context))
+    return Result.fail(collect(issue, [], undefined, context))
   }
 }
