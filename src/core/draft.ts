@@ -1,17 +1,23 @@
-import { Effect, Equal, Exit, Predicate, Redacted, Schema, SchemaAST as AST } from "effect"
-import { type ArrayNode, type Branch, type FieldMeta, lookup, type Node, type StructNode, type UnionNode } from "./meta.ts"
+import { Effect, Equal, Exit, Match, Predicate, Redacted, Schema, type SchemaAST as AST } from "effect"
+import {
+  acceptsNullish,
+  type ArrayNode,
+  type Branch,
+  type FieldMeta,
+  lookup,
+  type Node,
+  type StructNode,
+  type UnionNode
+} from "./meta.ts"
 import { get, has, put, remove, segments, set } from "./path.ts"
 
 /** Text typed into a number field that isn't a number yet, such as `-` or `1,`. */
-export interface PendingNumber {
-  readonly _tag: "PendingNumber"
-  readonly text: string
-}
+const PendingNumber = Schema.TaggedStruct("PendingNumber", { text: Schema.String })
+export type PendingNumber = typeof PendingNumber.Type
 
-export const pendingNumber = (text: string): PendingNumber => ({ _tag: "PendingNumber", text })
+export const pendingNumber = (text: string): PendingNumber => PendingNumber.make({ text })
 
-const isPendingNumber = (value: unknown): value is PendingNumber =>
-  Predicate.isObject(value) && value["_tag"] === "PendingNumber" && Predicate.isString(value["text"])
+const isPendingNumber = Schema.is(PendingNumber)
 
 type Fields = Readonly<Record<string, unknown>>
 
@@ -74,7 +80,7 @@ type Building = ReadonlySet<AST.Objects>
 
 const outside: Building = new Set()
 
-const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.shape)
+const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.objects)
 
 /** The value a key gets when the draft doesn't have it yet. */
 const fresh = (node: Node, building: Building): unknown => {
@@ -102,7 +108,7 @@ const fresh = (node: Node, building: Building): unknown => {
 }
 
 const create = (struct: StructNode, building: Building): unknown =>
-  building.has(struct.shape) ? absent : complete(struct, {}, building, false)
+  building.has(struct.objects) ? absent : complete(struct, {}, building, false)
 
 /** Gives the missing fields of a struct their initial values, and with `deep` completes the present ones too. */
 const complete = (struct: StructNode, value: Fields, building: Building, deep: boolean): Fields => {
@@ -183,7 +189,10 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
     const node = lookup(root, path, next)
     const value = get(next, path)
     if (node === undefined || !Predicate.isObject(value)) continue
-    const struct = node.type === "struct" ? node : node.type === "union" ? branchOf(node, value)?.node : undefined
+    const struct = Match.value(node).pipe(
+      Match.discriminators("type")({ struct: (struct) => struct, union: (union) => branchOf(union, value)?.node }),
+      Match.orElse(() => undefined)
+    )
     if (struct === undefined) continue
     const created = !Predicate.isObject(get(before, path))
     const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
@@ -247,9 +256,9 @@ export const pendingText = (root: Node, draft: unknown, path: string): string | 
 
 const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
   const bare = (inner: unknown) => meta.type === "number" && isPendingNumber(inner) ? inner.text : inner
+  if (meta.secret === undefined) return bare(value)
   // `null` or `undefined` the field itself takes stays out of the `Redacted`; one only the inside takes goes in.
-  const empty = (value === null || value === undefined) && meta.nullable !== false
-  if (meta.secret === undefined || empty) return bare(value)
+  if ((value === null || value === undefined) && acceptsNullish(meta.ast, value)) return value
   const before = Redacted.isRedacted(value) ? Redacted.value(value) : value
   const inner = bare(before)
   if (!meta.secret.wrapped) return inner

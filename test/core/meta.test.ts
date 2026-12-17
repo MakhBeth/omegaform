@@ -7,7 +7,7 @@ const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 const at = (schema: Schema.Top, path: string, draft?: unknown): Node | undefined =>
   lookup(describeSchema(schema), path, draft)
 
-const expectAt = (schema: Schema.Top, path: string, expected: object, draft?: unknown) => {
+const expectAt = (schema: Schema.Top, path: string, expected: Readonly<Record<string, unknown>>, draft?: unknown) => {
   const node = at(schema, path, draft)
   assert.isDefined(node, path)
   assert.containSubset(node, expected, path)
@@ -114,10 +114,13 @@ describe("fields", () => {
       date: Schema.DateFromString
     }
     for (const [name, schema] of Object.entries(schemas)) {
-      const required = Result.isFailure(Schema.decodeUnknownResult(schema)(""))
+      const required = Result.isFailure(Schema.decodeResult(schema)(""))
       expectAt(Schema.Struct({ [name]: schema }), name, { required })
       expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, secret: { wrapped: true } })
-      expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, { required, secret: { wrapped: false } })
+      expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, {
+        required,
+        secret: { wrapped: false }
+      })
       expectAt(Schema.Struct({ [name]: Schema.optionalKey(schema) }), name, { required: false })
     }
   })

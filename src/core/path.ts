@@ -1,4 +1,4 @@
-import type { Redacted } from "effect"
+import { Predicate, type Redacted } from "effect"
 
 type Primitive = string | number | boolean | bigint | symbol | null | undefined
 
@@ -18,26 +18,28 @@ type HasMethod<T> = true extends { [K in keyof T]-?: IsMethod<T[K]> }[keyof T] ?
 type Fields<T> = IsAny<T> extends true ? {}
   : T extends Primitive | AnyFunction | Redacted.Redacted<unknown> ? {}
   : HasMethod<T> extends true ? {}
-  : {
-    [K in keyof T as string extends K ? never : number extends K ? never : K extends string | number ? `${K}` : never]:
-      T[K]
-  }
+  : { [K in keyof T as FieldKey<K>]: T[K] }
+
+type FieldKey<K> = string extends K ? never : number extends K ? never : K extends string | number ? `${K}` : never
 
 type Previous = [never, 0, 1, 2, 3, 4, 5]
 
 /** Every dot path into `T`, containers included, up to six segments deep. */
 export type Path<T, Depth extends number = 6> = [Depth] extends [0] ? never
-  : T extends ReadonlyArray<unknown> ?
-      | { [K in Position<T>]: Step<K, T[K], Depth> }[Position<T>]
-      | (number extends T["length"] ? Step<`${number}`, Repeated<T>, Depth> : never)
+  : T extends ReadonlyArray<unknown> ? RowPath<T, Depth>
   : T extends unknown ? FieldPath<Fields<T>, Depth>
   : never
+
+type RowPath<T extends ReadonlyArray<unknown>, Depth extends number> =
+  | { [K in Position<T>]: Step<K, T[K], Depth> }[Position<T>]
+  | (number extends T["length"] ? Step<`${number}`, Repeated<T>, Depth> : never)
 
 type FieldPath<F, Depth extends number> = { [K in keyof F & string]-?: Step<K, F[K], Depth> }[keyof F & string]
 
 type Position<T extends ReadonlyArray<unknown>> = Extract<keyof T, `${number}`>
 
-type Repeated<T extends ReadonlyArray<unknown>> = T extends readonly [unknown, ...infer Rest] ? Repeated<Rest> : T[number]
+type Repeated<T extends ReadonlyArray<unknown>> = T extends readonly [unknown, ...infer Rest] ? Repeated<Rest>
+  : T[number]
 
 type Step<Key extends string, Value, Depth extends number> =
   | Key
@@ -60,7 +62,7 @@ export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(seg
 export const segments = (path: string): ReadonlyArray<string> => path === "" ? [] : path.split(".")
 
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
+  Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 
 export const has = (value: unknown, path: string): boolean => {
   let current = value
@@ -82,15 +84,18 @@ export const get = (value: unknown, path: string): unknown => {
 }
 
 const withEntry = (container: unknown, key: string, next: unknown): unknown => {
-  if (Array.isArray(container) || (isIndex(key) && (container === null || typeof container !== "object"))) {
+  if (Array.isArray(container) || (isIndex(key) && !Predicate.isObjectOrArray(container))) {
     const rows: Array<unknown> = Array.isArray(container) ? container.slice() : []
     rows[Number(key)] = next
     return rows
   }
-  return { ...(typeof container === "object" ? container : undefined), [key]: next }
+  return { ...(Predicate.isObjectOrArray(container) ? container : undefined), [key]: next }
 }
 
-/** Gives an object a key of its own, even one called `__proto__`, which plain assignment would take as its prototype. */
+/**
+ * Gives an object a key of its own, even one called `__proto__`, which plain assignment would take as its
+ * prototype.
+ */
 export const put = <V>(target: Record<string, V>, key: string, value: V): void => {
   Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
 }
@@ -116,6 +121,7 @@ export const remove = (value: unknown, path: string): unknown => {
   if (key === undefined || !has(value, path)) return value
   const parentPath = keys.slice(0, -1).join(".")
   const parent = get(value, parentPath)
+  // SAFETY: `has` found `key` in `parent`, so `parent` is an object or an array, and the first branch takes an array.
   const next = Array.isArray(parent)
     ? parent.filter((_, row) => row !== Number(key))
     : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))

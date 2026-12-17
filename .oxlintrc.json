@@ -1,0 +1,175 @@
+{
+  // The lint of `pnpm lint`. Its rules come from three sources:
+  // - effect-app's shared config, which dataduck extends as well;
+  // - the Effect rules of @effect/tsgo, from its recommended preset, with dataduck's changes;
+  // - the formatting rules of @stylistic, which take the place of dprint.
+  // The Effect rules need the type-aware mode and the patched binding: run oxlint through `effect-tsgo oxlint`.
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": [
+    "./node_modules/@effect-app/eslint-shared-config/src/oxlintrc.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "jsPlugins": [
+    { "name": "stylistic", "specifier": "@stylistic/eslint-plugin" }
+  ],
+  "rules": {
+    // As in dataduck.
+    "effecttsgo/any-unknown-in-error-context": "off",
+    "effecttsgo/effect-fn-iife": "off",
+    "effecttsgo/global-error-in-effect-catch": "off",
+    "effecttsgo/layer-merge-all-with-dependencies": "off",
+    "effecttsgo/lazy-effect": "off",
+    "effecttsgo/return-effect-in-gen": "off",
+    "effecttsgo/run-effect-inside-effect": "off",
+    "effecttsgo/schema-sync-in-effect": "off",
+    "effecttsgo/strict-effect-provide": "off",
+    "effecttsgo/unknown-in-effect-catch": "off",
+    "effecttsgo/missing-effect-service-dependency": "error",
+    "effecttsgo/effect-fn-opportunity": "warn",
+    "effecttsgo/global-error-in-effect-failure": "warn",
+    "effecttsgo/prefer-schema-over-json": "off",
+    "effecttsgo/unnecessary-effect-gen": "warn",
+    "effecttsgo/effect-succeed-with-void": "off",
+    // OmegaForm is built on effect/ui, which is experimental, and its tests on @effect/vitest, which is unstable: by
+    // choice, not by accident.
+    "effecttsgo/experimental-api-usage": "off",
+    "effecttsgo/unstable-api-usage": "off",
+
+    // As in dataduck: the code reads top-down (exported function first, its private helpers after), so a helper
+    // referenced from inside a function body is fine. "variables": false still flags a const used before its
+    // declaration in the same scope.
+    "typescript/no-use-before-define": ["warn", { "functions": false, "classes": true, "variables": false }],
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    // Unlike dataduck, `import { Schema } from "effect"` is allowed, as Effect's docs write it: on 18 December 2026
+    // rolldown gave the same bundle of the core with the barrel and with `effect/Schema`-style imports.
+    "eslint/no-restricted-imports": ["error", {
+      "paths": [
+        {
+          "name": ".",
+          "message": "Please import from the specific file instead. Imports from index in the same directory are almost always wrong (circular)."
+        },
+        {
+          "name": "./",
+          "message": "Please import from the specific file instead. Imports from index in the same directory are almost always wrong (circular)."
+        },
+        {
+          "name": "./index",
+          "message": "Please import from the specific file instead. Imports from index in the same directory are almost always wrong (circular)."
+        }
+      ]
+    }],
+
+    // Formatting: the rules of @stylistic's `customize` (2 spaces, double quotes, no semicolons, no trailing commas,
+    // parentheses around arrow parameters), set to effect-app's style where it differs, plus the line width.
+    "stylistic/arrow-parens": ["error", "always", { "requireForBlockBody": true }],
+    "stylistic/arrow-spacing": ["error", { "after": true, "before": true }],
+    "stylistic/block-spacing": ["error", "always"],
+    "stylistic/brace-style": ["error", "1tbs", { "allowSingleLine": true }],
+    "stylistic/comma-dangle": ["error", "never"],
+    "stylistic/comma-spacing": ["error", { "after": true, "before": false }],
+    "stylistic/comma-style": ["error", "last"],
+    "stylistic/computed-property-spacing": ["error", "never", { "enforceForClassMembers": true }],
+    "stylistic/dot-location": ["error", "property"],
+    "stylistic/eol-last": "error",
+    "stylistic/function-call-spacing": ["error", "never"],
+    // `function*() {`, as Effect writes its generators.
+    "stylistic/generator-star-spacing": ["error", { "before": false, "after": false }],
+    // A chain of conditional types is written flat, one `: Cond ? X` per line, which `indent` cannot describe: their
+    // lines are left to the author, as unions and intersections are.
+    "stylistic/indent": ["error", 2, {
+      "SwitchCase": 1,
+      "offsetTernaryExpressions": true,
+      "ignoredNodes": ["TSUnionType", "TSIntersectionType", "TSConditionalType"]
+    }],
+    "stylistic/indent-binary-ops": ["error", 2],
+    "stylistic/key-spacing": ["error", { "afterColon": true, "beforeColon": false }],
+    "stylistic/keyword-spacing": ["error", { "after": true, "before": true }],
+    "stylistic/linebreak-style": ["error", "unix"],
+    "stylistic/lines-between-class-members": ["error", "always", { "exceptAfterSingleLine": true }],
+    // A closing parenthesis keeps its own line when the call spans several: `fn(() =>\n  body\n)`.
+    "stylistic/list-style": ["error", { "overrides": { "()": "off" } }],
+    "stylistic/max-len": ["error", {
+      "code": 120,
+      "tabWidth": 2,
+      "ignoreUrls": true,
+      "ignoreStrings": true,
+      "ignoreTemplateLiterals": true,
+      "ignoreRegExpLiterals": true
+    }],
+    "stylistic/max-statements-per-line": ["error", { "max": 1 }],
+    "stylistic/member-delimiter-style": ["error", {
+      "multiline": { "delimiter": "none", "requireLast": false },
+      "singleline": { "delimiter": "semi", "requireLast": false },
+      "multilineDetection": "brackets"
+    }],
+    "stylistic/multiline-ternary": ["error", "always-multiline"],
+    "stylistic/new-parens": "error",
+    "stylistic/no-extra-parens": ["error", "functions"],
+    "stylistic/no-extra-semi": "error",
+    "stylistic/no-floating-decimal": "error",
+    "stylistic/no-mixed-operators": ["error", {
+      "allowSamePrecedence": true,
+      "groups": [["==", "!=", "===", "!==", ">", ">=", "<", "<="], ["&&", "||"], ["in", "instanceof"]]
+    }],
+    "stylistic/no-mixed-spaces-and-tabs": "error",
+    "stylistic/no-multi-spaces": "error",
+    "stylistic/no-multiple-empty-lines": ["error", { "max": 1, "maxBOF": 0, "maxEOF": 0 }],
+    "stylistic/no-tabs": "error",
+    "stylistic/no-trailing-spaces": "error",
+    "stylistic/no-whitespace-before-property": "error",
+    "stylistic/operator-linebreak": ["error", "before"],
+    "stylistic/padded-blocks": ["error", { "blocks": "never", "classes": "never", "switches": "never" }],
+    "stylistic/quote-props": ["error", "as-needed"],
+    "stylistic/quotes": ["error", "double", { "avoidEscape": true, "allowTemplateLiterals": "always" }],
+    "stylistic/rest-spread-spacing": ["error", "never"],
+    "stylistic/semi": ["error", "never"],
+    "stylistic/semi-spacing": ["error", { "after": true, "before": false }],
+    "stylistic/space-before-blocks": ["error", "always"],
+    "stylistic/space-before-function-paren": ["error", { "anonymous": "never", "named": "never", "asyncArrow": "always" }],
+    "stylistic/space-in-parens": ["error", "never"],
+    "stylistic/space-infix-ops": "error",
+    "stylistic/space-unary-ops": ["error", { "nonwords": false, "words": true }],
+    "stylistic/spaced-comment": ["error", "always", {
+      "block": { "balanced": true, "exceptions": ["*"], "markers": ["!"] },
+      "line": { "exceptions": ["/", "#"], "markers": ["/"] }
+    }],
+    "stylistic/switch-colon-spacing": "error",
+    "stylistic/template-curly-spacing": "error",
+    "stylistic/template-tag-spacing": ["error", "never"],
+    "stylistic/type-annotation-spacing": "error",
+    "stylistic/type-generic-spacing": "error",
+    "stylistic/type-named-tuple-spacing": "error",
+    "stylistic/wrap-iife": ["error", "any", { "functionPrototypeMethods": true }],
+    "stylistic/yield-star-spacing": ["error", { "after": true, "before": false }]
+  },
+  "overrides": [
+    {
+      // The tests build the schemas a form will be given, not only the forms these rules suggest: a plain
+      // Schema.Number, a Struct with a `_tag` field (a TaggedStruct would add a constructor default), a Schema.Class
+      // without a brand.
+      "files": ["test/**"],
+      "rules": {
+        "effecttsgo/schema-class-missing-brand": "off",
+        "effecttsgo/schema-number": "off",
+        "effecttsgo/schema-struct-with-tag": "off"
+      }
+    }
+  ],
+  // oxlint does not merge ignorePatterns: the base's are repeated here.
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/coverage/**",
+    "**/*.d.ts",
+    "**/*.js",
+    "**/*.jsx",
+    "**/vitest.config.ts",
+    "**/eslint.*.mjs",
+    "**/CHANGELOG.md",
+    // the vendored anti-slop plugin: kept as upstream wrote it, so an update stays a readable diff
+    "tools/oxlint/anti-slop/**"
+  ]
+}

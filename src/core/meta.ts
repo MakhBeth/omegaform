@@ -1,4 +1,4 @@
-import { Result, Schema, SchemaAST as AST } from "effect"
+import { Predicate, Result, Schema, SchemaAST as AST } from "effect"
 import { get, isIndex, segments } from "./path.ts"
 
 interface Base {
@@ -64,7 +64,7 @@ export interface StructNode extends Base {
   readonly type: "struct"
   readonly fields: Readonly<Record<string, Node>>
   /** The struct the fields come from: the same at every level of a recursive schema. */
-  readonly shape: AST.Objects
+  readonly objects: AST.Objects
 }
 
 export interface ArrayNode extends Base {
@@ -104,6 +104,8 @@ interface Source {
   readonly date: boolean
 }
 
+// SAFETY: Effect declares `representation`, on declarations and filters, as `{ id, payload }`: the generic map of
+// annotations doesn't carry that type. Whatever a schema of its own writes there, the readers only read properties.
 export const representation = (annotated: { readonly annotations?: Schema.Annotations.Annotations | undefined }) =>
   annotated.annotations?.["representation"] as { readonly id: string; readonly payload: unknown } | undefined
 
@@ -112,10 +114,12 @@ export const isDeclared = (ast: AST.AST, id: string): ast is AST.Declaration =>
 
 const labelOf = (ast: AST.AST): string | undefined => {
   const payload = isDeclared(ast, "effect/schema/Redacted") ? representation(ast)?.payload : undefined
+  // SAFETY: Effect writes the options of `Schema.Redacted`, `{ label }`, or `null` as the payload of its declaration.
   return (payload as { readonly label?: string } | null | undefined)?.label
 }
 
 // What is written on the key describes this field, so it wins over what is written on the value.
+// SAFETY: the keys read are `title` and `format`, which Schema's annotations declare as strings.
 const annotation = (key: string) => (ast: AST.AST): string | undefined =>
   (ast.context?.annotations as Readonly<Record<string, string>> | undefined)?.[key] ?? AST.resolveAt<string>(key)(ast)
 
@@ -176,18 +180,20 @@ const lazy = <A>(compute: () => A): () => A => {
   return () => (cached ??= { value: compute() }).value
 }
 
+// SAFETY: the entries are the ones of `fields` without those that are `undefined`, which is the type returned.
 const defined = <A extends object>(fields: A): { [K in keyof A]?: Exclude<A[K], undefined> } =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as never
 
 const limitsOf = (ast: AST.AST) => {
   const found: Record<string, Array<number>> = {}
   const add = (name: string, value: unknown) => {
-    if (typeof value === "number") (found[name] ??= []).push(value)
+    if (Predicate.isNumber(value)) (found[name] ??= []).push(value)
   }
   let integer = false
   const visit = (check: AST.Check<never>): void => {
-    if (check._tag === "FilterGroup") return check.checks.forEach(visit)
+    if (Predicate.isTagged(check, "FilterGroup")) return check.checks.forEach(visit)
     const known = representation(check)
+    // SAFETY: a payload is JSON and `?? {}` takes away `null`: reading a key of it gives a value or `undefined`.
     const payload = (known?.payload ?? {}) as Readonly<Record<string, unknown>>
     switch (known?.id) {
       case "effect/schema/isInt":
@@ -232,7 +238,7 @@ const limitsOf = (ast: AST.AST) => {
 
 const refusesEmpty = (codec: AST.AST): boolean | undefined => {
   try {
-    return Result.isFailure(Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(codec))(""))
+    return Result.isFailure(Schema.decodeResult(Schema.make<Schema.Codec<unknown>>(codec))(""))
   } catch {
     // The schema is asynchronous, needs a service or has a filter that throws, so it can't be asked here.
     return undefined
@@ -272,14 +278,14 @@ const describeStruct = (ast: AST.Objects, base: Base): StructNode => {
   const fields = lazy(() =>
     Object.fromEntries(
       ast.propertySignatures
-        .filter((property) => typeof property.name !== "symbol")
+        .filter((property) => !Predicate.isSymbol(property.name))
         .map((property) => [String(property.name), describeAst(property.type)])
     )
   )
   return {
     ...base,
     type: "struct",
-    shape: ast,
+    objects: ast,
     get fields() {
       return fields()
     }
@@ -327,10 +333,10 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   const nullable = source.sealed
     ? outer.nullable
     : all.some(({ ast }) => AST.isUndefined(ast))
-    ? "undefined"
-    : all.some(({ ast }) => AST.isNull(ast))
-    ? "null"
-    : false
+      ? "undefined"
+      : all.some(({ ast }) => AST.isNull(ast))
+        ? "null"
+        : false
   const [first] = members
   const base: Base = {
     ...outer,
@@ -352,6 +358,8 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   const branches = structs.map((struct): Branch => ({ tags: tagsOf(struct), node: describeStruct(struct, base) }))
   const tags = [...new Set(branches.flatMap((branch) => branch.tags))]
   const plain = members.find((member) => structIn(member) === undefined)
+  // SAFETY: `plain` is no struct, and a union it may be is sealed inside a `Redacted`: its members are redacted too,
+  // so `describeSource` never makes a struct or a union of them.
   return {
     ...base,
     type: "union",
@@ -382,6 +390,14 @@ const describeAst = (ast: AST.AST): Node => {
 
 /** Describes what a form over `schema` edits, as a tree that follows the shape of its encoded side. */
 export const describe = (schema: Schema.Top): Node => describeAst(schema.ast)
+
+/** Whether the field itself, outside any `Redacted`, accepts `null` or `undefined`. */
+export const acceptsNullish = (ast: AST.AST, value: null | undefined): boolean => {
+  const source = sourceOf(ast)
+  if (source.sealed) return false
+  const members = AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]
+  return members.some(({ ast }) => value === null ? AST.isNull(ast) : AST.isUndefined(ast))
+}
 
 const merge = (found: ReadonlyArray<Node>): Node | undefined => {
   const [first] = found

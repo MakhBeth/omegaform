@@ -23,7 +23,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 | 6. AutoGen | Form intero dallo Schema | ⬜ |
 | 7. Uscita | Segreti, esempio, documentazione, pacchetto | ⬜ |
 
-Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lancia i test.
+Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
 
 ## Decisioni aperte
 

@@ -18,7 +18,6 @@ const decoded = <T, E>(schema: Schema.Codec<T, E>, draft: unknown): T => {
   return result.success
 }
 
-
 describe("initial values", () => {
   it("takes the default the schema declares", () => {
     const schema = Schema.Struct({ name: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("Bob"))) })
@@ -325,7 +324,9 @@ describe("nullable and optional structs", () => {
 
   it("do the same in the rows of an array", () => {
     const schema = Schema.Struct({
-      items: Schema.Array(Schema.NullOr(Schema.Struct({ a: Schema.NullOr(Schema.String), b: Schema.NullOr(Schema.String) })))
+      items: Schema.Array(
+        Schema.NullOr(Schema.Struct({ a: Schema.NullOr(Schema.String), b: Schema.NullOr(Schema.String) }))
+      )
     })
     const root = describeSchema(schema)
     const draft = write(root, { items: [null, null] }, "items.0.a", "x")
@@ -386,12 +387,16 @@ describe("emptied fields", () => {
   })
 
   it("never move the rows after them, also in a tuple of optional elements", () => {
-    const root = describeSchema(Schema.Struct({ pair: Schema.Tuple([Schema.optionalKey(Schema.String), Schema.optionalKey(Schema.String)]) }))
+    const root = describeSchema(Schema.Struct({
+      pair: Schema.Tuple([Schema.optionalKey(Schema.String), Schema.optionalKey(Schema.String)])
+    }))
     assert.deepStrictEqual(clear(root, { pair: ["a", "b"] }, "pair.0"), { pair: [undefined, "b"] })
   })
 
   it("leave the draft as it is when already empty", () => {
-    const root = describeSchema(Schema.Struct({ password: Schema.Redacted(Schema.String), tags: Schema.Array(Schema.String) }))
+    const root = describeSchema(
+      Schema.Struct({ password: Schema.Redacted(Schema.String), tags: Schema.Array(Schema.String) })
+    )
     const draft = initDraft(root)
     assert.strictEqual(clear(root, draft, "password"), draft)
     assert.strictEqual(clear(root, draft, "tags"), draft)
@@ -412,7 +417,9 @@ describe("emptied fields", () => {
   })
 
   it("keep an empty string the schema refuses", () => {
-    const schema = Schema.Struct({ asder2: Schema.Struct({ value: Schema.NonEmptyString.check(Schema.isMaxLength(100)) }) })
+    const schema = Schema.Struct({
+      asder2: Schema.Struct({ value: Schema.NonEmptyString.check(Schema.isMaxLength(100)) })
+    })
     const draft = draftOf(schema, { asder2: { value: "" } })
     assert.deepStrictEqual(draft, { asder2: { value: "" } })
     assert.isTrue(Result.isFailure(decode(schema, draft)))
@@ -626,12 +633,47 @@ describe("secrets", () => {
   it("decode a nullable value kept inside the Redacted", () => {
     const schema = Schema.Struct({
       nulls: Schema.Redacted(Schema.NullOr(Schema.String)),
-      undefs: Schema.Redacted(Schema.UndefinedOr(Schema.String))
+      undefs: Schema.Redacted(Schema.UndefinedOr(Schema.String)),
+      undefOutNullIn: Schema.UndefinedOr(Schema.Redacted(Schema.NullOr(Schema.String))),
+      nullOutUndefIn: Schema.NullOr(Schema.Redacted(Schema.UndefinedOr(Schema.String))),
+      nullish: Schema.NullishOr(Schema.Redacted(Schema.String))
     })
-    const draft = initDraft(describeSchema(schema), { nulls: Redacted.make(null), undefs: Redacted.make(undefined) })
-    assert.deepStrictEqual(draft, { nulls: null, undefs: undefined })
+    const root = describeSchema(schema)
+    const draft = initDraft(root, {
+      nulls: Redacted.make(null),
+      undefs: Redacted.make(undefined),
+      undefOutNullIn: Redacted.make(null),
+      nullOutUndefIn: Redacted.make(undefined),
+      nullish: null
+    })
+    assert.deepStrictEqual(draft, {
+      nulls: null,
+      undefs: undefined,
+      undefOutNullIn: null,
+      nullOutUndefIn: undefined,
+      nullish: null
+    })
     const value = decoded(schema, draft)
     assert.deepStrictEqual([Redacted.value(value.nulls), Redacted.value(value.undefs)], [null, undefined])
+    assert.isTrue(Redacted.isRedacted(value.undefOutNullIn))
+    assert.isNull(Redacted.isRedacted(value.undefOutNullIn) ? Redacted.value(value.undefOutNullIn) : "not-redacted")
+    assert.isTrue(Redacted.isRedacted(value.nullOutUndefIn))
+    assert.isUndefined(Redacted.isRedacted(value.nullOutUndefIn) ? Redacted.value(value.nullOutUndefIn) : "not-redacted")
+    assert.isNull(value.nullish)
+
+    const outer = decoded(
+      schema,
+      initDraft(root, {
+        nulls: Redacted.make("a"),
+        undefs: Redacted.make("b"),
+        undefOutNullIn: undefined,
+        nullOutUndefIn: null,
+        nullish: undefined
+      })
+    )
+    assert.isUndefined(outer.undefOutNullIn)
+    assert.isNull(outer.nullOutUndefIn)
+    assert.isUndefined(outer.nullish)
   })
 
   it("become a Redacted with the schema's label only for the decoder, and only where the schema wants one", () => {

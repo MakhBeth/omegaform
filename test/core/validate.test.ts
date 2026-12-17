@@ -25,12 +25,19 @@ const valueOf = <T, E>(schema: Schema.Codec<T, E>, draft: unknown): T => {
 /** A draft as a form would hold it after these writes. */
 const typed = (schema: Schema.Top, values: Readonly<Record<string, unknown>>, initial?: unknown): unknown => {
   const root = describeSchema(schema)
-  return Object.entries(values).reduce((draft, [path, value]) => write(root, draft, path, value), initDraft(root, initial))
+  return Object.entries(values).reduce(
+    (draft, [path, value]) => write(root, draft, path, value),
+    initDraft(root, initial)
+  )
 }
 
 describe("messages", () => {
   it("reports every error at once, each on its path", () => {
-    const schema = Schema.Struct({ name: NonEmpty255, score: Schema.Finite, nested: Schema.Struct({ city: NonEmpty255 }) })
+    const schema = Schema.Struct({
+      name: NonEmpty255,
+      score: Schema.Finite,
+      nested: Schema.Struct({ city: NonEmpty255 })
+    })
     assert.deepStrictEqual(errorsOf(schema, { name: "", score: "-", nested: {} }), [
       { path: "name", message: "validation.empty" },
       { path: "score", message: "validation.number.expected {\"actualValue\":\"-\"}" },
@@ -228,7 +235,9 @@ describe("decoding", () => {
 
   it("validates a transformed struct", () => {
     const base = Schema.Struct({ a: Schema.NonEmptyString, b: Schema.Finite })
-    const schema = base.pipe(Schema.decodeTo(base, { decode: SchemaGetter.passthrough(), encode: SchemaGetter.passthrough() }))
+    const schema = base.pipe(
+      Schema.decodeTo(base, { decode: SchemaGetter.passthrough(), encode: SchemaGetter.passthrough() })
+    )
     assert.deepStrictEqual(errorsOf(schema, initDraft(describeSchema(schema))), [
       { path: "a", message: "validation.empty" },
       { path: "b", message: "validation.empty" }
@@ -275,7 +284,9 @@ describe("secrets", () => {
       password: Schema.Redacted(AtLeast8),
       raw: Schema.RedactedFromValue(AtLeast8),
       nested: Schema.Struct({ pin: Schema.Redacted(AtLeast8, { label: "pin" }) }),
-      rows: Schema.Array(Schema.Struct({ token: Schema.Redacted(AtLeast8), rawToken: Schema.RedactedFromValue(AtLeast8) }))
+      rows: Schema.Array(
+        Schema.Struct({ token: Schema.Redacted(AtLeast8), rawToken: Schema.RedactedFromValue(AtLeast8) })
+      )
     })
     const draft = typed(
       schema,
@@ -302,14 +313,12 @@ describe("secrets", () => {
   })
 
   it("never show what a secret holds or what keys it has, whatever union it sits in", () => {
+    const Open = Schema.Struct({ open: Schema.String })
     const cases: ReadonlyArray<readonly [Schema.Codec<unknown, unknown>, unknown]> = [
-      [Schema.Union([Schema.Redacted(Schema.Int), Schema.Struct({ open: Schema.String })]), Redacted.make(123.4)],
+      [Schema.Union([Schema.Redacted(Schema.Int), Open]), Redacted.make(123.4)],
       [Schema.Union([Schema.String, Schema.Redacted(Schema.Int)]), Redacted.make(123.4)],
-      [Schema.Union([Schema.Array(Schema.RedactedFromValue(Schema.Int)), Schema.Struct({ open: Schema.String })]), [123.4]],
-      [
-        Schema.Union([Schema.RedactedFromValue(Schema.Record(Schema.String, Schema.Int)), Schema.Struct({ open: Schema.String })]),
-        { privateKey: 123.4 }
-      ]
+      [Schema.Union([Schema.Array(Schema.RedactedFromValue(Schema.Int)), Open]), [123.4]],
+      [Schema.Union([Schema.RedactedFromValue(Schema.Record(Schema.String, Schema.Int)), Open]), { privateKey: 123.4 }]
     ]
     for (const [key, value] of cases) {
       const errors = errorsOf(Schema.Struct({ key }), { key: value })
@@ -326,7 +335,10 @@ describe("secrets", () => {
     const Negative = Schema.Int.check(Schema.isLessThan(0))
     const schema = Schema.Struct({
       pin: Schema.Union([Schema.RedactedFromValue(Schema.Int), Schema.Int]),
-      keys: Schema.Union([Schema.RedactedFromValue(Schema.Record(Schema.String, Positive)), Schema.Record(Schema.String, Negative)]),
+      keys: Schema.Union([
+        Schema.RedactedFromValue(Schema.Record(Schema.String, Positive)),
+        Schema.Record(Schema.String, Negative)
+      ]),
       code: Schema.Union([Schema.Int, Schema.RedactedFromValue(Schema.Int)])
     })
     const errors = errorsOf(schema, typed(schema, { pin: 123.4, keys: { privateKey: 123.4 }, code: 123.4 }))

@@ -1,4 +1,4 @@
-import { Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
+import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
 import { describe, isDeclared, lookup, type Node, representation } from "./meta.ts"
 
@@ -25,12 +25,12 @@ type Key =
   | "validation.string.maxLength"
   | "validation.email.invalid"
 
-const english: { readonly [K in Key]: (params: Params) => string } = {
+const english = {
   "validation.empty": () => "The field cannot be empty",
   "validation.not_a_valid": ({ type, message }) =>
-    type === undefined
-      ? "The entered value is not valid"
-      : `The entered value is not a valid ${String(type)}${message === undefined ? "" : `: ${String(message)}`}`,
+    Predicate.isString(type)
+      ? `The entered value is not a valid ${type}${Predicate.isString(message) ? `: ${message}` : ""}`
+      : "The entered value is not valid",
   "validation.number.expected": ({ actualValue }) => `Expected a number, actual ${String(actualValue)}`,
   "validation.integer.expected": ({ actualValue }) => `Expected an integer, actual ${String(actualValue)}`,
   "validation.number.min": ({ minimum, isExclusive }) =>
@@ -42,7 +42,7 @@ const english: { readonly [K in Key]: (params: Params) => string } = {
   "validation.string.minLength": ({ minLength }) => `The field requires at least ${String(minLength)} characters`,
   "validation.string.maxLength": ({ maxLength }) => `The field cannot have more than ${String(maxLength)} characters`,
   "validation.email.invalid": () => "The email address is not valid"
-}
+} satisfies { readonly [K in Key]: (params: Params) => string }
 
 type Say = (key: Key, params?: Params) => string
 
@@ -68,24 +68,28 @@ const optionsOf = (ast: AST.AST | undefined): ReadonlyArray<AST.LiteralValue> | 
 
 /** A message the schema writes on the part that failed, the way Effect's own formatter finds it. */
 const written = (issue: SchemaIssue.Issue): string | undefined => {
-  if (issue._tag === "Pointer" || issue._tag === "Composite" || issue._tag === "Encoding") return undefined
-  const annotations: Readonly<Record<string, unknown>> | undefined = issue._tag === "Filter"
-    ? issue.filter.annotations
-    : "annotations" in issue
-    ? issue.annotations
-    : issue.ast.annotations
-  const key = issue._tag === "MissingKey"
-    ? "messageMissingKey"
-    : issue._tag === "UnexpectedKey"
-    ? "messageUnexpectedKey"
-    : "message"
+  const annotations: Readonly<Record<string, unknown>> | undefined = Match.value(issue).pipe(
+    Match.tags({
+      Pointer: () => undefined,
+      Composite: () => undefined,
+      Encoding: () => undefined,
+      Filter: ({ filter }) => filter.annotations
+    }),
+    Match.orElse((other) => "annotations" in other ? other.annotations : other.ast.annotations)
+  )
+  const key = Match.value(issue).pipe(
+    Match.tag("MissingKey", () => "messageMissingKey"),
+    Match.tag("UnexpectedKey", () => "messageUnexpectedKey"),
+    Match.orElse(() => "message")
+  )
   const message = annotations?.[key]
-  return typeof message === "string" ? message : undefined
+  return Predicate.isString(message) ? message : undefined
 }
 
 const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | undefined => {
   const { say } = context
   const known = representation(issue.filter)
+  // SAFETY: a payload is JSON and `?? {}` takes away `null`: reading a key of it gives a value or `undefined`.
   const payload = (known?.payload ?? {}) as Params
   const input = issue.input
   const minLength = (minLength: unknown) =>
@@ -117,7 +121,7 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | und
       const below = payload["exclusiveMinimum"] === true
       const above = payload["exclusiveMaximum"] === true
       const minimum = Number(payload["minimum"])
-      return typeof input === "number" && (below ? input <= minimum : input < minimum)
+      return Predicate.isNumber(input) && (below ? input <= minimum : input < minimum)
         ? min(payload["minimum"], below)
         : max(payload["maximum"], above)
     }
@@ -129,28 +133,27 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | und
 
 const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): string => {
   const { nodeAt, say } = context
-  switch (issue._tag) {
-    case "MissingKey":
-      return say("validation.empty")
-    case "InvalidType": {
-      const { ast, input } = issue
-      if (input === undefined || AST.isString(ast)) return say("validation.empty")
-      if (AST.isBoolean(ast)) return say("validation.not_a_valid", { type: "boolean" })
-      if (AST.isNumber(ast)) return say("validation.number.expected", { actualValue: shown(input, context) })
-      const options = AST.isArrays(ast) ? optionsOf(ast.rest[0]) : undefined
-      return options === undefined
-        ? say("validation.not_a_valid")
-        : say("validation.not_a_valid", { type: "multiple", message: options.join(", ") })
-    }
-    case "InvalidValue": {
-      const node = nodeAt(path)
-      return node?.type === "string" && node.format === "email"
-        ? say("validation.email.invalid")
-        : say("validation.not_a_valid")
-    }
-    default:
-      return say("validation.not_a_valid")
-  }
+  return Match.value(issue).pipe(
+    Match.tags({
+      MissingKey: () => say("validation.empty"),
+      InvalidType: ({ ast, input }) => {
+        if (input === undefined || AST.isString(ast)) return say("validation.empty")
+        if (AST.isBoolean(ast)) return say("validation.not_a_valid", { type: "boolean" })
+        if (AST.isNumber(ast)) return say("validation.number.expected", { actualValue: shown(input, context) })
+        const options = AST.isArrays(ast) ? optionsOf(ast.rest[0]) : undefined
+        return options === undefined
+          ? say("validation.not_a_valid")
+          : say("validation.not_a_valid", { type: "multiple", message: options.join(", ") })
+      },
+      InvalidValue: () => {
+        const node = nodeAt(path)
+        return node?.type === "string" && node.format === "email"
+          ? say("validation.email.invalid")
+          : say("validation.not_a_valid")
+      }
+    }),
+    Match.orElse(() => say("validation.not_a_valid"))
+  )
 }
 
 /**
@@ -165,24 +168,26 @@ const insideSecret = ({ ast, input }: SchemaIssue.Composite): SchemaIssue.Issue 
 }
 
 const isSecret = (issue: SchemaIssue.Issue): boolean =>
-  (issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")
+  (Predicate.isTagged(issue, "Composite") || Predicate.isTagged(issue, "Encoding"))
+  && isDeclared(issue.ast, "effect/schema/Redacted")
 
 /** The paths where the issue names a secret. Other members of a union got the same value there. */
 const secretPaths = (issue: SchemaIssue.Issue, path: ReadonlyArray<PropertyKey>, found: Set<string>): Set<string> => {
   if (isSecret(issue)) return found.add(join(path))
-  switch (issue._tag) {
-    case "Pointer":
-      return secretPaths(issue.issue, [...path, ...issue.path], found)
-    case "Encoding":
-    case "Filter":
-      return secretPaths(issue.issue, path, found)
-    case "Composite":
-    case "AnyOf":
-      for (const inner of issue.issues) secretPaths(inner, path, found)
-      return found
-    default:
-      return found
+  const inside = (issues: ReadonlyArray<SchemaIssue.Issue>) => {
+    for (const inner of issues) secretPaths(inner, path, found)
+    return found
   }
+  return Match.value(issue).pipe(
+    Match.tags({
+      Pointer: (pointer) => secretPaths(pointer.issue, [...path, ...pointer.path], found),
+      Encoding: (encoding) => secretPaths(encoding.issue, path, found),
+      Filter: (filter) => secretPaths(filter.issue, path, found),
+      Composite: ({ issues }) => inside(issues),
+      AnyOf: ({ issues }) => inside(issues)
+    }),
+    Match.orElse(() => found)
+  )
 }
 
 const collect = (
@@ -198,31 +203,29 @@ const collect = (
     return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: around }))
   }
   const message = override ?? written(issue)
-  switch (issue._tag) {
-    case "Pointer":
-      return collect(issue.issue, [...path, ...issue.path], message, context)
-    case "Encoding":
-      return collect(issue.issue, path, message, context)
-    case "Composite": {
-      const inside = insideSecret(issue)
-      const issues = inside === undefined ? issue.issues : [inside]
-      return issues.flatMap((inner) => collect(inner, path, message, context))
-    }
-    case "Filter":
-      return collect(issue.issue, path, message ?? checkMessage(issue, context), context)
-    case "AnyOf": {
-      if (message !== undefined) return [{ path: join(path), message }]
-      const options = optionsOf(issue.ast)
-      if (options !== undefined) {
-        const select = { type: "select", message: options.join(", ") }
-        return [{ path: join(path), message: context.say("validation.not_a_valid", select) }]
+  return Match.value(issue).pipe(
+    Match.tags({
+      Pointer: (pointer) => collect(pointer.issue, [...path, ...pointer.path], message, context),
+      Encoding: (encoding) => collect(encoding.issue, path, message, context),
+      Composite: (composite) => {
+        const inside = insideSecret(composite)
+        const issues = inside === undefined ? composite.issues : [inside]
+        return issues.flatMap((inner) => collect(inner, path, message, context))
+      },
+      Filter: (filter) => collect(filter.issue, path, message ?? checkMessage(filter, context), context),
+      AnyOf: (anyOf): Array<FieldError> => {
+        if (message !== undefined) return [{ path: join(path), message }]
+        const options = optionsOf(anyOf.ast)
+        if (options !== undefined) {
+          const select = { type: "select", message: options.join(", ") }
+          return [{ path: join(path), message: context.say("validation.not_a_valid", select) }]
+        }
+        if (anyOf.issues.length > 0) return anyOf.issues.flatMap((inner) => collect(inner, path, undefined, context))
+        return [{ path: join(path), message: context.say("validation.not_a_valid") }]
       }
-      if (issue.issues.length > 0) return issue.issues.flatMap((inner) => collect(inner, path, undefined, context))
-      return [{ path: join(path), message: context.say("validation.not_a_valid") }]
-    }
-    default:
-      return [{ path: join(path), message: message ?? leafMessage(issue, join(path), context) }]
-  }
+    }),
+    Match.orElse((leaf) => [{ path: join(path), message: message ?? leafMessage(leaf, join(path), context) }])
+  )
 }
 
 /**

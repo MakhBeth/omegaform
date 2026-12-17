@@ -136,7 +136,7 @@ export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>
   state.edited.length === 0
     ? rejected
     : rejected.filter(({ path }) =>
-      !state.edited.some((changed) => changed === "" || path === changed || path.startsWith(`${changed}.`))
-    )
+        !state.edited.some((changed) => changed === "" || path === changed || path.startsWith(`${changed}.`))
+      )
 
 export const isDirty = (state: FormState): boolean => !Equal.equals(state.draft, state.baseline)

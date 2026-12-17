@@ -7,16 +7,25 @@
   "packageManager": "pnpm@11.20.0",
   "scripts": {
     "check": "tsc --noEmit",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings src test",
+    "lint-fix": "effect-tsgo oxlint --type-aware --fix src test",
+    "lint:anti-slop": "oxlint -c .oxlintrc.anti-slop.json src test",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm test"
+    "verify": "pnpm check && pnpm lint && pnpm test"
   },
   "dependencies": {
     "effect": "4.2.1"
   },
   "devDependencies": {
+    "@effect-app/eslint-shared-config": "0.7.0",
+    "@effect/tsgo": "0.78.0",
     "@effect/vitest": "4.2.1",
+    "@oxlint/plugins": "1.97.0",
+    "@stylistic/eslint-plugin": "6.1.0",
     "@types/node": "24.10.1",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

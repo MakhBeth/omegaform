@@ -1,0 +1,90 @@
+{
+  // The anti-slop rules alone (`pnpm lint:anti-slop`), as in dataduck: apart from `.oxlintrc.json`, so `pnpm lint` and
+  // `pnpm verify` do not read this file. The plugin is vendored in tools/oxlint/anti-slop (see its UPSTREAM.md); its
+  // rules read the syntax only, so this run is not type-aware. No built-in category is on: only the rules listed here.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["oxc"],
+  "categories": {
+    "correctness": "off"
+  },
+  "jsPlugins": [
+    { "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" },
+    { "name": "anti-slop-effect", "specifier": "./tools/oxlint/anti-slop/effect/index.ts" }
+  ],
+  "rules": {
+    "oxc/no-accumulating-spread": "error",
+    "anti-slop/no-array-filter-map": "error",
+    "anti-slop/no-reduce-accumulator-copy": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    // off, as in dataduck: blank lines are formatting, and the formatting rules here (@stylistic, in .oxlintrc.json)
+    // leave them to the author (300 findings on the first run)
+    "anti-slop/require-readable-spacing": "off",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "anti-slop-effect/no-manual-effect-error-tag": "error",
+    "anti-slop-effect/no-manual-tag-comparison": "error",
+    "anti-slop-effect/no-manual-tagged-construction": "error",
+    "anti-slop-effect/no-service-constructor-imports": "error",
+    "anti-slop-effect/prefer-effect-match": "error"
+  },
+  "overrides": [
+    {
+      // As in dataduck. Tests: a helper may take any value, a cast needs no SAFETY comment and a tagged value may be
+      // written by hand. The rule on service constructors exempts tests by itself, but only files named `*.test.ts`:
+      // the helpers next to them, such as test/foundation/generatedForm.ts, are tests too.
+      "files": ["**/test/**", "**/*.test.ts"],
+      "rules": {
+        "anti-slop-effect/no-service-constructor-imports": "off",
+        "anti-slop/no-chained-type-assertions": "off",
+        "anti-slop/no-runtime-typeof": "off",
+        "anti-slop/no-unknown-parameters": "off",
+        "anti-slop/no-unknown-returns": "off",
+        "anti-slop/no-unsafe-dictionary-type": "off",
+        "anti-slop/require-safety-comment-for-type-assertion": "off",
+        "anti-slop-effect/no-manual-tagged-construction": "off"
+      }
+    },
+    {
+      // The core works on the draft: what was typed, before the schema decodes it. It is the boundary these rules
+      // ask to parse at, so its values are `unknown` by nature. A branded `Draft` type in their place, tried on
+      // 18 December 2026, gave 251 type errors: a cast at every value written or read, comparisons such as
+      // `value === ""` refused, and `""` itself not a valid draft. An alias such as `{} | null | undefined` would be
+      // `unknown` under another name. Code built on the core (UI, AutoGen) keeps the rules.
+      "files": ["src/core/**"],
+      "rules": {
+        "anti-slop/no-known-value-widening": "off",
+        "anti-slop/no-unknown-parameters": "off",
+        "anti-slop/no-unknown-returns": "off",
+        "anti-slop/no-unsafe-dictionary-type": "off"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    // as in .oxlintrc.json
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/coverage/**",
+    "**/*.d.ts",
+    "**/*.js",
+    "**/*.jsx",
+    "**/vitest.config.ts",
+    "**/eslint.*.mjs",
+    "**/CHANGELOG.md",
+    // agent tooling and the vendored plugin itself
+    ".claude/**",
+    ".superpowers/**",
+    "tools/oxlint/anti-slop/**"
+  ]
+}

@@ -30,7 +30,8 @@ const initial = {
 }
 const start = () => init(root, initial)
 const keysOf = (state: ReturnType<typeof start>, path: string) => rows(state, path).map((row) => row.key)
-const usersOf = (state: ReturnType<typeof start>): ReadonlyArray<unknown> => (state.draft as { users: ReadonlyArray<unknown> }).users
+const usersOf = (state: ReturnType<typeof start>): ReadonlyArray<unknown> =>
+  (state.draft as { users: ReadonlyArray<unknown> }).users
 
 describe("rows", () => {
   it("have a key, an index and a path each", () => {
