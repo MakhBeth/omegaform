@@ -1,0 +1,143 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Schema } from "effect"
+import { pendingNumber } from "../../src/core/draft.ts"
+import { describe as describeSchema } from "../../src/core/meta.ts"
+import {
+  addRow,
+  change,
+  clearField,
+  init,
+  isDirty,
+  rejections,
+  removeRow,
+  reset,
+  rows,
+  submit
+} from "../../src/core/state.ts"
+
+const Users = Schema.Struct({
+  name: Schema.String,
+  score: Schema.Finite,
+  users: Schema.Array(Schema.Struct({
+    email: Schema.String,
+    phones: Schema.Array(Schema.String)
+  }))
+})
+const root = describeSchema(Users)
+const initial = {
+  name: "Ada",
+  users: [{ email: "a@x", phones: ["1", "2"] }, { email: "b@x", phones: ["3"] }, { email: "c@x", phones: [] }]
+}
+const start = () => init(root, initial)
+const keysOf = (state: ReturnType<typeof start>, path: string) => rows(state, path).map((row) => row.key)
+const usersOf = (state: ReturnType<typeof start>): ReadonlyArray<unknown> => (state.draft as { users: ReadonlyArray<unknown> }).users
+
+describe("rows", () => {
+  it("have a key, an index and a path each", () => {
+    const state = start()
+    const [first, second] = rows(state, "users")
+    assert.deepStrictEqual([first?.index, first?.path], [0, "users.0"])
+    assert.deepStrictEqual([second?.index, second?.path], [1, "users.1"])
+    assert.notStrictEqual(first?.key, second?.key)
+    assert.lengthOf(rows(state, "users.0.phones"), 2)
+    assert.deepStrictEqual(rows(state, "nothing"), [])
+  })
+
+  it("keep their keys when an earlier row goes, nested ones too", () => {
+    const state = start()
+    const [, second, third] = keysOf(state, "users")
+    const phones = keysOf(state, "users.1.phones")
+    const removed = removeRow(state, "users", 0)
+    assert.deepStrictEqual(keysOf(removed, "users"), [second, third])
+    assert.deepStrictEqual(keysOf(removed, "users.0.phones"), phones)
+    assert.deepStrictEqual(removed.draft, { ...initial, users: initial.users.slice(1) })
+  })
+
+  it("get a new key when added, with the row's initial values", () => {
+    const state = start()
+    const before = keysOf(state, "users")
+    const added = addRow(root, state, "users")
+    const after = keysOf(added, "users")
+    assert.deepStrictEqual(after.slice(0, 3), before)
+    assert.notInclude(before, after[3])
+    assert.deepStrictEqual(rows(added, "users")[3]?.path, "users.3")
+    assert.deepStrictEqual(usersOf(added)[3], { email: "" })
+  })
+
+  it("start an array the draft doesn't have yet, and take a given row", () => {
+    const state = init(root)
+    const added = addRow(root, state, "users", { email: "d@x" })
+    assert.deepStrictEqual(usersOf(added), [{ email: "d@x" }])
+    assert.lengthOf(rows(added, "users"), 1)
+  })
+
+  it("never reuse a key, even after a reset", () => {
+    const state = start()
+    const before = keysOf(state, "users")
+    const after = keysOf(reset(removeRow(state, "users", 0)), "users")
+    assert.lengthOf(after, 3)
+    for (const key of after) assert.notInclude(before, key)
+  })
+})
+
+describe("server errors", () => {
+  const [first, second, name, general] = [
+    { path: "users.0.email", message: "taken" },
+    { path: "users.1.email", message: "taken" },
+    { path: "name", message: "bad" },
+    { path: "", message: "general" }
+  ] as const
+  const rejected = [first, second, name, general]
+
+  it("hide on a path changed after the submit, and under it", () => {
+    const submitted = submit(start())
+    assert.deepStrictEqual(rejections(submitted, rejected), rejected)
+    const edited = change(root, submitted, "users.1.email", "new@x")
+    assert.deepStrictEqual(rejections(edited, rejected), [first, name, general])
+    const parent = change(root, submitted, "users.1", { email: "z@x", phones: [] })
+    assert.deepStrictEqual(rejections(parent, rejected), [first, name, general])
+  })
+
+  it("hide all the rows' errors when a row comes or goes, until the next submit", () => {
+    const submitted = submit(start())
+    const users = (state: typeof submitted) => rejections(state, rejected).filter((error) => error.path.startsWith("users"))
+    assert.deepStrictEqual(users(addRow(root, submitted, "users")), [])
+    assert.deepStrictEqual(users(removeRow(submitted, "users", 2)), [])
+    assert.lengthOf(users(submit(removeRow(submitted, "users", 2))), 2)
+  })
+})
+
+describe("transitions", () => {
+  it("reset drops what was typed, numbers still being typed included", () => {
+    const state = change(root, change(root, start(), "score", pendingNumber("-")), "name", "Bob")
+    const back = reset(state)
+    assert.deepStrictEqual(back.draft, start().draft)
+    assert.isFalse(back.submitted)
+    assert.isFalse(isDirty(back))
+  })
+
+  it("isDirty turns false when the initial value is written back", () => {
+    const state = start()
+    const changed = change(root, state, "name", "Bob")
+    assert.isTrue(isDirty(changed))
+    assert.isFalse(isDirty(change(root, changed, "name", "Ada")))
+    const typed = change(root, state, "score", 3)
+    assert.isTrue(isDirty(typed))
+    assert.isFalse(isDirty(clearField(root, typed, "score")))
+  })
+
+  it("submit marks the attempt and forgets the edits", () => {
+    const state = change(root, start(), "name", "Bob")
+    assert.deepStrictEqual(state.edited, ["name"])
+    const submitted = submit(state)
+    assert.isTrue(submitted.submitted)
+    assert.deepStrictEqual(submitted.edited, [])
+  })
+
+  it("change and clear return the same state when nothing changes", () => {
+    const state = start()
+    assert.strictEqual(change(root, state, "name", "Ada"), state)
+    assert.strictEqual(clearField(root, state, "score"), state)
+    assert.strictEqual(removeRow(state, "users", 9), state)
+  })
+})
