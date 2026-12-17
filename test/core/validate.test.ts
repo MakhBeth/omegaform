@@ -38,6 +38,12 @@ describe("messages", () => {
     ])
   })
 
+  it("returns errors for a value that can't be turned into text", () => {
+    const schema = Schema.Struct({ age: Schema.Int, other: Schema.Finite })
+    const errors = errorsOf(schema, { age: { toString: "abc" }, other: Object.create(null) })
+    assert.deepStrictEqual(errors.map((error) => error.path), ["age", "other"])
+  })
+
   it("names what a number field got", () => {
     const schema = Schema.Struct({ score: Schema.Finite, count: Schema.Int })
     const draft = typed(schema, { score: pendingNumber("-"), count: 1.5 })
@@ -299,6 +305,22 @@ describe("secrets", () => {
       { path: "pin", message: "validation.integer.expected {\"actualValue\":\"<redacted>\"}" },
       { path: "code", message: "validation.number.expected {\"actualValue\":\"<redacted>\"}" }
     ])
+  })
+
+  it("never show what a secret holds when it shares a union with a struct", () => {
+    const schema = Schema.Struct({ pin: Schema.Union([Schema.Redacted(Schema.Int), Schema.Struct({ open: Schema.String })]) })
+    const errors = errorsOf(schema, { pin: Redacted.make(123.4) })
+    assert.isNotEmpty(errors)
+    for (const error of errors) assert.notInclude(error.message, "123.4")
+  })
+
+  it("report on the secret's own path whatever fails inside it, with either codec", () => {
+    const schema = Schema.Struct({
+      card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.Int })),
+      codes: Schema.RedactedFromValue(Schema.Record(Schema.String, Schema.Int))
+    })
+    const errors = errorsOf(schema, typed(schema, { card: { pin: 1.5 }, codes: { hidden: 2.5 } }))
+    assert.deepStrictEqual(errors.map((error) => error.path), ["card", "codes"])
   })
 
   it("show the text of a custom check, with either codec", () => {

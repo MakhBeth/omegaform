@@ -53,7 +53,16 @@ interface Context {
   readonly secret: boolean
 }
 
-const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : String(input)
+// `String` throws on an object that has no way to become text.
+const text = (input: unknown): string => {
+  try {
+    return String(input)
+  } catch {
+    return Object.prototype.toString.call(input)
+  }
+}
+
+const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : text(input)
 
 const parseOptions: AST.ParseOptions = { errors: "all", reportInput: true }
 
@@ -169,7 +178,13 @@ const collect = (
   around: Context
 ): Array<FieldError> => {
   const node = around.secret ? undefined : around.nodeAt(join(path))
-  const context = node !== undefined && "secret" in node && node.secret !== undefined ? { ...around, secret: true } : around
+  // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it.
+  if (node !== undefined && "secret" in node && node.secret !== undefined) {
+    return collect(issue, path, override, { ...around, secret: true }).map((error) => ({ ...error, path: join(path) }))
+  }
+  // A union may hold a secret in its leaf member: its messages show no value either.
+  const leaf = node?.type === "union" ? node.leaf : undefined
+  const context = leaf !== undefined && "secret" in leaf && leaf.secret !== undefined ? { ...around, secret: true } : around
   const message = override ?? written(issue)
   switch (issue._tag) {
     case "Pointer":

@@ -1,6 +1,6 @@
-import { Effect, Exit, Predicate, Redacted, Result, Schema, SchemaAST as AST } from "effect"
+import { Effect, Equal, Exit, Predicate, Redacted, Result, Schema, SchemaAST as AST } from "effect"
 import { type ArrayNode, type Branch, type FieldMeta, lookup, type Node, type StructNode, type UnionNode } from "./meta.ts"
-import { get, put, remove, segments, set } from "./path.ts"
+import { get, has, put, remove, segments, set } from "./path.ts"
 
 /** Text typed into a number field that isn't a number yet, such as `-` or `1,`. */
 export interface PendingNumber {
@@ -30,7 +30,19 @@ const seal = (node: Node | undefined, value: unknown): unknown =>
     ? Redacted.make(value)
     : value
 
+/** A value a union holds in its leaf member, not in one of its structs. */
+const isLeafValue = (value: unknown): boolean => !Predicate.isObject(value) || Redacted.isRedacted(value)
+
 type Codec = Schema.Codec<unknown, unknown>
+
+// A default may leave out what has a default of its own, which the schema's `make` fills in.
+const made = (ast: AST.AST, value: unknown): unknown => {
+  try {
+    return Schema.make<Codec>(ast).make(value)
+  } catch {
+    return value
+  }
+}
 
 const encoded = (codec: Codec, value: unknown): { readonly value: unknown } | undefined => {
   const result = Schema.encodeUnknownResult(codec)(value)
@@ -43,7 +55,7 @@ const declaredDefault = (node: Node): { readonly value: unknown } | undefined =>
     const constructed = node.ast.context?.constructorDefault
     if (constructed !== undefined) {
       const exit = Effect.runSyncExit(constructed)
-      const found = Exit.isSuccess(exit) ? encoded(Schema.make<Codec>(node.ast), exit.value) : undefined
+      const found = Exit.isSuccess(exit) ? encoded(Schema.make<Codec>(node.ast), made(node.ast, exit.value)) : undefined
       if (found !== undefined) return found
     }
     if (!node.optionalKey) return undefined
@@ -75,10 +87,20 @@ const branchOf = (union: UnionNode, value: Fields): Branch | undefined =>
 // schema, and the key stays out instead of growing forever.
 type Building = ReadonlySet<AST.Objects>
 
+const repeats = (node: Node, value: unknown, building: Building): boolean => {
+  const struct = node.type === "struct"
+    ? node
+    : node.type === "union" && !isLeafValue(value)
+    ? branchOf(node, value as Fields)?.node
+    : undefined
+  return struct !== undefined && building.has(struct.shape)
+}
+
 /** The value a key gets when the draft doesn't have it yet. */
 const fresh = (node: Node, building: Building): unknown => {
   const declared = declaredDefault(node)
-  if (declared !== undefined) return fill(node, declared.value, building)
+  // A default that holds the struct around it again would grow forever: the rules below stop it.
+  if (declared !== undefined && !repeats(node, declared.value, building)) return fill(node, declared.value, building)
   if (node.optionalKey) return absent
   if (node.nullable !== false) return node.nullable === "null" ? null : undefined
   switch (node.type) {
@@ -130,15 +152,37 @@ const mapRows = (
   return next ?? rows
 }
 
+/** Gives each field of `value` that `fieldAt` knows what `f` makes of it. */
+const mapFields = (
+  value: Fields,
+  fieldAt: (key: string) => Node | undefined,
+  f: (field: Node, value: unknown) => unknown
+): Fields => {
+  let next: Record<string, unknown> | undefined
+  for (const [key, before] of Object.entries(value)) {
+    const field = fieldAt(key)
+    const after = field === undefined ? before : f(field, before)
+    if (!Object.is(before, after)) put(next ??= { ...value }, key, after)
+  }
+  return next ?? value
+}
+
+/** A field of a union with no branch chosen yet: the first branch that has it says what it is. */
+const anyBranch = (union: UnionNode) => (key: string): Node | undefined =>
+  union.branches.map((branch) => fieldOf(branch.node, key)).find(Boolean)
+
 /** Walks a value the draft already has and completes it everywhere. */
 const fill = (node: Node, value: unknown, building: Building): unknown => {
   switch (node.type) {
     case "struct":
       return Predicate.isObject(value) ? complete(node, value, building, true) : value
     case "union": {
-      if (!Predicate.isObject(value)) return value
-      const branch = branchOf(node, value)
-      return branch === undefined ? value : complete(branch.node, value, building, true)
+      if (isLeafValue(value)) return node.leaf === undefined ? value : fill(node.leaf, value, building)
+      const fields = value as Fields
+      const branch = branchOf(node, fields)
+      return branch === undefined
+        ? mapFields(fields, anyBranch(node), (field, inner) => fill(field, inner, building))
+        : complete(branch.node, fields, building, true)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, (row, item) => fill(row, item, building)) : value
@@ -157,8 +201,9 @@ export const initDraft = (root: Node, initial?: unknown): unknown => {
   return value === absent ? undefined : value
 }
 
-// A struct the write brought into being, and a union whose tag it changed, get the initial values of the
-// fields they lack. What they already hold stays.
+// A struct the write brought into being gets the initial values of the fields it lacks. A union whose tag
+// the write changed gets them too, and what it already holds is completed for the new branch. What they
+// already hold stays.
 const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown => {
   let next = after
   let building: Building = new Set()
@@ -171,21 +216,38 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
     if (struct === undefined) continue
     const created = !Predicate.isObject(get(before, path))
     const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
-    if (created || retagged) next = set(next, path, complete(struct, value, building, false))
+    if (created || retagged) next = set(next, path, complete(struct, value, building, retagged))
     building = new Set(building).add(struct.shape)
   }
   return next
 }
 
+// `set` guesses a missing container from the key after it, and a struct's key may look like a row: the
+// schema decides instead.
+const containers = (root: Node, draft: unknown, keys: ReadonlyArray<string>): unknown => {
+  let next = draft
+  for (let depth = 0; depth < keys.length; depth++) {
+    const path = keys.slice(0, depth).join(".")
+    const node = lookup(root, path, next)
+    if ((node?.type === "struct" || node?.type === "union") && !Predicate.isObject(get(next, path))) {
+      next = set(next, path, {})
+    }
+  }
+  return next
+}
+
 const change = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
-  const next = set(draft, path, value)
-  return next === draft ? draft : settle(root, draft, next, segments(path))
+  if (has(draft, path) && Equal.equals(get(draft, path), value)) return draft
+  const keys = segments(path)
+  const next = set(containers(root, draft, keys), path, value)
+  return next === draft ? draft : settle(root, draft, next, keys)
 }
 
 const emptyValue = (node: Node | undefined, row: boolean): unknown => {
   if (node?.nullable === "null") return null
   // An optional key decodes the same without the key as with `undefined`, and it started without the key.
-  if (node?.optionalKey) return absent
+  // A row keeps its place, so the ones after it don't move.
+  if (node?.optionalKey) return row ? undefined : absent
   if (node?.nullable === "undefined") return undefined
   if (node?.type === "string") return seal(node, "")
   if (node?.type === "boolean") return seal(node, false)
@@ -239,25 +301,16 @@ const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
     : Redacted.make(inner, { label: meta.secret.label })
 }
 
-const prepareFields = (value: Fields, fieldAt: (key: string) => Node | undefined): Fields => {
-  let next: Record<string, unknown> | undefined
-  for (const [key, before] of Object.entries(value)) {
-    const field = fieldAt(key)
-    const after = field === undefined ? before : prepare(field, before)
-    if (!Object.is(before, after)) (next ??= { ...value })[key] = after
-  }
-  return next ?? value
-}
-
 const prepare = (node: Node, value: unknown): unknown => {
   switch (node.type) {
     case "struct":
-      return Predicate.isObject(value) ? prepareFields(value, (key) => fieldOf(node, key)) : value
+      return Predicate.isObject(value) ? mapFields(value, (key) => fieldOf(node, key), prepare) : value
     case "union": {
-      if (!Predicate.isObject(value)) return node.leaf === undefined ? value : prepare(node.leaf, value)
-      const chosen = node.branches.filter((branch) => branch.tags.some((tag) => tag === value["_tag"]))
+      if (isLeafValue(value)) return node.leaf === undefined ? value : prepare(node.leaf, value)
+      const fields = value as Fields
+      const chosen = node.branches.filter((branch) => branch.tags.some((tag) => tag === fields["_tag"]))
       const branches = chosen.length > 0 ? chosen : node.branches
-      return prepareFields(value, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean))
+      return mapFields(fields, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean), prepare)
     }
     case "array":
       return Array.isArray(value) ? mapRows(node, value, prepare) : value

@@ -48,7 +48,8 @@ const reconcile = (draft: unknown, before: RowKeys, nextKey: number): Pick<FormS
   const visit = (value: unknown, keyPath: string): void => {
     if (Array.isArray(value)) {
       const known = keysAt(before, keyPath)
-      const keys = known?.length === value.length ? known : value.map((_, index) => known?.[index] ?? String(next++))
+      // `Array.from` also visits the holes a write past the end leaves, so every position gets a key.
+      const keys = known?.length === value.length ? known : Array.from(value, (_, index) => known?.[index] ?? String(next++))
       changed ||= keys !== known
       put(after, keyPath, keys)
       value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`)))
@@ -74,11 +75,18 @@ const edit = (state: FormState, draft: unknown, path: string): FormState =>
     ? state
     : { ...state, draft, edited: edited(state, path), ...reconcile(draft, state.rowKeys, state.nextKey) }
 
+// Changing or emptying the tag of a union changes the whole union: its old fields go or lose their meaning.
+const editedPath = (root: Node, draft: unknown, path: string): string => {
+  const keys = segments(path)
+  const parent = keys.slice(0, -1).join(".")
+  return keys.at(-1) === "_tag" && lookup(root, parent, draft)?.type === "union" ? parent : path
+}
+
 export const change = (root: Node, state: FormState, path: string, value: unknown): FormState =>
-  edit(state, write(root, state.draft, path, value), path)
+  edit(state, write(root, state.draft, path, value), editedPath(root, state.draft, path))
 
 export const clearField = (root: Node, state: FormState, path: string): FormState =>
-  edit(state, clear(root, state.draft, path), path)
+  edit(state, clear(root, state.draft, path), editedPath(root, state.draft, path))
 
 export const submit = (state: FormState): FormState => ({ ...state, submitted: true, edited: [] })
 

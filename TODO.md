@@ -7,7 +7,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 147 test. La review finale del branch è fatta e le sue correzioni sono committate.
+- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 160 test. La review finale del branch è fatta e le sue correzioni sono committate.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
@@ -97,6 +97,9 @@ Differenze volute rispetto a oggi:
 - Un array senza righe fisse parte da `[]` e svuotato torna `[]`, anche una select multipla. Oggi resta assente e il form non si invia finché non si aggiunge una riga.
 - Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio e chiude i suoi segreti in un `Redacted`.
 - Un errore su un segreto non mostra il valore: `Expected an integer, actual <redacted>`. Oggi il numero digitato compare nel messaggio.
+- Cambiare o svuotare il `_tag` di una union conta come modifica di tutta la union: gli errori del server sui suoi campi spariscono fino al submit successivo.
+- Un default del costruttore parziale si completa con i default annidati, come fa `make` dello Schema.
+- Riscrivere lo stesso valore, anche in un segreto, o svuotare un campo già vuoto non conta come modifica.
 - Un controllo scritto a mano senza testo dà `validation.not_a_valid`. Oggi esce l'inglese di Effect, per esempio `Expected a string matching the pattern @`.
 - Una select senza valore dà `validation.empty`; con un valore fuori elenco, anche `undefined`, dà l'elenco delle opzioni come oggi.
 - `isBetweenLength` dà i messaggi di lunghezza minima e massima; oggi esce l'inglese di Effect.

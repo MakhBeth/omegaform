@@ -83,6 +83,13 @@ describe("rows", () => {
     assert.lengthOf(rows(state, "__proto__"), 2)
   })
 
+  it("all have a key, written in any order", () => {
+    const state = change(root, change(root, init(root), "users.1.email", "b@x"), "users.0.email", "a@x")
+    const keys = keysOf(state, "users")
+    assert.lengthOf(keys, 2)
+    for (const key of keys) assert.isString(key)
+  })
+
   it("never reuse a key, even after a reset", () => {
     const state = start()
     const before = keysOf(state, "users")
@@ -108,6 +115,18 @@ describe("server errors", () => {
     assert.deepStrictEqual(rejections(edited, rejected), [first, name, general])
     const parent = change(root, submitted, "users.1", { email: "z@x", phones: [] })
     assert.deepStrictEqual(rejections(parent, rejected), [first, name, general])
+  })
+
+  it("hide those of a union whose tag is changed or emptied", () => {
+    const Pet = Schema.Union([
+      Schema.TaggedStruct("Dog", { name: Schema.String }),
+      Schema.TaggedStruct("Cat", { name: Schema.String, lives: Schema.Finite })
+    ])
+    const pets = describeSchema(Schema.Struct({ pet: Schema.NullOr(Pet) }))
+    const submitted = submit(init(pets, { pet: { _tag: "Cat", name: "Tom", lives: 9 } }))
+    const errors = [{ path: "pet.name", message: "bad" }, { path: "pet.lives", message: "bad" }]
+    assert.deepStrictEqual(rejections(change(pets, submitted, "pet._tag", "Dog"), errors), [])
+    assert.deepStrictEqual(rejections(clearField(pets, submitted, "pet._tag"), errors), [])
   })
 
   it("hide all the rows' errors when a row comes or goes, until the next submit", () => {

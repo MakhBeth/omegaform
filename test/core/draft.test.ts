@@ -56,6 +56,33 @@ describe("initial values", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ x: Schema.String, y: Schema.Boolean })), { x: "", y: false })
   })
 
+  it("completes a partial constructor default as the schema's own make does", () => {
+    const Profile = Schema.Struct({
+      name: Schema.String,
+      admin: Schema.Boolean.pipe(Schema.withConstructorDefault(Effect.succeed(true)))
+    })
+    const schema = Schema.Struct({
+      profile: Profile.pipe(Schema.withConstructorDefault(Effect.succeed({ name: "Ada" } as typeof Profile.Type)))
+    })
+    assert.deepStrictEqual(draftOf(schema), { profile: { name: "Ada", admin: true } })
+  })
+
+  it("stops a recursive default", () => {
+    interface Node {
+      readonly label: string
+      readonly child?: Node
+    }
+    const child = Schema.optionalKey(Schema.suspend((): Schema.Codec<Node> => Node))
+    // The types keep a constructor default off an optional key, but nothing stops it at runtime.
+    const withDefault = Schema.withConstructorDefault(Effect.succeed({ label: "" })) as unknown as (
+      schema: typeof child
+    ) => typeof child
+    const Node: Schema.Codec<Node> = Schema.Struct({ label: Schema.String, child: withDefault(child) })
+    const draft = draftOf(Node) as Node
+    assert.strictEqual(draft.label, "")
+    assert.isTrue(Result.isSuccess(decode(Node, draft)))
+  })
+
   it("leaves out numbers, dates, selects and arrays with fixed rows", () => {
     const schema = Schema.Struct({
       n: Schema.Finite,
@@ -376,6 +403,18 @@ describe("emptied fields", () => {
     assert.deepStrictEqual(write(root, { picks: ["a"] }, "picks", null), { picks: [] })
   })
 
+  it("never move the rows after them, also in a tuple of optional elements", () => {
+    const root = describeSchema(Schema.Struct({ pair: Schema.Tuple([Schema.optionalKey(Schema.String), Schema.optionalKey(Schema.String)]) }))
+    assert.deepStrictEqual(clear(root, { pair: ["a", "b"] }, "pair.0"), { pair: [undefined, "b"] })
+  })
+
+  it("leave the draft as it is when already empty", () => {
+    const root = describeSchema(Schema.Struct({ password: Schema.Redacted(Schema.String), tags: Schema.Array(Schema.String) }))
+    const draft = initDraft(root)
+    assert.strictEqual(clear(root, draft, "password"), draft)
+    assert.strictEqual(clear(root, draft, "tags"), draft)
+  })
+
   it("lose their key when optional and the schema takes undefined, as they started", () => {
     const schema = Schema.Struct({
       nick: Schema.optional(Schema.String),
@@ -403,6 +442,20 @@ describe("writing", () => {
     const root = describeSchema(Schema.Struct({ name: Schema.String }))
     const draft = { name: "Ada" }
     assert.strictEqual(write(root, draft, "name", "Ada"), draft)
+  })
+
+  it("returns the same draft when a secret gets the same text again", () => {
+    const root = describeSchema(Schema.Struct({ password: Schema.Redacted(Schema.String) }))
+    const draft = write(root, initDraft(root), "password", "hunter2")
+    assert.strictEqual(write(root, draft, "password", "hunter2"), draft)
+  })
+
+  it("creates a missing struct as a struct, also when its key looks like a row", () => {
+    const schema = Schema.Struct({ field: Schema.NullOr(Schema.Struct({ "0": Schema.String, name: Schema.String })) })
+    const root = describeSchema(schema)
+    const draft = write(root, initDraft(root), "field.0", "ok")
+    assert.deepStrictEqual(draft, { field: { "0": "ok", name: "" } })
+    assert.deepStrictEqual(decoded(schema, draft), { field: { "0": "ok", name: "" } })
   })
 
   it("completes a whole struct written at once and wraps its secrets", () => {
@@ -453,6 +506,27 @@ describe("tagged unions", () => {
 
   it("start null when nullable", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ pet: Schema.NullOr(Pet) })), { pet: null })
+  })
+
+  it("keep a secret closed before a branch is chosen, and in a branch left behind", () => {
+    const Choice = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("A"), pin: Schema.RedactedFromValue(Schema.String) }),
+      Schema.Struct({ _tag: Schema.Literal("B"), note: Schema.String })
+    ])
+    const root = describeSchema(Schema.Struct({ choice: Choice }))
+    const early = initDraft(root, { choice: { pin: "secret" } })
+    assert.isTrue(Redacted.isRedacted(get(early, "choice.pin")))
+    const onB = write(root, initDraft(root, { choice: { _tag: "B", note: "" } }), "choice.pin", "secret")
+    assert.isTrue(Redacted.isRedacted(get(write(root, onB, "choice._tag", "A"), "choice.pin")))
+  })
+
+  it("keep closed a secret that shares the union with a struct", () => {
+    const schema = Schema.Struct({
+      key: Schema.Union([Schema.RedactedFromValue(Schema.String), Schema.Struct({ open: Schema.String })])
+    })
+    const root = describeSchema(schema)
+    assert.isTrue(Redacted.isRedacted(get(initDraft(root, { key: "abc" }), "key")))
+    assert.isTrue(Redacted.isRedacted(get(write(root, initDraft(root, { key: { open: "" } }), "key", "abc"), "key")))
   })
 
   it("empty as a whole when their tag is emptied and they can be empty", () => {
