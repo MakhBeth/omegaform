@@ -61,14 +61,26 @@ describe("rows", () => {
     assert.deepStrictEqual(after.slice(0, 3), before)
     assert.notInclude(before, after[3])
     assert.deepStrictEqual(rows(added, "users")[3]?.path, "users.3")
-    assert.deepStrictEqual(usersOf(added)[3], { email: "" })
+    assert.deepStrictEqual(usersOf(added)[3], { email: "", phones: [] })
   })
 
-  it("start an array the draft doesn't have yet, and take a given row", () => {
+  it("take a given row, into an empty list too", () => {
     const state = init(root)
     const added = addRow(root, state, "users", { email: "d@x" })
-    assert.deepStrictEqual(usersOf(added), [{ email: "d@x" }])
+    assert.deepStrictEqual(usersOf(added), [{ email: "d@x", phones: [] }])
     assert.lengthOf(rows(added, "users"), 1)
+  })
+
+  it("start empty, and adding then removing one leaves the form clean", () => {
+    const state = init(root)
+    assert.deepStrictEqual(rows(state, "users"), [])
+    assert.isFalse(isDirty(removeRow(addRow(root, state, "users"), "users", 0)))
+  })
+
+  it("keep their keys under a key named __proto__", () => {
+    const state = init(root, JSON.parse('{"name": "Ada", "__proto__": [1, 2]}'))
+    assert.strictEqual(Object.getPrototypeOf(state.rowKeys), Object.prototype)
+    assert.lengthOf(rows(state, "__proto__"), 2)
   })
 
   it("never reuse a key, even after a reset", () => {
@@ -124,6 +136,15 @@ describe("transitions", () => {
     const typed = change(root, state, "score", 3)
     assert.isTrue(isDirty(typed))
     assert.isFalse(isDirty(clearField(root, typed, "score")))
+  })
+
+  it("isDirty turns false when an optional field is typed into and emptied", () => {
+    const schema = Schema.Struct({ nick: Schema.optional(Schema.String), age: Schema.optional(Schema.Finite) })
+    const optional = describeSchema(schema)
+    const state = init(optional)
+    const typed = change(optional, change(optional, state, "nick", "x"), "age", 3)
+    assert.isTrue(isDirty(typed))
+    assert.isFalse(isDirty(clearField(optional, clearField(optional, typed, "nick"), "age")))
   })
 
   it("submit marks the attempt and forgets the edits", () => {

@@ -56,15 +56,27 @@ describe("initial values", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ x: Schema.String, y: Schema.Boolean })), { x: "", y: false })
   })
 
-  it("leaves out numbers, dates, selects and arrays", () => {
+  it("leaves out numbers, dates, selects and arrays with fixed rows", () => {
     const schema = Schema.Struct({
       n: Schema.Finite,
       d: Schema.DateFromString,
       s: Schema.Literals(["a", "b"]),
-      l: Schema.Array(Schema.String),
+      l: Schema.NonEmptyArray(Schema.String),
       u: Schema.Unknown
     })
     assert.deepStrictEqual(draftOf(schema), {})
+  })
+
+  it("starts a list empty, a multiple select too, and the empty list decodes", () => {
+    const schema = Schema.Struct({
+      tags: Schema.Array(Schema.String),
+      picks: Schema.Array(Schema.Literals(["a", "b"])),
+      maybe: Schema.NullOr(Schema.Array(Schema.String)),
+      later: Schema.optionalKey(Schema.Array(Schema.String))
+    })
+    const draft = draftOf(schema)
+    assert.deepStrictEqual(draft, { tags: [], picks: [], maybe: null })
+    assert.deepStrictEqual(decoded(schema, draft), { tags: [], picks: [], maybe: null })
   })
 
   it("keeps the keys initial has, undefined included", () => {
@@ -358,6 +370,26 @@ describe("emptied fields", () => {
     }
   })
 
+  it("empty a list to no rows", () => {
+    const root = describeSchema(Schema.Struct({ picks: Schema.Array(Schema.Literals(["a", "b"])) }))
+    assert.deepStrictEqual(clear(root, { picks: ["a"] }, "picks"), { picks: [] })
+    assert.deepStrictEqual(write(root, { picks: ["a"] }, "picks", null), { picks: [] })
+  })
+
+  it("lose their key when optional and the schema takes undefined, as they started", () => {
+    const schema = Schema.Struct({
+      nick: Schema.optional(Schema.String),
+      age: Schema.optional(Schema.Finite),
+      patch: Schema.optionalKey(Schema.NullOr(Schema.String))
+    })
+    const root = describeSchema(schema)
+    const typed = { nick: "x", age: 3, patch: "y" }
+    assert.deepStrictEqual(clear(root, typed, "nick"), { age: 3, patch: "y" })
+    assert.deepStrictEqual(clear(root, typed, "age"), { nick: "x", patch: "y" })
+    // `null` here asks the server to erase the value, which an absent key doesn't.
+    assert.deepStrictEqual(clear(root, typed, "patch"), { nick: "x", age: 3, patch: null })
+  })
+
   it("keep an empty string the schema refuses", () => {
     const schema = Schema.Struct({ asder2: Schema.Struct({ value: Schema.NonEmptyString.check(Schema.isMaxLength(100)) }) })
     const draft = draftOf(schema, { asder2: { value: "" } })
@@ -371,6 +403,28 @@ describe("writing", () => {
     const root = describeSchema(Schema.Struct({ name: Schema.String }))
     const draft = { name: "Ada" }
     assert.strictEqual(write(root, draft, "name", "Ada"), draft)
+  })
+
+  it("completes a whole struct written at once and wraps its secrets", () => {
+    const schema = Schema.Struct({
+      creds: Schema.Struct({ user: Schema.String, password: Schema.Redacted(Schema.String), note: Schema.String }),
+      range: Schema.NullOr(Schema.Struct({ min: Schema.NullOr(Schema.Finite), max: Schema.NullOr(Schema.Finite) })),
+      rows: Schema.Array(Schema.Struct({ token: Schema.RedactedFromValue(Schema.String), on: Schema.Boolean }))
+    })
+    const root = describeSchema(schema)
+    const draft = [
+      ["creds", { user: "a", password: "hunter2" }],
+      ["range", { min: 1 }],
+      ["rows", [{ token: "t" }]]
+    ].reduce((draft, [path, value]) => write(root, draft, path as string, value), initDraft(root))
+    assert.isTrue(Redacted.isRedacted(get(draft, "creds.password")))
+    assert.isTrue(Redacted.isRedacted(get(draft, "rows.0.token")))
+    assert.strictEqual(get(draft, "creds.note"), "")
+    assert.deepStrictEqual(get(draft, "range"), { min: 1, max: null })
+    assert.strictEqual(get(draft, "rows.0.on"), false)
+    const value = decoded(schema, draft)
+    assert.deepStrictEqual([value.creds.note, value.range], ["", { min: 1, max: null }])
+    assert.strictEqual(Redacted.value(value.rows[0]!.token), "t")
   })
 })
 
@@ -401,6 +455,15 @@ describe("tagged unions", () => {
     assert.deepStrictEqual(draftOf(Schema.Struct({ pet: Schema.NullOr(Pet) })), { pet: null })
   })
 
+  it("empty as a whole when their tag is emptied and they can be empty", () => {
+    const schema = Schema.Struct({ pet: Schema.NullOr(Pet), later: Schema.optionalKey(Pet) })
+    const root = describeSchema(schema)
+    const draft = { pet: { _tag: "Dog", name: "Rex", good: true }, later: { _tag: "Cat", name: "Tom", indoor: null } }
+    assert.deepStrictEqual(clear(root, draft, "pet._tag"), { pet: null, later: draft.later })
+    assert.deepStrictEqual(write(root, draft, "later._tag", null), { pet: draft.pet })
+    assert.deepStrictEqual(decoded(schema, clear(root, clear(root, draft, "pet._tag"), "later._tag")), { pet: null })
+  })
+
   it("fill the fields of the new branch when the tag changes, and keep the others", () => {
     const root = describeSchema(Owner)
     const draft = write(root, { pet: { _tag: "Dog", name: "Rex", good: true } }, "pet._tag", "Cat")
@@ -423,6 +486,25 @@ describe("tagged unions", () => {
       write(root, { _tag: "Not", inner: { _tag: "Lit", value: false } }, "inner._tag", "Not"),
       { _tag: "Not", inner: { _tag: "Not", value: false } }
     )
+  })
+})
+
+describe("fields named after a member of Object", () => {
+  const own = (value: unknown, key: string): unknown => Object.getOwnPropertyDescriptor(value, key)?.value
+
+  it("are own keys of the draft, which keeps its prototype", () => {
+    const root = describeSchema(Schema.Struct({ ["__proto__"]: Schema.Struct({ x: Schema.String }) }))
+    for (const draft of [initDraft(root), initDraft(root, JSON.parse('{"__proto__": {}}'))]) {
+      assert.deepStrictEqual(own(draft, "__proto__"), { x: "" })
+      assert.strictEqual(Object.getPrototypeOf(draft), Object.prototype)
+    }
+  })
+
+  it("reach the decoder as own keys", () => {
+    const root = describeSchema(Schema.Struct({ ["__proto__"]: Schema.Finite }))
+    const sent = candidate(root, write(root, initDraft(root), "__proto__", pendingNumber("-")))
+    assert.strictEqual(own(sent, "__proto__"), "-")
+    assert.strictEqual(Object.getPrototypeOf(sent), Object.prototype)
   })
 })
 

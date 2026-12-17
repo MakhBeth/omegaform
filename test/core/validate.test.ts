@@ -292,6 +292,15 @@ describe("secrets", () => {
     ])
   })
 
+  it("never show what a secret holds", () => {
+    const schema = Schema.Struct({ pin: Schema.Redacted(Schema.Int), code: Schema.RedactedFromValue(Schema.Finite) })
+    const errors = errorsOf(schema, typed(schema, { pin: 1234.5, code: pendingNumber("99-secret") }))
+    assert.deepStrictEqual(errors, [
+      { path: "pin", message: "validation.integer.expected {\"actualValue\":\"<redacted>\"}" },
+      { path: "code", message: "validation.number.expected {\"actualValue\":\"<redacted>\"}" }
+    ])
+  })
+
   it("show the text of a custom check, with either codec", () => {
     const Digit = Schema.String.check(Schema.makeFilter((s: string) => /\d/.test(s) || "Serve una cifra"))
     const schema = Schema.Struct({ wrapped: Schema.Redacted(Digit), raw: Schema.RedactedFromValue(Digit) })

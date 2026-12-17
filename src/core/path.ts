@@ -90,6 +90,11 @@ const withEntry = (container: unknown, key: string, next: unknown): unknown => {
   return { ...(typeof container === "object" ? container : undefined), [key]: next }
 }
 
+/** Gives an object a key of its own, even one called `__proto__`, which plain assignment would take as its prototype. */
+export const put = <V>(target: Record<string, V>, key: string, value: V): void => {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+}
+
 /** Replaces the value at `path`, creating the containers it needs. A key that isn't a row leaves an array as it is. */
 export const set = (value: unknown, path: string, next: unknown): unknown => {
   const go = (current: unknown, keys: ReadonlyArray<string>): unknown => {

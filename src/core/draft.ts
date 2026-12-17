@@ -1,6 +1,6 @@
 import { Effect, Exit, Predicate, Redacted, Result, Schema, SchemaAST as AST } from "effect"
 import { type ArrayNode, type Branch, type FieldMeta, lookup, type Node, type StructNode, type UnionNode } from "./meta.ts"
-import { get, remove, segments, set } from "./path.ts"
+import { get, put, remove, segments, set } from "./path.ts"
 
 /** Text typed into a number field that isn't a number yet, such as `-` or `1,`. */
 export interface PendingNumber {
@@ -92,6 +92,9 @@ const fresh = (node: Node, building: Building): unknown => {
       return seal(node, "")
     case "boolean":
       return seal(node, false)
+    case "array":
+      // A list starts with no rows; a tuple or a non-empty array waits for the ones it needs.
+      return node.elements.length === 0 ? [] : absent
     default:
       return absent
   }
@@ -108,7 +111,7 @@ const complete = (struct: StructNode, value: Fields, building: Building, deep: b
     const present = Object.hasOwn(value, key)
     const before = value[key]
     const after = present ? (deep ? fill(field, before, inside) : before) : fresh(field, inside)
-    if (after !== absent && !(present && Object.is(before, after))) (next ??= { ...value })[key] = after
+    if (after !== absent && !(present && Object.is(before, after))) put(next ??= { ...value }, key, after)
   }
   return next ?? value
 }
@@ -181,26 +184,40 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
 
 const emptyValue = (node: Node | undefined, row: boolean): unknown => {
   if (node?.nullable === "null") return null
-  if (node?.nullable === "undefined") return undefined
+  // An optional key decodes the same without the key as with `undefined`, and it started without the key.
   if (node?.optionalKey) return absent
+  if (node?.nullable === "undefined") return undefined
   if (node?.type === "string") return seal(node, "")
   if (node?.type === "boolean") return seal(node, false)
+  if (node?.type === "array" && node.elements.length === 0) return []
   // Taking out a row would move the ones after it.
   return row ? undefined : absent
 }
 
-/** Empties a field: `null` or `undefined` when the schema takes them, no key when it is optional, else an empty value. */
+/**
+ * Empties a field: `null` when the schema takes it, no key when it is optional, `undefined` when the schema
+ * takes it, else an empty value. Emptying the tag of a union that may be empty empties the union.
+ */
 export const clear = (root: Node, draft: unknown, path: string): unknown => {
-  const parent = segments(path).slice(0, -1).join(".")
-  const empty = emptyValue(lookup(root, path, draft), lookup(root, parent, draft)?.type === "array")
+  const keys = segments(path)
+  const parent = keys.slice(0, -1).join(".")
+  const around = lookup(root, parent, draft)
+  if (around?.type === "union" && keys.at(-1) === "_tag" && (around.nullable !== false || around.optionalKey)) {
+    return clear(root, draft, parent)
+  }
+  const empty = emptyValue(lookup(root, path, draft), around?.type === "array")
   return empty === absent ? remove(draft, path) : change(root, draft, path, empty)
 }
 
-/** Writes a value at `path`. `""`, `null` and `undefined` empty the field as `clear` does. */
-export const write = (root: Node, draft: unknown, path: string, value: unknown): unknown =>
-  value === "" || value === null || value === undefined
-    ? clear(root, draft, path)
-    : change(root, draft, path, seal(lookup(root, path, draft), value))
+/**
+ * Writes a value at `path`. `""`, `null` and `undefined` empty the field as `clear` does. A struct, a row or a
+ * list written whole gets its missing fields and its secrets wrapped, as `initDraft` gives them.
+ */
+export const write = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
+  if (value === "" || value === null || value === undefined) return clear(root, draft, path)
+  const node = lookup(root, path, draft)
+  return change(root, draft, path, node === undefined ? value : fill(node, value, new Set()))
+}
 
 /** The text of a number still being typed at `path`, if there is one. */
 export const pendingText = (root: Node, draft: unknown, path: string): string | undefined => {

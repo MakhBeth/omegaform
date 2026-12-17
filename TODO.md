@@ -3,11 +3,11 @@
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
 **Adesso:** il `core` è completo: path, metadati, bozza, validazione, label e stato, senza UI. È sul branch `core`, non ancora unito.
-**Prossimo passo:** review finale del branch `core`, poi l'unione in `main` e la fase 2.
+**Prossimo passo:** passaggi di Codex, Poteto e chicazzotelhachiesto sul branch `core`, poi l'unione in `main` e la fase 2.
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 136 test.
+- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 147 test. La review finale del branch è fatta e le sue correzioni sono committate.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
@@ -15,7 +15,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 | Fase | Cosa consegna | Stato |
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 6 task su 6, manca la review finale |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 6 task su 6 e review finale corretta; mancano Codex, Poteto e chicazzotelhachiesto |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
@@ -37,7 +37,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lanc
   - [ ] `clear()`, che svuota tutti i campi, diverso da `reset`
   - [ ] disegno personalizzato di un singolo campo dentro `AutoGen`
   - [ ] label personalizzata su un singolo `Input`
-  - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`
+  - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`. Il core lo sa già fare: svuotare `_tag` svuota la union intera
   - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
 - [ ] **5. Campo con lo stesso nome in due rami.** Al cambio di `_tag` i valori già presenti restano, come vuole il design. Se lo stesso nome ha tipi diversi nei due rami, per esempio una struct in uno e una stringa nell'altro, resta il valore vecchio e la decodifica fallisce finché non lo si cambia. Proposta: al cambio di ramo, dare il valore iniziale ai campi il cui nodo cambia tipo.
 
@@ -93,7 +93,10 @@ Differenze volute rispetto a oggi:
 - Con più controlli sullo stesso campo vale il limite più stretto; oggi vince l'ultimo scritto.
 - Una union parte con i campi di un solo ramo; oggi li riceve tutti.
 - Un default del costruttore entra nella bozza codificato: `FiniteFromString` con `1000` dà `"1000"`, oggi `1000`.
-- Svuotare un numero, una data o una select toglie la chiave, così la bozza torna uguale a quella di partenza. Una riga di un array diventa `undefined`, per non spostare le righe dopo.
+- Svuotare un numero, una data, una select o un campo `optional` toglie la chiave, così la bozza torna uguale a quella di partenza. Oggi un campo `optional` diventa `undefined`. Un `optionalKey(NullOr(...))` diventa invece `null`, perché lì `null` chiede di cancellare il valore e la chiave assente no. Una riga di un array diventa `undefined`, per non spostare le righe dopo.
+- Un array senza righe fisse parte da `[]` e svuotato torna `[]`, anche una select multipla. Oggi resta assente e il form non si invia finché non si aggiunge una riga.
+- Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio e chiude i suoi segreti in un `Redacted`.
+- Un errore su un segreto non mostra il valore: `Expected an integer, actual <redacted>`. Oggi il numero digitato compare nel messaggio.
 - Un controllo scritto a mano senza testo dà `validation.not_a_valid`. Oggi esce l'inglese di Effect, per esempio `Expected a string matching the pattern @`.
 - Una select senza valore dà `validation.empty`; con un valore fuori elenco, anche `undefined`, dà l'elenco delle opzioni come oggi.
 - `isBetweenLength` dà i messaggi di lunghezza minima e massima; oggi esce l'inglese di Effect.

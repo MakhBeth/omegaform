@@ -1,7 +1,7 @@
 import { Equal, Predicate } from "effect"
 import { clear, initDraft, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { get, isIndex, remove, segments } from "./path.ts"
+import { get, isIndex, put, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -50,7 +50,7 @@ const reconcile = (draft: unknown, before: RowKeys, nextKey: number): Pick<FormS
       const known = keysAt(before, keyPath)
       const keys = known?.length === value.length ? known : value.map((_, index) => known?.[index] ?? String(next++))
       changed ||= keys !== known
-      after[keyPath] = keys
+      put(after, keyPath, keys)
       value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`)))
     } else if (Predicate.isObject(value)) {
       for (const [name, field] of Object.entries(value)) visit(field, child(keyPath, name))

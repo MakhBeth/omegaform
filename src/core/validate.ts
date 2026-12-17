@@ -49,7 +49,11 @@ type Say = (key: Key, params?: Params) => string
 interface Context {
   readonly say: Say
   readonly nodeAt: (path: string) => Node | undefined
+  /** Inside a secret, whose value no message may show. */
+  readonly secret: boolean
 }
+
+const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : String(input)
 
 const parseOptions: AST.ParseOptions = { errors: "all", reportInput: true }
 
@@ -77,7 +81,8 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
   return typeof message === "string" ? message : undefined
 }
 
-const checkMessage = (issue: SchemaIssue.Filter, say: Say): string | undefined => {
+const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | undefined => {
+  const { say } = context
   const known = representation(issue.filter)
   const payload = (known?.payload ?? {}) as Params
   const input = issue.input
@@ -97,7 +102,7 @@ const checkMessage = (issue: SchemaIssue.Filter, say: Say): string | undefined =
       return length < Number(payload["minimum"]) ? minLength(payload["minimum"]) : maxLength(payload["maximum"])
     }
     case "effect/schema/isInt":
-      return say("validation.integer.expected", { actualValue: String(input) })
+      return say("validation.integer.expected", { actualValue: shown(input, context) })
     case "effect/schema/isGreaterThanOrEqualTo":
       return min(payload["minimum"], false)
     case "effect/schema/isGreaterThan":
@@ -120,7 +125,8 @@ const checkMessage = (issue: SchemaIssue.Filter, say: Say): string | undefined =
   }
 }
 
-const leafMessage = (issue: SchemaIssue.Leaf, path: string, { nodeAt, say }: Context): string => {
+const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): string => {
+  const { nodeAt, say } = context
   switch (issue._tag) {
     case "MissingKey":
       return say("validation.empty")
@@ -128,7 +134,7 @@ const leafMessage = (issue: SchemaIssue.Leaf, path: string, { nodeAt, say }: Con
       const { ast, input } = issue
       if (input === undefined || AST.isString(ast)) return say("validation.empty")
       if (AST.isBoolean(ast)) return say("validation.not_a_valid", { type: "boolean" })
-      if (AST.isNumber(ast)) return say("validation.number.expected", { actualValue: String(input) })
+      if (AST.isNumber(ast)) return say("validation.number.expected", { actualValue: shown(input, context) })
       const options = AST.isArrays(ast) ? optionsOf(ast.rest[0]) : undefined
       return options === undefined
         ? say("validation.not_a_valid")
@@ -160,8 +166,10 @@ const collect = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey>,
   override: string | undefined,
-  context: Context
+  around: Context
 ): Array<FieldError> => {
+  const node = around.secret ? undefined : around.nodeAt(join(path))
+  const context = node !== undefined && "secret" in node && node.secret !== undefined ? { ...around, secret: true } : around
   const message = override ?? written(issue)
   switch (issue._tag) {
     case "Pointer":
@@ -177,7 +185,7 @@ const collect = (
       return issue.issues.flatMap((inner) => collect(inner, path, message, context))
     }
     case "Filter":
-      return collect(issue.issue, path, message ?? checkMessage(issue, context.say), context)
+      return collect(issue.issue, path, message ?? checkMessage(issue, context), context)
     case "AnyOf": {
       if (message !== undefined) return [{ path: join(path), message }]
       const options = optionsOf(issue.ast)
@@ -207,7 +215,7 @@ export const makeValidator = <T, E>(
   return (draft) => {
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
-    const context: Context = { say, nodeAt: (path) => lookup(root, path, draft) }
+    const context: Context = { say, nodeAt: (path) => lookup(root, path, draft), secret: false }
     return Result.fail(collect(result.failure.issue, [], undefined, context))
   }
 }
