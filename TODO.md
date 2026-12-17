@@ -2,13 +2,13 @@
 
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** la base del progetto è in piedi e i test passano. Non esiste ancora codice di prodotto: `src/` è vuota.
-**Prossimo passo:** fase 1, il `core`, a partire da `path` e `meta`.
+**Adesso:** il `core` ha path tipizzati e metadati dello Schema, con 39 test verdi in tutto il progetto. Nessuna UI ancora.
+**Prossimo passo:** la bozza (`draft`), task 3 del [piano del core](docs/superpowers/plans/2026-12-17-core.md).
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ⬜ |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 2 task su 6 |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
@@ -56,11 +56,11 @@ L'ultima riga conferma il rischio n. 1 del design. La prova era usa e getta, con
 
 ## Fase 1. Core
 
-Nessun import da `effect/ui`. Ogni voce arriva con i suoi test.
+Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [piano](docs/superpowers/plans/2026-12-17-core.md).
 
-- [ ] `path`: tipi `Path` e `At`, `get`, `set`, `delete`, con limite di profondità
-- [ ] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
-- [ ] `meta`: union indicizzate per **path e tag** (oggi solo per tag, quindi due union si mescolano)
+- [x] `path`: tipi `Path` e `At`, `has`, `get`, `set`, `remove`, fino a 8 segmenti
+- [x] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
+- [x] `meta`: albero di nodi, quindi due union con gli stessi tag non si mescolano più
 - [ ] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
 - [ ] `draft`: campo svuotato → `null`, `undefined`, chiave assente o valore vuoto
 - [ ] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
@@ -69,7 +69,16 @@ Nessun import da `effect/ui`. Ogni voce arriva con i suoi test.
 - [ ] `state`: `change`, `blur`, `submit`, `reset`, righe, `isDirty`
 - [ ] `Redacted`: accettare la stringa digitata e decodificarla
 
-Test Vue da tradurre: `Meta`, `OptionalKey`, `RedactedMeta`, `EmailFormatDetection`, `Defaults`, `Defaults.values`, `DefaultValuesPriority`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `DateValidation`, `DecodeTransformFallback`, `TransformationSchema`, `TransformedStruct`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot`.
+Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot` (tranne il default), e la parte sui metadati di `RedactedMeta`, `TransformationSchema`, `DecodeTransformFallback`.
+
+Ancora da tradurre: `RedactedMeta` (decodifica), `Defaults`, `Defaults.values`, `DefaultValuesPriority`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `DateValidation`, `DecodeTransformFallback`, `TransformationSchema` (default), `TransformedStruct`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`, `TaggedUnionRoot` (default).
+
+Differenze volute rispetto a oggi:
+
+- `DateFromString` è riconosciuto come data; oggi risulta una stringa.
+- Una data è obbligatoria anche se codificata come stringa.
+- I campi di una struct opzionale restano obbligatori secondo il loro tipo, come già per quelle annullabili.
+- Gli Schemi ricorsivi funzionano.
 
 ## Fase 2. Form minimo
 

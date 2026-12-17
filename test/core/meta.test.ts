@@ -1,0 +1,338 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Schema, SchemaGetter } from "effect"
+import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
+
+const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
+
+const at = (schema: Schema.Top, path: string, draft?: unknown): Node | undefined =>
+  lookup(describeSchema(schema), path, draft)
+
+const expectAt = (schema: Schema.Top, path: string, expected: object, draft?: unknown) => {
+  const node = at(schema, path, draft)
+  assert.isDefined(node, path)
+  assert.containSubset(node, expected, path)
+}
+
+const fields = {
+  a: Schema.NullOr(Schema.String),
+  b: Schema.UndefinedOr(Schema.Finite),
+  c: Schema.NullishOr(Schema.Finite),
+  d: Schema.String,
+  e: Schema.Finite,
+  f: Schema.Boolean
+}
+
+describe("fields", () => {
+  it("reads type, required and nullable at every depth", () => {
+    const schema = Schema.Struct({
+      ...fields,
+      struct: Schema.Struct(fields),
+      nullableStruct: Schema.NullOr(Schema.Struct(fields))
+    })
+    const expected = {
+      a: { type: "string", required: false, nullable: "null" },
+      b: { type: "number", required: false, nullable: "undefined" },
+      c: { type: "number", required: false, nullable: "undefined" },
+      d: { type: "string", required: false, nullable: false },
+      e: { type: "number", required: true, nullable: false },
+      f: { type: "boolean", required: true, nullable: false }
+    }
+    for (const [key, meta] of Object.entries(expected)) {
+      expectAt(schema, key, meta)
+      expectAt(schema, `struct.${key}`, meta)
+      expectAt(schema, `nullableStruct.${key}`, meta)
+    }
+    expectAt(schema, "nullableStruct", { type: "struct", nullable: "null", required: false })
+  })
+
+  it("reads string and number limits", () => {
+    const schema = Schema.Struct({
+      text: Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(5)),
+      sized: Schema.String.check(Schema.isBetweenLength(3, 4)),
+      between: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+      open: Schema.Number.check(Schema.isGreaterThan(0), Schema.isLessThan(9)),
+      closed: Schema.Number.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(9))
+    })
+    expectAt(schema, "text", { type: "string", required: true, minLength: 2, maxLength: 5 })
+    expectAt(schema, "sized", { type: "string", required: true, minLength: 3, maxLength: 4 })
+    expectAt(schema, "between", { type: "number", integer: true, minimum: 1, maximum: 20 })
+    expectAt(schema, "open", { integer: false, exclusiveMinimum: 0, exclusiveMaximum: 9 })
+    expectAt(schema, "closed", { minimum: 0, maximum: 9 })
+  })
+
+  it("does not require a string that may be empty", () => {
+    expectAt(Schema.Struct({ text: Schema.String.check(Schema.isMinLength(0)) }), "text", { required: false, minLength: 0 })
+  })
+
+  it("reads the options of literals, without null", () => {
+    const schema = Schema.Struct({
+      one: Schema.Literal("x"),
+      many: Schema.Literals(["x", "y"]),
+      maybe: Schema.NullOr(Schema.Literals([1, 2]))
+    })
+    expectAt(schema, "one", { type: "select", options: ["x"], required: true })
+    expectAt(schema, "many", { type: "select", options: ["x", "y"], required: true })
+    expectAt(schema, "maybe", { type: "select", options: [1, 2], required: false, nullable: "null" })
+  })
+
+  it("reads format and title annotations", () => {
+    const schema = Schema.Struct({
+      email: Schema.String.check(Schema.isPattern(/@/)).annotate({ format: "email", title: "Mail" }),
+      maybe: Schema.NullOr(Schema.String.annotate({ title: "Inner" })),
+      born: Schema.DateFromString.annotate({ title: "Born" }),
+      plain: Schema.String
+    })
+    expectAt(schema, "email", { format: "email", title: "Mail" })
+    expectAt(schema, "maybe", { title: "Inner" })
+    expectAt(schema, "born", { title: "Born" })
+    assert.isUndefined(at(schema, "plain")?.title)
+  })
+
+  it("does not require optional keys", () => {
+    const schema = Schema.Struct({
+      number: Schema.optionalKey(Schema.Int),
+      text: Schema.optional(NonEmpty255),
+      both: Schema.optionalKey(NonEmpty255).pipe(Schema.withDecodingDefault(Effect.succeed("x"))),
+      decoding: NonEmpty255.pipe(Schema.withDecodingDefaultKey(Effect.succeed("x"))),
+      height: NonEmpty255
+    })
+    expectAt(schema, "number", { required: false, optionalKey: true, nullable: false })
+    expectAt(schema, "text", { required: false, optionalKey: true, nullable: "undefined" })
+    expectAt(schema, "both", { type: "string", required: false, optionalKey: true })
+    expectAt(schema, "decoding", { type: "string", required: false, optionalKey: true })
+    expectAt(schema, "height", { required: true, optionalKey: false })
+  })
+
+  it("marks redacted fields and reads what they hold", () => {
+    const schema = Schema.Struct({
+      password: Schema.Redacted(NonEmpty255),
+      fromValue: Schema.RedactedFromValue(NonEmpty255),
+      loose: Schema.Redacted(Schema.String),
+      maybe: Schema.NullOr(Schema.Redacted(NonEmpty255)),
+      key: Schema.optionalKey(Schema.Redacted(NonEmpty255)),
+      plain: Schema.String
+    })
+    const meta = { type: "string", redacted: true, minLength: 1, maxLength: 255 }
+    expectAt(schema, "password", { ...meta, required: true })
+    expectAt(schema, "fromValue", { ...meta, required: true })
+    expectAt(schema, "loose", { type: "string", redacted: true, required: false })
+    expectAt(schema, "maybe", { ...meta, required: false, nullable: "null" })
+    expectAt(schema, "key", { ...meta, required: false, optionalKey: true })
+    expectAt(schema, "plain", { redacted: false })
+  })
+})
+
+describe("transformations", () => {
+  it("follows what the form edits, the encoded side", () => {
+    const schema = Schema.Struct({
+      born: Schema.DateFromString,
+      maybeBorn: Schema.NullOr(Schema.DateFromString),
+      date: Schema.Date,
+      count: Schema.NumberFromString
+    })
+    expectAt(schema, "born", { type: "date", encoded: "string", required: true })
+    expectAt(schema, "maybeBorn", { type: "date", encoded: "string", required: false, nullable: "null" })
+    expectAt(schema, "date", { type: "date", encoded: "Date" })
+    expectAt(schema, "count", { type: "string" })
+  })
+
+  it("follows every step of a chained transformation", () => {
+    const dateFromBounded = Schema.String.check(Schema.isMaxLength(10)).pipe(
+      Schema.decodeTo(Schema.DateFromString, {
+        decode: SchemaGetter.passthrough(),
+        encode: SchemaGetter.passthrough()
+      })
+    )
+    const numberFromDigits = Schema.Finite.pipe(
+      Schema.decodeTo(Schema.NumberFromString, {
+        decode: SchemaGetter.transform((n: number) => String(n)),
+        encode: SchemaGetter.transform((s: string) => Number(s))
+      })
+    )
+    expectAt(Schema.Struct({ day: dateFromBounded }), "day", { type: "date", encoded: "string" })
+    expectAt(Schema.Struct({ n: numberFromDigits }), "n", { type: "number" })
+  })
+
+  it("reads the limits of the source, not of the decoded number", () => {
+    const schema = Schema.Struct({
+      amount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).pipe(
+        Schema.decodeTo(Schema.Int.check(Schema.isGreaterThan(0)), {
+          decode: SchemaGetter.transform((n: number) => n === 0 ? 666 : n),
+          encode: SchemaGetter.passthrough()
+        })
+      )
+    })
+    expectAt(schema, "amount", { type: "number", integer: true, minimum: 0 })
+    assert.notProperty(at(schema, "amount"), "exclusiveMinimum")
+  })
+
+  it("reads transformed structs, twice transformed ones and classes", () => {
+    const base = Schema.Struct({ name: NonEmpty255, age: Schema.String })
+    const once = base.pipe(Schema.decodeTo(Schema.toType(base), {
+      decode: SchemaGetter.passthrough(),
+      encode: SchemaGetter.passthrough()
+    }))
+    const twice = once.pipe(Schema.decodeTo(Schema.toType(base), {
+      decode: SchemaGetter.passthrough(),
+      encode: SchemaGetter.passthrough()
+    }))
+    class Person extends Schema.Class<Person>("Person")({ name: NonEmpty255, age: Schema.String }) {}
+    for (const schema of [base, once, twice, Person]) {
+      expectAt(schema, "name", { type: "string", required: true, maxLength: 255 })
+      expectAt(schema, "age", { type: "string", required: false })
+      expectAt(Schema.Struct({ inner: schema }), "inner.name", { maxLength: 255 })
+    }
+  })
+})
+
+describe("arrays", () => {
+  const schema = Schema.Struct({
+    tags: Schema.Array(Schema.Literals(["a", "b"])),
+    users: Schema.Array(Schema.Struct({ name: NonEmpty255 })),
+    some: Schema.NonEmptyArray(Schema.String),
+    pair: Schema.Tuple([Schema.String, Schema.Finite])
+  })
+
+  it("describes rows at any index", () => {
+    expectAt(schema, "tags", { type: "array", required: true, rest: { type: "select", options: ["a", "b"] } })
+    expectAt(schema, "users.7.name", { type: "string", required: true })
+    expectAt(schema, "some.0", { type: "string" })
+    expectAt(schema, "some.3", { type: "string" })
+    expectAt(schema, "pair.1", { type: "number" })
+    assert.isUndefined(at(schema, "pair.2"))
+    assert.isUndefined(at(schema, "users.name"))
+  })
+})
+
+describe("tagged unions", () => {
+  const pets = Schema.Union([
+    Schema.TaggedStruct("A", { a: NonEmpty255, common: NonEmpty255 }),
+    Schema.TaggedStruct("B", { b: Schema.Finite, common: Schema.NullOr(Schema.String) })
+  ])
+
+  it("offers every tag as a required select", () => {
+    expectAt(pets, "_tag", { type: "select", options: ["A", "B"], required: true })
+    expectAt(Schema.Struct({ pet: pets }), "pet._tag", { options: ["A", "B"], required: true })
+  })
+
+  it("requires the fields of a nullable union, but not its tag", () => {
+    const schema = Schema.Struct({ name: NonEmpty255, pet: Schema.NullOr(pets) })
+    expectAt(schema, "pet._tag", { options: ["A", "B"], required: false, nullable: "null" })
+    expectAt(schema, "pet.a", { required: true })
+    expectAt(schema, "pet.b", { required: true })
+    expectAt(schema, "name", { type: "string", required: true, minLength: 1, maxLength: 255 })
+  })
+
+  it("reads a field from the branch the draft is on", () => {
+    expectAt(pets, "common", { required: true, nullable: false }, { _tag: "A" })
+    expectAt(pets, "common", { required: false, nullable: "null" }, { _tag: "B" })
+    assert.isUndefined(at(pets, "b", { _tag: "A" }))
+    assert.isUndefined(at(pets, "a", { _tag: "B" }))
+    assert.isDefined(at(pets, "a"))
+    assert.isDefined(at(pets, "b"))
+  })
+
+  it("keeps two unions with the same tags apart", () => {
+    const schema = Schema.Struct({
+      left: Schema.Union([Schema.TaggedStruct("A", { x: Schema.String }), Schema.TaggedStruct("B", {})]),
+      right: Schema.Union([Schema.TaggedStruct("A", { x: Schema.Finite }), Schema.TaggedStruct("B", {})])
+    })
+    const draft = { left: { _tag: "A" }, right: { _tag: "A" } }
+    expectAt(schema, "left.x", { type: "string" }, draft)
+    expectAt(schema, "right.x", { type: "number" }, draft)
+  })
+
+  it("follows the tag of each row", () => {
+    const schema = Schema.Struct({ pets: Schema.Array(pets) })
+    const draft = { pets: [{ _tag: "A" }, { _tag: "B" }] }
+    assert.isDefined(at(schema, "pets.0.a", draft))
+    assert.isUndefined(at(schema, "pets.1.a", draft))
+  })
+
+  it("keeps optional keys of nested structs optional in every branch", () => {
+    const inner = { number: Schema.optionalKey(Schema.Int), height: NonEmpty255 }
+    const schema = Schema.Union([
+      Schema.TaggedStruct("one", { a: Schema.Struct({ ...inner, z: NonEmpty255 }) }),
+      Schema.TaggedStruct("two", { a: Schema.Struct({ ...inner, y: NonEmpty255 }) })
+    ])
+    expectAt(schema, "a.number", { required: false })
+    for (const path of ["a.height", "a.z", "a.y"]) expectAt(schema, path, { required: true })
+  })
+
+  it("reads a tag written as a plain literal", () => {
+    const schema = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("A"), a: Schema.String }),
+      Schema.Struct({ _tag: Schema.Literals(["B"]), b: Schema.String })
+    ])
+    expectAt(schema, "_tag", { options: ["A", "B"] })
+    assert.isUndefined(at(schema, "a", { _tag: "B" }))
+  })
+})
+
+describe("other unions", () => {
+  it("merges the options of a discriminator that is not _tag", () => {
+    const schema = Schema.Struct({
+      union: Schema.Union([
+        Schema.Struct({ first: Schema.Literal("alpha"), alpha: Schema.String }),
+        Schema.Struct({ first: Schema.Literal("beta"), beta: Schema.String })
+      ])
+    })
+    expectAt(schema, "union.first", { type: "select", options: ["alpha", "beta"] })
+    assert.isDefined(at(schema, "union.alpha"))
+    assert.isDefined(at(schema, "union.beta"))
+  })
+
+  it("keeps the plain member of a mixed union", () => {
+    const schema = Schema.Struct({ mixed: Schema.Union([Schema.Finite, Schema.Struct({ a: Schema.String })]) })
+    expectAt(schema, "mixed", { type: "union", leaf: { type: "number" } })
+    expectAt(schema, "mixed.a", { type: "string" })
+  })
+
+  it("falls back to the first member, and to unknown", () => {
+    const schema = Schema.Struct({
+      either: Schema.Union([Schema.String, Schema.Finite]),
+      file: Schema.File,
+      nothing: Schema.Null
+    })
+    expectAt(schema, "either", { type: "string" })
+    expectAt(schema, "file", { type: "unknown" })
+    expectAt(schema, "nothing", { type: "unknown" })
+  })
+})
+
+describe("recursive schemas", () => {
+  interface Comment {
+    readonly text: string
+    readonly parent: Comment | null
+    readonly replies: ReadonlyArray<Comment>
+  }
+  const Comment = Schema.Struct({
+    text: NonEmpty255,
+    parent: Schema.NullOr(Schema.suspend((): Schema.Codec<Comment> => Comment)),
+    replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
+  })
+
+  it("describes them lazily", () => {
+    expectAt(Comment, "replies.0.replies.4.text", { type: "string", required: true })
+    expectAt(Comment, "parent.parent.text", { type: "string", required: true })
+    expectAt(Comment, "parent", { type: "struct", nullable: "null" })
+  })
+
+  it("describes arbitrary JSON without looping", () => {
+    assert.isDefined(at(Schema.Struct({ json: Schema.Json }), "json"))
+  })
+})
+
+describe("lookup", () => {
+  it("returns the root for the empty path and nothing for inherited members", () => {
+    const schema = Schema.Struct({ name: Schema.String })
+    expectAt(schema, "", { type: "struct" })
+    for (const path of ["toString", "__proto__", "name.length", "nope"]) assert.isUndefined(at(schema, path))
+  })
+
+  it("narrows by type", () => {
+    const meta = at(Schema.Struct({ n: Schema.Int }), "n") as FieldMeta
+    if (meta.type === "number") assert.isTrue(meta.integer)
+    else assert.fail("expected a number")
+  })
+})
