@@ -45,11 +45,8 @@ type Member<T, Key extends string> = T extends Leaf ? never
   : Key extends keyof T ? T[Key]
   : never
 
-/** Whether a path segment addresses a row, under the rule JavaScript has for array indices. */
-export const isIndex = (segment: string): boolean => {
-  const row = Number(segment) >>> 0
-  return String(row) === segment && row < 2 ** 32 - 1
-}
+/** Whether a path segment addresses a row. */
+export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(segment)
 
 export const segments = (path: string): ReadonlyArray<string> => path === "" ? [] : path.split(".")
 
@@ -98,12 +95,6 @@ export const set = (value: unknown, path: string, next: unknown): unknown => {
   return go(value, segments(path))
 }
 
-const withoutRow = (rows: ReadonlyArray<unknown>, row: number): ReadonlyArray<unknown> => {
-  const next = rows.slice()
-  next.splice(row, 1)
-  return next
-}
-
 /** Takes out a key, or a row with the ones after it moving up. */
 export const remove = (value: unknown, path: string): unknown => {
   const keys = segments(path)
@@ -112,7 +103,7 @@ export const remove = (value: unknown, path: string): unknown => {
   const parentPath = keys.slice(0, -1).join(".")
   const parent = get(value, parentPath)
   const next = Array.isArray(parent)
-    ? withoutRow(parent, Number(key))
+    ? parent.filter((_, row) => row !== Number(key))
     : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))
   return set(value, parentPath, next)
 }

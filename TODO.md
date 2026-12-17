@@ -66,7 +66,7 @@ Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [pi
 - [ ] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
 - [ ] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
 - [ ] `label`: le cinque regole in ordine, indici tolti dalle chiavi
-- [ ] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server legati alla riga
+- [ ] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server nascosti dopo una modifica
 - [ ] `Redacted`: accettare la stringa digitata e decodificarla
 
 Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot` (tranne il default), e la parte sui metadati di `RedactedMeta`, `TransformationSchema`, `DecodeTransformFallback`.
@@ -77,7 +77,9 @@ Differenze volute rispetto a oggi:
 
 - `DateFromString` è riconosciuto come data; oggi risulta una stringa.
 - Una data è obbligatoria anche se codificata come stringa.
-- I campi di una struct opzionale restano obbligatori secondo il loro tipo, come già per quelle annullabili.
+- I campi dentro `optionalKey(Struct)` restano obbligatori secondo il loro tipo, come già succede con `optional` e `NullOr`.
+- Con più controlli sullo stesso campo vale il limite più stretto; oggi vince l'ultimo scritto.
+- Una union parte con i campi di un solo ramo; oggi li riceve tutti (task 3).
 - Gli Schemi ricorsivi funzionano.
 
 ## Fase 2. Form minimo
