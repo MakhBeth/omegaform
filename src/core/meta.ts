@@ -11,8 +11,16 @@ interface Base {
   readonly title: string | undefined
 }
 
+/** How a secret travels: the draft always holds it as a `Redacted`. */
+export interface Secret {
+  /** The schema decodes a `Redacted` (`Schema.Redacted`), not the bare value (`Schema.RedactedFromValue`). */
+  readonly wrapped: boolean
+  /** The label the schema checks on the `Redacted` it decodes. */
+  readonly label: string | undefined
+}
+
 interface Leaf extends Base {
-  readonly redacted: boolean
+  readonly secret: Secret | undefined
 }
 
 export interface StringMeta extends Leaf {
@@ -55,6 +63,8 @@ export type FieldMeta = StringMeta | NumberMeta | BooleanMeta | DateMeta | Selec
 export interface StructNode extends Base {
   readonly type: "struct"
   readonly fields: Readonly<Record<string, Node>>
+  /** The struct the fields come from: the same at every level of a recursive schema. */
+  readonly shape: AST.Objects
 }
 
 export interface ArrayNode extends Base {
@@ -90,6 +100,7 @@ interface Source {
   readonly redacted: boolean
   /** The value sits inside a `Redacted` the schema expects already wrapped, so nothing in it is the field's own. */
   readonly sealed: boolean
+  readonly label: string | undefined
   readonly date: boolean
 }
 
@@ -98,6 +109,11 @@ const representation = (annotated: { readonly annotations?: Schema.Annotations.A
 
 const isDeclared = (ast: AST.AST, id: string): ast is AST.Declaration =>
   AST.isDeclaration(ast) && representation(ast)?.id === id
+
+const labelOf = (ast: AST.AST): string | undefined => {
+  const payload = isDeclared(ast, "effect/schema/Redacted") ? representation(ast)?.payload : undefined
+  return (payload as { readonly label?: string } | null | undefined)?.label
+}
 
 // What is written on the key describes this field, so it wins over what is written on the value.
 const annotation = (key: string) => (ast: AST.AST): string | undefined =>
@@ -112,11 +128,13 @@ const sourceOf = (declared: AST.AST): Source => {
   let format: string | undefined
   let redacted = false
   let sealed = false
+  let label: string | undefined
   let date = false
   while (true) {
     title ??= annotation("title")(ast)
     format ??= annotation("format")(ast)
     redacted ||= isDeclared(ast, "effect/schema/Redacted")
+    label ??= labelOf(ast)
     date ||= isDeclared(ast, "effect/schema/Date")
     if (ast.encoding !== undefined) {
       ast = ast.encoding[ast.encoding.length - 1]!.to
@@ -129,7 +147,7 @@ const sourceOf = (declared: AST.AST): Source => {
       ast = codec = ast.typeParameters[0]!
       sealed = true
     } else {
-      return { ast, codec, optionalKey, title, format, redacted, sealed, date }
+      return { ast, codec, optionalKey, title, format, redacted, sealed, label, date }
     }
   }
 }
@@ -146,6 +164,8 @@ const membersOf = (union: AST.Union, around: Source): ReadonlyArray<Source> =>
       title: around.title ?? own.title,
       format: around.format ?? own.format,
       redacted: around.redacted || own.redacted,
+      sealed: around.sealed || own.sealed,
+      label: around.label ?? own.label,
       date: around.date || own.date
     }
     return AST.isUnion(own.ast) && !own.sealed ? membersOf(own.ast, member) : [member]
@@ -219,9 +239,12 @@ const refusesEmpty = (codec: AST.AST): boolean | undefined => {
   }
 }
 
+const secretOf = (source: Source): Secret | undefined =>
+  source.redacted ? { wrapped: source.sealed, label: source.label } : undefined
+
 const describeLeaf = (source: Source, base: Base): FieldMeta => {
   const { ast } = source
-  const leaf: Leaf = { ...base, redacted: source.redacted }
+  const leaf: Leaf = { ...base, secret: secretOf(source) }
   if (AST.isLiteral(ast)) return { ...leaf, type: "select", options: [ast.literal] }
   if (source.date && (AST.isString(ast) || AST.isDeclaration(ast))) {
     return { ...leaf, type: "date", encoded: AST.isString(ast) ? "string" : "Date" }
@@ -256,6 +279,7 @@ const describeStruct = (ast: AST.Objects, base: Base): StructNode => {
   return {
     ...base,
     type: "struct",
+    shape: ast,
     get fields() {
       return fields()
     }
@@ -315,10 +339,10 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
     // Members say the same title when there is one of them, or when it came from a union around them all.
     title: members.every(({ title }) => title === first?.title) ? first?.title : outer.title
   }
-  if (first === undefined) return { ...base, type: "unknown", redacted: source.redacted }
+  if (first === undefined) return { ...base, type: "unknown", secret: secretOf(source) }
 
   const options = literalsOf(members)
-  if (options.length === members.length) return { ...base, type: "select", options, redacted: first.redacted }
+  if (options.length === members.length) return { ...base, type: "select", options, secret: secretOf(first) }
 
   const structs = members.flatMap((member) => structIn(member) ?? [])
   if (structs.length === 0 || members.length === 1) {
@@ -331,7 +355,7 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   return {
     ...base,
     type: "union",
-    tag: tags.length === 0 ? undefined : { ...base, title: undefined, type: "select", options: tags, redacted: false },
+    tag: tags.length === 0 ? undefined : { ...base, title: undefined, type: "select", options: tags, secret: undefined },
     branches,
     leaf: plain === undefined ? undefined : describeSource(plain, base) as Exclude<Node, StructNode | UnionNode>
   }

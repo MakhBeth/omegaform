@@ -116,8 +116,8 @@ describe("fields", () => {
     for (const [name, schema] of Object.entries(schemas)) {
       const required = Result.isFailure(Schema.decodeUnknownResult(schema)(""))
       expectAt(Schema.Struct({ [name]: schema }), name, { required })
-      expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, redacted: true })
-      expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, { required, redacted: true })
+      expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, secret: { wrapped: true } })
+      expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, { required, secret: { wrapped: false } })
       expectAt(Schema.Struct({ [name]: Schema.optionalKey(schema) }), name, { required: false })
     }
   })
@@ -200,13 +200,23 @@ describe("fields", () => {
       key: Schema.optionalKey(Schema.Redacted(NonEmpty255)),
       plain: Schema.String
     })
-    const meta = { type: "string", redacted: true, minLength: 1, maxLength: 255 }
-    expectAt(schema, "password", { ...meta, required: true })
-    expectAt(schema, "fromValue", { ...meta, required: true })
-    expectAt(schema, "loose", { type: "string", redacted: true, required: false })
-    expectAt(schema, "maybe", { ...meta, required: false, nullable: "null" })
-    expectAt(schema, "key", { ...meta, required: false, optionalKey: true })
-    expectAt(schema, "plain", { redacted: false })
+    const meta = { type: "string", minLength: 1, maxLength: 255 }
+    const wrapped = { wrapped: true, label: undefined }
+    expectAt(schema, "password", { ...meta, required: true, secret: wrapped })
+    expectAt(schema, "fromValue", { ...meta, required: true, secret: { wrapped: false } })
+    expectAt(schema, "loose", { type: "string", required: false, secret: wrapped })
+    expectAt(schema, "maybe", { ...meta, required: false, nullable: "null", secret: wrapped })
+    expectAt(schema, "key", { ...meta, required: false, optionalKey: true, secret: wrapped })
+    assert.isUndefined((at(schema, "plain") as FieldMeta).secret)
+  })
+
+  it("reads the label a secret must carry", () => {
+    const schema = Schema.Struct({
+      pin: Schema.Redacted(Schema.String, { label: "pin" }),
+      maybe: Schema.NullOr(Schema.Redacted(Schema.String, { label: "maybe" }))
+    })
+    expectAt(schema, "pin", { secret: { wrapped: true, label: "pin" } })
+    expectAt(schema, "maybe", { secret: { wrapped: true, label: "maybe" } })
   })
 })
 
@@ -219,11 +229,12 @@ describe("secrets around unions", () => {
       other: Schema.NullOr(Schema.Redacted(Schema.UndefinedOr(Schema.String))),
       pin: Schema.NullOr(Schema.Redacted(Schema.Literals(["1", "2"])))
     })
-    expectAt(schema, "other", { type: "string", redacted: true, nullable: "null" })
-    expectAt(schema, "inside", { type: "string", redacted: true, nullable: false })
-    expectAt(schema, "both", { type: "string", redacted: true, nullable: "null" })
-    expectAt(schema, "raw", { type: "string", redacted: true, nullable: "null" })
-    expectAt(schema, "pin", { type: "select", options: ["1", "2"], redacted: true, nullable: "null" })
+    const wrapped = { wrapped: true }
+    expectAt(schema, "other", { type: "string", secret: wrapped, nullable: "null" })
+    expectAt(schema, "inside", { type: "string", secret: wrapped, nullable: false })
+    expectAt(schema, "both", { type: "string", secret: wrapped, nullable: "null" })
+    expectAt(schema, "raw", { type: "string", secret: { wrapped: false }, nullable: "null" })
+    expectAt(schema, "pin", { type: "select", options: ["1", "2"], secret: wrapped, nullable: "null" })
   })
 })
 
@@ -240,12 +251,14 @@ describe("secrets that hold more than one value", () => {
       rawUnion: Schema.RedactedFromValue(cards),
       mixed: Schema.Union([Schema.Redacted(card), Schema.Struct({ open: Schema.String })])
     })
-    for (const path of ["struct", "raw", "maybe", "rows", "union", "rawUnion"]) {
-      expectAt(schema, path, { type: "unknown", redacted: true })
+    const wrapped = { struct: true, raw: false, maybe: true, rows: true, union: true, rawUnion: false }
+    for (const [path, isWrapped] of Object.entries(wrapped)) {
+      expectAt(schema, path, { type: "unknown", secret: { wrapped: isWrapped } })
       assert.isUndefined(at(schema, `${path}.pin`), path)
     }
     assert.isUndefined(at(schema, "mixed.pin"))
-    expectAt(schema, "mixed.open", { type: "string", redacted: false })
+    expectAt(schema, "mixed.open", { type: "string" })
+    assert.isUndefined((at(schema, "mixed.open") as FieldMeta).secret)
   })
 })
 

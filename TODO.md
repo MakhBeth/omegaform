@@ -2,21 +2,21 @@
 
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** il `core` ha path tipizzati e metadati dello Schema. Nessuna UI ancora.
-**Prossimo passo:** la bozza, task 3 del [piano del core](docs/superpowers/plans/2026-12-17-core.md#task-3-bozza). Non è iniziata.
+**Adesso:** il `core` ha path tipizzati, metadati dello Schema e la bozza. Nessuna UI ancora.
+**Prossimo passo:** la validazione, task 4 del [piano del core](docs/superpowers/plans/2026-12-17-core.md#task-4-validazione). Non è iniziata.
 
 ## Da dove riprendere
 
-- Il lavoro fatto finora è tutto su `main`. `pnpm verify` passa con 53 test.
-- Il task 3 crea `src/core/draft.ts` e `test/core/draft.test.ts`. In `src/core/meta.ts` sostituisce `redacted: boolean` con `secret`, che dice anche come riavvolgere il valore. Regole, firme e test da scrivere sono nel piano.
-- Poi, in ordine: task 4 `validate`, task 5 `label`, task 6 `state`. Con questi il core è finito.
+- I task 1 e 2 sono su `main`. Il task 3 è sul branch `core`, non ancora unito. `pnpm verify` passa con 97 test.
+- Il task 4 crea `src/core/validate.ts` e `test/core/validate.test.ts`. Regole, firme e test da scrivere sono nel piano.
+- Poi, in ordine: task 5 `label`, task 6 `state`. Con questi il core è finito.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
-- Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4.
+- Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 2 task su 6 |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 3 task su 6 |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
@@ -40,6 +40,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lanc
   - [ ] label personalizzata su un singolo `Input`
   - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`
   - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
+- [ ] **5. Campo con lo stesso nome in due rami.** Al cambio di `_tag` i valori già presenti restano, come vuole il design. Se lo stesso nome ha tipi diversi nei due rami, per esempio una struct in uno e una stringa nell'altro, resta il valore vecchio e la decodifica fallisce finché non lo si cambia. Proposta: al cambio di ramo, dare il valore iniziale ai campi il cui nodo cambia tipo.
 
 ## Cosa sappiamo già
 
@@ -69,17 +70,19 @@ Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [pi
 - [x] `path`: tipi `Path` e `At`, `has`, `get`, `set`, `remove`, fino a 6 segmenti
 - [x] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
 - [x] `meta`: albero di nodi, quindi due union con gli stessi tag non si mescolano più
-- [ ] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
-- [ ] `draft`: campo svuotato → `null`, `undefined`, chiave assente o valore vuoto
+- [x] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
+- [x] `draft`: campo svuotato → `null`, `undefined`, chiave assente o valore vuoto
+- [x] `meta`: `secret` al posto di `redacted`, con `wrapped` e `label`
 - [ ] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
 - [ ] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
 - [ ] `label`: le cinque regole in ordine, indici tolti dalle chiavi
 - [ ] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server nascosti dopo una modifica
-- [ ] `Redacted`: accettare la stringa digitata e decodificarla
+- [x] `Redacted`: accettare la stringa digitata (bozza)
+- [ ] `Redacted`: decodificarla con i messaggi giusti (task 4)
 
-Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot` (tranne il default), e la parte sui metadati di `RedactedMeta`, `TransformationSchema`, `DecodeTransformFallback`.
+Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot`, `Defaults` (tranne `defaultValuesPriority`), `Defaults.values`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation` (la bozza; il messaggio è del task 4), `TransformationSchema`, la parte sui metadati di `RedactedMeta` e `DecodeTransformFallback`, i default di `TransformedStruct`.
 
-Ancora da tradurre: `RedactedMeta` (decodifica), `Defaults`, `Defaults.values`, `DefaultValuesPriority`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `DateValidation`, `DecodeTransformFallback`, `TransformationSchema` (default), `TransformedStruct`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`, `TaggedUnionRoot` (default).
+Ancora da tradurre: `RedactedMeta` (decodifica), `DateValidation`, `DecodeTransformFallback`, `TransformedStruct` (validazione), `CustomFilterFieldSchema`, `SelectMultipleLocalization`. `DefaultValuesPriority` prova solo `deepMerge` di TanStack e resta fuori, come le opzioni `defaultValuesPriority` di `Defaults`.
 
 Differenze volute rispetto a oggi:
 
@@ -89,7 +92,10 @@ Differenze volute rispetto a oggi:
 - Una data è obbligatoria anche se codificata come stringa.
 - I campi dentro `optionalKey(Struct)` restano obbligatori secondo il loro tipo, come già succede con `optional` e `NullOr`.
 - Con più controlli sullo stesso campo vale il limite più stretto; oggi vince l'ultimo scritto.
-- Una union parte con i campi di un solo ramo; oggi li riceve tutti (task 3).
+- Una union parte con i campi di un solo ramo; oggi li riceve tutti.
+- Un default del costruttore entra nella bozza codificato: `FiniteFromString` con `1000` dà `"1000"`, oggi `1000`.
+- Svuotare un numero, una data o una select toglie la chiave, così la bozza torna uguale a quella di partenza. Una riga di un array diventa `undefined`, per non spostare le righe dopo.
+- Un default di decodifica entra come lo ricodifica lo Schema: `withDecodingDefault("2024-01-01")` su `DateFromString` dà `"2024-01-01T00:00:00.000Z"`.
 - Gli Schemi ricorsivi funzionano.
 
 ## Fase 2. Form minimo
