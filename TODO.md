@@ -1,0 +1,140 @@
+# OmegaForm su Effect UI: a che punto siamo
+
+Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
+
+**Adesso:** la base del progetto è in piedi e i test passano. Non esiste ancora codice di prodotto: `src/` è vuota.
+**Prossimo passo:** fase 1, il `core`, a partire da `path` e `meta`.
+
+| Fase | Cosa consegna | Stato |
+|---|---|---|
+| 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ⬜ |
+| 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
+| 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
+| 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
+| 5. Array e union | Righe con chiavi stabili, cambio di ramo | ⬜ |
+| 6. AutoGen | Form intero dallo Schema | ⬜ |
+| 7. Uscita | Segreti, esempio, documentazione, pacchetto | ⬜ |
+
+Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm test` lancia i test.
+
+## Decisioni aperte
+
+- [x] **1. Codice da riusare.** Il 2026-12-17 Davide ha dato l'ok ad adattare il codice di `@effect-app/vue-components`. Il pacchetto non dichiara una licenza: da chiarire con effect-app prima di pubblicare (fase 7).
+- [ ] **2. Campo numerico.** *Blocca `number` nella fase 4.* Il design vuole che `-` resti visibile dopo un submit fallito. Il `NumberField` del kit non emette il testo incompleto e lo scarta quando il campo perde il focus. Proposta: un `<input inputmode="decimal">` nostro con lettura del numero secondo la lingua.
+- [ ] **3. Remoto git.** Il repository locale c'è. Manca il remoto, e poi la CI.
+- [ ] **4. Funzioni di oggi che il design non cita.** Per ognuna: dentro la v1, dopo, o mai.
+  - [ ] attributi HTML sull'input: `placeholder`, `autocomplete`, classe
+  - [ ] pulsante per svuotare una select (`clearable`)
+  - [ ] submit da codice (`handleSubmit`, `handleSubmitEffect` con `checkErrors`)
+  - [ ] `clear()`, che svuota tutti i campi, diverso da `reset`
+  - [ ] disegno personalizzato di un singolo campo dentro `AutoGen`
+  - [ ] label personalizzata su un singolo `Input`
+  - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`
+  - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
+
+## Cosa sappiamo già
+
+| Verifica su `effect` 4.2.1 | Esito |
+|---|---|
+| Un `Form` generato da uno Schema generico compila con `strict` ed `exactOptionalPropertyTypes` | ✅ |
+| `Input` scrive nel `Form`, il submit emette il valore decodificato (stringa → `Date`) | ✅ |
+| Una bozza non valida non emette nulla e resta com'è | ✅ |
+| Due form nella stessa pagina restano separati | ✅ |
+| Un `Input` senza il suo `Form`, o nel `Form` di un altro Schema, non compila | ✅ |
+| **Una modifica ridisegna solo il campo toccato** | ❌ con 100 campi ha rieseguito 100 view |
+
+L'ultima riga conferma il rischio n. 1 del design. La prova era usa e getta, con l'host di test e non in un browser: dice quante view girano, non quanto costano. La misura vera è la fase 3.
+
+## Fase 0. Base
+
+- [x] Progetto TypeScript con `effect` bloccato a `4.2.1`, unica dipendenza runtime
+- [x] `strict` ed `exactOptionalPropertyTypes` attivi
+- [x] Prove dell'architettura come test: [comportamento](test/foundation/generatedForm.test.ts) e [tipi](test/foundation/generatedForm.types.ts)
+- [x] Repository git locale
+- [ ] CI che esegue `pnpm verify` (decisione 3)
+
+## Fase 1. Core
+
+Nessun import da `effect/ui`. Ogni voce arriva con i suoi test.
+
+- [ ] `path`: tipi `Path` e `At`, `get`, `set`, `delete`, con limite di profondità
+- [ ] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
+- [ ] `meta`: union indicizzate per **path e tag** (oggi solo per tag, quindi due union si mescolano)
+- [ ] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
+- [ ] `draft`: campo svuotato → `null`, `undefined`, chiave assente o valore vuoto
+- [ ] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
+- [ ] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
+- [ ] `label`: le cinque regole in ordine, indici tolti dalle chiavi
+- [ ] `state`: `change`, `blur`, `submit`, `reset`, righe, `isDirty`
+- [ ] `Redacted`: accettare la stringa digitata e decodificarla
+
+Test Vue da tradurre: `Meta`, `OptionalKey`, `RedactedMeta`, `EmailFormatDetection`, `Defaults`, `Defaults.values`, `DefaultValuesPriority`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `DateValidation`, `DecodeTransformFallback`, `TransformationSchema`, `TransformedStruct`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot`.
+
+## Fase 2. Form minimo
+
+- [ ] `OmegaForm.init` e `omega.make`
+- [ ] `Form`: `root`, `field`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
+- [ ] Props `initial`, `disabled`, `rejected`
+- [ ] `Input` con il solo renderer di testo e path controllati dal compilatore
+- [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
+- [ ] Errori dal primo submit in poi, focus sul primo campo sbagliato
+- [ ] Al massimo una decodifica per revisione della bozza, verificata da un test
+
+Test da tradurre: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` vale solo la consegna del valore decodificato, salvo la decisione 4.
+
+## Fase 3. Prestazioni
+
+Prima di scrivere gli altri renderer.
+
+- [ ] Benchmark in browser come da [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md#benchmark-iniziale-con-100-campi), con i risultati salvati nel repository
+- [ ] Provare a ridisegnare solo i campi cambiati. Prima pista: un valore condiviso per campo, come fa `UiAtom.family` con `select`
+- [ ] Coprire l'errore che dipende da un altro campo
+- [ ] Fissare la soglia di latenza sui dati raccolti
+
+## Fase 4. Input
+
+- [ ] Registro: `renderer<V>`, tipi nuovi e sostituzione di quelli predefiniti
+- [ ] Compatibilità tra campo e renderer, con i casi `@ts-expect-error` del design
+- [ ] `string`, `email`, `date`, `password`, `text`, `unknown`
+- [ ] `tel`, `url`, `color`, `time`, `search`, `range`, `radio`
+- [ ] `number` (decisione 2): `.` e `,` entrambi accettati, limiti segnalati dallo Schema senza bloccare la digitazione
+- [ ] `boolean`, `switch`
+- [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, con opzioni ricavate dallo Schema
+- [ ] Tipo sconosciuto: input di testo e avviso in console
+- [ ] `frame` sostituibile e `omega.css` opzionale
+- [ ] Accessibilità: `aria-invalid`, `aria-describedby`, prova da tastiera
+
+Test da tradurre: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
+
+## Fase 5. Array e union
+
+- [ ] `array(path)`: `rows`, `add`, `remove`, con chiavi stabili
+- [ ] Togliere una riga non sposta lo stato locale di un renderer sulla riga accanto
+- [ ] `tag(path)` e cambio di ramo, con i valori del ramo precedente conservati
+- [ ] Union alla radice, annidate e annullabili
+
+Test da tradurre: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+
+## Fase 6. AutoGen
+
+- [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
+- [ ] Array con aggiungi e rimuovi, union con select del tag
+- [ ] Stessa regola delle label di `Input`
+
+Test da tradurre: `OmegaAutoGen`.
+
+## Fase 7. Uscita
+
+- [ ] Segreti: `Redacted` in messaggi e Model, stato mai nell'HTML del server
+- [ ] Pagina di esempio con un form completo
+- [ ] README con guida rapida
+- [ ] Nome del pacchetto, build, licenza, pubblicazione
+
+## Dopo la v1
+
+- Persistenza (local, session, querystring). Attenzione: oggi `banKeys` sembra invertita.
+- Blocco dell'uscita con modifiche non salvate.
+- Controlli asincroni per campo.
+
+Restano fuori con loro i test `WithDefaultConstructorPersistency` e `DialogBlockingI18n`.
