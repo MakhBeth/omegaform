@@ -1,6 +1,7 @@
 import { Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
 import { describe, isDeclared, lookup, type Node, representation } from "./meta.ts"
+import { get } from "./path.ts"
 
 type Params = Readonly<Record<string, unknown>>
 
@@ -49,6 +50,8 @@ type Say = (key: Key, params?: Params) => string
 interface Context {
   readonly say: Say
   readonly nodeAt: (path: string) => Node | undefined
+  /** Whether the draft holds a `Redacted` at the path. */
+  readonly sealedAt: (path: string) => boolean
   /** Inside a secret, whose value no message may show. */
   readonly secret: boolean
 }
@@ -172,7 +175,9 @@ const insideSecret = ({ ast, input }: SchemaIssue.Composite): SchemaIssue.Issue 
 }
 
 const isSecret = (issue: SchemaIssue.Issue): boolean =>
-  (issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")
+  ((issue._tag === "Composite" || issue._tag === "Encoding") && isDeclared(issue.ast, "effect/schema/Redacted")) ||
+  // The other members of a union with a secret one got the same value, and would show it.
+  (issue._tag === "AnyOf" && issue.issues.some(isSecret))
 
 const collect = (
   issue: SchemaIssue.Issue,
@@ -181,8 +186,8 @@ const collect = (
   context: Context
 ): Array<FieldError> => {
   // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it. The
-  // issue names the secret itself, with either codec and in any union.
-  if (!context.secret && isSecret(issue)) {
+  // draft holds it as a `Redacted`, and the issue names it, with either codec and in any union.
+  if (!context.secret && (isSecret(issue) || context.sealedAt(join(path)))) {
     return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: join(path) }))
   }
   const message = override ?? written(issue)
@@ -227,7 +232,12 @@ export const makeValidator = <T, E>(
   return (draft) => {
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
-    const context: Context = { say, nodeAt: (path) => lookup(root, path, draft), secret: false }
+    const context: Context = {
+      say,
+      nodeAt: (path) => lookup(root, path, draft),
+      sealedAt: (path) => Redacted.isRedacted(get(draft, path)),
+      secret: false
+    }
     return Result.fail(collect(result.failure.issue, [], undefined, context))
   }
 }

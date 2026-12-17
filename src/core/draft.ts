@@ -35,6 +35,26 @@ const isLeafValue = (value: unknown): boolean => !Predicate.isObject(value) || R
 
 type Codec = Schema.Codec<unknown, unknown>
 
+// Whether the node holds itself somewhere below: there Effect's `make` may never end.
+const isRecursive = (node: Node): boolean => {
+  const walk = (current: Node, seen: ReadonlySet<AST.AST>): boolean => {
+    const own = current.type === "struct" ? current.shape : current.ast
+    if (current.type !== "struct" && current.type !== "array" && current.type !== "union") return false
+    if (seen.has(own)) return true
+    const inner = new Set(seen).add(own)
+    switch (current.type) {
+      case "struct":
+        return Object.values(current.fields).some((field) => walk(field, inner))
+      case "array":
+        return [...current.elements, ...(current.rest === undefined ? [] : [current.rest])].some((row) => walk(row, inner))
+      case "union":
+        return current.branches.some((branch) => walk(branch.node, inner)) ||
+          (current.leaf !== undefined && walk(current.leaf, inner))
+    }
+  }
+  return walk(node, new Set())
+}
+
 // A default may leave out what has a default of its own, which the schema's `make` fills in.
 const made = (ast: AST.AST, value: unknown): unknown => {
   try {
@@ -57,7 +77,7 @@ const declaredDefault = (node: Node): { readonly value: unknown } | undefined =>
       const exit = Effect.runSyncExit(constructed)
       const codec = Schema.make<Codec>(node.ast)
       const found = Exit.isSuccess(exit)
-        ? encoded(codec, exit.value) ?? encoded(codec, made(node.ast, exit.value))
+        ? encoded(codec, exit.value) ?? (isRecursive(node) ? undefined : encoded(codec, made(node.ast, exit.value)))
         : undefined
       if (found !== undefined) return found
     }

@@ -7,7 +7,7 @@ Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/supe
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 160 test. La review finale del branch è fatta e le sue correzioni sono committate.
+- I task 1 e 2 sono su `main`. I task da 3 a 6 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 165 test. La review finale del branch è fatta e le sue correzioni sono committate.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.

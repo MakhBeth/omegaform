@@ -327,6 +327,19 @@ describe("secrets", () => {
     }
   })
 
+  it("never show a secret through the other members of its union", () => {
+    const Positive = Schema.Int.check(Schema.isGreaterThan(0))
+    const Negative = Schema.Int.check(Schema.isLessThan(0))
+    const schema = Schema.Struct({
+      pin: Schema.Union([Schema.RedactedFromValue(Schema.Int), Schema.Int]),
+      keys: Schema.Union([Schema.RedactedFromValue(Schema.Record(Schema.String, Positive)), Schema.Record(Schema.String, Negative)]),
+      code: Schema.Union([Schema.Int, Schema.RedactedFromValue(Schema.Int)])
+    })
+    const errors = errorsOf(schema, typed(schema, { pin: 123.4, keys: { privateKey: 123.4 }, code: 123.4 }))
+    assert.deepStrictEqual([...new Set(errors.map((error) => error.path))], ["pin", "keys", "code"])
+    for (const error of errors) assert.notInclude(error.message, "123.4")
+  })
+
   it("report on the secret's own path whatever fails inside it, with either codec", () => {
     const schema = Schema.Struct({
       card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.Int })),

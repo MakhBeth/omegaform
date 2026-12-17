@@ -98,6 +98,22 @@ describe("initial values", () => {
     assert.isTrue(Result.isSuccess(decode(Tree, draft)))
   })
 
+  it("uses a partial default as given where the schema is recursive, since make would never end", () => {
+    interface Tree {
+      readonly name: string
+      readonly children: ReadonlyArray<Tree>
+    }
+    let calls = 0
+    // Endless for `make`; the count only keeps the test from running out of memory when the guard is missing.
+    const rows = Effect.sync(() => (calls++ < 50 ? [{}] : []) as unknown as ReadonlyArray<Tree>)
+    const Tree: Schema.Codec<Tree> = Schema.Struct({
+      name: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("x"))),
+      children: Schema.Array(Schema.suspend((): Schema.Codec<Tree> => Tree)).pipe(Schema.withConstructorDefault(rows))
+    })
+    assert.deepStrictEqual(draftOf(Tree), { name: "x", children: [] })
+    assert.isAtMost(calls, 2)
+  })
+
   it("keeps a recursive default that ends by itself", () => {
     interface Tree {
       readonly name: string
