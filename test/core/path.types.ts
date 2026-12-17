@@ -1,0 +1,64 @@
+// Compile-time checks, run by `pnpm check`. Nothing here executes.
+import type { Redacted } from "effect"
+import type { At, Path } from "../../src/core/path.ts"
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+const same = <A, B>(_: Equal<A, B>) => {}
+
+interface User {
+  readonly name: string
+  readonly age?: number
+  readonly born: Date
+  readonly password: Redacted.Redacted<string>
+  readonly address: { readonly city: string } | null
+  readonly users: ReadonlyArray<{ readonly name: string }>
+  readonly pet: { readonly _tag: "Cat"; readonly lives: number } | { readonly _tag: "Dog"; readonly trick: string } | null
+}
+
+interface Comment {
+  readonly text: string
+  readonly parent: Comment | null
+  readonly replies: ReadonlyArray<Comment>
+}
+
+const path = <T>() => <P extends Path<T>>(_: P) => {}
+const user = path<User>()
+const comment = path<Comment>()
+
+export const cases = () => {
+  user("name")
+  user("address")
+  user("address.city")
+  user("users")
+  user("users.0")
+  user("users.0.name")
+  user(`users.${1 as number}.name`)
+  user("pet._tag")
+  user("pet.lives")
+  user("pet.trick")
+  comment("replies.0.replies.1.text")
+  comment("parent.parent.text")
+
+  // @ts-expect-error unknown nested key
+  user("address.town")
+  // @ts-expect-error unknown key in a row
+  user("users.0.surname")
+  // @ts-expect-error rows are addressed by number
+  user("users.first")
+  // @ts-expect-error a Date is a leaf
+  user("born.getTime")
+  // @ts-expect-error so is a Redacted
+  user("password.label")
+  // @ts-expect-error and a string
+  user("name.length")
+
+  same<At<User, "name">, string>(true)
+  same<NonNullable<At<User, "age">>, number>(true)
+  same<At<User, "address.city">, string>(true)
+  same<At<User, "users.0.name">, string>(true)
+  same<At<User, "users.0">, { readonly name: string }>(true)
+  same<At<User, "pet._tag">, "Cat" | "Dog">(true)
+  same<At<User, "pet.trick">, string>(true)
+  same<At<User, "nope">, never>(true)
+  same<At<Comment, "replies.0.parent.text">, string>(true)
+}
