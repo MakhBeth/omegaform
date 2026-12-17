@@ -64,6 +64,30 @@ describe("fields", () => {
     expectAt(Schema.Struct({ text: Schema.String.check(Schema.isMinLength(0)) }), "text", { required: false, minLength: 0 })
   })
 
+  it("keeps the strongest of repeated limits", () => {
+    const schema = Schema.Struct({
+      text: Schema.NonEmptyString.check(Schema.isMinLength(0), Schema.isMaxLength(9), Schema.isBetweenLength(0, 20)),
+      number: Schema.Number.check(
+        Schema.isGreaterThanOrEqualTo(5),
+        Schema.isBetween({ minimum: 1, maximum: 10 }),
+        Schema.isLessThanOrEqualTo(20)
+      )
+    })
+    expectAt(schema, "text", { required: true, minLength: 1, maxLength: 9 })
+    expectAt(schema, "number", { minimum: 5, maximum: 10 })
+  })
+
+  it("keeps the open ends of an interval open", () => {
+    const schema = Schema.Struct({
+      number: Schema.Number.check(
+        Schema.isBetween({ minimum: 0, maximum: 1, exclusiveMinimum: true, exclusiveMaximum: true })
+      )
+    })
+    expectAt(schema, "number", { exclusiveMinimum: 0, exclusiveMaximum: 1 })
+    assert.notProperty(at(schema, "number"), "minimum")
+    assert.notProperty(at(schema, "number"), "maximum")
+  })
+
   it("reads the options of literals, without null", () => {
     const schema = Schema.Struct({
       one: Schema.Literal("x"),
@@ -80,8 +104,14 @@ describe("fields", () => {
       email: Schema.String.check(Schema.isPattern(/@/)).annotate({ format: "email", title: "Mail" }),
       maybe: Schema.NullOr(Schema.String.annotate({ title: "Inner" })),
       born: Schema.DateFromString.annotate({ title: "Born" }),
+      key: Schema.String.annotate({ title: "Value" }).annotateKey({ title: "Key", format: "email" }),
+      choice: Schema.NullOr(Schema.Literals(["x", "y"]).annotate({ title: "Choice" })),
+      titled: Schema.Union([Schema.Literal("x").annotate({ title: "X" }), Schema.Literal("y")]),
       plain: Schema.String
     })
+    expectAt(schema, "key", { title: "Key", format: "email" })
+    expectAt(schema, "choice", { type: "select", title: "Choice" })
+    assert.isUndefined(at(schema, "titled")?.title)
     expectAt(schema, "email", { format: "email", title: "Mail" })
     expectAt(schema, "maybe", { title: "Inner" })
     expectAt(schema, "born", { title: "Born" })
@@ -122,16 +152,35 @@ describe("fields", () => {
   })
 })
 
+describe("secrets around unions", () => {
+  it("tells an optional secret from an optional value inside a secret", () => {
+    const schema = Schema.Struct({
+      inside: Schema.Redacted(Schema.NullOr(Schema.String)),
+      both: Schema.NullOr(Schema.Redacted(Schema.NullOr(Schema.String))),
+      raw: Schema.RedactedFromValue(Schema.NullOr(Schema.String)),
+      pin: Schema.NullOr(Schema.Redacted(Schema.Literals(["1", "2"])))
+    })
+    expectAt(schema, "inside", { type: "string", redacted: true, nullable: false })
+    expectAt(schema, "both", { type: "string", redacted: true, nullable: "null" })
+    expectAt(schema, "raw", { type: "string", redacted: true, nullable: "null" })
+    expectAt(schema, "pin", { type: "select", options: ["1", "2"], redacted: true, nullable: "null" })
+  })
+})
+
 describe("transformations", () => {
   it("follows what the form edits, the encoded side", () => {
     const schema = Schema.Struct({
       born: Schema.DateFromString,
       maybeBorn: Schema.NullOr(Schema.DateFromString),
+      defaulted: Schema.DateFromString.pipe(Schema.withDecodingDefault(Effect.succeed("2024-01-01"))),
+      maybeDefaulted: Schema.NullOr(Schema.DateFromString.pipe(Schema.withDecodingDefault(Effect.succeed("2024-01-01")))),
       date: Schema.Date,
       count: Schema.NumberFromString
     })
     expectAt(schema, "born", { type: "date", encoded: "string", required: true })
     expectAt(schema, "maybeBorn", { type: "date", encoded: "string", required: false, nullable: "null" })
+    expectAt(schema, "defaulted", { type: "date", encoded: "string", required: false, optionalKey: true })
+    expectAt(schema, "maybeDefaulted", { type: "date", encoded: "string", required: false })
     expectAt(schema, "date", { type: "date", encoded: "Date" })
     expectAt(schema, "count", { type: "string" })
   })
@@ -190,7 +239,8 @@ describe("arrays", () => {
     tags: Schema.Array(Schema.Literals(["a", "b"])),
     users: Schema.Array(Schema.Struct({ name: NonEmpty255 })),
     some: Schema.NonEmptyArray(Schema.String),
-    pair: Schema.Tuple([Schema.String, Schema.Finite])
+    pair: Schema.Tuple([Schema.String, Schema.Finite]),
+    trailing: Schema.TupleWithRest(Schema.Tuple([Schema.String]), [Schema.Finite, Schema.Boolean])
   })
 
   it("describes rows at any index", () => {
@@ -200,6 +250,7 @@ describe("arrays", () => {
     expectAt(schema, "some.3", { type: "string" })
     expectAt(schema, "pair.1", { type: "number" })
     assert.isUndefined(at(schema, "pair.2"))
+    expectAt(schema, "trailing", { type: "unknown" })
     assert.isUndefined(at(schema, "users.name"))
   })
 })

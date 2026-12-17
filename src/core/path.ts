@@ -18,8 +18,16 @@ type Previous = [never, 0, 1, 2, 3, 4, 5, 6, 7]
 /** Every dot path into `T`, containers included, up to eight segments deep. */
 export type Path<T, Depth extends number = 8> = [Depth] extends [0] ? never
   : T extends Leaf ? never
-  : T extends ReadonlyArray<infer Item> ? Step<`${number}`, Item, Depth>
+  : T extends ReadonlyArray<unknown> ?
+      | { [K in Position<T>]: Step<K, T[K], Depth> }[Position<T>]
+      | (number extends T["length"] ? Step<`${number}`, Repeated<T>, Depth> : never)
   : { [K in keyof T & string]-?: Step<K, T[K], Depth> }[keyof T & string]
+
+// The fixed positions of a tuple: "0" | "1". None for a plain array.
+type Position<T extends ReadonlyArray<unknown>> = Extract<keyof T, `${number}`>
+
+// What every row after the fixed ones holds.
+type Repeated<T extends ReadonlyArray<unknown>> = T extends readonly [unknown, ...infer Rest] ? Repeated<Rest> : T[number]
 
 type Step<Key extends string, Value, Depth extends number> =
   | Key
@@ -31,14 +39,17 @@ export type At<T, P extends string> = P extends "" ? T
   : Member<T, P>
 
 type Member<T, Key extends string> = T extends Leaf ? never
-  : T extends ReadonlyArray<infer Item> ? Key extends `${number}` ? Item : never
+  : T extends ReadonlyArray<unknown> ? Key extends Position<T> ? T[Key]
+    : Key extends `${infer Row extends number}` ? number extends T["length"] ? T[Row] : never
+    : never
   : Key extends keyof T ? T[Key]
   : never
 
-const index = /^(?:0|[1-9]\d*)$/
-
-/** Whether a path segment addresses a row. */
-export const isIndex = (segment: string): boolean => index.test(segment)
+/** Whether a path segment addresses a row, under the rule JavaScript has for array indices. */
+export const isIndex = (segment: string): boolean => {
+  const row = Number(segment) >>> 0
+  return String(row) === segment && row < 2 ** 32 - 1
+}
 
 export const segments = (path: string): ReadonlyArray<string> => path === "" ? [] : path.split(".")
 
@@ -73,17 +84,24 @@ const withEntry = (container: unknown, key: string, next: unknown): unknown => {
   return { ...(typeof container === "object" ? container : undefined), [key]: next }
 }
 
-/** Replaces the value at `path`, creating the containers it needs. */
+/** Replaces the value at `path`, creating the containers it needs. A key that isn't a row leaves an array as it is. */
 export const set = (value: unknown, path: string, next: unknown): unknown => {
   const go = (current: unknown, keys: ReadonlyArray<string>): unknown => {
     const [key, ...rest] = keys
     if (key === undefined) return next
+    if (Array.isArray(current) && !isIndex(key)) return current
     const present = hasOwn(current, key)
     const before = present ? current[key] : undefined
     const after = go(before, rest)
     return present && Object.is(before, after) ? current : withEntry(current, key, after)
   }
   return go(value, segments(path))
+}
+
+const withoutRow = (rows: ReadonlyArray<unknown>, row: number): ReadonlyArray<unknown> => {
+  const next = rows.slice()
+  next.splice(row, 1)
+  return next
 }
 
 /** Takes out a key, or a row with the ones after it moving up. */
@@ -94,7 +112,7 @@ export const remove = (value: unknown, path: string): unknown => {
   const parentPath = keys.slice(0, -1).join(".")
   const parent = get(value, parentPath)
   const next = Array.isArray(parent)
-    ? parent.filter((_, row) => row !== Number(key))
+    ? withoutRow(parent, Number(key))
     : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))
   return set(value, parentPath, next)
 }

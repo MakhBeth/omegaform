@@ -2,7 +2,7 @@
 
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** il `core` ha path tipizzati e metadati dello Schema, con 39 test verdi in tutto il progetto. Nessuna UI ancora.
+**Adesso:** il `core` ha path tipizzati e metadati dello Schema. Nessuna UI ancora.
 **Prossimo passo:** la bozza (`draft`), task 3 del [piano del core](docs/superpowers/plans/2026-12-17-core.md).
 
 | Fase | Cosa consegna | Stato |
@@ -66,7 +66,7 @@ Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [pi
 - [ ] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
 - [ ] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
 - [ ] `label`: le cinque regole in ordine, indici tolti dalle chiavi
-- [ ] `state`: `change`, `blur`, `submit`, `reset`, righe, `isDirty`
+- [ ] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server legati alla riga
 - [ ] `Redacted`: accettare la stringa digitata e decodificarla
 
 Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot` (tranne il default), e la parte sui metadati di `RedactedMeta`, `TransformationSchema`, `DecodeTransformFallback`.
@@ -85,7 +85,7 @@ Differenze volute rispetto a oggi:
 - [ ] `OmegaForm.init` e `omega.make`
 - [ ] `Form`: `root`, `field`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [ ] Props `initial`, `disabled`, `rejected`
-- [ ] `Input` con il solo renderer di testo e path controllati dal compilatore
+- [ ] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
 - [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
 - [ ] Errori dal primo submit in poi, focus sul primo campo sbagliato
 - [ ] Al massimo una decodifica per revisione della bozza, verificata da un test

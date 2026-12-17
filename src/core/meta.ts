@@ -83,7 +83,10 @@ interface Source {
   readonly ast: AST.AST
   readonly optionalKey: boolean
   readonly title: string | undefined
+  readonly format: string | undefined
   readonly redacted: boolean
+  /** The value sits inside a `Redacted` the schema expects already wrapped, so nothing in it is the field's own. */
+  readonly sealed: boolean
   readonly date: boolean
 }
 
@@ -93,15 +96,22 @@ const representation = (annotated: { readonly annotations?: Schema.Annotations.A
 const isDeclared = (ast: AST.AST, id: string): ast is AST.Declaration =>
   AST.isDeclaration(ast) && representation(ast)?.id === id
 
+// What is written on the key describes this field, so it wins over what is written on the value.
+const annotation = (key: string) => (ast: AST.AST): string | undefined =>
+  (ast.context?.annotations as Readonly<Record<string, string>> | undefined)?.[key] ?? AST.resolveAt<string>(key)(ast)
+
 /** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
 const sourceOf = (declared: AST.AST): Source => {
   let ast = declared
   let optionalKey: boolean | undefined
   let title: string | undefined
+  let format: string | undefined
   let redacted = false
+  let sealed = false
   let date = false
   while (true) {
-    title ??= AST.resolveTitle(ast)
+    title ??= annotation("title")(ast)
+    format ??= annotation("format")(ast)
     redacted ||= isDeclared(ast, "effect/schema/Redacted")
     date ||= isDeclared(ast, "effect/schema/Date")
     if (ast.encoding !== undefined) {
@@ -113,40 +123,88 @@ const sourceOf = (declared: AST.AST): Source => {
       ast = ast.thunk()
     } else if (isDeclared(ast, "effect/schema/Redacted")) {
       ast = ast.typeParameters[0]!
+      sealed = true
     } else {
-      return { ast, optionalKey, title, redacted, date }
+      return { ast, optionalKey, title, format, redacted, sealed, date }
     }
   }
 }
 
-const isNullish = (ast: AST.AST) => AST.isNull(ast) || AST.isUndefined(ast)
+const isNullish = ({ ast }: Source) => AST.isNull(ast) || AST.isUndefined(ast)
 
-// Members come back as declared, since following one drops that it was redacted or a date.
-const membersOf = (declared: AST.AST): ReadonlyArray<AST.AST> => {
-  const { ast } = sourceOf(declared)
-  return AST.isUnion(ast) ? ast.types.flatMap(membersOf) : [declared]
-}
+// The members of a union, nested ones included, each with what the unions around it say about the value.
+// A sealed union stays whole: its null is a value inside the secret, not an empty field.
+const membersOf = (union: AST.Union, around: Source): ReadonlyArray<Source> =>
+  union.types.flatMap((type) => {
+    const own = sourceOf(type)
+    const member: Source = {
+      ...own,
+      title: around.title ?? own.title,
+      format: around.format ?? own.format,
+      redacted: around.redacted || own.redacted,
+      date: around.date || own.date
+    }
+    return AST.isUnion(own.ast) && !own.sealed ? membersOf(own.ast, member) : [member]
+  })
 
 const lazy = <A>(compute: () => A): () => A => {
   let cached: { readonly value: A } | undefined
   return () => (cached ??= { value: compute() }).value
 }
 
-const checksOf = (ast: AST.AST): ReadonlyMap<string, Readonly<Record<string, number>>> => {
-  const checks = new Map<string, Readonly<Record<string, number>>>()
+const defined = <A extends object>(fields: A): { [K in keyof A]?: Exclude<A[K], undefined> } =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as never
+
+const limitsOf = (ast: AST.AST) => {
+  const found: Record<string, Array<number>> = {}
+  const add = (name: string, value: unknown) => {
+    if (typeof value === "number") (found[name] ??= []).push(value)
+  }
+  let integer = false
   const visit = (check: AST.Check<never>): void => {
     if (check._tag === "FilterGroup") return check.checks.forEach(visit)
-    const found = representation(check)
-    if (found !== undefined) {
-      checks.set(found.id.replace("effect/schema/", ""), (found.payload ?? {}) as Readonly<Record<string, number>>)
+    const known = representation(check)
+    const payload = (known?.payload ?? {}) as Readonly<Record<string, unknown>>
+    switch (known?.id) {
+      case "effect/schema/isInt":
+        integer = true
+        return
+      case "effect/schema/isMinLength":
+        return add("minLength", payload["minLength"])
+      case "effect/schema/isMaxLength":
+        return add("maxLength", payload["maxLength"])
+      case "effect/schema/isBetweenLength":
+        add("minLength", payload["minimum"])
+        return add("maxLength", payload["maximum"])
+      case "effect/schema/isGreaterThanOrEqualTo":
+        return add("minimum", payload["minimum"])
+      case "effect/schema/isLessThanOrEqualTo":
+        return add("maximum", payload["maximum"])
+      case "effect/schema/isGreaterThan":
+        return add("exclusiveMinimum", payload["exclusiveMinimum"])
+      case "effect/schema/isLessThan":
+        return add("exclusiveMaximum", payload["exclusiveMaximum"])
+      case "effect/schema/isBetween":
+        // Here the exclusive keys are flags on the two bounds.
+        add(payload["exclusiveMinimum"] === true ? "exclusiveMinimum" : "minimum", payload["minimum"])
+        return add(payload["exclusiveMaximum"] === true ? "exclusiveMaximum" : "maximum", payload["maximum"])
     }
   }
   ast.checks?.forEach(visit)
-  return checks
+  // Every check applies, so the strongest one is the limit.
+  const highest = (name: string) => found[name] && Math.max(...found[name])
+  const lowest = (name: string) => found[name] && Math.min(...found[name])
+  return {
+    integer,
+    length: defined({ minLength: highest("minLength"), maxLength: lowest("maxLength") }),
+    range: defined({
+      minimum: highest("minimum"),
+      maximum: lowest("maximum"),
+      exclusiveMinimum: highest("exclusiveMinimum"),
+      exclusiveMaximum: lowest("exclusiveMaximum")
+    })
+  }
 }
-
-const defined = <A extends object>(fields: A): { [K in keyof A]?: Exclude<A[K], undefined> } =>
-  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as never
 
 const describeLeaf = (source: Source, base: Base): FieldMeta => {
   const { ast } = source
@@ -157,34 +215,19 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
   }
   if (AST.isBoolean(ast)) return { ...leaf, type: "boolean" }
   if (AST.isString(ast)) {
-    const checks = checksOf(ast)
-    const minLength = checks.get("isMinLength")?.["minLength"] ?? checks.get("isBetweenLength")?.["minimum"]
+    const { length } = limitsOf(ast)
     return {
       ...leaf,
       type: "string",
       // The schema takes an empty string unless it asks for a length.
-      required: base.required && minLength !== undefined && minLength > 0,
-      ...defined({
-        minLength,
-        maxLength: checks.get("isMaxLength")?.["maxLength"] ?? checks.get("isBetweenLength")?.["maximum"],
-        format: AST.resolveAt<string>("format")(ast)
-      })
+      required: base.required && (length.minLength ?? 0) > 0,
+      ...length,
+      ...defined({ format: source.format })
     }
   }
   if (AST.isNumber(ast)) {
-    const checks = checksOf(ast)
-    const between = checks.get("isBetween")
-    return {
-      ...leaf,
-      type: "number",
-      integer: checks.has("isInt"),
-      ...defined({
-        minimum: checks.get("isGreaterThanOrEqualTo")?.["minimum"] ?? between?.["minimum"],
-        maximum: checks.get("isLessThanOrEqualTo")?.["maximum"] ?? between?.["maximum"],
-        exclusiveMinimum: checks.get("isGreaterThan")?.["exclusiveMinimum"],
-        exclusiveMaximum: checks.get("isLessThan")?.["exclusiveMaximum"]
-      })
-    }
+    const { integer, range } = limitsOf(ast)
+    return { ...leaf, type: "number", integer, ...range }
   }
   return { ...leaf, type: "unknown" }
 }
@@ -222,41 +265,43 @@ const describeArray = (ast: AST.Arrays, base: Base): ArrayNode => {
   }
 }
 
-const literalsOf = (members: ReadonlyArray<AST.AST>): ReadonlyArray<AST.LiteralValue> | undefined => {
-  const literals = members.map((member) => sourceOf(member).ast)
-  return literals.length > 0 && literals.every(AST.isLiteral) ? literals.map((ast) => ast.literal) : undefined
-}
+const literalsOf = (members: ReadonlyArray<Source>): ReadonlyArray<AST.LiteralValue> =>
+  members.flatMap(({ ast }) => AST.isLiteral(ast) ? [ast.literal] : [])
 
 const tagOf = (struct: AST.Objects): AST.LiteralValue | undefined => {
   const tag = struct.propertySignatures.find((property) => property.name === "_tag")
-  const literals = tag === undefined ? undefined : literalsOf(membersOf(tag.type))
-  return literals?.length === 1 ? literals[0] : undefined
+  if (tag === undefined) return undefined
+  const source = sourceOf(tag.type)
+  const literals = literalsOf(AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source])
+  return literals.length === 1 ? literals[0] : undefined
 }
 
-const describeUnion = (source: Source, outer: Base): Node => {
-  const all = (source.ast as AST.Union).types.flatMap(membersOf)
-  const members = all.filter((member) => !isNullish(sourceOf(member).ast))
-  const nullable = all.some((member) => AST.isUndefined(sourceOf(member).ast))
+const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
+  const all = membersOf(union, source)
+  const members = all.filter((member) => !isNullish(member))
+  const nullable = source.sealed
+    ? outer.nullable
+    : all.some(({ ast }) => AST.isUndefined(ast))
     ? "undefined"
-    : all.some((member) => AST.isNull(sourceOf(member).ast))
+    : all.some(({ ast }) => AST.isNull(ast))
     ? "null"
     : false
-  const base: Base = { ...outer, nullable, required: outer.required && nullable === false }
-
-  const options = literalsOf(members)
-  if (options !== undefined) return { ...base, type: "select", options, redacted: source.redacted }
-
-  const first = members[0]
+  const [first] = members
+  const base: Base = {
+    ...outer,
+    nullable,
+    required: outer.required && nullable === false,
+    // Members say the same title when there is one of them, or when it came from a union around them all.
+    title: members.every(({ title }) => title === first?.title) ? first?.title : outer.title
+  }
   if (first === undefined) return { ...base, type: "unknown", redacted: source.redacted }
 
-  const structs = members.map((member) => sourceOf(member).ast).filter(AST.isObjects)
+  const options = literalsOf(members)
+  if (options.length === members.length) return { ...base, type: "select", options, redacted: first.redacted }
+
+  const structs = members.map(({ ast }) => ast).filter(AST.isObjects)
   if (structs.length === 0 || members.length === 1) {
-    const chosen = members.find((member) => AST.isArrays(sourceOf(member).ast)) ?? first
-    const inner = sourceOf(chosen)
-    return describeSource({ ...inner, redacted: inner.redacted || source.redacted }, {
-      ...base,
-      title: base.title ?? inner.title
-    })
+    return describeSource(members.find(({ ast }) => AST.isArrays(ast)) ?? first, base)
   }
 
   const branches = structs.map((struct): Branch => ({
@@ -264,20 +309,21 @@ const describeUnion = (source: Source, outer: Base): Node => {
     node: describeStruct(struct, { ...base, nullable: false, required: true })
   }))
   const tags = [...new Set(branches.flatMap(({ tag }) => tag === undefined ? [] : [tag]))]
-  const plain = members.find((member) => !AST.isObjects(sourceOf(member).ast))
+  const plain = members.find(({ ast }) => !AST.isObjects(ast))
   return {
     ...base,
     type: "union",
     tag: tags.length === 0 ? undefined : { ...base, title: undefined, type: "select", options: tags, redacted: false },
     branches,
-    leaf: plain === undefined ? undefined : describeSource(sourceOf(plain), base) as Exclude<Node, StructNode | UnionNode>
+    leaf: plain === undefined ? undefined : describeSource(plain, base) as Exclude<Node, StructNode | UnionNode>
   }
 }
 
 const describeSource = (source: Source, base: Base): Node => {
-  if (AST.isUnion(source.ast)) return describeUnion(source, base)
+  if (AST.isUnion(source.ast)) return describeUnion(source.ast, source, base)
   if (AST.isObjects(source.ast)) return describeStruct(source.ast, base)
-  if (AST.isArrays(source.ast)) return describeArray(source.ast, base)
+  // Rows after a repeated part have no fixed position, so a form can't address them.
+  if (AST.isArrays(source.ast) && source.ast.rest.length <= 1) return describeArray(source.ast, base)
   return describeLeaf(source, base)
 }
 

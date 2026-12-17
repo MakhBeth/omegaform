@@ -15,6 +15,11 @@ interface User {
   readonly pet: { readonly _tag: "Cat"; readonly lives: number } | { readonly _tag: "Dog"; readonly trick: string } | null
 }
 
+interface Tuples {
+  readonly pair: readonly [string, { readonly n: number }]
+  readonly some: readonly [{ readonly head: string }, ...ReadonlyArray<{ readonly row: number }>]
+}
+
 interface Comment {
   readonly text: string
   readonly parent: Comment | null
@@ -24,6 +29,7 @@ interface Comment {
 const path = <T>() => <P extends Path<T>>(_: P) => {}
 const user = path<User>()
 const comment = path<Comment>()
+const tuples = path<Tuples>()
 
 export const cases = () => {
   user("name")
@@ -38,6 +44,17 @@ export const cases = () => {
   user("pet.trick")
   comment("replies.0.replies.1.text")
   comment("parent.parent.text")
+
+  tuples("pair.0")
+  tuples("pair.1.n")
+  tuples("some.0.head")
+  tuples("some.7.row")
+  // @ts-expect-error only the first row is a head
+  tuples("some.1.head")
+  // @ts-expect-error a pair has two positions
+  tuples("pair.2")
+  // @ts-expect-error each with its own type
+  tuples("pair.0.n")
 
   // @ts-expect-error unknown nested key
   user("address.town")
@@ -60,5 +77,14 @@ export const cases = () => {
   same<At<User, "pet._tag">, "Cat" | "Dog">(true)
   same<At<User, "pet.trick">, string>(true)
   same<At<User, "nope">, never>(true)
+  same<At<Tuples, "pair.0">, string>(true)
+  same<At<Tuples, "pair.1.n">, number>(true)
+  same<At<Tuples, "pair.2">, never>(true)
+  same<At<Tuples, "some.0.head">, string>(true)
+  same<At<Tuples, "some.1">, { readonly row: number }>(true)
+  same<At<Tuples, "some.7.row">, number>(true)
+  same<At<Tuples, `some.${number}`>, { readonly head: string } | { readonly row: number }>(true)
+  // `Path` can't rule this one out, since "0" is a number like any other. `At` can.
+  same<At<Tuples, "some.0.row">, never>(true)
   same<At<Comment, "replies.0.parent.text">, string>(true)
 }
