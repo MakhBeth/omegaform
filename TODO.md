@@ -2,21 +2,20 @@
 
 Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** il `core` ha path tipizzati, metadati dello Schema, la bozza e la validazione con i messaggi. Nessuna UI ancora.
-**Prossimo passo:** le label, task 5 del [piano del core](docs/superpowers/plans/2026-12-17-core.md#task-5-label). Non è iniziato.
+**Adesso:** il `core` ha path tipizzati, metadati dello Schema, la bozza, la validazione con i messaggi e le label. Nessuna UI ancora.
+**Prossimo passo:** lo stato, task 6 del [piano del core](docs/superpowers/plans/2026-12-17-core.md#task-6-stato). Non è iniziato.
 
 ## Da dove riprendere
 
-- I task 1 e 2 sono su `main`. I task 3 e 4 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 119 test.
-- Il task 5 crea `src/core/label.ts` e `test/core/label.test.ts`. Regole, firme e test da scrivere sono nel piano.
-- Poi il task 6 `state`. Con questo il core è finito.
+- I task 1 e 2 sono su `main`. I task 3, 4 e 5 sono sul branch `core`, non ancora unito. `pnpm verify` passa con 125 test.
+- Il task 6 crea `src/core/state.ts`, `src/core/index.ts` e `test/core/state.test.ts`. Con questo il core è finito.
 - Review: Codex e Poteto hanno chiesto correzioni, tutte fatte. Nessuno dei due ha ricontrollato le ultime: i tipi delle tuple, i default delle union ricorsive (solo nel piano) e il commit `61cce85`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 4 task su 6 |
+| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | 🟡 5 task su 6 |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
@@ -75,7 +74,7 @@ Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [pi
 - [x] `meta`: `secret` al posto di `redacted`, con `wrapped` e `label`
 - [x] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
 - [x] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
-- [ ] `label`: le cinque regole in ordine, indici tolti dalle chiavi
+- [x] `label`: le cinque regole in ordine, indici tolti dalle chiavi
 - [ ] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server nascosti dopo una modifica
 - [x] `Redacted`: accettare la stringa digitata (bozza)
 - [x] `Redacted`: decodificarla con i messaggi giusti
@@ -100,6 +99,7 @@ Differenze volute rispetto a oggi:
 - `isBetweenLength` dà i messaggi di lunghezza minima e massima; oggi esce l'inglese di Effect.
 - Un'email si riconosce dal `format: "email"` scritto sul valore, sulla chiave o sulla union, come fa già `meta`. Oggi serve `S.Email` di effect-app.
 - Un errore dentro un segreto esce sul path del segreto, anche quando il segreto contiene una struct.
+- La label di riserva usa l'ultimo nome del path senza indici: `address.city` dà `City`, `users.0.name` dà `Name`, `tags.2` dà `Tags`. Oggi `Address.city`.
 - Un default di decodifica entra come lo ricodifica lo Schema: `withDecodingDefault("2024-01-01")` su `DateFromString` dà `"2024-01-01T00:00:00.000Z"`.
 - Gli Schemi ricorsivi funzionano.
 
