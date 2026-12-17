@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Schema, SchemaGetter } from "effect"
+import { Effect, Result, Schema, SchemaGetter } from "effect"
 import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
@@ -99,6 +99,62 @@ describe("fields", () => {
     expectAt(schema, "maybe", { type: "select", options: [1, 2], required: false, nullable: "null" })
   })
 
+  it("requires a string exactly when the schema refuses an empty one", () => {
+    const passthrough = { decode: SchemaGetter.passthrough<string>(), encode: SchemaGetter.passthrough<string>() }
+    const schemas = {
+      plain: Schema.String,
+      nonEmpty: Schema.NonEmptyString,
+      trimmed: Schema.Trim.check(Schema.isMinLength(1)),
+      decoded: Schema.String.pipe(Schema.decodeTo(Schema.NonEmptyString, passthrough)),
+      pattern: Schema.String.check(Schema.isPattern(/@/)),
+      uuid: Schema.String.check(Schema.isUUID()),
+      custom: Schema.String.check(Schema.makeFilter((text) => text.length > 3 || "Too short")),
+      url: Schema.URLFromString,
+      number: Schema.NumberFromString,
+      date: Schema.DateFromString
+    }
+    for (const [name, schema] of Object.entries(schemas)) {
+      const required = Result.isFailure(Schema.decodeUnknownResult(schema)(""))
+      expectAt(Schema.Struct({ [name]: schema }), name, { required })
+      expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, redacted: true })
+      expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, { required, redacted: true })
+      expectAt(Schema.Struct({ [name]: Schema.optionalKey(schema) }), name, { required: false })
+    }
+  })
+
+  it("falls back to the length when the schema can't answer on the spot", () => {
+    const slow = {
+      decode: SchemaGetter.transformEffect((text: string) => Effect.delay(Effect.succeed(text), "1 second")),
+      encode: SchemaGetter.passthrough<string>()
+    }
+    const throws = Schema.makeFilter((): boolean => {
+      throw new Error("boom")
+    })
+    const schema = Schema.Struct({
+      slow: Schema.String.pipe(Schema.decodeTo(Schema.String, slow)),
+      throws: Schema.String.check(throws),
+      throwsWithLength: Schema.String.check(throws, Schema.isMinLength(1))
+    })
+    expectAt(schema, "slow", { required: false })
+    expectAt(schema, "throws", { required: false })
+    expectAt(schema, "throwsWithLength", { required: true })
+  })
+
+  it("does not require an optional key that isn't a string", () => {
+    const schema = Schema.Struct({ choice: Schema.optionalKey(Schema.Literals(["x", "y"])) })
+    expectAt(schema, "choice", { type: "select", required: false, optionalKey: true })
+  })
+
+  it("reads the limits inside a group of checks", () => {
+    const username = Schema.makeFilterGroup([Schema.isMinLength(3), Schema.isMaxLength(20)])
+    expectAt(Schema.Struct({ name: Schema.String.check(username) }), "name", { minLength: 3, maxLength: 20 })
+  })
+
+  it("leaves out symbol keys", () => {
+    const node = describeSchema(Schema.Struct({ name: Schema.String, [Symbol("hidden")]: Schema.String }))
+    assert.deepStrictEqual(node.type === "struct" && Object.keys(node.fields), ["name"])
+  })
+
   it("reads format and title annotations", () => {
     const schema = Schema.Struct({
       email: Schema.String.check(Schema.isPattern(/@/)).annotate({ format: "email", title: "Mail" }),
@@ -107,8 +163,10 @@ describe("fields", () => {
       key: Schema.String.annotate({ title: "Value" }).annotateKey({ title: "Key", format: "email" }),
       choice: Schema.NullOr(Schema.Literals(["x", "y"]).annotate({ title: "Choice" })),
       titled: Schema.Union([Schema.Literal("x").annotate({ title: "X" }), Schema.Literal("y")]),
+      maybeEmail: Schema.NullOr(Schema.String).annotate({ format: "email" }),
       plain: Schema.String
     })
+    expectAt(schema, "maybeEmail", { format: "email" })
     expectAt(schema, "key", { title: "Key", format: "email" })
     expectAt(schema, "choice", { type: "select", title: "Choice" })
     assert.isUndefined(at(schema, "titled")?.title)
@@ -158,12 +216,49 @@ describe("secrets around unions", () => {
       inside: Schema.Redacted(Schema.NullOr(Schema.String)),
       both: Schema.NullOr(Schema.Redacted(Schema.NullOr(Schema.String))),
       raw: Schema.RedactedFromValue(Schema.NullOr(Schema.String)),
+      other: Schema.NullOr(Schema.Redacted(Schema.UndefinedOr(Schema.String))),
       pin: Schema.NullOr(Schema.Redacted(Schema.Literals(["1", "2"])))
     })
+    expectAt(schema, "other", { type: "string", redacted: true, nullable: "null" })
     expectAt(schema, "inside", { type: "string", redacted: true, nullable: false })
     expectAt(schema, "both", { type: "string", redacted: true, nullable: "null" })
     expectAt(schema, "raw", { type: "string", redacted: true, nullable: "null" })
     expectAt(schema, "pin", { type: "select", options: ["1", "2"], redacted: true, nullable: "null" })
+  })
+})
+
+describe("secrets that hold more than one value", () => {
+  it("never opens them", () => {
+    const card = Schema.Struct({ pin: Schema.String })
+    const cards = Schema.Union([Schema.TaggedStruct("A", { pin: Schema.String }), Schema.TaggedStruct("B", {})])
+    const schema = Schema.Struct({
+      struct: Schema.Redacted(card),
+      raw: Schema.RedactedFromValue(card),
+      maybe: Schema.NullOr(Schema.Redacted(card)),
+      rows: Schema.Redacted(Schema.Array(Schema.String)),
+      union: Schema.Redacted(cards),
+      rawUnion: Schema.RedactedFromValue(cards),
+      mixed: Schema.Union([Schema.Redacted(card), Schema.Struct({ open: Schema.String })])
+    })
+    for (const path of ["struct", "raw", "maybe", "rows", "union", "rawUnion"]) {
+      expectAt(schema, path, { type: "unknown", redacted: true })
+      assert.isUndefined(at(schema, `${path}.pin`), path)
+    }
+    assert.isUndefined(at(schema, "mixed.pin"))
+    expectAt(schema, "mixed.open", { type: "string", redacted: false })
+  })
+})
+
+describe("records", () => {
+  it("has no fields to offer for keys it doesn't know", () => {
+    const schema = Schema.Struct({
+      scores: Schema.Record(Schema.String, Schema.Finite),
+      both: Schema.StructWithRest(Schema.Struct({ name: Schema.String }), [Schema.Record(Schema.String, Schema.String)])
+    })
+    expectAt(schema, "scores", { type: "unknown" })
+    expectAt(schema, "both.name", { type: "string" })
+    assert.isUndefined(at(schema, "scores.a"))
+    assert.isUndefined(at(schema, "both.other"))
   })
 })
 
@@ -321,6 +416,31 @@ describe("tagged unions", () => {
 })
 
 describe("other unions", () => {
+  it("follows a branch that takes several tags", () => {
+    const schema = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literals(["A", "B"]), shared: Schema.String }),
+      Schema.TaggedStruct("C", { own: Schema.String })
+    ])
+    expectAt(schema, "_tag", { options: ["A", "B", "C"] })
+    assert.isDefined(at(schema, "shared", { _tag: "B" }))
+    assert.isUndefined(at(schema, "own", { _tag: "B" }))
+    assert.isUndefined(at(schema, "_tag.deeper"))
+  })
+
+  it("looks in every branch while the tag is missing", () => {
+    const schema = Schema.Union([
+      Schema.TaggedStruct("A", { a: Schema.String }),
+      Schema.Struct({ plain: Schema.String })
+    ])
+    assert.isDefined(at(schema, "a", {}))
+    assert.isDefined(at(schema, "plain", {}))
+  })
+
+  it("picks the array of a union", () => {
+    const schema = Schema.Struct({ tags: Schema.Union([Schema.String, Schema.Array(Schema.String)]) })
+    expectAt(schema, "tags", { type: "array" })
+  })
+
   it("merges the options of a discriminator that is not _tag", () => {
     const schema = Schema.Struct({
       union: Schema.Union([

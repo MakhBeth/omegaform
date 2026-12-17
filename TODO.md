@@ -58,7 +58,7 @@ L'ultima riga conferma il rischio n. 1 del design. La prova era usa e getta, con
 
 Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [piano](docs/superpowers/plans/2026-12-17-core.md).
 
-- [x] `path`: tipi `Path` e `At`, `has`, `get`, `set`, `remove`, fino a 8 segmenti
+- [x] `path`: tipi `Path` e `At`, `has`, `get`, `set`, `remove`, fino a 6 segmenti
 - [x] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
 - [x] `meta`: albero di nodi, quindi due union con gli stessi tag non si mescolano più
 - [ ] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
@@ -76,6 +76,8 @@ Ancora da tradurre: `RedactedMeta` (decodifica), `Defaults`, `Defaults.values`, 
 Differenze volute rispetto a oggi:
 
 - `DateFromString` è riconosciuto come data; oggi risulta una stringa.
+- Una stringa è obbligatoria quando lo Schema rifiuta il campo vuoto, quindi anche con un pattern, un UUID o un filtro; oggi conta solo `minLength`.
+- Un `Redacted` che contiene una struct, un array o una union di struct è un valore unico, senza campi dentro.
 - Una data è obbligatoria anche se codificata come stringa.
 - I campi dentro `optionalKey(Struct)` restano obbligatori secondo il loro tipo, come già succede con `optional` e `NullOr`.
 - Con più controlli sullo stesso campo vale il limite più stretto; oggi vince l'ultimo scritto.

@@ -1,4 +1,4 @@
-import { type Schema, SchemaAST as AST } from "effect"
+import { Result, Schema, SchemaAST as AST } from "effect"
 import { get, isIndex, segments } from "./path.ts"
 
 interface Base {
@@ -65,7 +65,8 @@ export interface ArrayNode extends Base {
 }
 
 export interface Branch {
-  readonly tag: AST.LiteralValue | undefined
+  /** Usually one. None for a struct without a literal `_tag`. */
+  readonly tags: ReadonlyArray<AST.LiteralValue>
   readonly node: StructNode
 }
 
@@ -81,6 +82,8 @@ export type Node = StructNode | ArrayNode | UnionNode | FieldMeta
 
 interface Source {
   readonly ast: AST.AST
+  /** The schema that decodes the value itself, once a `Redacted` around it is opened. */
+  readonly codec: AST.AST
   readonly optionalKey: boolean
   readonly title: string | undefined
   readonly format: string | undefined
@@ -103,6 +106,7 @@ const annotation = (key: string) => (ast: AST.AST): string | undefined =>
 /** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
 const sourceOf = (declared: AST.AST): Source => {
   let ast = declared
+  let codec = declared
   let optionalKey: boolean | undefined
   let title: string | undefined
   let format: string | undefined
@@ -122,10 +126,10 @@ const sourceOf = (declared: AST.AST): Source => {
     if (AST.isSuspend(ast)) {
       ast = ast.thunk()
     } else if (isDeclared(ast, "effect/schema/Redacted")) {
-      ast = ast.typeParameters[0]!
+      ast = codec = ast.typeParameters[0]!
       sealed = true
     } else {
-      return { ast, optionalKey, title, format, redacted, sealed, date }
+      return { ast, codec, optionalKey, title, format, redacted, sealed, date }
     }
   }
 }
@@ -206,6 +210,15 @@ const limitsOf = (ast: AST.AST) => {
   }
 }
 
+const refusesEmpty = (codec: AST.AST): boolean | undefined => {
+  try {
+    return Result.isFailure(Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(codec))(""))
+  } catch {
+    // The schema is asynchronous, needs a service or has a filter that throws, so it can't be asked here.
+    return undefined
+  }
+}
+
 const describeLeaf = (source: Source, base: Base): FieldMeta => {
   const { ast } = source
   const leaf: Leaf = { ...base, redacted: source.redacted }
@@ -219,8 +232,7 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
     return {
       ...leaf,
       type: "string",
-      // The schema takes an empty string unless it asks for a length.
-      required: base.required && (length.minLength ?? 0) > 0,
+      required: base.required && (refusesEmpty(source.codec) ?? (length.minLength ?? 0) > 0),
       ...length,
       ...defined({ format: source.format })
     }
@@ -268,13 +280,22 @@ const describeArray = (ast: AST.Arrays, base: Base): ArrayNode => {
 const literalsOf = (members: ReadonlyArray<Source>): ReadonlyArray<AST.LiteralValue> =>
   members.flatMap(({ ast }) => AST.isLiteral(ast) ? [ast.literal] : [])
 
-const tagOf = (struct: AST.Objects): AST.LiteralValue | undefined => {
+const tagsOf = (struct: AST.Objects): ReadonlyArray<AST.LiteralValue> => {
   const tag = struct.propertySignatures.find((property) => property.name === "_tag")
-  if (tag === undefined) return undefined
+  if (tag === undefined) return []
   const source = sourceOf(tag.type)
-  const literals = literalsOf(AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source])
-  return literals.length === 1 ? literals[0] : undefined
+  return literalsOf(AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source])
 }
+
+const isRecord = (ast: AST.Objects) => ast.propertySignatures.length === 0 && ast.indexSignatures.length > 0
+
+// A secret is one value, whatever it holds, and a record has no fields to name.
+const structIn = ({ ast, redacted }: Source): AST.Objects | undefined =>
+  AST.isObjects(ast) && !redacted && !isRecord(ast) ? ast : undefined
+
+// Rows after a repeated part have no fixed position, so a form can't address them.
+const arrayIn = ({ ast, redacted }: Source): AST.Arrays | undefined =>
+  AST.isArrays(ast) && !redacted && ast.rest.length <= 1 ? ast : undefined
 
 const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   const all = membersOf(union, source)
@@ -299,17 +320,14 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   const options = literalsOf(members)
   if (options.length === members.length) return { ...base, type: "select", options, redacted: first.redacted }
 
-  const structs = members.map(({ ast }) => ast).filter(AST.isObjects)
+  const structs = members.flatMap((member) => structIn(member) ?? [])
   if (structs.length === 0 || members.length === 1) {
-    return describeSource(members.find(({ ast }) => AST.isArrays(ast)) ?? first, base)
+    return describeSource(members.find(arrayIn) ?? first, base)
   }
 
-  const branches = structs.map((struct): Branch => ({
-    tag: tagOf(struct),
-    node: describeStruct(struct, { ...base, nullable: false, required: true })
-  }))
-  const tags = [...new Set(branches.flatMap(({ tag }) => tag === undefined ? [] : [tag]))]
-  const plain = members.find(({ ast }) => !AST.isObjects(ast))
+  const branches = structs.map((struct): Branch => ({ tags: tagsOf(struct), node: describeStruct(struct, base) }))
+  const tags = [...new Set(branches.flatMap((branch) => branch.tags))]
+  const plain = members.find((member) => structIn(member) === undefined)
   return {
     ...base,
     type: "union",
@@ -321,10 +339,10 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
 
 const describeSource = (source: Source, base: Base): Node => {
   if (AST.isUnion(source.ast)) return describeUnion(source.ast, source, base)
-  if (AST.isObjects(source.ast)) return describeStruct(source.ast, base)
-  // Rows after a repeated part have no fixed position, so a form can't address them.
-  if (AST.isArrays(source.ast) && source.ast.rest.length <= 1) return describeArray(source.ast, base)
-  return describeLeaf(source, base)
+  const struct = structIn(source)
+  if (struct !== undefined) return describeStruct(struct, base)
+  const array = arrayIn(source)
+  return array === undefined ? describeLeaf(source, base) : describeArray(array, base)
 }
 
 const describeAst = (ast: AST.AST): Node => {
@@ -366,7 +384,7 @@ export const lookup = (root: Node, path: string, draft?: unknown): Node | undefi
       case "union": {
         if (key === "_tag" && node.tag !== undefined) return rest.length === 0 ? node.tag : undefined
         const tag = get(value, "_tag")
-        const chosen = node.branches.filter((branch) => branch.tag !== undefined && branch.tag === tag)
+        const chosen = node.branches.filter((branch) => branch.tags.some((known) => known === tag))
         return merge(
           (chosen.length > 0 ? chosen : node.branches)
             .flatMap((branch) => go(branch.node, value, keys) ?? [])

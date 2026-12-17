@@ -1,32 +1,42 @@
 import type { Redacted } from "effect"
 
-type Leaf =
-  | string
-  | number
-  | boolean
-  | bigint
-  | symbol
-  | null
-  | undefined
-  | Date
-  | Blob
-  | Redacted.Redacted<unknown>
-  | ((...args: never) => unknown)
+type Primitive = string | number | boolean | bigint | symbol | null | undefined
 
-type Previous = [never, 0, 1, 2, 3, 4, 5, 6, 7]
+type AnyFunction = (...args: never) => unknown
 
-/** Every dot path into `T`, containers included, up to eight segments deep. */
-export type Path<T, Depth extends number = 8> = [Depth] extends [0] ? never
-  : T extends Leaf ? never
+type IsAny<T> = 0 extends 1 & T ? true : false
+
+type IsMethod<T> = IsAny<T> extends true ? false
+  : [NonNullable<T>] extends [never] ? false
+  : NonNullable<T> extends AnyFunction ? true
+  : false
+
+type HasMethod<T> = true extends { [K in keyof T]-?: IsMethod<T[K]> }[keyof T] ? true : false
+
+// The named keys of plain data. An object with methods, such as a Date, a URL or a Map, is one value to a form,
+// and so is a Redacted. A record has no key to name before someone adds one.
+type Fields<T> = IsAny<T> extends true ? {}
+  : T extends Primitive | AnyFunction | Redacted.Redacted<unknown> ? {}
+  : HasMethod<T> extends true ? {}
+  : {
+    [K in keyof T as string extends K ? never : number extends K ? never : K extends string | number ? `${K}` : never]:
+      T[K]
+  }
+
+type Previous = [never, 0, 1, 2, 3, 4, 5]
+
+/** Every dot path into `T`, containers included, up to six segments deep. */
+export type Path<T, Depth extends number = 6> = [Depth] extends [0] ? never
   : T extends ReadonlyArray<unknown> ?
       | { [K in Position<T>]: Step<K, T[K], Depth> }[Position<T>]
       | (number extends T["length"] ? Step<`${number}`, Repeated<T>, Depth> : never)
-  : { [K in keyof T & string]-?: Step<K, T[K], Depth> }[keyof T & string]
+  : T extends unknown ? FieldPath<Fields<T>, Depth>
+  : never
 
-// The fixed positions of a tuple: "0" | "1". None for a plain array.
+type FieldPath<F, Depth extends number> = { [K in keyof F & string]-?: Step<K, F[K], Depth> }[keyof F & string]
+
 type Position<T extends ReadonlyArray<unknown>> = Extract<keyof T, `${number}`>
 
-// What every row after the fixed ones holds.
 type Repeated<T extends ReadonlyArray<unknown>> = T extends readonly [unknown, ...infer Rest] ? Repeated<Rest> : T[number]
 
 type Step<Key extends string, Value, Depth extends number> =
@@ -38,11 +48,10 @@ export type At<T, P extends string> = P extends "" ? T
   : P extends `${infer Head}.${infer Rest}` ? At<Member<T, Head>, Rest>
   : Member<T, P>
 
-type Member<T, Key extends string> = T extends Leaf ? never
-  : T extends ReadonlyArray<unknown> ? Key extends Position<T> ? T[Key]
+type Member<T, Key extends string> = T extends ReadonlyArray<unknown> ? Key extends Position<T> ? T[Key]
     : Key extends `${infer Row extends number}` ? number extends T["length"] ? T[Row] : never
     : never
-  : Key extends keyof T ? T[Key]
+  : T extends unknown ? Key extends keyof Fields<T> ? Fields<T>[Key] : never
   : never
 
 /** Whether a path segment addresses a row. */

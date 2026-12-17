@@ -20,6 +20,17 @@ interface Tuples {
   readonly some: readonly [{ readonly head: string }, ...ReadonlyArray<{ readonly row: number }>]
 }
 
+interface Odd {
+  readonly url: URL
+  readonly map: ReadonlyMap<string, number>
+  readonly bytes: Uint8Array
+  readonly any: any
+  readonly unknown: unknown
+  readonly record: { readonly [key: string]: number }
+  readonly both: { readonly name: string; readonly [key: `x-${string}`]: string }
+  readonly 1: { readonly one: string }
+}
+
 interface Comment {
   readonly text: string
   readonly parent: Comment | null
@@ -30,6 +41,7 @@ const path = <T>() => <P extends Path<T>>(_: P) => {}
 const user = path<User>()
 const comment = path<Comment>()
 const tuples = path<Tuples>()
+const odd = path<Odd>()
 
 export const cases = () => {
   user("name")
@@ -56,6 +68,25 @@ export const cases = () => {
   // @ts-expect-error each with its own type
   tuples("pair.0.n")
 
+  odd("url")
+  odd("map")
+  odd("bytes")
+  odd("any")
+  odd("unknown")
+  odd("record")
+  odd("both.name")
+  odd("1.one")
+  // @ts-expect-error an object with methods is a leaf
+  odd("url.href")
+  // @ts-expect-error so is a map
+  odd("map.size")
+  // @ts-expect-error and a byte array
+  odd("bytes.length")
+  // @ts-expect-error a record has no keys of its own
+  odd("record.a")
+  // @ts-expect-error nothing to say about any
+  odd("any.a")
+
   // @ts-expect-error unknown nested key
   user("address.town")
   // @ts-expect-error unknown key in a row
@@ -77,6 +108,10 @@ export const cases = () => {
   same<At<User, "pet._tag">, "Cat" | "Dog">(true)
   same<At<User, "pet.trick">, string>(true)
   same<At<User, "nope">, never>(true)
+  same<At<Odd, "1.one">, string>(true)
+  same<At<Odd, "both.name">, string>(true)
+  same<At<Odd, "record.a">, never>(true)
+  same<At<Odd, "url.href">, never>(true)
   same<At<Tuples, "pair.0">, string>(true)
   same<At<Tuples, "pair.1.n">, number>(true)
   same<At<Tuples, "pair.2">, never>(true)
