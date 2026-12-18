@@ -179,6 +179,50 @@ describe("selects", () => {
   })
 })
 
+describe("a union on none of its branches", () => {
+  const Circle = Schema.Struct({ _tag: Schema.Literal("Circle"), radius: Schema.Finite })
+  const Square = Schema.Struct({ _tag: Schema.Literal("Square"), side: Schema.Finite })
+  const Figure = Schema.Union([Circle, Square])
+  const empty = "The field cannot be empty"
+
+  const english = <T, E>(schema: Schema.Codec<T, E>, draft: unknown) => errorsOf(schema, draft, () => undefined)
+
+  it("reports a missing tag on the tag, where its select is", () => {
+    assert.deepStrictEqual(english(Schema.Struct({ figure: Figure }), { figure: {} }), [
+      { path: "figure._tag", message: empty }
+    ])
+    assert.deepStrictEqual(english(Schema.Struct({ figure: Schema.NullOr(Figure) }), { figure: {} }), [
+      { path: "figure._tag", message: empty }
+    ])
+    assert.deepStrictEqual(english(Figure, {}), [{ path: "_tag", message: empty }])
+    assert.deepStrictEqual(english(Schema.Struct({ rows: Schema.Array(Figure) }), { rows: [{}] }), [
+      { path: "rows.0._tag", message: empty }
+    ])
+  })
+
+  it("lists the tags when the one it has is none of them", () => {
+    assert.deepStrictEqual(english(Schema.Struct({ figure: Figure }), { figure: { _tag: "No" } }), [
+      { path: "figure._tag", message: "The entered value is not a valid select: Circle, Square" }
+    ])
+  })
+
+  it("lets a message written in the schema win, on the tag too", () => {
+    const schema = Schema.Struct({ figure: Figure.annotate({ message: "Scegli una forma" }) })
+    assert.deepStrictEqual(english(schema, { figure: {} }), [{ path: "figure._tag", message: "Scegli una forma" }])
+  })
+
+  it("stays on the union when a member has no tag to choose", () => {
+    const paths = <T, E>(schema: Schema.Codec<T, E>, draft: unknown) => english(schema, draft).map(({ path }) => path)
+    const A = Schema.Struct({ _tag: Schema.Literal("A"), a: Schema.String })
+    const untagged = Schema.Struct({ b: Schema.NonEmptyString })
+    const optionalTag = Schema.Struct({ _tag: Schema.optionalKey(Schema.Literal("B")), b: Schema.NonEmptyString })
+    const orText = Schema.Struct({ figure: Schema.Union([Circle, Square, Schema.String]) })
+    assert.deepStrictEqual(paths(orText, { figure: {} }), ["figure"])
+    assert.deepStrictEqual(paths(Schema.Struct({ u: Schema.Union([A, untagged]) }), { u: { b: "" } }), ["u.b"])
+    assert.deepStrictEqual(paths(Schema.Struct({ u: Schema.Union([A, optionalTag]) }), { u: { b: "" } }), ["u.b"])
+  })
+})
+
 describe("custom checks", () => {
   it("show the text the check returns", () => {
     const maxLineLength = (max: number) =>

@@ -7,6 +7,7 @@ export {
   type DateMeta,
   describe,
   type FieldMeta,
+  isSecret,
   lookup,
   type Node,
   type NumberMeta,

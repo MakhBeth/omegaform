@@ -1,6 +1,7 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
 import { describe, filterMeta, isDeclared, lookup, type Node } from "./meta.ts"
+import { child, get } from "./path.ts"
 
 type Params = Readonly<Record<string, unknown>>
 
@@ -46,9 +47,17 @@ const english = {
 
 type Say = (key: Key, params?: Params) => string
 
+/** The tag of a union whose draft is on none of its branches. */
+interface OpenTag {
+  readonly path: string
+  readonly value: unknown
+  readonly options: ReadonlyArray<AST.LiteralValue>
+}
+
 interface Context {
   readonly say: Say
   readonly nodeAt: (path: string) => Node | undefined
+  readonly openTagAt: (path: string) => OpenTag | undefined
   /** Inside a secret, whose value no message may show. */
   readonly secret: boolean
   /** The secret path that holds `path`, if one does. */
@@ -180,6 +189,20 @@ const secretPaths = (issue: SchemaIssue.Issue, path: ReadonlyArray<PropertyKey>,
   )
 }
 
+const openTag = (root: Node, draft: unknown, path: string): OpenTag | undefined => {
+  const node = lookup(root, path, draft)
+  if (node?.type !== "union" || node.leaf !== undefined || node.tag === undefined) return undefined
+  const tagPath = child(path, "_tag")
+  const value = get(draft, tagPath)
+  const { options } = node.tag
+  return options.some((option) => option === value) ? undefined : { path: tagPath, value, options }
+}
+
+const tagMessage = ({ options, value }: OpenTag, { say }: Context): string =>
+  value === undefined
+    ? say("validation.empty")
+    : say("validation.not_a_valid", { type: "select", message: options.join(", ") })
+
 const collect = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey>,
@@ -204,6 +227,9 @@ const collect = (
       },
       Filter: (filter) => collect(filter.issue, path, message ?? checkMessage(filter, context), context),
       AnyOf: (anyOf): Array<FieldError> => {
+        // With no errors inside, no branch applied. What is wrong is the tag, and that is where its select is.
+        const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined
+        if (tag !== undefined) return [{ path: tag.path, message: message ?? tagMessage(tag, context) }]
         if (message !== undefined) return [{ path: join(path), message }]
         const options = optionsOf(anyOf.ast)
         if (options !== undefined) {
@@ -237,6 +263,7 @@ export const makeValidator = <T, E>(
     const context: Context = {
       say,
       nodeAt: (path) => lookup(root, path, draft),
+      openTagAt: (path) => openTag(root, draft, path),
       secret: false,
       secretAround: (path) => secrets.find((secret) => secret === "" || path === secret || path.startsWith(`${secret}.`))
     }

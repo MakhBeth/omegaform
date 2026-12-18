@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Result, Schema, SchemaGetter } from "effect"
-import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
+import { describe as describeSchema, type FieldMeta, isSecret, lookup, type Node } from "../../src/core/meta.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
@@ -262,6 +262,31 @@ describe("secrets that hold more than one value", () => {
     assert.isUndefined(at(schema, "mixed.pin"))
     expectAt(schema, "mixed.open", { type: "string" })
     assert.isUndefined((at(schema, "mixed.open") as FieldMeta).secret)
+  })
+})
+
+describe("isSecret", () => {
+  const Password = Schema.RedactedFromValue(Schema.String)
+  const schema = Schema.Struct({
+    password: Password,
+    nullable: Schema.NullOr(Password),
+    emptyOr: Schema.Union([Schema.Literal(""), Password]),
+    card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
+    rows: Schema.Array(Schema.Struct({ pin: Password, name: Schema.String }))
+  })
+  const root = describeSchema(schema)
+
+  it("finds a secret on the field, in any member of its union, and around it", () => {
+    for (const path of ["password", "nullable", "emptyOr", "card", "card.pin", "rows.3.pin"]) {
+      assert.isTrue(isSecret(root, path), path)
+    }
+    assert.isTrue(isSecret(describeSchema(Password), ""))
+  })
+
+  it("leaves alone what sits next to a secret", () => {
+    assert.isFalse(isSecret(root, "rows.0.name"))
+    assert.isFalse(isSecret(root, "rows"))
+    assert.isFalse(isSecret(root, ""))
   })
 })
 

@@ -61,6 +61,8 @@ export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(seg
 
 export const segments = (path: string): ReadonlyArray<string> => path === "" ? [] : path.split(".")
 
+export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
+
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
   Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 

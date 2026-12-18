@@ -9,15 +9,15 @@ const readable = (name: string): string =>
 /**
  * The label of the field at `path`: the one given, a translation in the form's namespace, a general
  * translation, the schema's `title`, or the last name in the path made readable. Translation keys leave
- * out row indices, so every row of an array shares one.
+ * out row indices, so every row of an array shares one. A tag falls back to the name of its union.
  */
 export const fieldLabel = (options: {
   readonly path: string
   /** From `lookup(root, path, draft)`, so already on the branch the draft is on. */
   readonly node: Node | undefined
-  readonly label?: string
-  readonly trans?: Trans
-  readonly i18nNamespace?: string
+  readonly label?: string | undefined
+  readonly trans?: Trans | undefined
+  readonly i18nNamespace?: string | undefined
 }): string => {
   const { i18nNamespace, label, node, trans } = options
   if (label !== undefined) return label
@@ -26,5 +26,5 @@ export const fieldLabel = (options: {
   return (i18nNamespace === undefined ? undefined : trans?.(`${i18nNamespace}.fields.${key}`))
     ?? trans?.(`general.fields.${key}`)
     ?? node?.title
-    ?? readable(names.at(-1) ?? "")
+    ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
 }

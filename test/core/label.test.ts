@@ -47,6 +47,14 @@ describe("field labels", () => {
     assert.strictEqual(fieldLabel({ path: "tags.2", node: undefined }), "Tags")
   })
 
+  it("name a tag after the union it chooses for", () => {
+    assert.strictEqual(fieldLabel({ path: "shape._tag", node: undefined }), "Shape")
+    assert.strictEqual(fieldLabel({ path: "rows.0._tag", node: undefined }), "Rows")
+    assert.strictEqual(fieldLabel({ path: "_tag", node: undefined }), "_tag")
+    const trans = translations({ "general.fields.shape._tag": "Kind of shape" })
+    assert.strictEqual(fieldLabel({ path: "shape._tag", node: undefined, trans }), "Kind of shape")
+  })
+
   it("read the title of the branch the draft is on, also in rows", () => {
     const Pet = Schema.Union([
       Schema.TaggedStruct("Dog", { name: Schema.String.annotate({ title: "Dog's name" }) }),

@@ -444,3 +444,17 @@ export const lookup = (root: Node, path: string, draft?: unknown): Node | undefi
   }
   return go(root, draft, segments(path))
 }
+
+/**
+ * Whether what is typed at `path` may be secret: the field itself or a value around it is a `Redacted`, in
+ * any member of a union.
+ */
+export const isSecret = (root: Node, path: string, draft?: unknown): boolean => {
+  const keys = segments(path)
+  return ["", ...keys].some((_, depth) => {
+    const node = lookup(root, keys.slice(0, depth).join("."), draft)
+    if (node === undefined) return false
+    const source = sourceOf(node.ast)
+    return (AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]).some(({ redacted }) => redacted)
+  })
+}

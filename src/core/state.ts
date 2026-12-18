@@ -1,7 +1,7 @@
 import { Equal, Predicate } from "effect"
 import { clear, initDraft, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { get, isIndex, put, remove, segments } from "./path.ts"
+import { child, get, isIndex, put, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -27,8 +27,6 @@ export interface Row {
   readonly index: number
   readonly path: string
 }
-
-const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
 const keysAt = (rowKeys: RowKeys, keyPath: string): ReadonlyArray<string> | undefined =>
   Object.hasOwn(rowKeys, keyPath) ? rowKeys[keyPath] : undefined
