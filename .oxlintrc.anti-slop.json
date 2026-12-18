@@ -76,6 +76,7 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/coverage/**",
+    "**/storybook-static/**",
     "**/*.d.ts",
     "**/*.js",
     "**/*.jsx",

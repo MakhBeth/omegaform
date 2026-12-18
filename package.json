@@ -10,12 +10,14 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "effect-tsgo oxlint --type-aware --deny-warnings src test",
-    "lint-fix": "effect-tsgo oxlint --type-aware --fix src test",
-    "lint:anti-slop": "oxlint -c .oxlintrc.anti-slop.json src test",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings src test stories .storybook",
+    "lint-fix": "effect-tsgo oxlint --type-aware --fix src test stories .storybook",
+    "lint:anti-slop": "oxlint -c .oxlintrc.anti-slop.json src test stories .storybook",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm lint && pnpm test"
+    "verify": "pnpm check && pnpm lint && pnpm test",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "effect": "4.2.1"
@@ -24,12 +26,16 @@
     "@effect-app/eslint-shared-config": "0.7.0",
     "@effect/tsgo": "0.78.0",
     "@effect/vitest": "4.2.1",
+    "@makhbeth/storybook-effect-ui": "^0.2.0",
     "@oxlint/plugins": "1.97.0",
+    "@storybook/builder-vite": "11.0.7",
     "@stylistic/eslint-plugin": "6.1.0",
     "@types/node": "24.10.1",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
+    "storybook": "11.0.7",
     "typescript": "7.0.2",
+    "vite": "^8.4.4",
     "vitest": "5.1.2"
   }
 }
