@@ -81,7 +81,7 @@ const SavingPage = Html.component(base).make({
 let close = () => Promise.resolve()
 afterEach(() => close())
 
-const open = async (mounted: typeof PlainPage | typeof SavingPage) => {
+const open = async (mounted: typeof PlainPage | typeof SavingPage | typeof SummaryPage) => {
   const container = document.createElement("div")
   document.body.append(container)
   const scope = Scope.makeUnsafe()
@@ -141,4 +141,29 @@ it("leaves the focus alone when people moved on while it saved", async () => {
   refuse("b")
   await settled()
   await expect.element(outside).toHaveFocus()
+})
+
+const SummaryPage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h) =>
+    Plain.Form(h, {
+      onEmit: { Submitted: () => Message.Sent({ text: "sent" }) },
+      view: (form) =>
+        form.root(h.form).children(
+          Plain.Errors(h),
+          Plain.Input(h, "a"),
+          Plain.Input(h, "b"),
+          form.submit(h.button).children("Save")
+        )
+    })
+})
+
+it("goes from an entry of the summary to its field", async () => {
+  await open(SummaryPage)
+  await save.click()
+  await expect.element(textbox("A")).toHaveFocus()
+  await page.getByRole("button", { name: "B", exact: true }).click()
+  await expect.element(textbox("B")).toHaveFocus()
+  await expect.element(textbox("B")).toHaveAccessibleDescription(/at least 2 characters/)
 })

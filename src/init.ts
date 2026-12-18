@@ -1,7 +1,9 @@
 import type { Schema } from "effect"
 import type { Trans } from "./core/validate.ts"
+import { errorsFor } from "./ui/errors.ts"
 import { formFor, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
+import { statusFor } from "./ui/status.ts"
 
 export { Rejected } from "./ui/form.ts"
 
@@ -19,6 +21,11 @@ export const init = (config: { readonly trans?: Trans } = {}) => ({
     options: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> } = {}
   ) => {
     const made = formFor(name, schema, { trans: config.trans, ...options })
-    return { Form: made.Form, Input: inputFor(name, made) }
+    return {
+      Form: made.Form,
+      Input: inputFor(name, made),
+      Errors: errorsFor(name, made, config.trans),
+      Status: statusFor(name, made, config.trans)
+    }
   }
 })

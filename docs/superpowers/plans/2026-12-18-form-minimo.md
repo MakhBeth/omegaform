@@ -63,7 +63,7 @@ const isSecret: (root: Node, path: string, draft?: unknown) => boolean   // meta
 
 `makeValidator` conserva la firma. `fieldLabel` accetta anche `undefined` in `label`, `trans` e `i18nNamespace`, perché le props opzionali di Effect UI arrivano così.
 
-- [ ] Test che falliscono sul validatore. `Shape` è `Union([Struct({ _tag: Literal("Circle"), radius }), Struct({ _tag: Literal("Square"), side })])`. ✓
+- [x] Test che falliscono sul validatore. `Shape` è `Union([Struct({ _tag: Literal("Circle"), radius }), Struct({ _tag: Literal("Square"), side })])`. ✓
 
 | Schema e bozza | Errore atteso |
 |---|---|
@@ -76,11 +76,11 @@ const isSecret: (root: Node, path: string, draft?: unknown) => boolean   // meta
 | `{ u: Union([Struct({ _tag: Literal("A"), a }), Struct({ b: NonEmptyString })]) }`, `u: { b: "" }` | resta `u.b`: un ramo non vuole il tag |
 | lo stesso con `_tag: optionalKey(Literal("B"))` nel secondo ramo | resta `u.b`: lì il tag può mancare |
 
-- [ ] Test che falliscono sulla label: `shape._tag` senza traduzioni né titolo → `Shape`; `rows.0._tag` → `Rows`; con `trans` la chiave resta `general.fields.shape._tag`; `_tag` alla radice resta `_tag`.
-- [ ] Test che falliscono su `isSecret`. ✓ Vero per `RedactedFromValue(String)`, anche in `NullOr` e in una riga; per `card.pin` con `card: RedactedFromValue(Struct({ pin: String }))`; per `Union([Literal(""), RedactedFromValue(String)])`. Falso per una stringa accanto a un segreto nella stessa riga.
-- [ ] Eseguire `pnpm test`: falliscono solo i casi nuovi.
-- [ ] Implementare. L'errore si sposta nel ramo `AnyOf` di `collect`, quando l'`AnyOf` non ha errori interni, cioè quando per Effect nessun ramo è applicabile, e `lookup` trova una union con `tag`, senza `leaf`, il cui `_tag` nella bozza non è tra le opzioni. Un `message` scritto nello Schema vince sul testo. `isSecret` guarda il nodo al path e tutti quelli che lo contengono, e per ognuno ogni membro della union (`membersOf`), non solo quello che descrive il campo.
-- [ ] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): report a missing tag on the tag and find every secret`.
+- [x] Test che falliscono sulla label: `shape._tag` senza traduzioni né titolo → `Shape`; `rows.0._tag` → `Rows`; con `trans` la chiave resta `general.fields.shape._tag`; `_tag` alla radice resta `_tag`.
+- [x] Test che falliscono su `isSecret`. ✓ Vero per `RedactedFromValue(String)`, anche in `NullOr` e in una riga; per `card.pin` con `card: RedactedFromValue(Struct({ pin: String }))`; per `Union([Literal(""), RedactedFromValue(String)])`. Falso per una stringa accanto a un segreto nella stessa riga.
+- [x] Eseguire `pnpm test`: falliscono solo i casi nuovi.
+- [x] Implementare. L'errore si sposta nel ramo `AnyOf` di `collect`, quando l'`AnyOf` non ha errori interni, cioè quando per Effect nessun ramo è applicabile, e `lookup` trova una union con `tag`, senza `leaf`, il cui `_tag` nella bozza non è tra le opzioni. Un `message` scritto nello Schema vince sul testo. `isSecret` guarda il nodo al path e tutti quelli che lo contengono, e per ognuno ogni membro della union (`membersOf`), non solo quello che descrive il campo.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): report a missing tag on the tag and find every secret`.
 
 ### Task 2: Sessione
 
@@ -129,7 +129,7 @@ Un campo è modificato se `state.edited` contiene il suo path o un path che lo c
 
 `makeDecoder` tiene una `WeakMap` con chiave la bozza, saltata quando la bozza non è un oggetto. Le bozze sono immutabili, quindi il riferimento è la revisione. Il valore consegnato si dimentica per due motivi: due form con lo stesso `initial` partono dalla stessa bozza e non devono ricevere lo stesso oggetto, e chi lo riceve può modificare un `Date` o cancellare un `Redacted` con `wipeUnsafe`.
 
-- [ ] Test che falliscono. `runs()` conta le chiamate al `Validate` dato a `makeDecoder`. `Pair` è `Struct({ a, b })` con `isMinLength(2)` su entrambi.
+- [x] Test che falliscono. `runs()` conta le chiamate al `Validate` dato a `makeDecoder`. `Pair` è `Struct({ a, b })` con `isMinLength(2)` su entrambi.
 
 ```ts
 it("stays quiet until the first submit", () => {
@@ -182,9 +182,9 @@ it("ignores server errors after a reset, late ones too", () => {
 })
 ```
 
-- [ ] Eseguire `pnpm test test/core/session.test.ts`: fallisce perché il file non esiste.
-- [ ] Implementare ed esportare da `src/core/index.ts`.
-- [ ] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): decide when a form validates and what it shows`.
+- [x] Eseguire `pnpm test test/core/session.test.ts`: fallisce perché il file non esiste.
+- [x] Implementare ed esportare da `src/core/index.ts`.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): decide when a form validates and what it shows`.
 
 ### Task 3: `init`, `make` e `Form`
 
@@ -288,9 +288,9 @@ export default defineConfig({
 })
 ```
 
-- [ ] Aggiungere `@vitest/browser-playwright` 5.1.2 e `playwright` 1.65.2, creare `vitest.config.ts` ed eseguire `pnpm exec playwright install chromium`. `pnpm test` resta verde.
-- [ ] Test di tipo che falliscono. In `shape.types.ts`: `{ address: {}, rows: [{ text: "x" }, {}] }` è un `Initial`; `{ age: "3" }` e `{ rows: [{ nope: 1 }] }` no; `Draft` accetta un `PendingNumber` dove c'è un numero; uno Schema ricorsivo compila; `Holds<User, P, string>` è `P` per `string`, `string | null`, opzionale e `address.city`, ed è `never` per numero, `"a" | "b"`, `Redacted`, struct, `unknown` e `any`; per `"name" | "country"`, con `country: "IT" | "DE"`, è solo `"name"`; `Draft<{ rows: ReadonlyArray<string> }>["rows"]` ha righe `string | undefined`. In `form.types.ts`: `props` si può omettere; `initial: { name: 3 }`, `form.field("age")` e `form.field(mixed)` con `mixed: "name" | "country"` non compilano; `value` di `Submitted` è il tipo decodificato (`birthday: Date`), e con `save` è il tipo del suo successo. Non compilano una `save` che fallisce con un errore diverso da `Rejected`, né montare il form senza il layer del suo comando. ✓
-- [ ] Test che falliscono in `form.test.ts`, con `HtmlPlay` e i campi disegnati da `form.field`. Un `<output>` mostra `` `${form.isValid} ${form.isDirty} ${form.submitted}` ``.
+- [x] Aggiungere `@vitest/browser-playwright` 5.1.2 e `playwright` 1.65.2, creare `vitest.config.ts` ed eseguire `pnpm exec playwright install chromium`. `pnpm test` resta verde.
+- [x] Test di tipo che falliscono. In `shape.types.ts`: `{ address: {}, rows: [{ text: "x" }, {}] }` è un `Initial`; `{ age: "3" }` e `{ rows: [{ nope: 1 }] }` no; `Draft` accetta un `PendingNumber` dove c'è un numero; uno Schema ricorsivo compila; `Holds<User, P, string>` è `P` per `string`, `string | null`, opzionale e `address.city`, ed è `never` per numero, `"a" | "b"`, `Redacted`, struct, `unknown` e `any`; per `"name" | "country"`, con `country: "IT" | "DE"`, è solo `"name"`; `Draft<{ rows: ReadonlyArray<string> }>["rows"]` ha righe `string | undefined`. In `form.types.ts`: `props` si può omettere; `initial: { name: 3 }`, `form.field("age")` e `form.field(mixed)` con `mixed: "name" | "country"` non compilano; `value` di `Submitted` è il tipo decodificato (`birthday: Date`), e con `save` è il tipo del suo successo. Non compilano una `save` che fallisce con un errore diverso da `Rejected`, né montare il form senza il layer del suo comando. ✓
+- [x] Test che falliscono in `form.test.ts`, con `HtmlPlay` e i campi disegnati da `form.field`. Un `<output>` mostra `` `${form.isValid} ${form.isDirty} ${form.submitted}` ``.
 
 | Test | Da | Asserzioni |
 |---|---|---|
@@ -307,11 +307,11 @@ export default defineConfig({
 | `shows a server error until its field changes` | | rifiuto su `a`: resta se cambia `b`, sparisce se cambia `a` |
 | `clears server errors while it saves` ✓ | | rifiuto su `a`. Submit fermato dallo Schema: l'errore resta. Submit valido: nessun errore durante il salvataggio. Lo stesso identico rifiuto: l'errore ricompare. Rifiuto dopo un reset: nessun errore |
 
-- [ ] Test che fallisce in `form.browser.test.ts`, con `BrowserHost.mountEffect` in uno `Scope` chiuso alla fine: Invio nel primo campo invia; con `b` e `c` sbagliati il focus va su `b` e `toHaveAccessibleDescription` trova il suo messaggio; corretti entrambi, Invio emette `Submitted`. ✓
-- [ ] Test che fallisce in `form.browser.test.ts` sul salvataggio: Invio in `a` con la bozza valida → `a` disabilitato, focus sul pulsante, che resta attivo; Invio e Spazio sul pulsante non inviano di nuovo; rifiuto su `b` → focus su `b`; rifiuto generale → focus ancora sul pulsante; con il focus spostato fuori dal form durante il salvataggio, il rifiuto non lo tocca. ✓
-- [ ] Eseguire `pnpm check` e `pnpm test`: falliscono per i moduli mancanti.
-- [ ] Implementare.
-- [ ] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md` le voci coperte, commit `feat(ui): add init, make and the headless form`.
+- [x] Test che fallisce in `form.browser.test.ts`, con `BrowserHost.mountEffect` in uno `Scope` chiuso alla fine: Invio nel primo campo invia; con `b` e `c` sbagliati il focus va su `b` e `toHaveAccessibleDescription` trova il suo messaggio; corretti entrambi, Invio emette `Submitted`. ✓
+- [x] Test che fallisce in `form.browser.test.ts` sul salvataggio: Invio in `a` con la bozza valida → `a` disabilitato, focus sul pulsante, che resta attivo; Invio e Spazio sul pulsante non inviano di nuovo; rifiuto su `b` → focus su `b`; rifiuto generale → focus ancora sul pulsante; con il focus spostato fuori dal form durante il salvataggio, il rifiuto non lo tocca. ✓
+- [x] Eseguire `pnpm check` e `pnpm test`: falliscono per i moduli mancanti.
+- [x] Implementare.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md` le voci coperte, commit `feat(ui): add init, make and the headless form`.
 
 ### Task 4: `Input`
 
@@ -327,8 +327,8 @@ const makeInput: <const Name extends string, T, E, A, R>(name: Name, made: Made<
 
 Il componente si chiama `` `${name}Input` `` e riporta al form `{ path, label, id }`, con `label` solo se esplicita. Disegna un contenitore con `<label for>`, il controllo e, con un errore, il primo messaggio in un elemento con `id` uguale a `aria-describedby`. Un campo obbligatorio aggiunge alla label ` *` in uno `<span aria-hidden="true">`, come oggi.
 
-- [ ] Test di tipo che falliscono: `"name"`, `"address.city"`, `` `rows.${number}.text` `` e `"nick"` annullabile compilano. Non compilano un numero, dei `Literals`, `any`, una struct, una variabile `"name" | "country"`, `"nope"`, `"rows.first.text"` e una tupla letta alla riga sbagliata, il cui `At` è `never`. Un `Input` senza il suo `Form`, o nel `Form` di un altro Schema, non si monta, come in `test/foundation/generatedForm.types.ts`. ✓
-- [ ] Test che falliscono in `input.test.ts`:
+- [x] Test di tipo che falliscono: `"name"`, `"address.city"`, `` `rows.${number}.text` `` e `"nick"` annullabile compilano. Non compilano un numero, dei `Literals`, `any`, una struct, una variabile `"name" | "country"`, `"nope"`, `"rows.first.text"` e una tupla letta alla riga sbagliata, il cui `At` è `never`. Un `Input` senza il suo `Form`, o nel `Form` di un altro Schema, non si monta, come in `test/foundation/generatedForm.types.ts`. ✓
+- [x] Test che falliscono in `input.test.ts`:
 
 | Test | Asserzioni |
 |---|---|
@@ -340,9 +340,9 @@ Il componente si chiama `` `${name}Input` `` e riporta al form `{ path, label, i
 | `checks on blur only when asked` | come nel Task 3, con `validateOnBlur: true` |
 | `keeps two forms on one page apart` | scrivere in uno lascia vuoto l'altro |
 
-- [ ] Eseguire i test: falliscono per `Input` mancante.
-- [ ] Implementare e aggiungere `Input` a quello che restituisce `make`.
-- [ ] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md`, commit `feat(ui): add the text input`.
+- [x] Eseguire i test: falliscono per `Input` mancante.
+- [x] Implementare e aggiungere `Input` a quello che restituisce `make`.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md`, commit `feat(ui): add the text input`.
 
 ### Task 5: `Errors` e `Status`
 
@@ -364,7 +364,7 @@ Disegna sempre un `<div role="alert" aria-live="polite">`, vuoto quando non ci s
 
 `FocusControl` cerca l'`id` da `getRootNode()` dell'elemento riferito, così funziona anche in uno shadow root, e non fa nulla dove non c'è un DOM, come in `TestHost`.
 
-- [ ] Test che falliscono in `errors.test.ts`:
+- [x] Test che falliscono in `errors.test.ts`:
 
 | Test | Da | Asserzioni |
 |---|---|---|
@@ -376,11 +376,11 @@ Disegna sempre un `<div role="alert" aria-live="polite">`, vuoto quando non ci s
 | `says that it is saving` | | `status` presente e vuoto, `Saving…` durante il salvataggio, vuoto dopo; con `trans` su `form.saving` il testo cambia |
 | `translates its title and labels` | | `trans` su `form.includes_error` e `user.fields.b` con `i18nNamespace: "user"` |
 
-- [ ] Test che fallisce in `form.browser.test.ts`: dopo un submit fallito, premere nel riepilogo il pulsante del secondo campo errato ci porta il focus. ✓
-- [ ] Eseguire i test: falliscono per `Errors` e `Status` mancanti.
-- [ ] Implementare e aggiungere `Errors` e `Status` a quello che restituisce `make`.
-- [ ] Aggiornare `TODO.md`: fase 2 fatta, con i test Vue tradotti; prossimo passo la fase 3; tra i comandi, `pnpm exec playwright install chromium` la prima volta; `errors` di `init` tra le voci della fase 4; tolti i minori risolti nel Task 1 (path e label del `_tag`); aggiunti i limiti qui sotto.
-- [ ] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(ui): add the error summary and the saving status`.
+- [x] Test che fallisce in `form.browser.test.ts`: dopo un submit fallito, premere nel riepilogo il pulsante del secondo campo errato ci porta il focus. ✓
+- [x] Eseguire i test: falliscono per `Errors` e `Status` mancanti.
+- [x] Implementare e aggiungere `Errors` e `Status` a quello che restituisce `make`.
+- [x] Aggiornare `TODO.md`: fase 2 fatta, con i test Vue tradotti; prossimo passo la fase 3; tra i comandi, `pnpm exec playwright install chromium` la prima volta; `errors` di `init` tra le voci della fase 4; tolti i minori risolti nel Task 1 (path e label del `_tag`); aggiunti i limiti qui sotto.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(ui): add the error summary and the saving status`.
 
 ## Limiti noti, da portare nel TODO
 

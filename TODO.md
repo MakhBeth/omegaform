@@ -2,8 +2,8 @@
 
 Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le scelte del [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
-**Adesso:** il `core` è completo e unito in `main` (2026-12-17): path, metadati, bozza, validazione, label e stato, senza UI.
-**Prossimo passo:** la fase 2, form minimo.
+**Adesso:** la fase 2 è scritta sul branch `feat/form-minimo`: `init`, `make`, `Form` con il salvataggio, `Input` di testo, `Errors` e `Status`.
+**Prossimo passo:** la fase 3, prestazioni.
 
 ## Da dove riprendere
 
@@ -16,14 +16,14 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 |---|---|---|
 | 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
 | 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ✅ fatta, con review finale, Codex, Poteto e chicazzotelhachiesto |
-| 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors` | ⬜ |
+| 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors`, `Status` | ✅ fatta |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
 | 5. Array e union | Righe con chiavi stabili, cambio di ramo | ⬜ |
 | 6. AutoGen | Form intero dallo Schema | ⬜ |
 | 7. Uscita | Segreti, esempio, documentazione, pacchetto | ⬜ |
 
-Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
+Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test, in Node e in Chromium: la prima volta serve `pnpm exec playwright install chromium`. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
 
 ## Decisioni aperte
 
@@ -90,11 +90,10 @@ Minori rimandati dalle review del core, da riprendere quando servono:
 - Una union che fallisce dà un messaggio per membro, anche uguali sullo stesso path.
 - Un numero a metà in un campo `optional` o `NullOr` dà "The entered value is not valid" invece di "Expected a number, actual -". `NullOr(Literals)` perde l'elenco delle opzioni.
 - `clear` su un campo già vuoto dentro una struct `null` crea la struct, con errori sui fratelli obbligatori.
-- Un `_tag` mancante in una union obbligatoria esce sul path della union, non su `X._tag`: la select del tag nella fase 2 deve mostrare gli errori della union.
-- La label di riserva del tag è `_tag`; `readable("URL")` dà `U R L`.
+- `readable("URL")` dà `U R L`.
 - Un controllo senza testo perde la descrizione `expected` di Effect, che potrebbe diventare un parametro di `validation.not_a_valid`.
 - Un default parziale del costruttore si ignora, invece di completarlo con i default annidati come fa `make`.
-- Una union mista come `Union([Redacted(String), Int])` è descritta dal primo membro: un `3` viene chiuso in un `Redacted` e non si decodifica.
+- Una union mista come `Union([Redacted(String), Int])` è descritta dal primo membro: un `3` viene chiuso in un `Redacted` e non si decodifica. Allo stesso modo `Union([Literal(""), Password])` parte come una select senza valore, e un campo lasciato vuoto dà "The field cannot be empty". Con `Password` per primo va bene.
 - `validatorFor` usa `decodeUnknownResult`: uno Schema con un controllo asincrono (fuori dalla v1) fa lanciare il validatore invece di dare un errore. `decodeUnknownExit` lo terrebbe in un `Exit`, ma va deciso quale errore mostrare.
 
 Differenze volute rispetto a oggi:
@@ -129,16 +128,27 @@ Dettagli nel [piano](docs/superpowers/plans/2026-12-18-form-minimo.md).
 
 - [x] `OmegaForm.init` e `omega.make`
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
-- [ ] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
+- [x] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
 - [x] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
-- [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
+- [x] `Errors`: campi disegnati, campi non disegnati, errori generali
 - [x] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
 - [x] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione
 - [x] Nascondere gli errori del server alla modifica del valore interessato. Al reset ripristinare i valori iniziali e azzerare errori e tentativi di invio
 - [x] Al blur validare solo un campo modificato che guida la UI, per esempio un filtro o un ramo. Evitare errori sugli altri campi
-- [ ] Collegare la label visibile e l'errore testuale al controllo. Provare il submit con Invio e il focus sul primo campo errato
+- [x] Collegare la label visibile e l'errore testuale al controllo. Provare il submit con Invio e il focus sul primo campo errato
 
-Test da tradurre: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` vale solo la consegna del valore decodificato, salvo la decisione 4.
+Test Vue già tradotti: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` la consegna del valore decodificato e il salvataggio in corso, salvo la decisione 4.
+
+Limiti noti:
+
+- Effect esegue un filtro sull'intera struct solo quando tutti i campi sono validi. Se due password diverse sono già segnalate e si rende troppo corta la prima, il messaggio sulla differenza sparisce e torna al submit successivo.
+- Effect UI ferma un comando quando sparisce il componente che lo ha lanciato: se si chiude la pagina o cambia `key` durante il salvataggio, `save` viene interrotta. In Vue proseguiva. Chi ne ha bisogno non passa `save` e salva da un componente che resta, con `Submitted`.
+- `save` sta a livello di modulo e non vede le props di chi usa il form. Un `id` si mette nello Schema e in `initial`, senza disegnarlo.
+- Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
+- `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.
+- Un errore generale del server non sposta il focus: lo annuncia il riepilogo.
+- Con un segreto nello Schema, la bozza in chiaro finisce ancora nello stato mandato dal server: `restore: false` non basta. Resta nella fase 7, prima di qualsiasi uscita.
+- Ogni modifica ridisegna tutti gli `Input`: è la misura della fase 3.
 
 ## Fase 3. Prestazioni
 
@@ -151,7 +161,7 @@ Prima di scrivere gli altri renderer.
 
 ## Fase 4. Input
 
-- [ ] Registro: `renderer<V>`, tipi nuovi e sostituzione di quelli predefiniti
+- [ ] Registro: `renderer<V>`, tipi nuovi e sostituzione di quelli predefiniti. `init` riceve `inputs`, `frame` ed `errors`
 - [ ] Compatibilità tra campo e renderer, con i casi `@ts-expect-error` del design
 - [ ] `string`, `email`, `date`, `password`, `text`, `unknown`
 - [ ] `tel`, `url`, `color`, `time`, `search`, `range`, `radio`
