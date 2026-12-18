@@ -1,6 +1,6 @@
 # OmegaForm su Effect UI: design
 
-Data: 2026-12-16. Stato: forma concordata in chat, documento da approvare. Nessun codice di prodotto scritto.
+Design del 2026-12-16, aggiornato il 2026-12-18 con le [regole UX di OmegaForm](../../../README.md#ux-principles). Lo [stato dei lavori](../../../TODO.md) distingue il core già disponibile dai renderer ancora da implementare.
 
 ## Intento
 
@@ -98,7 +98,7 @@ Parti ricevute dalla `view` di `Form`:
 | `tag(path)` | il `_tag` corrente di una tagged union, per scegliere quale ramo disegnare |
 | `reset` | parte per il pulsante che riporta ai valori iniziali |
 | `values` | bozza corrente in sola lettura (`Draft`) |
-| `isDirty`, `isValid`, `submitted` | modifiche rispetto all'avvio, esito della decodifica e presenza di un tentativo di submit |
+| `isDirty`, `isValid`, `submitted` | modifiche rispetto all'avvio, esito dell'ultima validazione completa e presenza di un tentativo di submit. Leggere `isValid` non avvia la validazione |
 
 Props di `Form`: `initial` (valori codificati parziali, anche annidati, letti solo all'avvio), `disabled`, `rejected` (errori del server per path). Cambiare `key` fa ripartire il form con il nuovo `initial`.
 
@@ -131,7 +131,7 @@ Un tipo senza renderer a runtime cade su un input di testo con un avviso in cons
 | Tipo | Origine | Default |
 |---|---|---|
 | `string`, `email`, `date` | detect | `<input>` |
-| `number` | detect | `NumberField` del kit |
+| `number` | detect | controllo che conserva il testo digitato, da scegliere nella fase 4 |
 | `boolean` | detect | checkbox nativa |
 | `select` | detect (`Literals`, `_tag`) | `<select>` |
 | `multiple` | detect (array di valori) | `Select` del kit con `multiple` |
@@ -139,13 +139,14 @@ Un tipo senza renderer a runtime cade su un input di testo con un avviso in cons
 | `unknown` | detect | `<input>` di testo |
 | `text` | `type` | `<textarea>` |
 | `radio`, `range`, `tel`, `url`, `color`, `time`, `search` | `type` | elemento nativo |
-| `switch` | `type` | `Switch` del kit |
+| `switch` | `type` | solo per effetti immediati e percepibili. Per le preferenze da salvare si usa una checkbox |
 | `autocomplete`, `autocompletemultiple` | `type` | `Combobox` del kit |
 
 Regole:
 
 - **Opzioni:** esplicite se passate, altrimenti dai valori di `Schema.Literals`. Oggi vanno sempre passate a mano.
-- **Numeri:** min e max non bloccano la digitazione, perché l'errore deve arrivare dallo Schema. `NumberField` ha `allowOutOfRange` per questo, e gestisce il separatore decimale secondo la lingua (oggi [`decimalSeparatorInput.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/decimalSeparatorInput.ts)).
+- Il controllo numerico accetta sia `.` sia `,` e conserva il testo digitato anche al blur. La conversione per lo Schema non deve riscrivere il testo visibile. I limiti si verificano in validazione.
+- Il renderer applica [le preferenze di scrittura e autofill](../../../README.md#respect-what-people-type). Il token HTML `autocomplete` descrive lo scopo del campo ed è indipendente dal renderer `Combobox`.
 
 ### Contratto dei renderer
 
@@ -182,6 +183,8 @@ UserForm.Input(h, "score", { type: "stars" })
 
 `frame` disegna label, controllo ed errore; si sostituisce una volta in `init`. Un renderer che non lo chiama disegna tutto da sé, utile per una checkbox con la label a fianco.
 
+Anche i renderer personalizzati collegano la label visibile al controllo e distinguono gli stati iniziale, hover, focus, compilato ed errore. Ogni azione deve essere accessibile da tastiera. Il CSS di OmegaForm adotta un indicatore di focus coerente sui propri controlli e l'applicazione lo estende a tutti gli elementi interattivi della pagina.
+
 Il CSS di default sta in un solo file, importato a parte: classi `omega-*`, variabili `--omega-*`, stato dagli attributi ARIA e `data-*`. Chi non lo importa ottiene HTML senza stile ma funzionante.
 
 ## Label automatiche
@@ -210,13 +213,14 @@ Nelle chiavi di traduzione gli indici si tolgono: `users.0.name` usa `users.name
 
 Oggi: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaErrorsInternal.vue) per il riepilogo, [`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts) per la raccolta, [`validation/localized.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/localized.ts) per i messaggi.
 
-- **Fonte unica:** lo Schema. Gli errori si derivano dai valori e non si salvano nello stato.
-- **Quando compaiono:** al primo submit, poi a ogni modifica. È il comportamento attuale.
-- **Sul campo:** il primo errore. Il controllo riceve `aria-invalid` e `aria-describedby`.
+- Lo Schema valida l'intera bozza al submit. Finché non ci sono errori dello Schema visibili, la digitazione aggiorna solo la bozza.
+- Dopo un submit fallito, ogni cambio di valore rivalida lo Schema finché restano errori da correggere. Si aggiornano solo i messaggi sui path già in errore, sia sul campo sia nel riepilogo. Un errore può dipendere da un altro campo. I nuovi errori si mostrano al prossimo submit o al blur previsto per quel campo.
+- Al blur si valida solo un campo modificato che guida la UI, per esempio un filtro o la scelta di un ramo. Si mostrano solo gli errori di quel campo e li si ricontrolla alle successive modifiche del valore fino alla correzione.
+- Il campo mostra il primo errore in testo. Il controllo riceve `aria-invalid` e il riferimento al messaggio in `aria-describedby` finché è visibile.
 - **Riepilogo (`Errors`):** una voce per campo, con label collegata all'input tramite il suo `id`. Gli errori di campi non disegnati compaiono comunque, con la label automatica. Gli errori senza path compaiono come generali.
 - **Messaggi:** passano da `trans` con le chiavi attuali (`validation.empty`, `validation.string.minLength`...), con un default in inglese.
-- **Dal server (`rejected`):** si mostrano sul campo finché non viene modificato dopo l'ultimo submit.
-- **Focus:** dopo un submit non valido va al primo campo in errore, con il `Form` del kit o il suo comando.
+- Il focus conserva gli errori e non avvia la validazione. Dopo un submit non valido il form porta il focus sul primo controllo errato.
+- La UI nasconde gli errori del server tramite `rejections` alla modifica del valore interessato. Il reset ripristina la bozza iniziale, azzera i tentativi e rimuove anche i messaggi del server relativi alla bozza precedente.
 
 ## Comportamenti da conservare
 
@@ -234,7 +238,7 @@ core/      nessun import da effect/ui
   draft      inizializzazione, modifiche parziali, preparazione del candidato
   validate   candidato -> valore decodificato oppure errori per path
   label      risoluzione delle label
-  state      stato e transizioni pure (change, blur, submit, reset, righe)
+  state      stato e transizioni pure (change, submit, reset, righe)
 ui/
   Form       componente headless, fornitore dello stato
   Input      lettore: risolve il tipo e chiama il renderer
@@ -267,13 +271,15 @@ update: ($, m) => $.send(Form, Message.ChangedField({ path: $.props.path, value:
 
 Un input scrive direttamente nel form che lo contiene. Il fornitore prende il nome passato a `make`, quindi usare un `Input` fuori dal suo `Form` è un errore di tipo al mount, e più form convivono nella pagina.
 
-Il form calcola una sola volta l'esito della validazione per ogni revisione della bozza. I lettori condividono gli errori derivati. Un aggiornamento delle label, un blur senza variazioni di valore o un submit della stessa revisione riutilizzano l'esito. Il risultato decodificato resta privato dell'istanza del form e fuori dal Model serializzabile.
+Il form decodifica l'intera bozza al massimo una volta per revisione, al submit o durante la correzione di errori già mostrati. I lettori condividono l'esito. Dopo una modifica, l'esito precedente non certifica la nuova bozza. Né la lettura di `isValid` né il rendering avviano una decodifica. Il risultato decodificato resta privato dell'istanza del form e fuori dal Model serializzabile.
 
 ### Submit
 
 Oggi: [`submit.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/submit.ts).
 
-`Form` emette `Submitted` e non esegue effetti. Chi lo usa lancia un `Command`, passa `disabled` mentre è in corso e restituisce gli errori del server con `rejected`. Così gli errori tipizzati restano nel canale `E` del comando.
+Il submit nativo funziona anche con Invio nei campi a riga singola. Invio conserva il suo ruolo nelle textarea, nella composizione del testo e nella scelta dei suggerimenti. Nei form a più passi si arriva sempre a un riepilogo modificabile prima della conferma finale.
+
+`Form` emette `Submitted` e non esegue effetti. Chi lo usa lancia un `Command` e restituisce gli errori del server con `rejected`. Se usa `disabled` durante il salvataggio, mostra una spiegazione accessibile anche senza interagire con il controllo. Il pulsante di invio resta disponibile per scoprire gli errori.
 
 ### Campi segreti
 
@@ -299,7 +305,7 @@ Eseguirlo appena funzionano `Form`, `Input` ed `Errors`, prima di implementare i
 1. Montare in browser una build di produzione con 100 campi stringa inizialmente vuoti che richiedono almeno un carattere, un riepilogo e un lettore di `isValid`. Usare lo stesso Schema e gli stessi valori iniziali in ogni esecuzione.
 2. Dopo un riscaldamento, alternare inserimento e cancellazione sullo stesso campo per 100 modifiche, attendendo l'aggiornamento del DOM tra una modifica e l'altra. Ripetere dopo un submit non valido, con gli errori visibili.
 3. Per ciascuna fase registrare mediana e p95 del tempo dall'evento all'aggiornamento del DOM, numero di decodifiche dell'intero form e numero di esecuzioni dei renderer per modifica. Annotare browser, macchina, versione di Effect e comando di esecuzione insieme ai risultati.
-4. Verificare con un test automatico che ci sia al massimo una decodifica per revisione della bozza, anche con 100 lettori. Se una modifica fa rieseguire tutti i renderer, provare a limitare gli aggiornamenti ai campi con valore, metadati o errori cambiati e ripetere la misura. Includere un errore che dipende da un altro campo per evitare aggiornamenti mancanti.
+4. Verificare con un test automatico che la digitazione non avvii decodifiche prima del primo errore e dopo la correzione dell'ultimo. Al submit e durante le correzioni ci deve essere al massimo una decodifica completa per revisione, anche con 100 lettori. Includere un errore che si risolve modificando un altro campo. Se una modifica fa rieseguire tutti i renderer, provare a limitare gli aggiornamenti ai campi con valore, metadati o errori cambiati e ripetere la misura.
 
 Conservare la prima misura come riferimento per i confronti successivi. La soglia di latenza va concordata sui dati raccolti, tenendo separati i tempi di esecuzione dal vincolo sul numero di decodifiche.
 

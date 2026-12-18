@@ -1,13 +1,13 @@
 # OmegaForm su Effect UI: a che punto siamo
 
-Aggiornato il 2026-12-17. Il *cosa* e il *perché* stanno nel [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
+Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le scelte del [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
 
 **Adesso:** il `core` è completo e unito in `main` (2026-12-17): path, metadati, bozza, validazione, label e stato, senza UI.
 **Prossimo passo:** la fase 2, form minimo.
 
 ## Da dove riprendere
 
-- Tutti i task del core sono su `main`. `pnpm verify` passa con 158 test.
+- Tutti i task del core sono su `main`. Per verificare il branch corrente eseguire `pnpm verify`.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review del branch `core`, 2026-12-17: revisore finale (5 correzioni, più `__proto__`); Codex (15 rilievi, 11 corretti, 2 ritirati dopo la decisione 6; F12 e F14a respinti, Codex non li ha visti); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (tolte 6 aggiunte nate dai rilievi di Codex). Log di Codex: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
@@ -31,7 +31,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lanc
 - [ ] **2. Campo numerico.** *Blocca `number` nella fase 4.* Il design vuole che `-` resti visibile dopo un submit fallito. Il `NumberField` del kit non emette il testo incompleto e lo scarta quando il campo perde il focus. Proposta: un `<input inputmode="decimal">` nostro con lettura del numero secondo la lingua.
 - [ ] **3. Remoto git.** Il remoto è [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), pubblico. Manca la CI.
 - [ ] **4. Funzioni di oggi che il design non cita.** Per ognuna: dentro la v1, dopo, o mai.
-  - [ ] attributi HTML sull'input: `placeholder`, `autocomplete`, classe
+  - [ ] attributi HTML aggiuntivi sull'input, tra cui `placeholder` e classe
   - [ ] pulsante per svuotare una select (`clearable`)
   - [ ] submit da codice (`handleSubmit`, `handleSubmitEffect` con `checkErrors`)
   - [ ] `clear()`, che svuota tutti i campi, diverso da `reset`
@@ -118,7 +118,7 @@ Differenze volute rispetto a oggi:
 - `isBetweenLength` dà i messaggi di lunghezza minima e massima; oggi esce l'inglese di Effect.
 - Un'email si riconosce dal `format: "email"` scritto sul valore, sulla chiave o sulla union, come fa già `meta`. Oggi serve `S.Email` di effect-app.
 - Un errore dentro un segreto esce sul path del segreto, anche quando il segreto contiene una struct.
-- `reset` dà nuove chiavi alle righe di partenza e toglie il segno del submit: gli errori tornano a comparire dal submit successivo.
+- `reset` dà nuove chiavi alle righe di partenza e toglie il segno del submit.
 - La label di riserva usa l'ultimo nome del path senza indici: `address.city` dà `City`, `users.0.name` dà `Name`, `tags.2` dà `Tags`. Oggi `Address.city`.
 - Un default di decodifica entra come lo ricodifica lo Schema: `withDecodingDefault("2024-01-01")` su `DateFromString` dà `"2024-01-01T00:00:00.000Z"`.
 - Gli Schemi ricorsivi funzionano.
@@ -127,11 +127,14 @@ Differenze volute rispetto a oggi:
 
 - [ ] `OmegaForm.init` e `omega.make`
 - [ ] `Form`: `root`, `field`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
-- [ ] Props `initial`, `disabled`, `rejected`
+- [ ] Props `initial`, `disabled`, `rejected`. Spiegare perché un'azione è disabilitata e lasciare disponibile il submit per scoprire gli errori
 - [ ] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
 - [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
-- [ ] Errori dal primo submit in poi, focus sul primo campo sbagliato
-- [ ] Al massimo una decodifica per revisione della bozza, verificata da un test
+- [ ] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
+- [ ] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione
+- [ ] Nascondere gli errori del server alla modifica del valore interessato. Al reset ripristinare i valori iniziali e azzerare errori e tentativi di invio
+- [ ] Al blur validare solo un campo modificato che guida la UI, per esempio un filtro o un ramo. Evitare errori sugli altri campi
+- [ ] Collegare la label visibile e l'errore testuale al controllo. Provare il submit con Invio e il focus sul primo campo errato
 
 Test da tradurre: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` vale solo la consegna del valore decodificato, salvo la decisione 4.
 
@@ -150,12 +153,14 @@ Prima di scrivere gli altri renderer.
 - [ ] Compatibilità tra campo e renderer, con i casi `@ts-expect-error` del design
 - [ ] `string`, `email`, `date`, `password`, `text`, `unknown`
 - [ ] `tel`, `url`, `color`, `time`, `search`, `range`, `radio`
-- [ ] `number` (decisione 2): `.` e `,` entrambi accettati, limiti segnalati dallo Schema senza bloccare la digitazione
-- [ ] `boolean`, `switch`
+- [ ] `number` (decisione 2) accetta `.` e `,` e conserva il testo anche al blur e al submit fallito. Evitare formattazione forzata e blocchi durante la digitazione
+- [ ] Checkbox per `boolean`. Riservare `switch` a effetti immediati e percepibili
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, con opzioni ricavate dallo Schema
 - [ ] Tipo sconosciuto: input di testo e avviso in console
 - [ ] `frame` sostituibile e `omega.css` opzionale
-- [ ] Accessibilità: `aria-invalid`, `aria-describedby`, prova da tastiera
+- [ ] Stati iniziale, hover, focus, compilato ed errore distinguibili. Verificare `aria-invalid`, `aria-describedby` e focus visibile su ogni elemento interattivo con la sola tastiera
+- [ ] Invio inserisce una nuova riga nella textarea e lascia confermare composizione e suggerimenti senza inviare il form
+- [ ] Token HTML `autocomplete` quando applicabile. Default configurabili per campo con `autocapitalize="none"`, `autocorrect="off"` e `spellcheck="false"`
 
 Test da tradurre: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
 
@@ -180,7 +185,8 @@ Test da tradurre: `OmegaAutoGen`.
 
 - [ ] Segreti: in chiaro nel Model (decisione 6), mai nei messaggi, stato mai nell'HTML del server
 - [ ] Pagina di esempio con un form completo
-- [ ] README con guida rapida
+- [x] [Regole UX nel README](README.md#ux-principles)
+- [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
 - [ ] Nome del pacchetto, build, pubblicazione
 
 ## Dopo la v1
