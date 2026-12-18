@@ -1,4 +1,17 @@
-import { Effect, Equal, Exit, Match, Predicate, Redacted, Schema, type SchemaAST as AST } from "effect"
+import {
+  Array as Arr,
+  Effect,
+  Equal,
+  Exit,
+  Match,
+  pipe,
+  Predicate,
+  Record,
+  Redacted,
+  Result,
+  Schema,
+  type SchemaAST as AST
+} from "effect"
 import {
   acceptsNullish,
   type ArrayNode,
@@ -9,7 +22,7 @@ import {
   type StructNode,
   type UnionNode
 } from "./meta.ts"
-import { get, has, put, remove, segments, set } from "./path.ts"
+import { get, has, remove, segments, set } from "./path.ts"
 
 /** Text typed into a number field that isn't a number yet, such as `-` or `1,`. */
 const PendingNumber = Schema.TaggedStruct("PendingNumber", { text: Schema.String })
@@ -19,21 +32,17 @@ export const pendingNumber = (text: string): PendingNumber => PendingNumber.make
 
 const isPendingNumber = Schema.is(PendingNumber)
 
-type Fields = Readonly<Record<string, unknown>>
+type Fields = Record.ReadonlyRecord<string, unknown>
 
 /** What `fresh` gives a key that stays out of the draft. */
 const absent: unique symbol = Symbol("absent")
-
-const isLeaf = (node: Node): node is FieldMeta => node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
 const fieldOf = (struct: StructNode, key: string): Node | undefined =>
   Object.hasOwn(struct.fields, key) ? struct.fields[key] : undefined
 
 /** A secret lives in the draft as the text typed: a `Redacted` from `initial` or from a default is opened. */
-const open = (node: Node | undefined, value: unknown): unknown =>
-  node !== undefined && isLeaf(node) && node.secret !== undefined && Redacted.isRedacted(value)
-    ? Redacted.value(value)
-    : value
+const open = (leaf: FieldMeta, value: unknown): unknown =>
+  leaf.secret !== undefined && Redacted.isRedacted(value) ? Redacted.value(value) : value
 
 type Codec = Schema.Codec<unknown, unknown>
 
@@ -82,92 +91,102 @@ const outside: Building = new Set()
 
 const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.objects)
 
+const emptyByType = {
+  string: () => "",
+  boolean: () => false,
+  // A list can be empty. A tuple or a non-empty array needs its required rows.
+  array: (array: ArrayNode) => array.elements.length === 0 ? [] : absent
+}
+
 /** The value a key gets when the draft doesn't have it yet. */
 const fresh = (node: Node, building: Building): unknown => {
   const declared = declaredDefault(node)
   if (declared !== undefined) return fill(node, declared.value, building)
-  if (node.optionalKey) return absent
-  if (node.nullable !== false) return node.nullable === "null" ? null : undefined
-  switch (node.type) {
-    case "struct":
-      return create(node, building)
-    case "union": {
-      const branch = defaultBranch(node)
-      return branch === undefined ? {} : create(branch.node, building)
-    }
-    case "string":
-      return ""
-    case "boolean":
-      return false
-    case "array":
-      // A list starts with no rows; a tuple or a non-empty array waits for the ones it needs.
-      return node.elements.length === 0 ? [] : absent
-    default:
-      return absent
-  }
+  return Match.value(node).pipe(
+    Match.when({ optionalKey: true }, () => absent),
+    Match.when({ nullable: "null" }, () => null),
+    Match.when({ nullable: "undefined" }, () => undefined),
+    Match.discriminators("type")({
+      ...emptyByType,
+      struct: (struct) => create(struct, building),
+      union: (union) => {
+        const branch = defaultBranch(union)
+        return branch === undefined ? {} : create(branch.node, building)
+      }
+    }),
+    Match.orElse(() => absent)
+  )
 }
 
 const create = (struct: StructNode, building: Building): unknown =>
   building.has(struct.objects) ? absent : complete(struct, {}, building, false)
 
+const changed = (before: unknown, after: unknown) =>
+  Object.is(before, after) ? Result.failVoid : Result.succeed(after)
+
+const withChanges = (value: Fields) => (changes: Fields): Fields =>
+  Record.isEmptyReadonlyRecord(changes) ? value : { ...value, ...changes }
+
 /** Gives the missing fields of a struct their initial values, and with `deep` completes the present ones too. */
 const complete = (struct: StructNode, value: Fields, building: Building, deep: boolean): Fields => {
   const within = inside(building, struct)
-  let next: Record<string, unknown> | undefined
-  for (const [key, field] of Object.entries(struct.fields)) {
-    const present = Object.hasOwn(value, key)
-    const before = value[key]
-    const after = present ? (deep ? fill(field, before, within) : before) : fresh(field, within)
-    if (after !== absent && !(present && Object.is(before, after))) put(next ??= { ...value }, key, after)
-  }
-  return next ?? value
+  return pipe(
+    struct.fields,
+    Record.filterMap((field, key) => {
+      if (!Record.has(value, key)) return changed(absent, fresh(field, within))
+      if (!deep) return Result.failVoid
+      const before = value[key]
+      return changed(before, fill(field, before, within))
+    }),
+    withChanges(value)
+  )
 }
+
+const sameRows = Arr.makeEquivalence(Object.is)
 
 const mapRows = (
   array: ArrayNode,
   rows: ReadonlyArray<unknown>,
   f: (row: Node, value: unknown) => unknown
-): ReadonlyArray<unknown> => {
-  let next: Array<unknown> | undefined
-  rows.forEach((value, index) => {
-    const row = array.elements[index] ?? array.rest
-    const after = row === undefined ? value : f(row, value)
-    if (!Object.is(value, after)) (next ??= rows.slice())[index] = after
-  })
-  return next ?? rows
-}
+): ReadonlyArray<unknown> =>
+  pipe(
+    rows,
+    Arr.map((value, index) => {
+      const row = array.elements[index] ?? array.rest
+      return row === undefined ? value : f(row, value)
+    }),
+    (next) => sameRows(rows, next) ? rows : next
+  )
 
 /** Gives each field of `value` that `fieldAt` knows what `f` makes of it. */
 const mapFields = (
   value: Fields,
   fieldAt: (key: string) => Node | undefined,
   f: (field: Node, value: unknown) => unknown
-): Fields => {
-  let next: Record<string, unknown> | undefined
-  for (const [key, before] of Object.entries(value)) {
-    const field = fieldAt(key)
-    const after = field === undefined ? before : f(field, before)
-    if (!Object.is(before, after)) put(next ??= { ...value }, key, after)
-  }
-  return next ?? value
-}
+): Fields =>
+  pipe(
+    value,
+    Record.filterMap((before, key) => {
+      const field = fieldAt(key)
+      return field === undefined ? Result.failVoid : changed(before, f(field, before))
+    }),
+    withChanges(value)
+  )
 
 /** Walks a value the draft already has and completes it everywhere. */
-const fill = (node: Node, value: unknown, building: Building): unknown => {
-  switch (node.type) {
-    case "struct":
-      return Predicate.isObject(value) ? complete(node, value, building, true) : value
-    case "union": {
-      if (!Predicate.isObject(value)) return value
-      const branch = branchOf(node, value)
-      return branch === undefined ? value : complete(branch.node, value, building, true)
-    }
-    case "array":
-      return Array.isArray(value) ? mapRows(node, value, (row, item) => fill(row, item, building)) : value
-    default:
-      return open(node, value)
-  }
-}
+const fill = (node: Node, value: unknown, building: Building): unknown =>
+  Match.value(node).pipe(
+    Match.discriminators("type")({
+      struct: (struct) => Predicate.isObject(value) ? complete(struct, value, building, true) : value,
+      union: (union) => {
+        if (!Predicate.isObject(value)) return value
+        const branch = branchOf(union, value)
+        return branch === undefined ? value : complete(branch.node, value, building, true)
+      },
+      array: (array) => Array.isArray(value) ? mapRows(array, value, (row, item) => fill(row, item, building)) : value
+    }),
+    Match.orElse((leaf) => open(leaf, value))
+  )
 
 /**
  * The draft a form starts from: `initial` with every missing key given its initial value, at any depth.
@@ -208,18 +227,14 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
   return next === draft ? draft : settle(root, draft, next, segments(path))
 }
 
-const emptyValue = (node: Node | undefined, row: boolean): unknown => {
-  if (node?.nullable === "null") return null
-  // An optional key decodes the same without the key as with `undefined`, and it started without the key.
-  // A row keeps its place, so the ones after it don't move.
-  if (node?.optionalKey) return row ? undefined : absent
-  if (node?.nullable === "undefined") return undefined
-  if (node?.type === "string") return ""
-  if (node?.type === "boolean") return false
-  if (node?.type === "array" && node.elements.length === 0) return []
-  // Taking out a row would move the ones after it.
-  return row ? undefined : absent
-}
+// Clearing an optional nullable key explicitly writes null. A fresh draft omits it.
+const emptyValue = Match.type<Node | undefined>().pipe(
+  Match.when({ nullable: "null" }, () => null),
+  Match.when({ optionalKey: true }, () => absent),
+  Match.when({ nullable: "undefined" }, () => undefined),
+  Match.discriminators("type")(emptyByType),
+  Match.orElse(() => absent)
+)
 
 /**
  * Empties a field: `null` when the schema takes it, no key when it is optional, `undefined` when the schema
@@ -232,8 +247,10 @@ export const clear = (root: Node, draft: unknown, path: string): unknown => {
   if (around?.type === "union" && keys.at(-1) === "_tag" && (around.nullable !== false || around.optionalKey)) {
     return clear(root, draft, parent)
   }
-  const empty = emptyValue(lookup(root, path, draft), around?.type === "array")
-  return empty === absent ? remove(draft, path) : change(root, draft, path, empty)
+  const empty = emptyValue(lookup(root, path, draft))
+  if (empty !== absent) return change(root, draft, path, empty)
+  // A row keeps its place so the following rows don't move.
+  return around?.type === "array" ? change(root, draft, path, undefined) : remove(draft, path)
 }
 
 /**
@@ -268,22 +285,20 @@ const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
     : Redacted.make(inner, { label: meta.secret.label })
 }
 
-const prepare = (node: Node, value: unknown): unknown => {
-  switch (node.type) {
-    case "struct":
-      return Predicate.isObject(value) ? mapFields(value, (key) => fieldOf(node, key), prepare) : value
-    case "union": {
-      if (!Predicate.isObject(value)) return node.leaf === undefined ? value : prepare(node.leaf, value)
-      const chosen = node.branches.filter((branch) => branch.tags.some((tag) => tag === value["_tag"]))
-      const branches = chosen.length > 0 ? chosen : node.branches
-      return mapFields(value, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean), prepare)
-    }
-    case "array":
-      return Array.isArray(value) ? mapRows(node, value, prepare) : value
-    default:
-      return prepareLeaf(node, value)
-  }
-}
+const prepare = (node: Node, value: unknown): unknown =>
+  Match.value(node).pipe(
+    Match.discriminators("type")({
+      struct: (struct) => Predicate.isObject(value) ? mapFields(value, (key) => fieldOf(struct, key), prepare) : value,
+      union: (union) => {
+        if (!Predicate.isObject(value)) return union.leaf === undefined ? value : prepare(union.leaf, value)
+        const chosen = union.branches.filter((branch) => branch.tags.some((tag) => tag === value["_tag"]))
+        const branches = chosen.length > 0 ? chosen : union.branches
+        return mapFields(value, (key) => branches.map((branch) => fieldOf(branch.node, key)).find(Boolean), prepare)
+      },
+      array: (array) => Array.isArray(value) ? mapRows(array, value, prepare) : value
+    }),
+    Match.orElse((leaf) => prepareLeaf(leaf, value))
+  )
 
 /**
  * What the decoder receives for a draft: numbers still being typed as their text, so the schema reports

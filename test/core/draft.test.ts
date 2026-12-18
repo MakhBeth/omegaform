@@ -92,6 +92,17 @@ describe("initial values", () => {
     assert.deepStrictEqual(draftOf(schema, { x: "preset", z: undefined }), { x: "preset", y: "", z: undefined })
   })
 
+  it("only copies the parts of the draft that need defaults", () => {
+    const root = describeSchema(Schema.Struct({ users: Schema.Array(Schema.Struct({ name: Schema.String })) }))
+    const ada = Object.freeze({ name: "Ada" })
+    const initial = Object.freeze({ users: Object.freeze([ada, Object.freeze({})]) })
+    const draft = initDraft(root, initial)
+    assert.deepStrictEqual(draft, { users: [ada, { name: "" }] })
+    assert.strictEqual(get(draft, "users.0"), ada)
+    assert.strictEqual(initDraft(root, draft), draft)
+    assert.strictEqual(candidate(root, draft), draft)
+  })
+
   it("completes initial at every depth, rows included", () => {
     const schema = Schema.Struct({
       address: Schema.Struct({ city: Schema.String, zip: Schema.NullOr(Schema.String) }),
@@ -380,6 +391,19 @@ describe("emptied fields", () => {
     }
   })
 
+  it("keep false and zero as values even when the fields accept null", () => {
+    const root = describeSchema(Schema.Struct({
+      flag: Schema.NullOr(Schema.Boolean),
+      count: Schema.NullOr(Schema.Finite)
+    }))
+    const draft = write(root, initDraft(root), "flag", false)
+    assert.deepStrictEqual(write(root, draft, "count", 0), { flag: false, count: 0 })
+  })
+
+  it("remove a key outside the schema when cleared", () => {
+    assert.deepStrictEqual(clear(root, { ...full, extra: "x" }, "extra"), full)
+  })
+
   it("empty a list to no rows", () => {
     const root = describeSchema(Schema.Struct({ picks: Schema.Array(Schema.Literals(["a", "b"])) }))
     assert.deepStrictEqual(clear(root, { picks: ["a"] }, "picks"), { picks: [] })
@@ -410,6 +434,7 @@ describe("emptied fields", () => {
     })
     const root = describeSchema(schema)
     const typed = { nick: "x", age: 3, patch: "y" }
+    assert.deepStrictEqual(initDraft(root), {})
     assert.deepStrictEqual(clear(root, typed, "nick"), { age: 3, patch: "y" })
     assert.deepStrictEqual(clear(root, typed, "age"), { nick: "x", patch: "y" })
     // `null` here asks the server to erase the value, which an absent key doesn't.

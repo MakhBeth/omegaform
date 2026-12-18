@@ -1,6 +1,6 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
-import { describe, isDeclared, lookup, type Node, representation } from "./meta.ts"
+import { describe, filterMeta, isDeclared, lookup, type Node } from "./meta.ts"
 
 type Params = Readonly<Record<string, unknown>>
 
@@ -88,9 +88,7 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
 
 const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | undefined => {
   const { say } = context
-  const known = representation(issue.filter)
-  // SAFETY: a payload is JSON and `?? {}` takes away `null`: reading a key of it gives a value or `undefined`.
-  const payload = (known?.payload ?? {}) as Params
+  const { id, payload } = filterMeta(issue.filter)
   const input = issue.input
   const minLength = (minLength: unknown) =>
     minLength === 1 ? say("validation.empty") : say("validation.string.minLength", { minLength })
@@ -98,37 +96,29 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | und
   const min = (minimum: unknown, isExclusive: boolean) =>
     say(minimum === 0 ? "validation.number.positive" : "validation.number.min", { minimum, isExclusive })
   const max = (maximum: unknown, isExclusive: boolean) => say("validation.number.max", { maximum, isExclusive })
-  switch (known?.id) {
-    case "effect/schema/isMinLength":
-      return minLength(payload["minLength"])
-    case "effect/schema/isMaxLength":
-      return maxLength(payload["maxLength"])
-    case "effect/schema/isBetweenLength": {
+  return Match.value(id).pipe(
+    Match.when("effect/schema/isMinLength", () => minLength(payload["minLength"])),
+    Match.when("effect/schema/isMaxLength", () => maxLength(payload["maxLength"])),
+    Match.when("effect/schema/isBetweenLength", () => {
       const length = Predicate.isString(input) || Array.isArray(input) ? input.length : 0
       return length < Number(payload["minimum"]) ? minLength(payload["minimum"]) : maxLength(payload["maximum"])
-    }
-    case "effect/schema/isInt":
-      return say("validation.integer.expected", { actualValue: shown(input, context) })
-    case "effect/schema/isGreaterThanOrEqualTo":
-      return min(payload["minimum"], false)
-    case "effect/schema/isGreaterThan":
-      return min(payload["exclusiveMinimum"], true)
-    case "effect/schema/isLessThanOrEqualTo":
-      return max(payload["maximum"], false)
-    case "effect/schema/isLessThan":
-      return max(payload["exclusiveMaximum"], true)
-    case "effect/schema/isBetween": {
+    }),
+    Match.when("effect/schema/isInt", () => say("validation.integer.expected", { actualValue: shown(input, context) })),
+    Match.when("effect/schema/isGreaterThanOrEqualTo", () => min(payload["minimum"], false)),
+    Match.when("effect/schema/isGreaterThan", () => min(payload["exclusiveMinimum"], true)),
+    Match.when("effect/schema/isLessThanOrEqualTo", () => max(payload["maximum"], false)),
+    Match.when("effect/schema/isLessThan", () => max(payload["exclusiveMaximum"], true)),
+    Match.when("effect/schema/isBetween", () => {
       const below = payload["exclusiveMinimum"] === true
       const above = payload["exclusiveMaximum"] === true
       const minimum = Number(payload["minimum"])
       return Predicate.isNumber(input) && (below ? input <= minimum : input < minimum)
         ? min(payload["minimum"], below)
         : max(payload["maximum"], above)
-    }
-    default:
-      // A check of its own: the text, if it has one, is on the issue inside.
-      return undefined
-  }
+    }),
+    // Custom checks can supply a message on the inner issue.
+    Match.orElse(() => undefined)
+  )
 }
 
 const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): string => {
