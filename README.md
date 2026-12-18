@@ -1,4 +1,4 @@
-# OmegaForm
+<h1><img src="assets/logo.svg" alt="OmegaForm" width="200"></h1>
 
 OmegaForm is a form framework for Effect schemas. The [core](src/core/index.ts) derives field metadata and labels, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
 
