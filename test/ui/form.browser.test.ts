@@ -1,0 +1,144 @@
+import { Deferred, Effect, Exit, Schema, Scope } from "effect"
+import { Command, UiSchema } from "effect/ui"
+import { BrowserHost, Html } from "effect/ui/html"
+import { afterEach, expect, it } from "vitest"
+import { page, userEvent } from "vitest/browser"
+import { OmegaForm } from "../../src/index.ts"
+
+// What only a real browser does: Enter submits a form, and focus moves.
+
+const { make } = OmegaForm.init()
+const Text = Schema.String.check(Schema.isMinLength(2))
+const Trio = Schema.Struct({ a: Text, b: Text, c: Text })
+
+let calls = 0
+let answer = Deferred.makeUnsafe<void, OmegaForm.Rejected>()
+const refuse = (path: string) => {
+  const pending = answer
+  answer = Deferred.makeUnsafe()
+  Effect.runSync(Deferred.fail(pending, new OmegaForm.Rejected({ errors: [{ path, message: "taken" }] })))
+}
+
+class SaveTrio extends Command.Service<SaveTrio>()("SaveTrio", {
+  args: { trio: Schema.toType(Trio) },
+  success: Schema.Void,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.suspend(() => {
+      calls++
+      return Deferred.await(answer)
+    })
+  )
+}
+
+const Plain = make("PlainForm", Trio)
+const Saving = make("SavingForm", Trio, { save: (trio) => SaveTrio.make({ trio }) })
+const Message = UiSchema.TaggedEnum({ Sent: { text: Schema.String } })
+const base = { name: "Page", model: Schema.String, message: Message } as const
+
+const PlainPage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h, sent) =>
+    Plain.Form(h, {
+      props: { initial: { a: "ok" } },
+      onEmit: { Submitted: ({ value }) => Message.Sent({ text: `${value.a} ${value.b} ${value.c}` }) },
+      view: (form) =>
+        form.root(h.form).children(
+          (["a", "b", "c"] as const).map((name) => {
+            const field = form.field(name)
+            return h.div.key(name).children(
+              field.input(h.input.attr("aria-label", name)),
+              h.p.attr("id", field.errorId).children(field.errors.join(" "))
+            )
+          }),
+          form.submit(h.button).children("Save"),
+          h.output(sent)
+        )
+    })
+})
+
+const SavingPage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h) =>
+    h.div(
+      h.input.attr("aria-label", "outside"),
+      Saving.Form(h, {
+        props: { initial: { a: "ok", b: "ok", c: "ok" } },
+        onEmit: { Submitted: () => Message.Sent({ text: "saved" }) },
+        view: (form) =>
+          form.root(h.form).children(
+            form.field("a").input(h.input.attr("aria-label", "a")),
+            form.field("b").input(h.input.attr("aria-label", "b")),
+            form.submit(h.button).children("Save")
+          )
+      })
+    )
+})
+
+let close = () => Promise.resolve()
+afterEach(() => close())
+
+const open = async (mounted: typeof PlainPage | typeof SavingPage) => {
+  const container = document.createElement("div")
+  document.body.append(container)
+  const scope = Scope.makeUnsafe()
+  close = async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    container.remove()
+  }
+  await Effect.runPromise(
+    BrowserHost.mountEffect(mounted, {}, container).pipe(Effect.provide(SaveTrio.layer), Scope.provide(scope))
+  )
+}
+
+const textbox = (name: string) => page.getByRole("textbox", { name, exact: true })
+const [a, b, c, outside] = [textbox("a"), textbox("b"), textbox("c"), textbox("outside")] as const
+const save = page.getByRole("button", { name: "Save" })
+const settled = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+
+it("submits on Enter, and takes people to the first error", async () => {
+  await open(PlainPage)
+  await a.click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(b).toHaveFocus()
+  await expect.element(b).toHaveAccessibleDescription(/at least 2 characters/)
+  await userEvent.keyboard("yes")
+  await c.fill("no")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("status")).toHaveTextContent("ok yes no")
+})
+
+it("keeps the focus while it saves, and takes people to what was refused", async () => {
+  calls = 0
+  await open(SavingPage)
+  await a.click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(a).toBeDisabled()
+  await expect.element(save).toHaveFocus()
+  await expect.element(save).toBeEnabled()
+  await userEvent.keyboard("{Enter}")
+  await userEvent.keyboard(" ")
+  expect(calls).toBe(1)
+
+  refuse("b")
+  await expect.element(b).toHaveFocus()
+  await expect.element(b).toBeEnabled()
+
+  await userEvent.keyboard("{Enter}")
+  await expect.element(save).toHaveFocus()
+  refuse("")
+  await settled()
+  await expect.element(save).toHaveFocus()
+})
+
+it("leaves the focus alone when people moved on while it saved", async () => {
+  await open(SavingPage)
+  await save.click()
+  await outside.click()
+  refuse("b")
+  await settled()
+  await expect.element(outside).toHaveFocus()
+})

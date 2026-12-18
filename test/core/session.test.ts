@@ -4,14 +4,14 @@ import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
   changeField,
   leaveField,
-  makeDecoder,
+  decoderFor,
   resetSession,
   type Session,
   startSession,
   trySubmit,
   visibleErrors
 } from "../../src/core/session.ts"
-import { type FieldError, makeValidator } from "../../src/core/validate.ts"
+import { type FieldError, validatorFor } from "../../src/core/validate.ts"
 
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
@@ -19,9 +19,9 @@ const Pair = Schema.Struct({ a: Text, b: Text })
 /** A form without its UI: a session and the transitions that move it, and how many drafts were decoded. */
 const form = <T, E>(schema: Schema.Codec<T, E>) => {
   const root = describeSchema(schema)
-  const validate = makeValidator(schema)
+  const validate = validatorFor(schema)
   let runs = 0
-  const decoder = makeDecoder((draft) => {
+  const decoder = decoderFor((draft) => {
     runs++
     return validate(draft)
   })

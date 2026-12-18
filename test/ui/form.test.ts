@@ -1,0 +1,364 @@
+import { assert, layer } from "@effect/vitest"
+import { Deferred, Effect, Layer, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { OmegaForm } from "../../src/index.ts"
+
+const { make } = OmegaForm.init()
+const Text = Schema.String.check(Schema.isMinLength(2))
+const Pair = Schema.Struct({ a: Text, b: Text })
+const tooShort = /at least 2 characters/
+
+const textbox = (name: string) => HtmlLocator.role("textbox", { name })
+const button = (name: string) => HtmlLocator.role("button", { name })
+const output = HtmlLocator.role("status")
+const error = Locator.testId("error")
+const [a, b, save, reset] = [textbox("a"), textbox("b"), button("Save"), button("Reset")] as const
+
+const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
+const quiet = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
+
+const PairForm = make("PairForm", Pair)
+
+/** Two fields drawn by hand from the parts of the form, with what it says about itself. */
+const PairPage = Html.component({
+  ...quiet,
+  props: Schema.Struct({ guide: Schema.optional(Schema.Boolean), initial: Schema.optional(Pair) })
+}).make({
+  init: () => null,
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    PairForm.Form(h, {
+      props: { initial: h.props.initial },
+      onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+      view: (form) => {
+        const first = form.field("a", { validateOnBlur: h.props.guide })
+        const second = form.field("b")
+        return form.root(h.form).children(
+          first.input(h.input.attr("aria-label", "a")),
+          h.p.attrs({ id: first.errorId, "data-testid": "error" }).children(first.errors.join(" ")),
+          h.span.attr("data-testid", "value").children(first.value),
+          second.input(h.input.attr("aria-label", "b")),
+          h.output(`${form.isValid} ${form.isDirty} ${form.submitted}`),
+          form.reset(h.button).children("Reset"),
+          form.submit(h.button).children("Save")
+        )
+      }
+    })
+})
+
+layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
+  it.effect("shows what is typed", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, {})
+      yield* play.type(a, "hello")
+      yield* play.expect(Locator.testId("value")).toHaveText("hello")
+      yield* play.expect(a).toHaveValue("hello")
+      yield* play.expect(output).toHaveText("undefined true false")
+    }))
+
+  it.effect("emits the decoded value once", () =>
+    Effect.gen(function*() {
+      const Count = make("CountForm", Schema.Struct({ n: Schema.FiniteFromString }))
+      const Page = Html.component(quiet).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          Count.Form(h, {
+            props: { initial: { n: "42" } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) => form.root(h.form).children(form.submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { n: 42 } })])
+    }))
+
+  it.effect("keeps the draft and names the error when it does not decode", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, {})
+      yield* play.type(a, "x")
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [])
+      yield* play.expect(a).toHaveValue("x")
+      yield* play.expect(a).toHaveAttribute("aria-invalid", "true")
+      yield* play.expect(a).toHaveAttribute("aria-describedby", /./)
+      yield* play.expect(error).toHaveText(tooShort)
+      yield* play.expect(output).toHaveText("false true true")
+
+      yield* play.focus(a)
+      yield* play.blur(a)
+      yield* play.expect(error).toHaveText(tooShort)
+    }))
+
+  it.effect("decodes once per draft, whoever reads it", () =>
+    Effect.gen(function*() {
+      let runs = 0
+      const Counted = Schema.String.check(Schema.makeFilter((value: string) => {
+        if (value !== "") runs++
+        return true
+      }))
+      const CountedForm = make("CountedForm", Schema.Struct({ a: Counted, b: Text }))
+      const Page = Html.component(quiet).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          CountedForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                form.field("a").input(h.input.attr("aria-label", "a")),
+                form.field("b").input(h.input.attr("aria-label", "b")),
+                h.output(`${form.isValid} ${form.values.a ?? ""}`),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(a, "x")
+      yield* play.type(b, "y")
+      assert.strictEqual(runs, 0)
+      yield* play.click(save)
+      assert.strictEqual(runs, 1)
+      yield* play.type(b, "yes")
+      assert.strictEqual(runs, 2)
+      yield* play.click(save)
+      assert.strictEqual(runs, 2)
+      assert.lengthOf(play.root.emitted, 1)
+    }))
+
+  it.effect("revalidates after a failed submit", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, {})
+      yield* play.click(save)
+      yield* play.expect(a).toHaveAttribute("aria-invalid", "true")
+      yield* play.type(a, "ok")
+      yield* play.expect(a).toHaveAttribute("aria-invalid", false)
+      yield* play.expect(b).toHaveAttribute("aria-invalid", "true")
+      yield* play.expect(output).toHaveText("false true true")
+      yield* play.type(b, "ok")
+      yield* play.expect(output).toHaveText("true true true")
+    }))
+
+  it.effect("checks on blur a field that drives the UI, once edited", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, { guide: true })
+      yield* play.focus(a)
+      yield* play.blur(a)
+      yield* play.expect(output).toHaveText("undefined false false")
+      yield* play.focus(a)
+      yield* play.type(a, "x")
+      yield* play.blur(a)
+      yield* play.expect(a).toHaveAttribute("aria-invalid", "true")
+      yield* play.expect(b).toHaveAttribute("aria-invalid", false)
+      yield* play.expect(output).toHaveText("false true false")
+    }))
+
+  it.effect("checks no other field on blur", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, {})
+      yield* play.focus(a)
+      yield* play.type(a, "x")
+      yield* play.blur(a)
+      yield* play.expect(a).toHaveAttribute("aria-invalid", false)
+      yield* play.expect(output).toHaveText("undefined true false")
+    }))
+
+  it.effect("never shows a secret", () =>
+    Effect.gen(function*() {
+      const Password = Schema.RedactedFromValue(Schema.String)
+      const SecretForm = make("SecretForm", Schema.Struct({
+        name: Schema.String,
+        password: Password,
+        card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
+        emptyOr: Schema.Union([Schema.Literal(""), Password])
+      }))
+      const Page = Html.component(quiet).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          SecretForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                form.field("name").input(h.input.attr("data-testid", "name")),
+                form.field("password").input(h.input.attr("data-testid", "password")),
+                form.field("card.pin").input(h.input.attr("data-testid", "card.pin")),
+                form.field("emptyOr").input(h.input.attr("data-testid", "emptyOr"))
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(Locator.testId("name")).toHaveAttribute("type", "text")
+      for (const path of ["password", "card.pin", "emptyOr"]) {
+        yield* play.expect(Locator.testId(path)).toHaveAttribute("type", "password")
+      }
+    }))
+
+  it.effect("resets to the initial values", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })
+      yield* play.type(a, "x")
+      yield* play.click(save)
+      yield* play.expect(a).toHaveAttribute("aria-invalid", "true")
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("one")
+      yield* play.expect(a).toHaveAttribute("aria-invalid", false)
+      yield* play.expect(output).toHaveText("undefined false false")
+    }))
+
+  it.effect("starts over with a new key, not with a new initial", () =>
+    Effect.gen(function*() {
+      const Message = UiSchema.TaggedEnum({ ClickedInitial: {}, ClickedKey: {}, Sent: {} })
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ key: Schema.Number, initial: Schema.String }),
+        message: Message
+      }).make({
+        init: () => ({ key: 0, initial: "one" }),
+        update: {
+          ClickedInitial: ($) => $.evolve({ initial: "two" }),
+          ClickedKey: ($) => $.evolve({ key: $.model.key + 1 }),
+          Sent: ($) => $.model
+        },
+        view: (h, model) =>
+          h.div(
+            h.button.on("click", Message.ClickedInitial()).children("Initial"),
+            h.button.on("click", Message.ClickedKey()).children("Key"),
+            PairForm.Form(h, {
+              key: String(model.key),
+              props: { initial: { a: model.initial } },
+              onEmit: { Submitted: () => Message.Sent() },
+              view: (form) => form.root(h.form).children(form.field("a").input(h.input.attr("aria-label", "a")))
+            })
+          )
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(a, "typed")
+      yield* play.click(button("Initial"))
+      yield* play.expect(a).toHaveValue("typed")
+      yield* play.click(button("Key"))
+      yield* play.expect(a).toHaveValue("two")
+    }))
+})
+
+/** What saves a `Pair`, answering only when the test says so. */
+let calls: Array<string> = []
+let answer = Deferred.makeUnsafe<number, OmegaForm.Rejected>()
+const settle = (respond: (pending: typeof answer) => Effect.Effect<boolean>) =>
+  Effect.suspend(() => {
+    const pending = answer
+    answer = Deferred.makeUnsafe()
+    return respond(pending)
+  })
+const accept = (id: number) => settle(Deferred.succeed(id))
+const refuse = (path: string, message: string) =>
+  settle(Deferred.fail(new OmegaForm.Rejected({ errors: [{ path, message }] })))
+
+class SavePair extends Command.Service<SavePair>()("SavePair", {
+  args: { pair: Schema.toType(Pair) },
+  success: Schema.Number,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = Layer.fresh(this.toLayer(({ pair }) =>
+    Effect.suspend(() => {
+      calls.push(pair.a)
+      return Deferred.await(answer)
+    })
+  ))
+}
+
+const SavedForm = make("SavedForm", Pair, { save: (pair) => SavePair.make({ pair }) })
+const SavedPage = Html.component(quiet).make({
+  init: () => null,
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    SavedForm.Form(h, {
+      props: { initial: { a: "first", b: "ok" } },
+      onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+      view: (form) => {
+        const first = form.field("a")
+        return form.root(h.form).children(
+          first.input(h.input.attr("aria-label", "a")),
+          h.p.attr("data-testid", "error").children(first.errors.join(" ")),
+          form.field("b").input(h.input.attr("aria-label", "b")),
+          h.output(String(form.saving)),
+          form.reset(h.button).children("Reset"),
+          form.submit(h.button).children("Save")
+        )
+      }
+    })
+})
+
+layer(Layer.mergeAll(TestHost.layer(), SavePair.layer), { buildPerTest: true })("a Form that saves", (it) => {
+  const open = Effect.suspend(() => {
+    calls = []
+    answer = Deferred.makeUnsafe()
+    return HtmlPlay.make(SavedPage, {})
+  })
+
+  it.effect("does not send twice while it is saving", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.click(save)
+      yield* play.click(save)
+      assert.deepStrictEqual(calls, ["first"])
+      assert.deepStrictEqual(play.root.emitted, [])
+      yield* play.expect(output).toHaveText("true")
+      yield* play.expect(a).toBeDisabled()
+      yield* play.expect(b).toBeDisabled()
+      yield* play.expect(save).toHaveAttribute("data-loading", "")
+      yield* play.expect(save).toHaveAttribute("disabled", false)
+
+      yield* accept(7)
+      yield* play.expect(output).toHaveText("false")
+      yield* play.expect(a).toHaveAttribute("disabled", false)
+      yield* play.expect(save).toHaveAttribute("data-loading", false)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: 7 })])
+    }))
+
+  it.effect("shows a server error until its field changes", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.click(save)
+      yield* refuse("a", "taken")
+      yield* play.expect(error).toHaveText("taken")
+      yield* play.type(b, "other")
+      yield* play.expect(error).toHaveText("taken")
+      yield* play.type(a, "second")
+      yield* play.expect(error).toHaveText("")
+      yield* play.expect(a).toHaveAttribute("aria-invalid", false)
+    }))
+
+  it.effect("clears server errors while it saves, and shows the same one again", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.click(save)
+      yield* refuse("a", "taken")
+      yield* play.type(b, "x")
+      yield* play.click(save)
+      yield* play.expect(error).toHaveText("taken")
+
+      yield* play.type(b, "ok")
+      yield* play.click(save)
+      yield* play.expect(output).toHaveText("true")
+      yield* play.expect(error).toHaveText("")
+      yield* refuse("a", "taken")
+      yield* play.expect(error).toHaveText("taken")
+    }))
+
+  it.effect("ignores a refusal that comes after a reset", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.type(a, "second")
+      yield* play.click(save)
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("first")
+      yield* refuse("a", "taken")
+      yield* play.expect(output).toHaveText("false")
+      yield* play.expect(error).toHaveText("")
+    }))
+})

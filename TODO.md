@@ -95,7 +95,7 @@ Minori rimandati dalle review del core, da riprendere quando servono:
 - Un controllo senza testo perde la descrizione `expected` di Effect, che potrebbe diventare un parametro di `validation.not_a_valid`.
 - Un default parziale del costruttore si ignora, invece di completarlo con i default annidati come fa `make`.
 - Una union mista come `Union([Redacted(String), Int])` è descritta dal primo membro: un `3` viene chiuso in un `Redacted` e non si decodifica.
-- `makeValidator` usa `decodeUnknownResult`: uno Schema con un controllo asincrono (fuori dalla v1) fa lanciare il validatore invece di dare un errore. `decodeUnknownExit` lo terrebbe in un `Exit`, ma va deciso quale errore mostrare.
+- `validatorFor` usa `decodeUnknownResult`: uno Schema con un controllo asincrono (fuori dalla v1) fa lanciare il validatore invece di dare un errore. `decodeUnknownExit` lo terrebbe in un `Exit`, ma va deciso quale errore mostrare.
 
 Differenze volute rispetto a oggi:
 
@@ -127,15 +127,15 @@ Differenze volute rispetto a oggi:
 
 Dettagli nel [piano](docs/superpowers/plans/2026-12-18-form-minimo.md).
 
-- [ ] `OmegaForm.init` e `omega.make`
-- [ ] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
+- [x] `OmegaForm.init` e `omega.make`
+- [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [ ] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
 - [ ] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
 - [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
-- [ ] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
-- [ ] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione
-- [ ] Nascondere gli errori del server alla modifica del valore interessato. Al reset ripristinare i valori iniziali e azzerare errori e tentativi di invio
-- [ ] Al blur validare solo un campo modificato che guida la UI, per esempio un filtro o un ramo. Evitare errori sugli altri campi
+- [x] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
+- [x] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione
+- [x] Nascondere gli errori del server alla modifica del valore interessato. Al reset ripristinare i valori iniziali e azzerare errori e tentativi di invio
+- [x] Al blur validare solo un campo modificato che guida la UI, per esempio un filtro o un ramo. Evitare errori sugli altri campi
 - [ ] Collegare la label visibile e l'errore testuale al controllo. Provare il submit con Invio e il focus sul primo campo errato
 
 Test da tradurre: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` vale solo la consegna del valore decodificato, salvo la decisione 4.

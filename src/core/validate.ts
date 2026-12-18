@@ -248,7 +248,7 @@ const collect = (
  * Decodes drafts of `schema`: the value on success, otherwise every error with its path and a message
  * from `trans`, or in English.
  */
-export const makeValidator = <T, E>(
+export const validatorFor = <T, E>(
   schema: Schema.Codec<T, E>,
   trans?: Trans
 ): (draft: unknown) => Result.Result<T, ReadonlyArray<FieldError>> => {

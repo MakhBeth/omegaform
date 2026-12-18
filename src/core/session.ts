@@ -31,7 +31,7 @@ export interface Decoder<T> {
   readonly take: Validate<T>
 }
 
-export const makeDecoder = <T>(validate: Validate<T>): Decoder<T> => {
+export const decoderFor = <T>(validate: Validate<T>): Decoder<T> => {
   const known = new WeakMap<object, ReturnType<Validate<T>>>()
   const check: Validate<T> = (draft) => {
     if (!Predicate.isObjectOrArray(draft)) return validate(draft)

@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Redacted, Result, Schema, SchemaGetter } from "effect"
 import { initDraft, pendingNumber, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
-import { type FieldError, makeValidator, type Trans } from "../../src/core/validate.ts"
+import { type FieldError, validatorFor, type Trans } from "../../src/core/validate.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
@@ -10,7 +10,7 @@ const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 const keys: Trans = (key, params) => params === undefined ? key : `${key} ${JSON.stringify(params)}`
 
 const errorsOf = <T, E>(schema: Schema.Codec<T, E>, draft: unknown, trans: Trans = keys): ReadonlyArray<FieldError> => {
-  const result = makeValidator(schema, trans)(draft)
+  const result = validatorFor(schema, trans)(draft)
   return Result.isFailure(result) ? result.failure : assert.fail("expected errors")
 }
 
@@ -18,7 +18,7 @@ const messageAt = <T, E>(schema: Schema.Codec<T, E>, draft: unknown, path: strin
   errorsOf(schema, draft).find((error) => error.path === path)?.message
 
 const valueOf = <T, E>(schema: Schema.Codec<T, E>, draft: unknown): T => {
-  const result = makeValidator(schema)(draft)
+  const result = validatorFor(schema)(draft)
   return Result.isFailure(result) ? assert.fail(JSON.stringify(result.failure)) : result.success
 }
 
@@ -131,7 +131,7 @@ describe("messages", () => {
       { path: "age", message: "The value should be larger than 17" },
       { path: "color", message: "The entered value is not a valid select: red, blue" }
     ]
-    const result = makeValidator(schema)(draft)
+    const result = validatorFor(schema)(draft)
     assert.deepStrictEqual(Result.isFailure(result) ? result.failure : [], english)
     assert.deepStrictEqual(errorsOf(schema, draft, () => undefined), english)
   })

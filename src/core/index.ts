@@ -23,7 +23,7 @@ export {
   changeField,
   type Decoder,
   leaveField,
-  makeDecoder,
+  decoderFor,
   resetSession,
   Session,
   startSession,
@@ -31,6 +31,7 @@ export {
   type Validate,
   visibleErrors
 } from "./session.ts"
+export type { Draft, Holds, Initial } from "./shape.ts"
 export {
   addRow,
   change,
@@ -46,4 +47,4 @@ export {
   rows,
   submit
 } from "./state.ts"
-export { type FieldError, makeValidator, type Trans } from "./validate.ts"
+export { type FieldError, validatorFor, type Trans } from "./validate.ts"
