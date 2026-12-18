@@ -125,9 +125,11 @@ Differenze volute rispetto a oggi:
 
 ## Fase 2. Form minimo
 
+Dettagli nel [piano](docs/superpowers/plans/2026-12-18-form-minimo.md).
+
 - [ ] `OmegaForm.init` e `omega.make`
-- [ ] `Form`: `root`, `field`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
-- [ ] Props `initial`, `disabled`, `rejected`. Spiegare perché un'azione è disabilitata e lasciare disponibile il submit per scoprire gli errori
+- [ ] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
+- [ ] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
 - [ ] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
 - [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
 - [ ] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio

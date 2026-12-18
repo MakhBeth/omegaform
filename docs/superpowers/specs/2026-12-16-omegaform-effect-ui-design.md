@@ -65,7 +65,10 @@ export const omega = OmegaForm.init({
 
 // una volta per form, a livello di modulo
 const User = Schema.Struct({ name: Schema.String, score: Schema.Number })
-const UserForm = omega.make("UserForm", User, { i18nNamespace: "user" })
+const UserForm = omega.make("UserForm", User, {
+  i18nNamespace: "user",
+  save: (user) => SaveUser.make({ user })   // un Command.Service che può fallire con OmegaForm.Rejected
+})
 
 // nella view di un componente Effect UI
 UserForm.Form(h, {
@@ -75,7 +78,8 @@ UserForm.Form(h, {
     UserForm.Input(h, "name"),
     UserForm.Input(h, "score", { label: "Voto", type: "rating" }),
     UserForm.Errors(h),
-    h.button.attr("type", "submit").children("Salva"))
+    UserForm.Status(h),
+    form.submit(h.button).children("Salva"))
 })
 ```
 
@@ -84,8 +88,9 @@ UserForm.Form(h, {
 | Membro | Cosa fa |
 |---|---|
 | `Form` | componente headless: stato, validazione, submit |
-| `Input(h, path, { label?, type?, options?, required? })` | un campo, scelto dal registro |
+| `Input(h, path, { label?, type?, options?, required?, validateOnBlur? })` | un campo, scelto dal registro |
 | `Errors(h)` | riepilogo degli errori |
+| `Status(h)` | `role="status"` con "Saving…" durante il salvataggio |
 | `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | tutti i campi dallo Schema |
 
 Parti ricevute dalla `view` di `Form`:
@@ -93,14 +98,18 @@ Parti ricevute dalla `view` di `Form`:
 | Parte | Cosa fa |
 |---|---|
 | `root` | applica `novalidate` e il submit al tuo `<form>` |
-| `field(path)` | valore, errori, label, `required` e parte `input`, per disegnare un campo da zero |
+| `field(path, { validateOnBlur? })` | valore, errori, label, `required`, gli `id` di controllo ed errore e parte `input`, per disegnare un campo da zero |
 | `array(path)` | `rows` (con `key`, `index`, `path` e parte `remove`) e parte `add` |
 | `tag(path)` | il `_tag` corrente di una tagged union, per scegliere quale ramo disegnare |
 | `reset` | parte per il pulsante che riporta ai valori iniziali |
 | `values` | bozza corrente in sola lettura (`Draft`) |
-| `isDirty`, `isValid`, `submitted` | modifiche rispetto all'avvio, esito dell'ultima validazione completa e presenza di un tentativo di submit. Leggere `isValid` non avvia la validazione |
+| `isDirty`, `isValid`, `submitted` | modifiche rispetto all'avvio, esito della validazione completa di questa bozza e presenza di un tentativo di submit. `isValid` è `undefined` finché la bozza corrente non è stata validata, e leggerlo non avvia la validazione |
+| `submit` | parte per il pulsante di invio: in caricamento (`data-loading`) durante il salvataggio, mai `disabled` |
+| `saving` | vero durante il salvataggio |
 
-Props di `Form`: `initial` (valori codificati parziali, anche annidati, letti solo all'avvio), `disabled`, `rejected` (errori del server per path). Cambiare `key` fa ripartire il form con il nuovo `initial`.
+Props di `Form`: `initial` (valori codificati parziali, anche annidati, letti solo all'avvio). Cambiare `key` fa ripartire il form con il nuovo `initial`.
+
+Il form non ha una prop `disabled`. Chi non può modificare i dati li vede come testo, non come un form spento.
 
 I path usano solo il punto, anche negli array: `users.0.name`. OmegaForm attuale usa `users[0].name`.
 
@@ -215,12 +224,13 @@ Oggi: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-compo
 
 - Lo Schema valida l'intera bozza al submit. Finché non ci sono errori dello Schema visibili, la digitazione aggiorna solo la bozza.
 - Dopo un submit fallito, ogni cambio di valore rivalida lo Schema finché restano errori da correggere. Si aggiornano solo i messaggi sui path già in errore, sia sul campo sia nel riepilogo. Un errore può dipendere da un altro campo. I nuovi errori si mostrano al prossimo submit o al blur previsto per quel campo.
-- Al blur si valida solo un campo modificato che guida la UI, per esempio un filtro o la scelta di un ramo. Si mostrano solo gli errori di quel campo e li si ricontrolla alle successive modifiche del valore fino alla correzione.
+- Al blur si valida solo un campo modificato che guida la UI, per esempio un filtro o la scelta di un ramo. Si mostrano solo gli errori di quel campo e li si ricontrolla alle successive modifiche del valore fino alla correzione. Un campo guida la UI quando lo dice `validateOnBlur: true`, su `Input` o su `field`; un `_tag` la guida sempre. Lo ha deciso Davide il 2026-12-18.
 - Il campo mostra il primo errore in testo. Il controllo riceve `aria-invalid` e il riferimento al messaggio in `aria-describedby` finché è visibile.
-- **Riepilogo (`Errors`):** una voce per campo, con label collegata all'input tramite il suo `id`. Gli errori di campi non disegnati compaiono comunque, con la label automatica. Gli errori senza path compaiono come generali.
+- **Riepilogo (`Errors`):** una voce per campo, con il primo errore e un pulsante che porta il focus al controllo tramite il suo `id`. Non è una seconda `<label for>`, come oggi: due label sullo stesso input ne raddoppiano il nome accessibile ("Name Name"), e una label non si raggiunge da tastiera. Gli errori di campi non disegnati, e di quelli disegnati con `form.field`, che non si registra, compaiono comunque, come testo, con la label automatica. Gli errori senza path compaiono come generali.
+- **Union senza ramo:** quando il `_tag` manca o non esiste e nessun ramo è applicabile, l'errore esce su `X._tag`, dove sta la select, e non sulla union.
 - **Messaggi:** passano da `trans` con le chiavi attuali (`validation.empty`, `validation.string.minLength`...), con un default in inglese.
 - Il focus conserva gli errori e non avvia la validazione. Dopo un submit non valido il form porta il focus sul primo controllo errato.
-- La UI nasconde gli errori del server tramite `rejections` alla modifica del valore interessato. Il reset ripristina la bozza iniziale, azzera i tentativi e rimuove anche i messaggi del server relativi alla bozza precedente.
+- La UI nasconde gli errori del server tramite `rejections` alla modifica del valore interessato. Il reset ripristina la bozza iniziale, azzera i tentativi e rimuove anche i messaggi del server relativi alla bozza precedente, compresi quelli che arrivano dopo. Un nuovo invio valido li cancella tutti, come ha deciso Davide il 2026-12-18: il form lancia `save`, quindi sa quando arriva una nuova risposta.
 
 ## Comportamenti da conservare
 
@@ -271,7 +281,7 @@ update: ($, m) => $.send(Form, Message.ChangedField({ path: $.props.path, value:
 
 Un input scrive direttamente nel form che lo contiene. Il fornitore prende il nome passato a `make`, quindi usare un `Input` fuori dal suo `Form` è un errore di tipo al mount, e più form convivono nella pagina.
 
-Il form decodifica l'intera bozza al massimo una volta per revisione, al submit o durante la correzione di errori già mostrati. I lettori condividono l'esito. Dopo una modifica, l'esito precedente non certifica la nuova bozza. Né la lettura di `isValid` né il rendering avviano una decodifica. Il risultato decodificato resta privato dell'istanza del form e fuori dal Model serializzabile.
+Il form decodifica l'intera bozza al massimo una volta per revisione, al submit o durante la correzione di errori già mostrati. I lettori condividono l'esito. Dopo una modifica, l'esito precedente non certifica la nuova bozza. Né la lettura di `isValid` né il rendering avviano una decodifica. Il risultato decodificato resta privato dell'istanza del form e fuori dal Model serializzabile. Una volta consegnato con `Submitted` si dimentica, e un nuovo invio della stessa bozza decodifica di nuovo: chi lo ha ricevuto può averlo modificato (`Date`) o cancellato (`Redacted`).
 
 ### Submit
 
@@ -279,7 +289,9 @@ Oggi: [`submit.ts`](../../../../effect-app/libs/packages/vue-components/src/comp
 
 Il submit nativo funziona anche con Invio nei campi a riga singola. Invio conserva il suo ruolo nelle textarea, nella composizione del testo e nella scelta dei suggerimenti. Nei form a più passi si arriva sempre a un riepilogo modificabile prima della conferma finale.
 
-`Form` emette `Submitted` e non esegue effetti. Chi lo usa lancia un `Command` e restituisce gli errori del server con `rejected`. Se usa `disabled` durante il salvataggio, mostra una spiegazione accessibile anche senza interagire con il controllo. Il pulsante di invio resta disponibile per scoprire gli errori.
+Come in Vue con `onSubmit`, il salvataggio si dà al form, che così sa quando inizia e come finisce: `save`, in `make`, riceve il valore decodificato e restituisce un `Command`. Lo ha deciso Davide il 2026-12-18. Se fallisce con `Rejected({ errors })`, con errori `{ path, message }` e path vuoto per quelli generali, il form li mostra. Se riesce, emette `Submitted` con il risultato. Senza `save`, per esempio in un form di filtri, emette subito `Submitted` con il valore decodificato. Durante il salvataggio un nuovo submit non fa nulla.
+
+Durante il salvataggio gli input sono disabilitati e il pulsante di invio è in caricamento: non è `disabled`, resta raggiungibile da tastiera e il testo di `Status` dice che cosa succede. Lo ha deciso Davide il 2026-12-18. Il browser toglie il focus a un campo che si disabilita, quindi il form lo passa al pulsante, e dopo un rifiuto lo porta sul primo campo errato. Se nel frattempo la persona si è spostata altrove, non lo tocca.
 
 ### Campi segreti
 
