@@ -10,6 +10,7 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 - Tutti i task del core sono su `main`. Per verificare il branch corrente eseguire `pnpm verify`.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review del branch `core`, 2026-12-17: revisore finale (5 correzioni, più `__proto__`); Codex (15 rilievi, 11 corretti, 2 ritirati dopo la decisione 6; F12 e F14a respinti, Codex non li ha visti); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (tolte 6 aggiunte nate dai rilievi di Codex). Log di Codex: `/tmp/codex-review-chat-1797530007-66178.md`.
+- Review del branch `feat/form-minimo`, 2026-12-18: Codex, 3 scambi, 10 rilievi: 8 corretti, 1 ritirato (F2), 1 corretto in parte (F7, vedi i limiti della fase 2). Codex non ha rivisto le ultime correzioni a F1 e F10. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
 
 | Fase | Cosa consegna | Stato |
@@ -145,6 +146,7 @@ Limiti noti:
 - Effect UI ferma un comando quando sparisce il componente che lo ha lanciato: se si chiude la pagina o cambia `key` durante il salvataggio, `save` viene interrotta. In Vue proseguiva. Chi ne ha bisogno non passa `save` e salva da un componente che resta, con `Submitted`.
 - `save` sta a livello di modulo e non vede le props di chi usa il form. Un `id` si mette nello Schema e in `initial`, senza disegnarlo.
 - `save` deve finire con un successo o con `Rejected`. Se viene interrotta senza risposta, il form resta in salvataggio: Effect UI non segnala le interruzioni di un comando. Un timeout va trasformato in `Rejected`.
+- `form.values` può mancare, senza che il tipo lo dica, quando la radice è un tipo opaco fatto con `Schema.declare`. Un form così non ha campi da disegnare.
 - Un campo chiamato `contains` fa crashare Effect UI 4.2.1 quando il form sparisce (`node.contains is not a function`). Da segnalare a Effect.
 - Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
 - `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.

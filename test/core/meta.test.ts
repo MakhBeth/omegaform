@@ -298,6 +298,17 @@ describe("isSecret", () => {
     assert.isTrue(isSecret(tagged, "pin"))
     assert.isTrue(isSecret(tagged, "pin", { _tag: "Secret" }))
     assert.isFalse(isSecret(tagged, "pin", { _tag: "Plain" }))
+
+    // A member without a tag may still take a draft that has one.
+    const fallback = describeSchema(Schema.Union([Schema.TaggedStruct("Plain", plain), Schema.Struct(secret)]))
+    assert.isTrue(isSecret(fallback, "pin", { _tag: "Plain" }))
+  })
+
+  it("finds a secret that closes a tuple of any length", () => {
+    const tuple = describeSchema(Schema.TupleWithRest(Schema.Tuple([Schema.String]), [Schema.String, Password]))
+    assert.isFalse(isSecret(tuple, "0"))
+    assert.isTrue(isSecret(tuple, "1"))
+    assert.isTrue(isSecret(tuple, "2"))
   })
 
   it("leaves alone what sits next to a secret", () => {

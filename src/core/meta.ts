@@ -463,11 +463,13 @@ export const isSecret = (root: Node, path: string, draft?: unknown): boolean => 
     const chosen = objects.filter((object) => tagsOf(object).some((known) => known === tag))
     return members.some(({ ast }) => {
       if (AST.isArrays(ast)) {
-        return isIndex(key) && [ast.elements[Number(key)] ?? ast.rest[0]].some((row) =>
-          row !== undefined && go(row, inside, rest)
-        )
+        // Past the fixed rows any of the others may be there: how many there are depends on the draft.
+        const fixed = ast.elements[Number(key)]
+        return isIndex(key) && (fixed === undefined ? ast.rest : [fixed]).some((row) => go(row, inside, rest))
       }
-      if (!AST.isObjects(ast) || (chosen.length > 0 && !chosen.includes(ast))) return false
+      if (!AST.isObjects(ast)) return false
+      // The tag rules out only the members that have another one.
+      if (chosen.length > 0 && tagsOf(ast).length > 0 && !chosen.includes(ast)) return false
       const property = ast.propertySignatures.find(({ name }) => name === key)
       return property === undefined
         ? ast.indexSignatures.some(({ type }) => go(type, inside, rest))
