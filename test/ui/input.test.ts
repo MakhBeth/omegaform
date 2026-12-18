@@ -1,0 +1,203 @@
+import { assert, layer } from "@effect/vitest"
+import { Effect, Redacted, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { OmegaForm } from "../../src/index.ts"
+
+const { make } = OmegaForm.init()
+const Text = Schema.String.check(Schema.isMinLength(2))
+
+const textbox = (name: string) => HtmlLocator.role("textbox", { name })
+const save = HtmlLocator.role("button", { name: "Save" })
+const password = Locator.attr("type", "password")
+
+const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
+const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
+
+layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
+  it.effect("is named by its visible label", () =>
+    Effect.gen(function*() {
+      const User = make("UserForm", Schema.Struct({
+        name: Schema.NonEmptyString,
+        birthday: Schema.NonEmptyString,
+        nick: Schema.String,
+        motto: Schema.String
+      }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          User.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                User.Input(h, "name"),
+                User.Input(h, "birthday", { label: "Born" }),
+                User.Input(h, "nick"),
+                User.Input(h, "motto", { required: true })
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-required", "true")
+      yield* play.expect(textbox("Born")).toHaveAttribute("aria-required", "true")
+      yield* play.expect(textbox("Nick")).toHaveAttribute("aria-required", false)
+      yield* play.expect(textbox("Motto")).toHaveAttribute("aria-required", "true")
+      yield* play.expect(textbox("Name")).toHaveAttribute("required", false)
+    }))
+
+  it.effect("links its first error", () =>
+    Effect.gen(function*() {
+      const Code = Schema.String.check(
+        Schema.isMinLength(5),
+        Schema.makeFilter((code: string) => code.startsWith("IT") || "Deve iniziare con IT")
+      )
+      const CodeForm = make("CodeForm", Schema.Struct({ code: Code }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          CodeForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(CodeForm.Input(h, "code"), form.submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(textbox("Code"), "DE1")
+      yield* play.click(save)
+      yield* play.expect(textbox("Code")).toHaveAttributes({ "aria-invalid": "true", "aria-describedby": /./ })
+      yield* play.expect(Locator.text("The field requires at least 5 characters")).toExist()
+      yield* play.expect(Locator.text("Deve iniziare con IT")).toBeAbsent()
+    }))
+
+  it.effect("empties a nullable field to null", () =>
+    Effect.gen(function*() {
+      const NickForm = make("NickForm", Schema.Struct({ nick: Schema.NullOr(Schema.String) }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          NickForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(NickForm.Input(h, "nick"), form.submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(textbox("Nick"), "ada")
+      yield* play.type(textbox("Nick"), "")
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { nick: null } })])
+    }))
+
+  it.effect("reads a row that already exists", () =>
+    Effect.gen(function*() {
+      const RowsForm = make("RowsForm", Schema.Struct({ rows: Schema.Array(Schema.Struct({ text: Text })) }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          RowsForm.Form(h, {
+            props: { initial: { rows: [{ text: "existing" }] } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) => form.root(h.form).children(RowsForm.Input(h, "rows.0.text"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(textbox("Text")).toHaveValue("existing")
+    }))
+
+  it.effect("hides what is typed into a secret", () =>
+    Effect.gen(function*() {
+      const Password = Schema.RedactedFromValue(Schema.String)
+      const Secrets = Schema.Struct({
+        password: Password,
+        card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
+        emptyOr: Schema.Union([Schema.Literal(""), Password])
+      })
+      const SecretsForm = make("SecretsForm", Secrets)
+      const sent: Array<typeof Secrets.Type> = []
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          SecretsForm.Form(h, {
+            onEmit: {
+              Submitted: ({ value }) => {
+                sent.push(value)
+                return Emitted.Sent({ value: null })
+              }
+            },
+            view: (form) =>
+              form.root(h.form).children(
+                SecretsForm.Input(h, "password"),
+                SecretsForm.Input(h, "card.pin"),
+                SecretsForm.Input(h, "emptyOr"),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(password).toHaveCount(3)
+      yield* play.type(Locator.attr("name", "password"), "hunter2")
+      yield* play.type(Locator.attr("name", "card.pin"), "1234")
+      yield* play.type(Locator.attr("name", "emptyOr"), "secret")
+      yield* play.click(save)
+      assert.lengthOf(sent, 1)
+      assert.isTrue(Redacted.isRedacted(sent[0]?.password))
+      assert.strictEqual(Redacted.value(sent[0]!.password), "hunter2")
+      assert.deepStrictEqual(Redacted.value(sent[0]!.card), { pin: "1234" })
+      assert.isTrue(Redacted.isRedacted(sent[0]?.emptyOr))
+    }))
+
+  it.effect("checks on blur only when asked", () =>
+    Effect.gen(function*() {
+      const PairForm = make("PairForm", Schema.Struct({ a: Text, b: Text }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          PairForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(PairForm.Input(h, "a", { validateOnBlur: true }), PairForm.Input(h, "b"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      for (const name of ["B", "A"]) {
+        yield* play.focus(textbox(name))
+        yield* play.type(textbox(name), "x")
+        yield* play.blur(textbox(name))
+      }
+      yield* play.expect(textbox("A")).toHaveAttribute("aria-invalid", "true")
+      yield* play.expect(textbox("B")).toHaveAttribute("aria-invalid", false)
+    }))
+
+  it.effect("keeps two forms on one page apart", () =>
+    Effect.gen(function*() {
+      const Left = make("LeftForm", Schema.Struct({ name: Schema.String }))
+      const Right = make("RightForm", Schema.Struct({ name: Schema.String }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          h.main(
+            Left.Form(h, {
+              onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+              view: (form) => form.root(h.form).children(Left.Input(h, "name", { label: "Left" }))
+            }),
+            Right.Form(h, {
+              onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+              view: (form) => form.root(h.form).children(Right.Input(h, "name", { label: "Right" }))
+            })
+          )
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(textbox("Left"), "ada")
+      yield* play.expect(textbox("Left")).toHaveValue("ada")
+      yield* play.expect(textbox("Right")).toHaveValue("")
+    }))
+})

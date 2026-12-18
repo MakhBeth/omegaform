@@ -130,7 +130,7 @@ Dettagli nel [piano](docs/superpowers/plans/2026-12-18-form-minimo.md).
 - [x] `OmegaForm.init` e `omega.make`
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [ ] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
-- [ ] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
+- [x] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
 - [ ] `Errors`: campi disegnati, campi non disegnati, errori generali
 - [x] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
 - [x] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione

@@ -1,6 +1,7 @@
 import type { Schema } from "effect"
 import type { Trans } from "./core/validate.ts"
 import { formFor, type SaveWith } from "./ui/form.ts"
+import { inputFor } from "./ui/input.ts"
 
 export { Rejected } from "./ui/form.ts"
 
@@ -17,7 +18,7 @@ export const init = (config: { readonly trans?: Trans } = {}) => ({
     schema: Schema.Codec<T, E>,
     options: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> } = {}
   ) => {
-    const { Form } = formFor(name, schema, { trans: config.trans, ...options })
-    return { Form }
+    const made = formFor(name, schema, { trans: config.trans, ...options })
+    return { Form: made.Form, Input: inputFor(name, made) }
   }
 })
