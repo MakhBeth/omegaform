@@ -185,6 +185,7 @@ Test da tradurre: `OmegaAutoGen`.
 
 - [ ] Segreti: in chiaro nel Model (decisione 6), mai nei messaggi, stato mai nell'HTML del server
 - [ ] Pagina di esempio con un form completo
+- [ ] Catalogo dei componenti su GitHub Pages con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Prima storia: il README
 - [x] [Regole UX nel README](README.md#ux-principles)
 - [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
 - [ ] Nome del pacchetto, build, pubblicazione
