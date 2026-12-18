@@ -28,6 +28,7 @@
     "@effect/vitest": "4.2.1",
     "@makhbeth/storybook-effect-ui": "^0.2.0",
     "@oxlint/plugins": "1.97.0",
+    "@storybook/addon-docs": "11.0.7",
     "@storybook/builder-vite": "11.0.7",
     "@stylistic/eslint-plugin": "6.1.0",
     "@types/node": "24.10.1",
