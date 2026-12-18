@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Result, Schema, SchemaGetter } from "effect"
-import { describe as describeSchema, type FieldMeta, isSecret, lookup, type Node } from "../../src/core/meta.ts"
+import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
@@ -262,59 +262,6 @@ describe("secrets that hold more than one value", () => {
     assert.isUndefined(at(schema, "mixed.pin"))
     expectAt(schema, "mixed.open", { type: "string" })
     assert.isUndefined((at(schema, "mixed.open") as FieldMeta).secret)
-  })
-})
-
-describe("isSecret", () => {
-  const Password = Schema.RedactedFromValue(Schema.String)
-  const schema = Schema.Struct({
-    password: Password,
-    nullable: Schema.NullOr(Password),
-    emptyOr: Schema.Union([Schema.Literal(""), Password]),
-    card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
-    rows: Schema.Array(Schema.Struct({ pin: Password, name: Schema.String })),
-    byHost: Schema.Record(Schema.String, Password)
-  })
-  const root = describeSchema(schema)
-
-  it("finds a secret on the field, in any member of its union, and around it", () => {
-    for (const path of ["password", "nullable", "emptyOr", "card", "card.pin", "rows.3.pin", "byHost.localhost"]) {
-      assert.isTrue(isSecret(root, path), path)
-    }
-    assert.isTrue(isSecret(describeSchema(Password), ""))
-  })
-
-  it("looks in every branch the draft may be on, whichever comes first", () => {
-    const plain = { pin: Schema.String }
-    const secret = { pin: Password }
-    const untagged = describeSchema(Schema.Union([Schema.Struct(plain), Schema.Struct(secret)]))
-    assert.isTrue(isSecret(untagged, "pin"))
-    assert.isTrue(isSecret(describeSchema(Schema.Array(Schema.Union([Schema.Struct(plain), Schema.Struct(secret)]))), "0.pin"))
-
-    const lists = Schema.Union([Schema.Array(Schema.String), Schema.Array(Password)])
-    assert.isTrue(isSecret(describeSchema(Schema.Struct({ pins: lists })), "pins.0"))
-
-    const tagged = describeSchema(Schema.Union([Schema.TaggedStruct("Plain", plain), Schema.TaggedStruct("Secret", secret)]))
-    assert.isTrue(isSecret(tagged, "pin"))
-    assert.isTrue(isSecret(tagged, "pin", { _tag: "Secret" }))
-    assert.isFalse(isSecret(tagged, "pin", { _tag: "Plain" }))
-
-    // A member without a tag may still take a draft that has one.
-    const fallback = describeSchema(Schema.Union([Schema.TaggedStruct("Plain", plain), Schema.Struct(secret)]))
-    assert.isTrue(isSecret(fallback, "pin", { _tag: "Plain" }))
-  })
-
-  it("finds a secret that closes a tuple of any length", () => {
-    const tuple = describeSchema(Schema.TupleWithRest(Schema.Tuple([Schema.String]), [Schema.String, Password]))
-    assert.isFalse(isSecret(tuple, "0"))
-    assert.isTrue(isSecret(tuple, "1"))
-    assert.isTrue(isSecret(tuple, "2"))
-  })
-
-  it("leaves alone what sits next to a secret", () => {
-    assert.isFalse(isSecret(root, "rows.0.name"))
-    assert.isFalse(isSecret(root, "rows"))
-    assert.isFalse(isSecret(root, ""))
   })
 })
 

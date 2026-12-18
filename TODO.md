@@ -10,7 +10,7 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 - Tutti i task del core sono su `main`. Per verificare il branch corrente eseguire `pnpm verify`.
 - L'API pubblica del core sta in `src/core/index.ts`.
 - Review del branch `core`, 2026-12-17: revisore finale (5 correzioni, più `__proto__`); Codex (15 rilievi, 11 corretti, 2 ritirati dopo la decisione 6; F12 e F14a respinti, Codex non li ha visti); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (tolte 6 aggiunte nate dai rilievi di Codex). Log di Codex: `/tmp/codex-review-chat-1797530007-66178.md`.
-- Review del branch `feat/form-minimo`, 2026-12-18: Codex, 3 scambi, 10 rilievi: 8 corretti, 1 ritirato (F2), 1 corretto in parte (F7, vedi i limiti della fase 2). Codex non ha rivisto le ultime correzioni a F1 e F10. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
+- Review del branch `feat/form-minimo`, 2026-12-18: Codex, 3 scambi, 10 rilievi: 6 corretti, 1 ritirato (F2), 1 corretto in parte (F7, vedi i limiti della fase 2), 2 sui segreti (F1 e F10) caduti con la decisione 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
 - Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
 
 | Fase | Cosa consegna | Stato |
@@ -22,7 +22,7 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
 | 5. Array e union | Righe con chiavi stabili, cambio di ramo | ⬜ |
 | 6. AutoGen | Form intero dallo Schema | ⬜ |
-| 7. Uscita | Segreti, esempio, documentazione, pacchetto | ⬜ |
+| 7. Uscita | Esempio, documentazione, pacchetto | ⬜ |
 
 Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test, in Node e in Chromium: la prima volta serve `pnpm exec playwright install chromium`. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
 
@@ -41,7 +41,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lanc
   - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`. Il core lo sa già fare: svuotare `_tag` svuota la union intera
   - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
 - [ ] **5. Campo con lo stesso nome in due rami.** Al cambio di `_tag` i valori già presenti restano, come vuole il design. Se lo stesso nome ha tipi diversi nei due rami, per esempio una struct in uno e una stringa nell'altro, resta il valore vecchio e la decodifica fallisce finché non lo si cambia. Proposta: al cambio di ramo, dare il valore iniziale ai campi il cui nodo cambia tipo.
-- [x] **6. Segreti nella bozza.** Il 2026-12-17 Davide ha deciso che nella bozza i segreti stanno in chiaro, come il resto del form. Il `Redacted` nasce alla decodifica, e i messaggi d'errore continuano a non mostrare il valore.
+- [x] **6. Segreti nella bozza.** Il 2026-12-17 Davide ha deciso che nella bozza i segreti stanno in chiaro, come il resto del form. Il `Redacted` nasce alla decodifica, e i messaggi d'errore continuano a non mostrare il valore. Il 2026-12-18 ha aggiunto che ciò che arriva al frontend non è segreto: un campo `Redacted` si mostra come testo normale e nessuna review deve chiedere di nasconderlo.
 
 ## Cosa sappiamo già
 
@@ -151,7 +151,6 @@ Limiti noti:
 - Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
 - `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.
 - Un errore generale del server non sposta il focus: lo annuncia il riepilogo.
-- Con un segreto nello Schema, la bozza in chiaro finisce ancora nello stato mandato dal server: `restore: false` non basta. Resta nella fase 7, prima di qualsiasi uscita.
 - Ogni modifica ridisegna tutti gli `Input`: è la misura della fase 3.
 
 ## Fase 3. Prestazioni
@@ -199,7 +198,6 @@ Test da tradurre: `OmegaAutoGen`.
 
 ## Fase 7. Uscita
 
-- [ ] Segreti: in chiaro nel Model (decisione 6), mai nei messaggi, stato mai nell'HTML del server
 - [ ] Pagina di esempio con un form completo
 - [ ] Catalogo dei componenti su GitHub Pages con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Prima storia: il README
 - [x] [Regole UX nel README](README.md#ux-principles)

@@ -12,6 +12,8 @@
 
 **Provato prima di scrivere:** un prototipo usa e getta su `effect` 4.2.1, con `strict` ed `exactOptionalPropertyTypes`, ha confermato i tipi generici divisi su più file, Invio e focus in Chromium, e tutti i comportamenti contrassegnati con ✓.
 
+> **Dopo l'esecuzione, 2026-12-18:** Davide ha tolto `isSecret` e il `type="password"` automatico: ciò che arriva al frontend non è segreto. Le voci sui segreti qui sotto non valgono più.
+
 ## Global Constraints
 
 - Unica dipendenza runtime: `effect` 4.2.1, versione esatta. Le nuove dipendenze sono `devDependencies`, a versione esatta.

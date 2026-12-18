@@ -11,7 +11,6 @@ const Text = Schema.String.check(Schema.isMinLength(2))
 
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const save = HtmlLocator.role("button", { name: "Save" })
-const password = Locator.attr("type", "password")
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
@@ -110,7 +109,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.expect(textbox("Text")).toHaveValue("existing")
     }))
 
-  it.effect("hides what is typed into a secret", () =>
+  it.effect("shows a Redacted field like any other, and decodes it", () =>
     Effect.gen(function*() {
       const Password = Schema.RedactedFromValue(Schema.String)
       const Secrets = Schema.Struct({
@@ -141,7 +140,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
-      yield* play.expect(password).toHaveCount(3)
+      yield* play.expect(Locator.attr("type", "text")).toHaveCount(3)
       yield* play.type(Locator.attr("name", "password"), "hunter2")
       yield* play.type(Locator.attr("name", "card.pin"), "1234")
       yield* play.type(Locator.attr("name", "emptyOr"), "secret")

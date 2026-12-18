@@ -167,37 +167,6 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
       yield* play.expect(output).toHaveText("undefined true false")
     }))
 
-  it.effect("never shows a secret", () =>
-    Effect.gen(function*() {
-      const Password = Schema.RedactedFromValue(Schema.String)
-      const SecretForm = make("SecretForm", Schema.Struct({
-        name: Schema.String,
-        password: Password,
-        card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
-        emptyOr: Schema.Union([Schema.Literal(""), Password])
-      }))
-      const Page = Html.component(quiet).make({
-        init: () => null,
-        update: ($, message) => $.emit(message),
-        view: (h) =>
-          SecretForm.Form(h, {
-            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
-                form.field("name").input(h.input.attr("data-testid", "name")),
-                form.field("password").input(h.input.attr("data-testid", "password")),
-                form.field("card.pin").input(h.input.attr("data-testid", "card.pin")),
-                form.field("emptyOr").input(h.input.attr("data-testid", "emptyOr"))
-              )
-          })
-      })
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.expect(Locator.testId("name")).toHaveAttribute("type", "text")
-      for (const path of ["password", "card.pin", "emptyOr"]) {
-        yield* play.expect(Locator.testId(path)).toHaveAttribute("type", "password")
-      }
-    }))
-
   it.effect("resets to the initial values", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })

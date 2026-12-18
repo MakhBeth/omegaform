@@ -444,37 +444,3 @@ export const lookup = (root: Node, path: string, draft?: unknown): Node | undefi
   }
   return go(root, draft, segments(path))
 }
-
-/**
- * Whether what is typed at `path` may be secret: some way to read the path goes through a `Redacted`. It follows the
- * schema rather than its nodes, which keep one member of a union that isn't of structs. A union follows the branch
- * `draft` is on.
- */
-export const isSecret = (root: Node, path: string, draft?: unknown): boolean => {
-  const go = (ast: AST.AST, value: unknown, keys: ReadonlyArray<string>): boolean => {
-    const source = sourceOf(ast)
-    const members = AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]
-    if (members.some(({ redacted }) => redacted)) return true
-    const [key, ...rest] = keys
-    if (key === undefined) return false
-    const inside = get(value, key)
-    const tag = get(value, "_tag")
-    const objects = members.flatMap(({ ast }) => AST.isObjects(ast) ? [ast] : [])
-    const chosen = objects.filter((object) => tagsOf(object).some((known) => known === tag))
-    return members.some(({ ast }) => {
-      if (AST.isArrays(ast)) {
-        // Past the fixed rows any of the others may be there: how many there are depends on the draft.
-        const fixed = ast.elements[Number(key)]
-        return isIndex(key) && (fixed === undefined ? ast.rest : [fixed]).some((row) => go(row, inside, rest))
-      }
-      if (!AST.isObjects(ast)) return false
-      // The tag rules out only the members that have another one.
-      if (chosen.length > 0 && tagsOf(ast).length > 0 && !chosen.includes(ast)) return false
-      const property = ast.propertySignatures.find(({ name }) => name === key)
-      return property === undefined
-        ? ast.indexSignatures.some(({ type }) => go(type, inside, rest))
-        : go(property.type, inside, rest)
-    })
-  }
-  return go(root.ast, draft, segments(path))
-}

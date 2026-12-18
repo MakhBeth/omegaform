@@ -144,7 +144,7 @@ Un tipo senza renderer a runtime cade su un input di testo con un avviso in cons
 | `boolean` | detect | checkbox nativa |
 | `select` | detect (`Literals`, `_tag`) | `<select>` |
 | `multiple` | detect (array di valori) | `Select` del kit con `multiple` |
-| `password` | detect su `Redacted`, o `type` | `<input type="password">` |
+| `password` | solo con `type` | `<input type="password">` |
 | `unknown` | detect | `<input>` di testo |
 | `text` | `type` | `<textarea>` |
 | `radio`, `range`, `tel`, `url`, `color`, `time`, `search` | `type` | elemento nativo |
@@ -295,7 +295,9 @@ Durante il salvataggio gli input sono disabilitati e il pulsante di invio è in 
 
 ### Campi segreti
 
-Nella bozza, e quindi nel Model, un campo segreto tiene il testo digitato, in chiaro. Il `Redacted` nasce solo alla decodifica, con la `label` dello Schema (oggi [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Lo ha deciso Davide il 2026-12-17, al posto della regola precedente che teneva il `Redacted` anche nel Model. I messaggi d'errore non mostrano mai il valore di un segreto: al suo posto c'è `<redacted>`, anche quando l'errore viene da un altro membro della stessa union. `Form` usa `restore: false`. Se lo Schema contiene segreti, anche lo Schema del Model deve dichiararlo, perché altrimenti lo stato finirebbe nell'HTML del server.
+Ciò che arriva al frontend non è segreto: un campo `Redacted` si mostra come testo normale, anche nello stato mandato dal server. I pallini si hanno solo scegliendo `type: "password"`. Lo ha deciso Davide il 2026-12-18.
+
+Nella bozza, e quindi nel Model, un campo segreto tiene il testo digitato, in chiaro. Il `Redacted` nasce solo alla decodifica, con la `label` dello Schema (oggi [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Lo ha deciso Davide il 2026-12-17, al posto della regola precedente che teneva il `Redacted` anche nel Model. I messaggi d'errore non mostrano mai il valore di un segreto: al suo posto c'è `<redacted>`, anche quando l'errore viene da un altro membro della stessa union. `Form` usa `restore: false`.
 
 ## Prime verifiche da conservare nel progetto
 

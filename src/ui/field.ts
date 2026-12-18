@@ -1,6 +1,6 @@
 import { Predicate } from "effect"
 import { fieldLabel } from "../core/label.ts"
-import { isSecret, lookup, type Node } from "../core/meta.ts"
+import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
 import type { FormState } from "../core/state.ts"
 import type { FieldError, Trans } from "../core/validate.ts"
@@ -26,7 +26,6 @@ export interface FieldView {
   readonly label: string
   readonly required: boolean
   readonly errors: ReadonlyArray<string>
-  readonly type: "text" | "password"
 }
 
 export interface FieldOverrides {
@@ -45,8 +44,7 @@ export const fieldReaderFor = (root: Node, { i18nNamespace, trans }: Texts): Rea
     value: Predicate.isString(value) ? value : "",
     label: fieldLabel({ path, node, label: overrides?.label, trans, i18nNamespace }),
     required: overrides?.required ?? node?.required === true,
-    errors: form.errors.flatMap((error) => error.path === path ? [error.message] : []),
-    type: isSecret(root, path, draft) ? "password" : "text"
+    errors: form.errors.flatMap((error) => error.path === path ? [error.message] : [])
   }
 }
 
@@ -55,13 +53,13 @@ export const fieldReaderFor = (root: Node, { i18nNamespace, trans }: Texts): Rea
  * call an empty field invalid before any submit.
  */
 export const controlAttrs = (
-  { errors, required, type }: FieldView,
+  { errors, required }: FieldView,
   ids: { readonly id: string; readonly errorId: string },
   path: string
 ) => ({
   id: ids.id,
   name: path,
-  type,
+  type: "text",
   "aria-required": required ? "true" : undefined,
   "aria-invalid": errors.length > 0 ? "true" : undefined,
   "aria-describedby": errors.length > 0 ? ids.errorId : undefined
