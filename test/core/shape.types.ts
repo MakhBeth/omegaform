@@ -1,6 +1,6 @@
 // Compile-time checks, run by `pnpm check`. Nothing here executes.
 import type { Redacted } from "effect"
-import type { Draft, Holds, Initial } from "../../src/core/shape.ts"
+import type { Draft, Holds, Initial, RootDraft } from "../../src/core/shape.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 const same = <A, B>(_: Equal<A, B>) => {}
@@ -44,6 +44,12 @@ export const cases = () => {
   const typing = { _tag: "PendingNumber", text: "-" } as const
   draft({ age: typing, rows: [{ count: typing }], password: "x" })
   same<Draft<User>["tags"], ReadonlyArray<string | undefined> | undefined>(true)
+
+  // A struct is there from the start. Another root may have no value yet.
+  same<RootDraft<User, User>, Draft<User>>(true)
+  same<RootDraft<readonly [string], readonly [string]>, readonly [string | undefined] | undefined>(true)
+  same<RootDraft<string, string>, string | undefined>(true)
+  same<RootDraft<Redacted.Redacted<Comment>, Comment>, Draft<Comment> | undefined>(true)
 
   // Only the paths that hold exactly a string, whatever else they accept to be empty.
   same<Holds<User, "name", string>, "name">(true)

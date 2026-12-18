@@ -18,6 +18,16 @@ export type Draft<E> = E extends number ? E | PendingNumber
   : [Path<E, 1>] extends [never] ? E
   : { readonly [K in keyof E]?: Draft<E[K]> }
 
+/**
+ * The draft of a whole form that decodes `E` into `T`. A struct is there from the start, with whatever fields it has.
+ * Any other root, such as a tuple or a secret, may have no value yet.
+ */
+export type RootDraft<T, E> = [Extract<T, Redacted.Redacted<unknown>>] extends [never]
+  ? E extends ReadonlyArray<unknown> ? Draft<E> | undefined
+  : [Path<E, 1>] extends [never] ? Draft<E> | undefined
+  : Draft<E>
+  : Draft<E> | undefined
+
 type Same<A, V> = 0 extends 1 & A ? false
   : [A] extends [never] ? false
   : [A] extends [V] ? [V] extends [A] ? true : false

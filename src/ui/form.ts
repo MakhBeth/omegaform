@@ -14,7 +14,7 @@ import {
   trySubmit,
   visibleErrors
 } from "../core/session.ts"
-import type { Draft, Holds, Initial } from "../core/shape.ts"
+import type { Holds, Initial, RootDraft } from "../core/shape.ts"
 import { isDirty } from "../core/state.ts"
 import { validatorFor } from "../core/validate.ts"
 import { controlAttrs, guides, fieldReaderFor, type Shared, type Texts } from "./field.ts"
@@ -26,7 +26,10 @@ export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: uni
   errors: Errors
 }) {}
 
-/** The Command that saves a decoded value. The form shows what it is `Rejected` for. */
+/**
+ * The Command that saves a decoded value. The form shows what it is `Rejected` for, and waits for it: it has to end in
+ * a success or a `Rejected`. So turn a timeout into a `Rejected`, and an interrupt too, which Effect UI doesn't report.
+ */
 export type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
 
 export const FormMessage = UiSchema.TaggedEnum({
@@ -34,6 +37,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   LeftField: { path: Schema.String },
   SubmittedForm: {},
   ClickedReset: {},
+  ShownSaving: { value: Schema.Unknown },
   Saved: { result: Schema.Unknown },
   Refused: { errors: Errors }
 })
@@ -41,6 +45,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 const FormModel = Schema.Struct({
   session: Session,
   saving: Schema.Boolean,
+  /** A reset came while it saved: a refusal would be about a draft that is gone. */
+  outdated: Schema.Boolean,
   /** What the server said of the last submit. */
   rejected: Errors
 })
@@ -49,17 +55,34 @@ const Root = Html.ref("OmegaForm", "form")
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
 interface Focus {
-  readonly form: HTMLFormElement
   readonly button: HTMLButtonElement
   readonly active: Element | null
+  /** No element has the focus. */
+  readonly lost: boolean
+  /** The focus is on a control of the form that can't hold it any more. */
+  readonly stranded: boolean
 }
 
-/** Where the focus is, next to the form and its submit button. Nothing where there is no DOM, as in a test host. */
+const focusOf = (form: HTMLFormElement, button: HTMLButtonElement): Focus => {
+  // SAFETY: the button is on the page, so its root is the document or a shadow root.
+  const root = button.getRootNode() as Document | ShadowRoot
+  const { activeElement, body } = button.ownerDocument
+  const active = root.activeElement
+  return {
+    button,
+    active,
+    lost: activeElement === null || activeElement === body,
+    // The method from `Node`: on the form, a control called `contains` would take its place.
+    stranded: active !== null && active.matches(":disabled") && Node.prototype.contains.call(form, active)
+  }
+}
+
+/** Where the focus is, once the form is drawn. Nothing happens without a DOM, as in a test host. */
 const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer.Refs>) =>
   Renderer.Refs.use((refs) => Effect.all({ form: refs.lookup(Root), button: refs.lookup(SubmitButton) })).pipe(
     Effect.flatMap(({ button, form }) =>
       Option.isSome(form) && Option.isSome(button) && "ownerDocument" in button.value
-        ? act({ form: form.value, button: button.value, active: button.value.ownerDocument.activeElement })
+        ? act(focusOf(form.value, button.value))
         : Effect.void
     ),
     Effect.as(Component.noop)
@@ -67,17 +90,12 @@ const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer
 
 /** The browser drops the focus of a field it disables. The loading button takes it. */
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
-  withFocus(({ active, button, form }) => {
-    const lost = active === null || active === button.ownerDocument.body
-    return lost || (form.contains(active) && active.matches(":disabled"))
-      ? Effect.sync(() => button.focus())
-      : Effect.void
-  }))
+  withFocus(({ button, lost, stranded }) => lost || stranded ? Effect.sync(() => button.focus()) : Effect.void))
 
 /** From the button on to the first refused field, unless people moved on while it saved. */
 const FocusRejected = Command.make("OmegaForm.focusRejected", {}, () =>
-  withFocus(({ active, button }) =>
-    active === button ? FormFocusInvalid.make({ ref: Root }).effect : Effect.void
+  withFocus(({ active, button, lost }) =>
+    lost || active === button ? FormFocusInvalid.make({ ref: Root }).effect : Effect.void
   ))
 
 /** The headless form over `schema`, and how the components inside it read a field. */
@@ -115,7 +133,12 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     restore: false
   }).make({
-    init: ($) => ({ session: startSession(root, $.props.initial), saving: false, rejected: [] }),
+    init: ($) => ({
+      session: startSession(root, $.props.initial),
+      saving: false,
+      outdated: false,
+      rejected: []
+    }),
     update: {
       ChangedField: ($, { path, value }) =>
         $.evolve({ session: changeField(root, decoder, $.model.session, path, value) }),
@@ -125,15 +148,22 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         const { session, value } = trySubmit(decoder, $.model.session)
         if (Option.isNone(value)) return $.evolve({ session }).run(FormFocusInvalid.make({ ref: Root }))
         if (save === undefined) return $.evolve({ session }).emit(submitted({ result: value.value }))
-        const saved = Command.match(save(value.value), {
+        return $.evolve({ session, saving: true, outdated: false, rejected: [] })
+          .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
+      },
+      // Only now does it save, so even an answer at once finds the focus where it belongs.
+      ShownSaving: ($, { value }) =>
+        // SAFETY: `SubmittedForm` is the only one to send this, with what `trySubmit` decoded, and only with a `save`.
+        $.run(Command.match(save!(value as T), {
           onSuccess: (result) => FormMessage.Saved({ result }),
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
-        })
-        return $.evolve({ session, saving: true, rejected: [] }).run(saved).run(FocusSubmit.make())
-      },
-      ClickedReset: ($) => $.evolve({ session: resetSession($.model.session) }),
+        })),
+      // While it saves, the form stays busy: nothing can tell whether the server is done with the first draft.
+      ClickedReset: ($) =>
+        $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
-      Refused: ($, { errors }) => $.evolve({ saving: false, rejected: errors }).run(FocusRejected.make())
+      Refused: ($, { errors }) =>
+        $.evolve({ saving: false, rejected: $.model.outdated ? [] : errors }).run(FocusRejected.make())
     },
     parts: (p, model) => {
       const { saving, session } = model
@@ -165,7 +195,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           }
         },
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
-        values: session.state.draft as Draft<E>,
+        values: session.state.draft as RootDraft<T, E>,
         isDirty: isDirty(session.state),
         isValid: session.isValid,
         submitted: session.state.submitted,

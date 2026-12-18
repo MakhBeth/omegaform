@@ -127,12 +127,12 @@ export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
   }))
 
 /**
- * The errors from the server still worth showing: not those on a path changed since the submit, or under
- * it. Adding or taking out a row changes the whole array.
+ * The errors from the server still worth showing: not those on a path changed since the submit, nor inside it or
+ * around it. Adding or taking out a row changes the whole array. General errors stay.
  */
 export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
-  state.edited.length === 0
-    ? rejected
-    : rejected.filter(({ path }) => !state.edited.some((changed) => contains(changed, path)))
+  rejected.filter(({ path }) =>
+    !state.edited.some((changed) => contains(changed, path) || (path !== "" && contains(path, changed)))
+  )
 
 export const isDirty = (state: FormState): boolean => !Equal.equals(state.draft, state.baseline)

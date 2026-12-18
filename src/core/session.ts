@@ -11,8 +11,6 @@ export interface Session {
   readonly shown: ReadonlyArray<FieldError>
   /** How this draft validated. `undefined` until something validates it. */
   readonly isValid: boolean | undefined
-  /** Since a reset, what the server says is about a draft that is gone. */
-  readonly dismissed: boolean
 }
 
 export const Session = Schema.declare((value): value is Session =>
@@ -54,8 +52,7 @@ export const decoderFor = <T>(validate: Validate<T>): Decoder<T> => {
 export const startSession = (root: Node, initial?: unknown): Session => ({
   state: init(root, initial),
   shown: [],
-  isValid: undefined,
-  dismissed: false
+  isValid: undefined
 })
 
 const shownPaths = ({ shown }: Session): ReadonlySet<string> => new Set(shown.map(({ path }) => path))
@@ -94,7 +91,7 @@ export const trySubmit = <T>(
 ): { readonly session: Session; readonly value: Option.Option<T> } =>
   Result.match(decoder.take(session.state.draft), {
     onSuccess: (value) => ({
-      session: { state: submit(session.state), shown: [], isValid: true, dismissed: false },
+      session: { state: submit(session.state), shown: [], isValid: true },
       value: Option.some(value)
     }),
     onFailure: (shown) => ({
@@ -106,10 +103,11 @@ export const trySubmit = <T>(
 export const resetSession = (session: Session): Session => ({
   state: reset(session.state),
   shown: [],
-  isValid: undefined,
-  dismissed: true
+  isValid: undefined
 })
 
 /** The schema's errors on show, then those from the server still worth showing. */
-export const visibleErrors = (session: Session, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
-  session.dismissed ? session.shown : [...session.shown, ...rejections(session.state, rejected)]
+export const visibleErrors = (session: Session, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> => [
+  ...session.shown,
+  ...rejections(session.state, rejected)
+]

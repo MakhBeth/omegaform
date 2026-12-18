@@ -144,6 +144,8 @@ Limiti noti:
 - Effect esegue un filtro sull'intera struct solo quando tutti i campi sono validi. Se due password diverse sono già segnalate e si rende troppo corta la prima, il messaggio sulla differenza sparisce e torna al submit successivo.
 - Effect UI ferma un comando quando sparisce il componente che lo ha lanciato: se si chiude la pagina o cambia `key` durante il salvataggio, `save` viene interrotta. In Vue proseguiva. Chi ne ha bisogno non passa `save` e salva da un componente che resta, con `Submitted`.
 - `save` sta a livello di modulo e non vede le props di chi usa il form. Un `id` si mette nello Schema e in `initial`, senza disegnarlo.
+- `save` deve finire con un successo o con `Rejected`. Se viene interrotta senza risposta, il form resta in salvataggio: Effect UI non segnala le interruzioni di un comando. Un timeout va trasformato in `Rejected`.
+- Un campo chiamato `contains` fa crashare Effect UI 4.2.1 quando il form sparisce (`node.contains is not a function`). Da segnalare a Effect.
 - Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
 - `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.
 - Un errore generale del server non sposta il focus: lo annuncia il riepilogo.

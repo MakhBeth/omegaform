@@ -272,15 +272,32 @@ describe("isSecret", () => {
     nullable: Schema.NullOr(Password),
     emptyOr: Schema.Union([Schema.Literal(""), Password]),
     card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
-    rows: Schema.Array(Schema.Struct({ pin: Password, name: Schema.String }))
+    rows: Schema.Array(Schema.Struct({ pin: Password, name: Schema.String })),
+    byHost: Schema.Record(Schema.String, Password)
   })
   const root = describeSchema(schema)
 
   it("finds a secret on the field, in any member of its union, and around it", () => {
-    for (const path of ["password", "nullable", "emptyOr", "card", "card.pin", "rows.3.pin"]) {
+    for (const path of ["password", "nullable", "emptyOr", "card", "card.pin", "rows.3.pin", "byHost.localhost"]) {
       assert.isTrue(isSecret(root, path), path)
     }
     assert.isTrue(isSecret(describeSchema(Password), ""))
+  })
+
+  it("looks in every branch the draft may be on, whichever comes first", () => {
+    const plain = { pin: Schema.String }
+    const secret = { pin: Password }
+    const untagged = describeSchema(Schema.Union([Schema.Struct(plain), Schema.Struct(secret)]))
+    assert.isTrue(isSecret(untagged, "pin"))
+    assert.isTrue(isSecret(describeSchema(Schema.Array(Schema.Union([Schema.Struct(plain), Schema.Struct(secret)]))), "0.pin"))
+
+    const lists = Schema.Union([Schema.Array(Schema.String), Schema.Array(Password)])
+    assert.isTrue(isSecret(describeSchema(Schema.Struct({ pins: lists })), "pins.0"))
+
+    const tagged = describeSchema(Schema.Union([Schema.TaggedStruct("Plain", plain), Schema.TaggedStruct("Secret", secret)]))
+    assert.isTrue(isSecret(tagged, "pin"))
+    assert.isTrue(isSecret(tagged, "pin", { _tag: "Secret" }))
+    assert.isFalse(isSecret(tagged, "pin", { _tag: "Plain" }))
   })
 
   it("leaves alone what sits next to a secret", () => {

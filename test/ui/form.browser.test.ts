@@ -72,7 +72,8 @@ const SavingPage = Html.component(base).make({
           form.root(h.form).children(
             form.field("a").input(h.input.attr("aria-label", "a")),
             form.field("b").input(h.input.attr("aria-label", "b")),
-            form.submit(h.button).children("Save")
+            form.submit(h.button).children("Save"),
+            form.reset(h.button).children("Reset")
           )
       })
     )
@@ -81,16 +82,19 @@ const SavingPage = Html.component(base).make({
 let close = () => Promise.resolve()
 afterEach(() => close())
 
-const open = async (mounted: typeof PlainPage | typeof SavingPage | typeof SummaryPage) => {
+const open = async (
+  mount: (container: HTMLElement) => Effect.Effect<unknown, unknown, SaveTrio | Scope.Scope>,
+  parent: HTMLElement | ShadowRoot = document.body
+) => {
   const container = document.createElement("div")
-  document.body.append(container)
+  parent.append(container)
   const scope = Scope.makeUnsafe()
   close = async () => {
     await Effect.runPromise(Scope.close(scope, Exit.void))
     container.remove()
   }
   await Effect.runPromise(
-    BrowserHost.mountEffect(mounted, {}, container).pipe(Effect.provide(SaveTrio.layer), Scope.provide(scope))
+    mount(container).pipe(Effect.provide(SaveTrio.layer), Scope.provide(scope))
   )
 }
 
@@ -100,7 +104,7 @@ const save = page.getByRole("button", { name: "Save" })
 const settled = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
 
 it("submits on Enter, and takes people to the first error", async () => {
-  await open(PlainPage)
+  await open((container) => BrowserHost.mountEffect(PlainPage, {}, container))
   await a.click()
   await userEvent.keyboard("{Enter}")
   await expect.element(b).toHaveFocus()
@@ -113,7 +117,7 @@ it("submits on Enter, and takes people to the first error", async () => {
 
 it("keeps the focus while it saves, and takes people to what was refused", async () => {
   calls = 0
-  await open(SavingPage)
+  await open((container) => BrowserHost.mountEffect(SavingPage, {}, container))
   await a.click()
   await userEvent.keyboard("{Enter}")
   await expect.element(a).toBeDisabled()
@@ -134,14 +138,41 @@ it("keeps the focus while it saves, and takes people to what was refused", async
   await expect.element(save).toHaveFocus()
 })
 
-it("leaves the focus alone when people moved on while it saved", async () => {
-  await open(SavingPage)
-  await save.click()
-  await outside.click()
-  refuse("b")
-  await settled()
-  await expect.element(outside).toHaveFocus()
+it("takes people to what is refused at once", async () => {
+  Effect.runSync(Deferred.fail(answer, new OmegaForm.Rejected({ errors: [{ path: "b", message: "taken" }] })))
+  await open((container) => BrowserHost.mountEffect(SavingPage, {}, container))
+  await a.click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(b).toHaveFocus()
+  answer = Deferred.makeUnsafe()
 })
+
+it("moves the focus in a shadow root too", async () => {
+  const host = document.createElement("div")
+  document.body.append(host)
+  await open((container) => BrowserHost.mountEffect(SavingPage, {}, container), host.attachShadow({ mode: "open" }))
+  await a.click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(a).toBeDisabled()
+  await expect.poll(() => host.shadowRoot?.activeElement?.textContent).toBe("Save")
+  refuse("b")
+  await expect.poll(() => host.shadowRoot?.activeElement?.getAttribute("aria-label")).toBe("b")
+})
+
+it.each([["outside", outside], ["Reset", page.getByRole("button", { name: "Reset" })]] as const)(
+  "leaves the focus alone when people moved on while it saved: %s",
+  async (_, elsewhere) => {
+    await open((container) => BrowserHost.mountEffect(SavingPage, {}, container))
+    await save.click()
+    await userEvent.tab()
+    if (_ === "outside") await outside.click()
+    await expect.element(elsewhere).toHaveFocus()
+    refuse("b")
+    await expect.element(b).toHaveAttribute("aria-invalid", "true")
+    await settled()
+    await expect.element(elsewhere).toHaveFocus()
+  }
+)
 
 const SummaryPage = Html.component(base).make({
   init: () => "",
@@ -160,7 +191,7 @@ const SummaryPage = Html.component(base).make({
 })
 
 it("goes from an entry of the summary to its field", async () => {
-  await open(SummaryPage)
+  await open((container) => BrowserHost.mountEffect(SummaryPage, {}, container))
   await save.click()
   await expect.element(textbox("A")).toHaveFocus()
   await page.getByRole("button", { name: "B", exact: true }).click()

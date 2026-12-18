@@ -31,7 +31,7 @@ export {
   type Validate,
   visibleErrors
 } from "./session.ts"
-export type { Draft, Holds, Initial } from "./shape.ts"
+export type { Draft, Holds, Initial, RootDraft } from "./shape.ts"
 export {
   addRow,
   change,

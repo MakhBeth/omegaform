@@ -111,6 +111,13 @@ describe("server errors", () => {
     assert.deepStrictEqual(rejections(parent, rejected), [first, name, general])
   })
 
+  it("hide on a value when something inside it changes, but not the general ones", () => {
+    const submitted = submit(start())
+    const errors = [{ path: "users.1", message: "bad" }, { path: "users.0", message: "bad" }, general]
+    const edited = change(root, submitted, "users.1.email", "new@x")
+    assert.deepStrictEqual(rejections(edited, errors), [{ path: "users.0", message: "bad" }, general])
+  })
+
   it("hide those of a union whose tag is changed or emptied", () => {
     const Pet = Schema.Union([
       Schema.TaggedStruct("Dog", { name: Schema.String }),

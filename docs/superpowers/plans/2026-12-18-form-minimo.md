@@ -93,7 +93,6 @@ interface Session {
   readonly state: FormState
   readonly shown: ReadonlyArray<FieldError>   // errori dello Schema visibili
   readonly isValid: boolean | undefined       // undefined: questa bozza non è stata validata
-  readonly dismissed: boolean                 // dopo un reset gli errori del server non valgono più
 }
 const Session: Schema.declare<Session>        // per il Model di Form
 type Validate<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<FieldError>>   // quello di makeValidator
@@ -125,7 +124,7 @@ const visibleErrors: (session: Session, rejected: ReadonlyArray<FieldError>) => 
 
 Un campo è modificato se `state.edited` contiene il suo path o un path che lo contiene (`""` compreso).
 
-`trySubmit` fallito mette `submitted: true` ma conserva `edited`: `submit` del core, che lo svuota, serve solo quando il valore parte davvero. `resetSession` mette `dismissed: true`; solo un submit riuscito lo toglie.
+`trySubmit` fallito mette `submitted: true` ma conserva `edited`: `submit` del core, che lo svuota, serve solo quando il valore parte davvero. Il reset del form svuota `rejected`.
 
 `makeDecoder` tiene una `WeakMap` con chiave la bozza, saltata quando la bozza non è un oggetto. Le bozze sono immutabili, quindi il riferimento è la revisione. Il valore consegnato si dimentica per due motivi: due form con lo stesso `initial` partono dalla stessa bozza e non devono ricevere lo stesso oggetto, e chi lo riceve può modificare un `Date` o cancellare un `Redacted` con `wipeUnsafe`.
 
@@ -175,10 +174,6 @@ it("hands out a value only once", () => {
   assert.notStrictEqual(first.born, second.born)
   // Redacted.wipeUnsafe(first.pin), poi di nuovo submit della prima sessione, senza modifiche
   assert.strictEqual(Redacted.value(again.pin), "1234")
-})
-
-it("ignores server errors after a reset, late ones too", () => {
-  assert.deepStrictEqual(visibleErrors(resetSession(session), rejected), [])
 })
 ```
 
@@ -247,7 +242,7 @@ const init: (config?: { readonly trans?: Trans }) => {
 }
 ```
 
-Props di `Form`: `initial?: Initial<E>`, nient'altro. Evento: `Submitted: { value: A }`, emesso quando è tutto finito: senza `save` subito, con il valore decodificato; con `save` dopo il successo, con il suo risultato. Un solo evento, perché `onEmit` pretende un gestore per ognuno. Il Model è la `Session` più `saving: boolean` e `rejected: ReadonlyArray<FieldError>`. `restore: false`. ✓
+Props di `Form`: `initial?: Initial<E>`, nient'altro. Evento: `Submitted: { value: A }`, emesso quando è tutto finito: senza `save` subito, con il valore decodificato; con `save` dopo il successo, con il suo risultato. Un solo evento, perché `onEmit` pretende un gestore per ognuno. Il Model è `{ session, saving, outdated, rejected }`. `restore: false`. ✓
 
 Parti: `root` (`<form>`), `submit` (`<button type="submit">`, con `data-loading` durante il salvataggio e mai `disabled`), `reset` (`<button type="button">`), `field(path, { validateOnBlur? })`, `values: Draft<E>`, `isDirty`, `isValid`, `submitted`, `saving: boolean`. `field` restituisce `FieldView` più `id`, `errorId` e la parte `input`; il suo path è `P & Holds<E, P, string>` con `const P extends Path<E>`.
 
@@ -255,9 +250,9 @@ Dettagli che firma e test non dicono:
 
 - `Schema.declare((_): _ is Initial<E> => true)` dà a `initial` il suo tipo senza un secondo schema.
 - Quando `trySubmit` lascia `isValid` falso, `update` lancia `FormFocusInvalid.make({ ref: Root })` di `effect/ui/kit`, con un `Html.ref` messo da `root`. Aspetta il render che scrive `aria-invalid`.
-- `save` si lancia con `Command.match`, che manda `Saved` o `Refused`. Finché `saving` è vero gli input di `field` e di `Input` sono `disabled` e `SubmittedForm` non fa nulla, nemmeno dopo un reset.
+- `save` si lancia con `Command.match`, che manda `Saved` o `Refused`. Finché `saving` è vero gli input di `field` e di `Input` sono `disabled` e `SubmittedForm` non fa nulla. Vale anche dopo un reset: `outdated` ricorda che un rifiuto va ignorato. `save` parte solo dopo che il pulsante ha preso il focus (`ShownSaving`), così anche un rifiuto immediato trova il focus al posto giusto.
 - Un submit valido svuota `rejected`. `Refused` lo riempie, tranne dopo un reset. ✓
-- Il browser toglie il focus a un campo che si disabilita. Quando parte `save`, dopo il render, se il focus era in un campo del form o è andato perso passa al pulsante `submit`. Con `Refused`, se il focus è ancora sul pulsante e il form non è stato resettato, va al primo campo errato con `FormFocusInvalid`. Se la persona si è spostata altrove, il focus non si tocca. ✓
+- Il browser toglie il focus a un campo che si disabilita. Quando parte `save`, dopo il render, se il focus era in un campo del form o è andato perso passa al pulsante `submit`. Con `Refused`, se il focus è ancora sul pulsante o è andato perso, va al primo campo errato con `FormFocusInvalid`. Se la persona si è spostata, anche solo su Reset, il focus non si tocca. ✓
 - Il gestore di `blur` si aggiunge solo quando `guides` è vero, così gli altri campi non mandano messaggi.
 
 `vitest.config.ts` ✓:

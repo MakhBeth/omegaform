@@ -446,15 +446,33 @@ export const lookup = (root: Node, path: string, draft?: unknown): Node | undefi
 }
 
 /**
- * Whether what is typed at `path` may be secret: the field itself or a value around it is a `Redacted`, in
- * any member of a union.
+ * Whether what is typed at `path` may be secret: some way to read the path goes through a `Redacted`. It follows the
+ * schema rather than its nodes, which keep one member of a union that isn't of structs. A union follows the branch
+ * `draft` is on.
  */
 export const isSecret = (root: Node, path: string, draft?: unknown): boolean => {
-  const keys = segments(path)
-  return ["", ...keys].some((_, depth) => {
-    const node = lookup(root, keys.slice(0, depth).join("."), draft)
-    if (node === undefined) return false
-    const source = sourceOf(node.ast)
-    return (AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]).some(({ redacted }) => redacted)
-  })
+  const go = (ast: AST.AST, value: unknown, keys: ReadonlyArray<string>): boolean => {
+    const source = sourceOf(ast)
+    const members = AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]
+    if (members.some(({ redacted }) => redacted)) return true
+    const [key, ...rest] = keys
+    if (key === undefined) return false
+    const inside = get(value, key)
+    const tag = get(value, "_tag")
+    const objects = members.flatMap(({ ast }) => AST.isObjects(ast) ? [ast] : [])
+    const chosen = objects.filter((object) => tagsOf(object).some((known) => known === tag))
+    return members.some(({ ast }) => {
+      if (AST.isArrays(ast)) {
+        return isIndex(key) && [ast.elements[Number(key)] ?? ast.rest[0]].some((row) =>
+          row !== undefined && go(row, inside, rest)
+        )
+      }
+      if (!AST.isObjects(ast) || (chosen.length > 0 && !chosen.includes(ast))) return false
+      const property = ast.propertySignatures.find(({ name }) => name === key)
+      return property === undefined
+        ? ast.indexSignatures.some(({ type }) => go(type, inside, rest))
+        : go(property.type, inside, rest)
+    })
+  }
+  return go(root.ast, draft, segments(path))
 }

@@ -132,13 +132,6 @@ describe("server errors", () => {
     const sent = submit(start({ a: "first", b: "ok" })).session
     assert.deepStrictEqual(visible(submit(change(sent, "b", "x")).session), ["b", "a"])
   })
-
-  it("are ignored after a reset, late ones too, until the next submit that goes through", () => {
-    const { start, submit } = form(Pair)
-    const reset = resetSession(submit(start({ a: "first", b: "ok" })).session)
-    assert.deepStrictEqual(visible(reset), [])
-    assert.deepStrictEqual(visible(submit(reset).session), ["a"])
-  })
 })
 
 describe("decoding", () => {

@@ -35,6 +35,7 @@ const Saving = make("SavingForm", User, { save: (user) => SaveUser.make({ user }
 const page = { name: "Page", model: Schema.Null, message: Schema.Never } as const
 const ignore = { Submitted: () => undefined as never }
 
+declare const maybeSave: boolean
 declare const texts: "name" | "nick"
 declare const mixed: "name" | "country"
 
@@ -91,6 +92,8 @@ export const cases = () => {
   // @ts-expect-error a form cannot mount without the layer of what saves it
   run(HtmlPlay.make(SavingPage, {}))
   /* oxlint-enable effecttsgo/missing-effect-context */
+  // @ts-expect-error a form that may or may not save doesn't know what it submits
+  make("MaybeForm", User, maybeSave ? { save: (user: typeof User.Type) => SaveUser.make({ user }) } : {})
   // @ts-expect-error the form can't show a failure that is not `Rejected`
   make("OtherForm", User, { save: (user) => SaveElsewhere.make({ user }) })
 }

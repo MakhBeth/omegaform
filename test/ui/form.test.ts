@@ -350,6 +350,25 @@ layer(Layer.mergeAll(TestHost.layer(), SavePair.layer), { buildPerTest: true })(
       yield* play.expect(error).toHaveText("taken")
     }))
 
+  it.effect("saves one thing at a time, also across a reset", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.type(a, "second")
+      yield* play.click(save)
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("first")
+      yield* play.expect(output).toHaveText("true")
+      yield* play.click(save)
+      assert.deepStrictEqual(calls, ["second"])
+      yield* accept(8)
+      yield* play.expect(output).toHaveText("false")
+      yield* play.click(save)
+      yield* refuse("a", "taken")
+      yield* play.expect(error).toHaveText("taken")
+      assert.deepStrictEqual(calls, ["second", "first"])
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: 8 })])
+    }))
+
   it.effect("ignores a refusal that comes after a reset", () =>
     Effect.gen(function*() {
       const play = yield* open
