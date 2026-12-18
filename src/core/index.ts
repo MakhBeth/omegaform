@@ -20,6 +20,18 @@ export {
 } from "./meta.ts"
 export { type At, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
 export {
+  changeField,
+  type Decoder,
+  leaveField,
+  makeDecoder,
+  resetSession,
+  Session,
+  startSession,
+  trySubmit,
+  type Validate,
+  visibleErrors
+} from "./session.ts"
+export {
   addRow,
   change,
   clearField,

@@ -1,7 +1,7 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
 import { describe, filterMeta, isDeclared, lookup, type Node } from "./meta.ts"
-import { child, get } from "./path.ts"
+import { child, contains, get } from "./path.ts"
 
 type Params = Readonly<Record<string, unknown>>
 
@@ -265,7 +265,7 @@ export const makeValidator = <T, E>(
       nodeAt: (path) => lookup(root, path, draft),
       openTagAt: (path) => openTag(root, draft, path),
       secret: false,
-      secretAround: (path) => secrets.find((secret) => secret === "" || path === secret || path.startsWith(`${secret}.`))
+      secretAround: (path) => secrets.find((secret) => contains(secret, path))
     }
     return Result.fail(collect(issue, [], undefined, context))
   }

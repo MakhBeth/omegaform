@@ -63,6 +63,10 @@ export const segments = (path: string): ReadonlyArray<string> => path === "" ? [
 
 export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
+/** Whether `path` is `around`, or a value inside it. */
+export const contains = (around: string, path: string): boolean =>
+  around === "" || path === around || path.startsWith(`${around}.`)
+
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
   Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 

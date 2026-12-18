@@ -1,7 +1,7 @@
 import { Equal, Predicate } from "effect"
 import { clear, initDraft, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { child, get, isIndex, put, remove, segments } from "./path.ts"
+import { child, contains, get, isIndex, put, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -133,8 +133,6 @@ export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
 export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
   state.edited.length === 0
     ? rejected
-    : rejected.filter(({ path }) =>
-        !state.edited.some((changed) => changed === "" || path === changed || path.startsWith(`${changed}.`))
-      )
+    : rejected.filter(({ path }) => !state.edited.some((changed) => contains(changed, path)))
 
 export const isDirty = (state: FormState): boolean => !Equal.equals(state.draft, state.baseline)
