@@ -22,7 +22,6 @@ const quiet = { name: "Page", model: Schema.Null, message: Emitted, events: Emit
 
 const PairForm = make("PairForm", Pair)
 
-/** Two fields drawn by hand from the parts of the form, with what it says about itself. */
 const PairPage = Html.component({
   ...quiet,
   props: Schema.Struct({ guide: Schema.optional(Schema.Boolean), initial: Schema.optional(Pair) })
@@ -214,7 +213,6 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
     }))
 })
 
-/** What saves a `Pair`, answering only when the test says so. */
 let calls: Array<string> = []
 let answer = Deferred.makeUnsafe<number, OmegaForm.Rejected>()
 const settle = (respond: (pending: typeof answer) => Effect.Effect<boolean>) =>

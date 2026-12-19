@@ -47,7 +47,6 @@ const english = {
 
 type Say = (key: Key, params?: Params) => string
 
-/** The tag of a union whose draft is on none of its branches. */
 interface OpenTag {
   readonly path: string
   readonly value: unknown
@@ -227,7 +226,7 @@ const collect = (
       },
       Filter: (filter) => collect(filter.issue, path, message ?? checkMessage(filter, context), context),
       AnyOf: (anyOf): Array<FieldError> => {
-        // With no errors inside, no branch applied. What is wrong is the tag, and that is where its select is.
+        // No errors inside: no branch applied, so what is wrong is the tag.
         const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined
         if (tag !== undefined) return [{ path: tag.path, message: message ?? tagMessage(tag, context) }]
         if (message !== undefined) return [{ path: join(path), message }]

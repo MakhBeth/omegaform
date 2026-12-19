@@ -24,12 +24,7 @@ const componentsFor = <const Name extends string, T, E, A, R>(
 
 type Components<Name extends string, T, E, A, R> = ReturnType<typeof componentsFor<Name, T, E, A, R>>
 
-/**
- * Makes the components of a form over `schema`. Call it once per form, outside any component.
- *
- * With `save`, the form saves a valid submit itself: it knows while that goes on, shows what the server
- * rejects, and emits `Submitted` with the result. Without it, `Submitted` carries the decoded value at once.
- */
+/** With `save` the form saves by itself, and `Submitted` has the result. Without it, the decoded value. */
 export interface Make {
   <const Name extends string, T, E, A, R>(
     name: Name,
@@ -43,7 +38,6 @@ export interface Make {
   ): Components<Name, T, E, T, never>
 }
 
-/** Sets up OmegaForm once for an app. `trans` translates labels and messages, in English by default. */
 export const init = ({ trans }: { readonly trans?: Trans } = {}) => {
   const make: Make = <const Name extends string, T, E, A, R>(
     name: Name,

@@ -16,7 +16,6 @@ import { type FieldError, validatorFor } from "../../src/core/validate.ts"
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
 
-/** A form without its UI: a session and the transitions that move it, and how many drafts were decoded. */
 const form = <T, E>(schema: Schema.Codec<T, E>) => {
   const root = describeSchema(schema)
   const validate = validatorFor(schema)

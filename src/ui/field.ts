@@ -5,19 +5,15 @@ import { get, segments } from "../core/path.ts"
 import type { FormState } from "../core/state.ts"
 import type { FieldError, Trans } from "../core/validate.ts"
 
-/** Where the texts of a form come from. */
 export interface Texts {
   readonly trans?: Trans | undefined
   readonly i18nNamespace?: string | undefined
 }
 
-/** What a form shares with the components inside it. */
 export interface Shared {
   readonly state: FormState
-  /** The errors on show, from the schema and from the server. */
   readonly errors: ReadonlyArray<FieldError>
   readonly saving: boolean
-  /** The inputs on the page. `label` is there only when the input was given one. */
   readonly fields: ReadonlyArray<{ readonly path: string; readonly label: string | undefined; readonly id: string }>
 }
 
@@ -33,7 +29,6 @@ export interface FieldOverrides {
   readonly required?: boolean | undefined
 }
 
-/** What a field shows, whoever draws it. */
 export type ReadField = (form: Shared, path: string, overrides?: FieldOverrides) => FieldView
 
 export const fieldReaderFor = (root: Node, { i18nNamespace, trans }: Texts): ReadField => (form, path, overrides) => {
@@ -48,10 +43,7 @@ export const fieldReaderFor = (root: Node, { i18nNamespace, trans }: Texts): Rea
   }
 }
 
-/**
- * The attributes of a text control. `aria-required` rather than `required`, which makes some screen readers
- * call an empty field invalid before any submit.
- */
+// `required` makes some screen readers call an empty field invalid before any submit.
 export const controlAttrs = (
   { errors, required }: FieldView,
   ids: { readonly id: string; readonly errorId: string },
@@ -65,6 +57,5 @@ export const controlAttrs = (
   "aria-describedby": errors.length > 0 ? ids.errorId : undefined
 } as const)
 
-/** Whether the field drives another part of the UI, so leaving it validates it. A tag always picks a branch. */
 export const guides = (path: string, validateOnBlur: boolean | undefined): boolean =>
   validateOnBlur === true || segments(path).at(-1) === "_tag"

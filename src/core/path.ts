@@ -63,7 +63,6 @@ export const segments = (path: string): ReadonlyArray<string> => path === "" ? [
 
 export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
-/** Whether `path` is `around`, or a value inside it. */
 export const contains = (around: string, path: string): boolean =>
   around === "" || path === around || path.startsWith(`${around}.`)
 

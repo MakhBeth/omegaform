@@ -8,23 +8,19 @@ const ErrorsMessage = UiSchema.TaggedEnum({ ClickedField: { id: Schema.String } 
 
 const Summary = Html.ref("OmegaForm.errors", "div")
 
-/** Looks for the control from the summary's own root, so it finds it in a shadow root too. */
 const FocusControl = Command.make("OmegaForm.focusControl", { args: { id: Schema.String } }, ({ id }) =>
   Renderer.Refs.use((refs) => refs.lookup(Summary)).pipe(
     Effect.map(Option.map((summary) => {
-      // Nothing to focus where there is no DOM, as in a test host.
+      // No DOM in a test host.
       if (!("getRootNode" in summary)) return
-      // SAFETY: the summary is on the page, so its root is the document or a shadow root. Both find by id.
+      // SAFETY: the summary is on the page, so its root is the document or a shadow root.
       const page = summary.getRootNode() as Document | ShadowRoot
       page.getElementById(id)?.focus()
     })),
     Effect.as(Component.noop)
   ))
 
-/**
- * The summary of what is wrong: general errors first, then one entry per field with its first error. It is on
- * the page also when empty, so screen readers announce what appears in it.
- */
+// On the page also when empty: screen readers announce only what appears in an element already there.
 export const errorsFor = <const Name extends string, T, E, A, R>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>,

@@ -12,15 +12,12 @@ const InputMessage = UiSchema.TaggedEnum({
 })
 
 export interface InputOptions {
-  /** Takes the place of the translation, the schema's title and the name of the field. */
   readonly label?: string
-  /** Whether to mark the field as required, whatever the schema says. The schema still decides what is valid. */
+  /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
-  /** For a field that drives another part of the UI: validates it as soon as people leave it. */
   readonly validateOnBlur?: boolean
 }
 
-/** A text field of the form: its label, its control and its first error. */
 export const inputFor = <const Name extends string, T, E, A, R>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>

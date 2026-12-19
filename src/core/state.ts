@@ -126,10 +126,7 @@ export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
     path: child(path, String(index))
   }))
 
-/**
- * The errors from the server still worth showing: not those on a path changed since the submit, nor inside it or
- * around it. Adding or taking out a row changes the whole array. General errors stay.
- */
+/** Hides those on a changed path, inside it or around it. Adding or taking out a row changes the whole array. */
 export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
   rejected.filter(({ path }) =>
     !state.edited.some((changed) => contains(changed, path) || (path !== "" && contains(path, changed)))

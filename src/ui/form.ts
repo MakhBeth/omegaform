@@ -21,15 +21,12 @@ import { controlAttrs, guides, fieldReaderFor, type Shared, type Texts } from ".
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
-/** What the server found wrong, by path. An empty path is about no field in particular. */
+/** An empty path is a general error. */
 export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()("OmegaForm.Rejected", {
   errors: Errors
 }) {}
 
-/**
- * The Command that saves a decoded value. The form shows what it is `Rejected` for, and waits for it: it has to end in
- * a success or a `Rejected`. So turn a timeout into a `Rejected`, and an interrupt too, which Effect UI doesn't report.
- */
+/** Has to end in a success or a `Rejected`, timeouts and interrupts included: until then the form is busy. */
 export type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
 
 export const FormMessage = UiSchema.TaggedEnum({
@@ -45,9 +42,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 const FormModel = Schema.Struct({
   session: Session,
   saving: Schema.Boolean,
-  /** A reset came while it saved: a refusal would be about a draft that is gone. */
+  /** Reset while it saved: a refusal is about a draft that is gone. */
   outdated: Schema.Boolean,
-  /** What the server said of the last submit. */
   rejected: Errors
 })
 
@@ -57,9 +53,7 @@ const SubmitButton = Html.ref("OmegaForm.submit", "button")
 interface Focus {
   readonly button: HTMLButtonElement
   readonly active: Element | null
-  /** No element has the focus. */
   readonly lost: boolean
-  /** The focus is on a control of the form that can't hold it any more. */
   readonly stranded: boolean
 }
 
@@ -72,12 +66,11 @@ const focusOf = (form: HTMLFormElement, button: HTMLButtonElement): Focus => {
     button,
     active,
     lost: activeElement === null || activeElement === body,
-    // The method from `Node`: on the form, a control called `contains` would take its place.
+    // On the form itself, a control called `contains` would shadow the method.
     stranded: active !== null && active.matches(":disabled") && Node.prototype.contains.call(form, active)
   }
 }
 
-/** Where the focus is, once the form is drawn. Nothing happens without a DOM, as in a test host. */
 const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer.Refs>) =>
   Renderer.Refs.use((refs) => Effect.all({ form: refs.lookup(Root), button: refs.lookup(SubmitButton) })).pipe(
     Effect.flatMap(({ button, form }) =>
@@ -88,17 +81,16 @@ const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer
     Effect.as(Component.noop)
   )
 
-/** The browser drops the focus of a field it disables. The loading button takes it. */
+// The browser drops the focus of a field it disables.
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   withFocus(({ button, lost, stranded }) => lost || stranded ? Effect.sync(() => button.focus()) : Effect.void))
 
-/** From the button on to the first refused field, unless people moved on while it saved. */
+// Unless people moved on while it saved.
 const FocusRejected = Command.make("OmegaForm.focusRejected", {}, () =>
   withFocus(({ active, button, lost }) =>
     lost || active === button ? FormFocusInvalid.make({ ref: Root }).effect : Effect.void
   ))
 
-/** The headless form over `schema`, and how the components inside it read a field. */
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
@@ -115,7 +107,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     fields: Shared["fields"]
   ): Shared => ({ state: session.state, errors: visibleErrors(session, rejected), saving, fields })
 
-  // SAFETY: `result` is what `save` succeeded with, an `A`. Without `save`, `A` is `T` and `result` the decoded value.
+  // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
   const Form = Html.component({
@@ -151,14 +143,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         return $.evolve({ session, saving: true, outdated: false, rejected: [] })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
-      // Only now does it save, so even an answer at once finds the focus where it belongs.
+      // Saves only now, so even an immediate refusal finds the focus on the button.
       ShownSaving: ($, { value }) =>
-        // SAFETY: `SubmittedForm` is the only one to send this, with what `trySubmit` decoded, and only with a `save`.
+        // SAFETY: only `SubmittedForm` sends this, with a decoded value, and only with a `save`.
         $.run(Command.match(save!(value as T), {
           onSuccess: (result) => FormMessage.Saved({ result }),
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
         })),
-      // While it saves, the form stays busy: nothing can tell whether the server is done with the first draft.
       ClickedReset: ($) =>
         $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
@@ -170,11 +161,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       const form = share(model, p.collected)
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
-        /** Never disabled: while the form saves it keeps the focus, and pressing it again does nothing. */
+        /** Never disabled: it holds the focus while the form saves. */
         submit: p.part("button", (b) =>
           b.ref(SubmitButton).attrs({ type: "submit", "data-loading": saving ? "" : undefined })),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
-        /** A text field to draw by hand. */
         field: <const P extends Path<E>>(
           path: P & Holds<E, P, string>,
           { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}

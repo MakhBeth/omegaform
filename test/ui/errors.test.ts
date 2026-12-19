@@ -105,7 +105,6 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
         yield* play.expect(entries).toHaveCount(1)
         yield* play.expect(entries).toHaveText(new RegExp(`^Row text.*${tooShort}$`))
         yield* play.expect(button("Row text")).toExist()
-        // The summary names the field without adding to the name of its control.
         yield* play.expect(textbox("Row text")).toExist()
 
         yield* play.click(button("Hide"))
