@@ -11,6 +11,7 @@ These principles guide both built-in controls and custom renderers. The Effect U
 - Give every field a visible, descriptive label. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled.
 - Make the **default**, **hover**, **focus**, **filled** and **error** states distinguishable. A focused field with an error should still look focused.
 - Explain each error in text and say how to fix it when possible. Colour alone is insufficient. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
+- Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit.
 - Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what needs fixing.
 - While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
 - Prefer a checkbox for a yes/no choice. Reserve switches for changes with an immediate, obvious effect, such as a live theme change. Use a checkbox for a preference that takes effect after saving.

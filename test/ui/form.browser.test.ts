@@ -5,8 +5,6 @@ import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
-// What only a real browser does: Enter submits a form, and focus moves.
-
 const { make } = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Trio = Schema.Struct({ a: Text, b: Text, c: Text })
@@ -182,9 +180,9 @@ const SummaryPage = Html.component(base).make({
       onEmit: { Submitted: () => Message.Sent({ text: "sent" }) },
       view: (form) =>
         form.root(h.form).children(
-          Plain.Errors(h),
           Plain.Input(h, "a"),
           Plain.Input(h, "b"),
+          Plain.Errors(h),
           form.submit(h.button).children("Save")
         )
     })

@@ -78,8 +78,8 @@ UserForm.Form(h, {
     UserForm.Input(h, "name"),
     UserForm.Input(h, "score", { label: "Voto", type: "rating" }),
     UserForm.Errors(h),
-    UserForm.Status(h),
-    form.submit(h.button).children("Salva"))
+    form.submit(h.button).children("Salva"),
+    UserForm.Status(h))
 })
 ```
 
@@ -226,7 +226,7 @@ Oggi: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-compo
 - Dopo un submit fallito, ogni cambio di valore rivalida lo Schema finché restano errori da correggere. Si aggiornano solo i messaggi sui path già in errore, sia sul campo sia nel riepilogo. Un errore può dipendere da un altro campo. I nuovi errori si mostrano al prossimo submit o al blur previsto per quel campo.
 - Al blur si valida solo un campo modificato che guida la UI, per esempio un filtro o la scelta di un ramo. Si mostrano solo gli errori di quel campo e li si ricontrolla alle successive modifiche del valore fino alla correzione. Un campo guida la UI quando lo dice `validateOnBlur: true`, su `Input` o su `field`; un `_tag` la guida sempre. Lo ha deciso Davide il 2026-12-18.
 - Il campo mostra il primo errore in testo. Il controllo riceve `aria-invalid` e il riferimento al messaggio in `aria-describedby` finché è visibile.
-- **Riepilogo (`Errors`):** una voce per campo, con il primo errore e un pulsante che porta il focus al controllo tramite il suo `id`. Non è una seconda `<label for>`, come oggi: due label sullo stesso input ne raddoppiano il nome accessibile ("Name Name"), e una label non si raggiunge da tastiera. Gli errori di campi non disegnati, e di quelli disegnati con `form.field`, che non si registra, compaiono comunque, come testo, con la label automatica. Gli errori senza path compaiono come generali.
+- **Riepilogo (`Errors`):** sta sempre in fondo al form, subito prima dei pulsanti (Davide, 2026-12-18). Contiene una voce per campo, con il primo errore e un pulsante che porta il focus al controllo tramite il suo `id`. Non è una seconda `<label for>`, come oggi: due label sullo stesso input ne raddoppiano il nome accessibile ("Name Name"), e una label non si raggiunge da tastiera. Gli errori di campi non disegnati, e di quelli disegnati con `form.field`, che non si registra, compaiono comunque, come testo, con la label automatica. Gli errori senza path compaiono come generali.
 - **Union senza ramo:** quando il `_tag` manca o non esiste e nessun ramo è applicabile, l'errore esce su `X._tag`, dove sta la select, e non sulla union.
 - **Messaggi:** passano da `trans` con le chiavi attuali (`validation.empty`, `validation.string.minLength`...), con un default in inglese.
 - Il focus conserva gli errori e non avvia la validazione. Dopo un submit non valido il form porta il focus sul primo controllo errato.

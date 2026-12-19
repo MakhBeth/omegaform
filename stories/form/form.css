@@ -1,43 +1,53 @@
 /* Only for the stories: OmegaForm has no styles of its own yet. */
-.demo {
-  display: grid;
-  gap: 1rem;
+form {
   max-width: 24rem;
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-.demo > div:has(> label) {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.demo p,
-.demo ul {
+form p,
+form ul {
   margin: 0;
 }
 
-.demo input,
-.demo button {
+form > div {
+  margin-block-end: 1rem;
+}
+
+form > div:empty {
+  margin: 0;
+}
+
+form > [role="status"] {
+  margin-block-start: 1rem;
+}
+
+form input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+form input,
+form button {
   padding: 0.5rem 0.75rem;
   border: 1px solid #767676;
   border-radius: 0.375rem;
   font: inherit;
 }
 
-.demo input[aria-invalid="true"] {
+form input[aria-invalid="true"] {
   border-color: #b3261e;
 }
 
-.demo input:disabled {
+form input:disabled {
   background: #f1f1f1;
 }
 
-.demo input + p,
-.demo [role="alert"] {
+form input + p,
+form [role="alert"] {
   color: #b3261e;
 }
 
-.demo [role="alert"] button {
+form [role="alert"] button {
   padding: 0;
   border: 0;
   background: none;
@@ -46,18 +56,17 @@
   text-decoration: underline;
 }
 
-.demo .actions {
-  display: flex;
-  gap: 0.5rem;
+form > button {
+  margin-inline-end: 0.5rem;
 }
 
-.demo button[type="submit"] {
+form button[type="submit"] {
   border-color: #1f1f1f;
   background: #1f1f1f;
   color: #fff;
 }
 
-.demo button[data-loading]::after {
+form button[data-loading]::after {
   content: "";
   display: inline-block;
   width: 0.75em;
@@ -66,22 +75,22 @@
   border: 2px solid currentcolor;
   border-top-color: transparent;
   border-radius: 50%;
-  animation: demo-spin 1s linear infinite;
+  animation: form-spin 1s linear infinite;
 }
 
-.demo :focus-visible {
+form :focus-visible {
   outline: 3px solid #2f6fed;
   outline-offset: 2px;
 }
 
-@keyframes demo-spin {
+@keyframes form-spin {
   to {
     rotate: 1turn;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .demo button[data-loading]::after {
+  form button[data-loading]::after {
     animation-duration: 4s;
   }
 }

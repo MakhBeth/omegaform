@@ -199,7 +199,7 @@ Test da tradurre: `OmegaAutoGen`.
 ## Fase 7. Uscita
 
 - [ ] Pagina di esempio con un form completo
-- [ ] Catalogo dei componenti su GitHub Pages con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Storie: il README e il form (`stories/signup.*`: pronto, con errori, in salvataggio, rifiutato, tradotto)
+- [ ] Catalogo dei componenti su GitHub Pages con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Storie: il README e il form (`stories/form`, un file intero per storia, mostrato nel pannello Code: pronto, con errori, in salvataggio, rifiutato, tradotto)
 - [x] [Regole UX nel README](README.md#ux-principles)
 - [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
 - [ ] Nome del pacchetto, build, pubblicazione
