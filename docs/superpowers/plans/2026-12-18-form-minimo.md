@@ -1,59 +1,59 @@
-# Form Minimo Implementation Plan
+# Minimal Form Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Da uno Schema a un form Effect UI che si compila, si invia e spiega gli errori: `OmegaForm.init`, `make`, `Form`, `Input` di testo, `Errors` e `Status`.
+**Goal:** From a Schema to an Effect UI form that people can fill in and submit, and that explains its errors: `OmegaForm.init`, `make`, `Form`, a text `Input`, `Errors` and `Status`.
 
-**Architecture:** Le regole su quando validare e quali errori mostrare stanno in una sessione pura nel core, provata senza UI. `Form` è un componente headless che tiene la sessione nel Model e la condivide con `shares`. `Input` ed `Errors` la leggono con `reads` e scrivono con `$.send`.
+**Architecture:** The rules on when to validate and which errors to show live in a pure session in the core, tested without a UI. `Form` is a headless component that keeps the session in its Model and shares it with `shares`. `Input` and `Errors` read it with `reads` and write with `$.send`.
 
-**Tech Stack:** TypeScript 7.0.2, `effect` 4.2.1 (`effect/ui`, `effect/ui/kit`), `vitest` 5.1.2. Nuovi, solo per i test: `@vitest/browser-playwright` 5.1.2, `playwright` 1.65.2.
+**Tech Stack:** TypeScript 7.0.2, `effect` 4.2.1 (`effect/ui`, `effect/ui/kit`), `vitest` 5.1.2. New, for the tests only: `@vitest/browser-playwright` 5.1.2, `playwright` 1.65.2.
 
-**Spec:** [2026-12-16-omegaform-effect-ui-design.md](../specs/2026-12-16-omegaform-effect-ui-design.md), con le [regole UX](../../../README.md#ux-principles) e la [fase 2 del TODO](../../../TODO.md#fase-2-form-minimo).
+**Spec:** [2026-12-16-omegaform-effect-ui-design.md](../specs/2026-12-16-omegaform-effect-ui-design.md), with the [UX rules](../../../README.md#ux-principles) and [phase 2 of the TODO](../../../TODO.md#fase-2-form-minimo).
 
-**Provato prima di scrivere:** un prototipo usa e getta su `effect` 4.2.1, con `strict` ed `exactOptionalPropertyTypes`, ha confermato i tipi generici divisi su più file, Invio e focus in Chromium, e tutti i comportamenti contrassegnati con ✓.
+**Tried before writing:** a throwaway prototype on `effect` 4.2.1, with `strict` and `exactOptionalPropertyTypes`, confirmed the generic types split over several files, Enter and focus in Chromium, and every behavior marked with ✓.
 
-> **Dopo l'esecuzione, 2026-12-18:** Davide ha tolto `isSecret` e il `type="password"` automatico: ciò che arriva al frontend non è segreto. Le voci sui segreti qui sotto non valgono più.
+> **After execution, 2026-12-18:** Davide removed `isSecret` and the automatic `type="password"`: what reaches the frontend is not secret. The entries about secrets below no longer apply.
 
 ## Global Constraints
 
-- Unica dipendenza runtime: `effect` 4.2.1, versione esatta. Le nuove dipendenze sono `devDependencies`, a versione esatta.
-- `src/core/` non importa da `effect/ui`. `src/ui/` importa il core dai singoli file, come fa il core stesso.
-- `strict` ed `exactOptionalPropertyTypes` attivi. Nessun `any` nelle firme pubbliche.
-- Al massimo una decodifica completa per revisione della bozza. Leggere `isValid` o disegnare non decodifica mai.
-- Il valore decodificato non entra mai nel Model: esce solo verso `save` o con `Submitted`, e una volta consegnato non si riusa.
-- Testi predefiniti in inglese, sempre sostituibili da `trans`.
-- Ogni task finisce con `pnpm verify` e `pnpm lint:anti-slop` verdi e un commit, senza righe di attribuzione.
+- Only runtime dependency: `effect` 4.2.1, exact version. The new dependencies are `devDependencies`, at exact versions.
+- `src/core/` doesn't import from `effect/ui`. `src/ui/` imports the core from its single files, as the core itself does.
+- `strict` and `exactOptionalPropertyTypes` on. No `any` in public signatures.
+- At most one full decode per revision of the draft. Reading `isValid` or rendering never decodes.
+- The decoded value never enters the Model: it only leaves towards `save` or with `Submitted`, and once handed out it isn't reused.
+- Default texts in English, always replaceable through `trans`.
+- Every task ends with `pnpm verify` and `pnpm lint:anti-slop` green and a commit, without attribution lines.
 
-## Scelte di questa fase
+## Choices of this phase
 
-- **`Input` e `field` accettano solo campi di testo.** Il path compila se il valore codificato, tolti `null` e `undefined`, è esattamente `string`: è la regola di compatibilità del design applicata all'unico renderer. Numeri, `Literals`, `Redacted` e contenitori danno errore di compilazione fino alla fase 4, invece di un input che scrive il tipo sbagliato.
-- **`init` accetta solo `trans`.** `inputs`, `frame` ed `errors` arrivano con il registro, nella fase 4.
-- **Niente classi né CSS**, e niente attributi `autocapitalize`, `autocorrect`, `spellcheck`: fase 4.
-- **`aria-required` al posto di `required`.** Alcuni lettori di schermo annunciano "non valido" su un campo `required` ancora vuoto, prima di ogni submit.
+- **`Input` and `field` accept text fields only.** The path compiles if the encoded value, leaving out `null` and `undefined`, is exactly `string`: it is the design's compatibility rule applied to the only renderer. Numbers, `Literals`, `Redacted` and containers are compile errors until phase 4, instead of an input that writes the wrong type.
+- **`init` accepts only `trans`.** `inputs`, `frame` and `errors` come with the registry, in phase 4.
+- **No classes and no CSS**, and no `autocapitalize`, `autocorrect`, `spellcheck` attributes: phase 4.
+- **`aria-required` in place of `required`.** Some screen readers announce "invalid" on a `required` field that is still empty, before any submit.
 
 ## Review Focus
 
-1. Segreto codificato come stringa, da solo, dentro una struct segreta o in una union come "vuoto oppure password": quello che si digita non si legge sullo schermo. → Task 1, 3 e 4
-2. Doppio submit durante il salvataggio: un solo `Submitted`. → Task 3
-3. Errore del server su un campo poi corretto, seguito da un submit fermato dallo Schema: il vecchio errore non ricompare. → Task 2
-4. Risposta del server che arriva dopo un reset: non si mostra sulla bozza nuova. → Task 2
-5. Stesso campo con un errore dello Schema e uno del server: una sola voce nel riepilogo. → Task 5
+1. A secret encoded as a string, alone, inside a secret struct or in a union such as "empty or password": what is typed can't be read on screen. → Task 1, 3 and 4
+2. A double submit while saving: only one `Submitted`. → Task 3
+3. A server error on a field corrected since, followed by a submit the Schema stops: the old error doesn't come back. → Task 2
+4. A server answer that arrives after a reset: it isn't shown on the new draft. → Task 2
+5. The same field with a Schema error and a server error: one entry in the summary. → Task 5
 
-## File
+## Files
 
-| File | Responsabilità |
+| File | Responsibility |
 |---|---|
-| `src/core/validate.ts`, `label.ts`, `meta.ts` | errore e label del `_tag`, segreti riconosciuti ovunque |
-| `src/core/session.ts` | quando si valida e che cosa si mostra, memoria della decodifica |
-| `src/core/shape.ts` | tipi `Initial`, `Draft`, `Holds` |
-| `src/ui/field.ts` | valore, label, errori e attributi ARIA di un campo, usati da `Form` e `Input` |
-| `src/ui/form.ts`, `input.ts`, `errors.ts`, `status.ts` | un componente ciascuno |
-| `src/init.ts`, `src/index.ts` | `init` e `make`; `export * as OmegaForm from "./init.ts"` |
-| `vitest.config.ts` | progetti `node` e `browser` |
+| `src/core/validate.ts`, `label.ts`, `meta.ts` | error and label of the `_tag`, secrets recognized everywhere |
+| `src/core/session.ts` | when to validate and what to show, memory of the decode |
+| `src/core/shape.ts` | the types `Initial`, `Draft`, `Holds` |
+| `src/ui/field.ts` | value, label, errors and ARIA attributes of a field, used by `Form` and `Input` |
+| `src/ui/form.ts`, `input.ts`, `errors.ts`, `status.ts` | one component each |
+| `src/init.ts`, `src/index.ts` | `init` and `make`; `export * as OmegaForm from "./init.ts"` |
+| `vitest.config.ts` | the `node` and `browser` projects |
 
 ---
 
-### Task 1: `_tag` e segreti nel core
+### Task 1: `_tag` and secrets in the core
 
 **Files:** Modify `src/core/validate.ts`, `src/core/label.ts`, `src/core/meta.ts`, `src/core/index.ts`. Test: `test/core/validate.test.ts`, `test/core/label.test.ts`, `test/core/meta.test.ts`
 
@@ -63,44 +63,44 @@
 const isSecret: (root: Node, path: string, draft?: unknown) => boolean   // meta.ts
 ```
 
-`makeValidator` conserva la firma. `fieldLabel` accetta anche `undefined` in `label`, `trans` e `i18nNamespace`, perché le props opzionali di Effect UI arrivano così.
+`makeValidator` keeps its signature. `fieldLabel` also accepts `undefined` in `label`, `trans` and `i18nNamespace`, because that is how the optional props of Effect UI arrive.
 
-- [x] Test che falliscono sul validatore. `Shape` è `Union([Struct({ _tag: Literal("Circle"), radius }), Struct({ _tag: Literal("Square"), side })])`. ✓
+- [x] Failing tests on the validator. `Shape` is `Union([Struct({ _tag: Literal("Circle"), radius }), Struct({ _tag: Literal("Square"), side })])`. ✓
 
-| Schema e bozza | Errore atteso |
+| Schema and draft | Expected error |
 |---|---|
 | `{ shape: Shape }`, `shape: {}` | `shape._tag`: `The field cannot be empty` |
 | `{ shape: Shape }`, `shape: { _tag: "No" }` | `shape._tag`: `The entered value is not a valid select: Circle, Square` |
 | `{ shape: NullOr(Shape) }`, `shape: {}` | `shape._tag`: `The field cannot be empty` |
-| `Shape` alla radice, `{}` | `_tag`: `The field cannot be empty` |
+| `Shape` at the root, `{}` | `_tag`: `The field cannot be empty` |
 | `{ rows: Array(Shape) }`, `rows: [{}]` | `rows.0._tag`: `The field cannot be empty` |
-| `{ shape: Union([Circle, Square, String]) }`, `shape: {}` | resta su `shape`: la union ha anche un membro senza campi |
-| `{ u: Union([Struct({ _tag: Literal("A"), a }), Struct({ b: NonEmptyString })]) }`, `u: { b: "" }` | resta `u.b`: un ramo non vuole il tag |
-| lo stesso con `_tag: optionalKey(Literal("B"))` nel secondo ramo | resta `u.b`: lì il tag può mancare |
+| `{ shape: Union([Circle, Square, String]) }`, `shape: {}` | stays on `shape`: the union also has a member without fields |
+| `{ u: Union([Struct({ _tag: Literal("A"), a }), Struct({ b: NonEmptyString })]) }`, `u: { b: "" }` | stays `u.b`: one branch doesn't want the tag |
+| the same with `_tag: optionalKey(Literal("B"))` in the second branch | stays `u.b`: there the tag may be missing |
 
-- [x] Test che falliscono sulla label: `shape._tag` senza traduzioni né titolo → `Shape`; `rows.0._tag` → `Rows`; con `trans` la chiave resta `general.fields.shape._tag`; `_tag` alla radice resta `_tag`.
-- [x] Test che falliscono su `isSecret`. ✓ Vero per `RedactedFromValue(String)`, anche in `NullOr` e in una riga; per `card.pin` con `card: RedactedFromValue(Struct({ pin: String }))`; per `Union([Literal(""), RedactedFromValue(String)])`. Falso per una stringa accanto a un segreto nella stessa riga.
-- [x] Eseguire `pnpm test`: falliscono solo i casi nuovi.
-- [x] Implementare. L'errore si sposta nel ramo `AnyOf` di `collect`, quando l'`AnyOf` non ha errori interni, cioè quando per Effect nessun ramo è applicabile, e `lookup` trova una union con `tag`, senza `leaf`, il cui `_tag` nella bozza non è tra le opzioni. Un `message` scritto nello Schema vince sul testo. `isSecret` guarda il nodo al path e tutti quelli che lo contengono, e per ognuno ogni membro della union (`membersOf`), non solo quello che descrive il campo.
+- [x] Failing tests on the label: `shape._tag` without translations or title → `Shape`; `rows.0._tag` → `Rows`; with `trans` the key stays `general.fields.shape._tag`; `_tag` at the root stays `_tag`.
+- [x] Failing tests on `isSecret`. ✓ True for `RedactedFromValue(String)`, also in `NullOr` and in a row; for `card.pin` with `card: RedactedFromValue(Struct({ pin: String }))`; for `Union([Literal(""), RedactedFromValue(String)])`. False for a string next to a secret in the same row.
+- [x] Run `pnpm test`: only the new cases fail.
+- [x] Implement. The error moves in the `AnyOf` branch of `collect`, when the `AnyOf` has no inner errors, that is when for Effect no branch applies, and `lookup` finds a union with a `tag`, without a `leaf`, whose `_tag` in the draft isn't among the options. A `message` written in the Schema wins over the text. `isSecret` looks at the node at the path and at all those around it, and for each one at every member of the union (`membersOf`), not only at the one that describes the field.
 - [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): report a missing tag on the tag and find every secret`.
 
-### Task 2: Sessione
+### Task 2: Session
 
 **Files:** Create `src/core/session.ts`. Modify `src/core/index.ts`. Test: `test/core/session.test.ts`
 
-**Interfaces — Consumes:** `init`, `change`, `submit`, `reset`, `rejections`, `FormState` da `state.ts`; `FieldError` da `validate.ts`. **Produces:**
+**Interfaces — Consumes:** `init`, `change`, `submit`, `reset`, `rejections`, `FormState` from `state.ts`; `FieldError` from `validate.ts`. **Produces:**
 
 ```ts
 interface Session {
   readonly state: FormState
-  readonly shown: ReadonlyArray<FieldError>   // errori dello Schema visibili
-  readonly isValid: boolean | undefined       // undefined: questa bozza non è stata validata
+  readonly shown: ReadonlyArray<FieldError>   // visible errors from the Schema
+  readonly isValid: boolean | undefined       // undefined: this draft hasn't been validated
 }
-const Session: Schema.declare<Session>        // per il Model di Form
-type Validate<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<FieldError>>   // quello di makeValidator
+const Session: Schema.declare<Session>        // for the Model of Form
+type Validate<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<FieldError>>   // the one of makeValidator
 interface Decoder<T> {
-  readonly check: Validate<T>                 // al massimo una decodifica per bozza, riconosciuta per riferimento
-  readonly take: Validate<T>                  // come check, ma dimentica il valore che consegna
+  readonly check: Validate<T>                 // at most one decode per draft, known by reference
+  readonly take: Validate<T>                  // like check, but forgets the value it hands out
 }
 const makeDecoder: <T>(validate: Validate<T>) => Decoder<T>
 
@@ -113,28 +113,28 @@ const resetSession: (session: Session) => Session
 const visibleErrors: (session: Session, rejected: ReadonlyArray<FieldError>) => ReadonlyArray<FieldError>
 ```
 
-| Transizione | Validazione | `shown` | `isValid` |
+| Transition | Validation | `shown` | `isValid` |
 |---|---|---|---|
-| `changeField`, valore uguale | no | stessa sessione, per riferimento | invariato |
-| `changeField`, `shown` vuoto | no | vuoto | `undefined` |
-| `changeField`, `shown` pieno | sì | nuovi errori, solo sui path già in `shown` | esito |
-| `leaveField`, campo non modificato | no | stessa sessione, per riferimento | invariato |
-| `leaveField`, campo modificato | sì | nuovi errori sui path già in `shown` e su questo | esito |
-| `trySubmit` fallito | sì | tutti | `false` |
-| `trySubmit` riuscito | sì, con `take` | vuoto | `true` |
-| `resetSession` | no | vuoto | `undefined` |
+| `changeField`, same value | no | same session, by reference | unchanged |
+| `changeField`, `shown` empty | no | empty | `undefined` |
+| `changeField`, `shown` not empty | yes | new errors, only on the paths already in `shown` | result |
+| `leaveField`, field not edited | no | same session, by reference | unchanged |
+| `leaveField`, field edited | yes | new errors on the paths already in `shown` and on this one | result |
+| `trySubmit`, failed | yes | all | `false` |
+| `trySubmit`, successful | yes, with `take` | empty | `true` |
+| `resetSession` | no | empty | `undefined` |
 
-Un campo è modificato se `state.edited` contiene il suo path o un path che lo contiene (`""` compreso).
+A field is edited if `state.edited` contains its path or a path around it (`""` included).
 
-`trySubmit` fallito mette `submitted: true` ma conserva `edited`: `submit` del core, che lo svuota, serve solo quando il valore parte davvero. Il reset del form svuota `rejected`.
+A failed `trySubmit` sets `submitted: true` but keeps `edited`: the core's `submit`, which empties it, is only for when the value really leaves. The reset of the form empties `rejected`.
 
-`makeDecoder` tiene una `WeakMap` con chiave la bozza, saltata quando la bozza non è un oggetto. Le bozze sono immutabili, quindi il riferimento è la revisione. Il valore consegnato si dimentica per due motivi: due form con lo stesso `initial` partono dalla stessa bozza e non devono ricevere lo stesso oggetto, e chi lo riceve può modificare un `Date` o cancellare un `Redacted` con `wipeUnsafe`.
+`makeDecoder` keeps a `WeakMap` keyed by the draft, skipped when the draft isn't an object. Drafts are immutable, so the reference is the revision. The value handed out is forgotten for two reasons: two forms with the same `initial` start from the same draft and must not get the same object, and whoever gets it may change a `Date` or wipe a `Redacted` with `wipeUnsafe`.
 
-- [x] Test che falliscono. `runs()` conta le chiamate al `Validate` dato a `makeDecoder`. `Pair` è `Struct({ a, b })` con `isMinLength(2)` su entrambi.
+- [x] Failing tests. `runs()` counts the calls to the `Validate` given to `makeDecoder`. `Pair` is `Struct({ a, b })` with `isMinLength(2)` on both.
 
 ```ts
 it("stays quiet until the first submit", () => {
-  // due changeField su "a"
+  // two changeField on "a"
   assert.strictEqual(runs(), 0)
   assert.isUndefined(session.isValid)
 })
@@ -145,49 +145,49 @@ it("shows every error on a failed submit, and only refreshes those afterwards", 
   assert.deepStrictEqual(paths(failed.session), ["a", "b"])
   assert.isTrue(failed.session.state.submitted)
   // a = "ok"                                   -> paths ["b"], isValid false
-  // a = "x", di nuovo sbagliato                -> paths ["b"]: si vede al prossimo submit
-  // b = "ok", con a ancora sbagliato           -> paths [],    isValid false
-  // a = "xy"                                   -> nessuna decodifica in più
+  // a = "x", wrong again                       -> paths ["b"]: it shows at the next submit
+  // b = "ok", with a still wrong               -> paths [],    isValid false
+  // a = "xy"                                   -> no further decode
 })
 
 it("clears an error whose cause is another field", () => {
-  // filtro sulla struct con path ["confirmation"], poi lo stesso filtro senza path: errore generale
-  // cambiare `password` finché coincide       -> paths [], isValid true
+  // filter on the struct with path ["confirmation"], then the same filter without a path: general error
+  // change `password` until it matches         -> paths [], isValid true
 })
 
 it("checks on leaving only an edited field, and shows only its error", () => {
   assert.strictEqual(leaveField(decoder, fresh, "a"), fresh)
-  // a = "x", leaveField "a"                    -> paths ["a"], b resta nascosto, submitted false
+  // a = "x", leaveField "a"                    -> paths ["a"], b stays hidden, submitted false
 })
 
 it("does not bring back a server error on a corrected field when the schema stops the submit", () => {
-  // inviato; rejected = [{ path: "a", message: "taken" }]; a = "other"; b = "x"; trySubmit fallisce
+  // sent; rejected = [{ path: "a", message: "taken" }]; a = "other"; b = "x"; trySubmit fails
   assert.deepStrictEqual(visibleErrors(session, rejected).map((error) => error.path), ["b"])
 })
 
 it("decodes a draft once until its value is handed out", () => {
-  // submit fallito, poi di nuovo senza modifiche        -> runs() resta 1
-  // ultima correzione (bozza valida), poi submit        -> nessuna decodifica in più
+  // failed submit, then again without changes           -> runs() stays 1
+  // last correction (valid draft), then submit          -> no further decode
 })
 
 it("hands out a value only once", () => {
-  // due sessioni con lo stesso `initial` completo, { born: "1815-12-10", pin: "1234" }
-  // con born: DateFromString e pin: RedactedFromValue(String)
+  // two sessions with the same complete `initial`, { born: "1815-12-10", pin: "1234" }
+  // with born: DateFromString and pin: RedactedFromValue(String)
   assert.notStrictEqual(first.born, second.born)
-  // Redacted.wipeUnsafe(first.pin), poi di nuovo submit della prima sessione, senza modifiche
+  // Redacted.wipeUnsafe(first.pin), then submit the first session again, without changes
   assert.strictEqual(Redacted.value(again.pin), "1234")
 })
 ```
 
-- [x] Eseguire `pnpm test test/core/session.test.ts`: fallisce perché il file non esiste.
-- [x] Implementare ed esportare da `src/core/index.ts`.
+- [x] Run `pnpm test test/core/session.test.ts`: it fails because the file doesn't exist.
+- [x] Implement and export from `src/core/index.ts`.
 - [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(core): decide when a form validates and what it shows`.
 
-### Task 3: `init`, `make` e `Form`
+### Task 3: `init`, `make` and `Form`
 
 **Files:** Create `src/core/shape.ts`, `src/ui/field.ts`, `src/ui/form.ts`, `src/init.ts`, `src/index.ts`, `vitest.config.ts`. Modify `package.json`, `src/core/index.ts`. Test: `test/core/shape.types.ts`, `test/ui/form.test.ts`, `test/ui/form.types.ts`, `test/ui/form.browser.test.ts`
 
-**Interfaces — Consumes:** Task 1 e 2, `describe`, `lookup`, `get`, `fieldLabel`, `isDirty`. **Produces:**
+**Interfaces — Consumes:** Tasks 1 and 2, `describe`, `lookup`, `get`, `fieldLabel`, `isDirty`. **Produces:**
 
 ```ts
 // src/core/shape.ts ✓
@@ -197,29 +197,29 @@ type Initial<E> = E extends Redacted.Redacted<unknown> ? E
   : { readonly [K in keyof E]?: Initial<E[K]> }
 type Draft<E> = E extends number ? E | PendingNumber
   : E extends Redacted.Redacted<infer A> ? A
-  : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Draft<E[K]> | undefined }   // una riga svuotata
+  : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Draft<E[K]> | undefined }   // an emptied row
   : [Path<E, 1>] extends [never] ? E
   : { readonly [K in keyof E]?: Draft<E[K]> }
 type Same<A, V> = 0 extends 1 & A ? false : [A] extends [never] ? false
   : [A] extends [V] ? [V] extends [A] ? true : false : false
-/** I path di `P` il cui campo contiene esattamente `V`, controllati uno per uno. `any` non conta. */
+/** The paths of `P` whose field holds exactly `V`, checked one by one. `any` doesn't count. */
 type Holds<E, P extends string, V> = P extends unknown ? Same<NonNullable<At<E, P>>, V> extends true ? P : never : never
 
 // src/ui/field.ts
 interface FieldView {
-  readonly value: string                     // "" se la bozza non ha una stringa
+  readonly value: string                     // "" if the draft doesn't have a string
   readonly label: string
   readonly required: boolean
   readonly errors: ReadonlyArray<string>
-  readonly type: "text" | "password"         // password quando `isSecret`
+  readonly type: "text" | "password"         // password when `isSecret`
 }
 type ReadField = (form: Shared, path: string, options?: { readonly label?: string | undefined; readonly required?: boolean | undefined }) => FieldView
 const controlAttrs: (field: FieldView, ids: { readonly id: string; readonly errorId: string }, path: string) =>
-  // id, name = path, type, aria-required, aria-invalid "true" e aria-describedby = errorId solo con errori
-const guides: (path: string, validateOnBlur: boolean | undefined) => boolean   // true anche per un path che finisce in _tag
+  // id, name = path, type, aria-required, aria-invalid "true" and aria-describedby = errorId only with errors
+const guides: (path: string, validateOnBlur: boolean | undefined) => boolean   // also true for a path that ends in _tag
 
 // src/ui/form.ts
-interface Shared {                           // il valore di `shares`
+interface Shared {                           // the value of `shares`
   readonly state: FormState
   readonly errors: ReadonlyArray<FieldError> // visibleErrors
   readonly saving: boolean
@@ -228,8 +228,8 @@ interface Shared {                           // il valore di `shares`
 const FormMessage = UiSchema.TaggedEnum({
   ChangedField: { path, value: Schema.Unknown }, LeftField: { path }, SubmittedForm: {}, ClickedReset: {},
   Saved: { result: Schema.Unknown }, Refused: { errors }
-})                                           // riceve dai lettori ChangedField e LeftField
-class Rejected extends Schema.TaggedError<Rejected>()("OmegaForm.Rejected", {      // esce da src/init.ts
+})                                           // gets ChangedField and LeftField from its readers
+class Rejected extends Schema.TaggedError<Rejected>()("OmegaForm.Rejected", {      // exported from src/init.ts
   errors: Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 }) {}
 type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
@@ -244,18 +244,18 @@ const init: (config?: { readonly trans?: Trans }) => {
 }
 ```
 
-Props di `Form`: `initial?: Initial<E>`, nient'altro. Evento: `Submitted: { value: A }`, emesso quando è tutto finito: senza `save` subito, con il valore decodificato; con `save` dopo il successo, con il suo risultato. Un solo evento, perché `onEmit` pretende un gestore per ognuno. Il Model è `{ session, saving, outdated, rejected }`. `restore: false`. ✓
+Props of `Form`: `initial?: Initial<E>`, nothing else. Event: `Submitted: { value: A }`, emitted when everything is done: without `save` at once, with the decoded value; with `save` after it succeeds, with its result. A single event, because `onEmit` demands a handler for each one. The Model is `{ session, saving, outdated, rejected }`. `restore: false`. ✓
 
-Parti: `root` (`<form>`), `submit` (`<button type="submit">`, con `data-loading` durante il salvataggio e mai `disabled`), `reset` (`<button type="button">`), `field(path, { validateOnBlur? })`, `values: Draft<E>`, `isDirty`, `isValid`, `submitted`, `saving: boolean`. `field` restituisce `FieldView` più `id`, `errorId` e la parte `input`; il suo path è `P & Holds<E, P, string>` con `const P extends Path<E>`.
+Parts: `root` (`<form>`), `submit` (`<button type="submit">`, with `data-loading` while saving and never `disabled`), `reset` (`<button type="button">`), `field(path, { validateOnBlur? })`, `values: Draft<E>`, `isDirty`, `isValid`, `submitted`, `saving: boolean`. `field` returns a `FieldView` plus `id`, `errorId` and the `input` part; its path is `P & Holds<E, P, string>` with `const P extends Path<E>`.
 
-Dettagli che firma e test non dicono:
+Details the signature and the tests don't tell:
 
-- `Schema.declare((_): _ is Initial<E> => true)` dà a `initial` il suo tipo senza un secondo schema.
-- Quando `trySubmit` lascia `isValid` falso, `update` lancia `FormFocusInvalid.make({ ref: Root })` di `effect/ui/kit`, con un `Html.ref` messo da `root`. Aspetta il render che scrive `aria-invalid`.
-- `save` si lancia con `Command.match`, che manda `Saved` o `Refused`. Finché `saving` è vero gli input di `field` e di `Input` sono `disabled` e `SubmittedForm` non fa nulla. Vale anche dopo un reset: `outdated` ricorda che un rifiuto va ignorato. `save` parte solo dopo che il pulsante ha preso il focus (`ShownSaving`), così anche un rifiuto immediato trova il focus al posto giusto.
-- Un submit valido svuota `rejected`. `Refused` lo riempie, tranne dopo un reset. ✓
-- Il browser toglie il focus a un campo che si disabilita. Quando parte `save`, dopo il render, se il focus era in un campo del form o è andato perso passa al pulsante `submit`. Con `Refused`, se il focus è ancora sul pulsante o è andato perso, va al primo campo errato con `FormFocusInvalid`. Se la persona si è spostata, anche solo su Reset, il focus non si tocca. ✓
-- Il gestore di `blur` si aggiunge solo quando `guides` è vero, così gli altri campi non mandano messaggi.
+- `Schema.declare((_): _ is Initial<E> => true)` gives `initial` its type without a second schema.
+- When `trySubmit` leaves `isValid` false, `update` runs `FormFocusInvalid.make({ ref: Root })` from `effect/ui/kit`, with an `Html.ref` put there by `root`. It waits for the render that writes `aria-invalid`.
+- `save` runs through `Command.match`, which sends `Saved` or `Refused`. While `saving` is true the inputs of `field` and of `Input` are `disabled` and `SubmittedForm` does nothing. The same holds after a reset: `outdated` remembers that a refusal is to be ignored. `save` starts only after the button has taken the focus (`ShownSaving`), so even an immediate refusal finds the focus in the right place.
+- A valid submit empties `rejected`. `Refused` fills it, except after a reset. ✓
+- The browser drops the focus of a field that gets disabled. When `save` starts, after the render, if the focus was in a field of the form or was lost, it moves to the `submit` button. On `Refused`, if the focus is still on the button or was lost, it goes to the first invalid field with `FormFocusInvalid`. If the person has moved, even just to Reset, the focus is left alone. ✓
+- The `blur` handler is added only when `guides` is true, so the other fields send no messages.
 
 `vitest.config.ts` ✓:
 
@@ -285,30 +285,30 @@ export default defineConfig({
 })
 ```
 
-- [x] Aggiungere `@vitest/browser-playwright` 5.1.2 e `playwright` 1.65.2, creare `vitest.config.ts` ed eseguire `pnpm exec playwright install chromium`. `pnpm test` resta verde.
-- [x] Test di tipo che falliscono. In `shape.types.ts`: `{ address: {}, rows: [{ text: "x" }, {}] }` è un `Initial`; `{ age: "3" }` e `{ rows: [{ nope: 1 }] }` no; `Draft` accetta un `PendingNumber` dove c'è un numero; uno Schema ricorsivo compila; `Holds<User, P, string>` è `P` per `string`, `string | null`, opzionale e `address.city`, ed è `never` per numero, `"a" | "b"`, `Redacted`, struct, `unknown` e `any`; per `"name" | "country"`, con `country: "IT" | "DE"`, è solo `"name"`; `Draft<{ rows: ReadonlyArray<string> }>["rows"]` ha righe `string | undefined`. In `form.types.ts`: `props` si può omettere; `initial: { name: 3 }`, `form.field("age")` e `form.field(mixed)` con `mixed: "name" | "country"` non compilano; `value` di `Submitted` è il tipo decodificato (`birthday: Date`), e con `save` è il tipo del suo successo. Non compilano una `save` che fallisce con un errore diverso da `Rejected`, né montare il form senza il layer del suo comando. ✓
-- [x] Test che falliscono in `form.test.ts`, con `HtmlPlay` e i campi disegnati da `form.field`. Un `<output>` mostra `` `${form.isValid} ${form.isDirty} ${form.submitted}` ``.
+- [x] Add `@vitest/browser-playwright` 5.1.2 and `playwright` 1.65.2, create `vitest.config.ts` and run `pnpm exec playwright install chromium`. `pnpm test` stays green.
+- [x] Failing type tests. In `shape.types.ts`: `{ address: {}, rows: [{ text: "x" }, {}] }` is an `Initial`; `{ age: "3" }` and `{ rows: [{ nope: 1 }] }` aren't; `Draft` accepts a `PendingNumber` where there is a number; a recursive Schema compiles; `Holds<User, P, string>` is `P` for `string`, `string | null`, an optional one and `address.city`, and is `never` for a number, `"a" | "b"`, `Redacted`, a struct, `unknown` and `any`; for `"name" | "country"`, with `country: "IT" | "DE"`, it is only `"name"`; `Draft<{ rows: ReadonlyArray<string> }>["rows"]` has rows of `string | undefined`. In `form.types.ts`: `props` can be left out; `initial: { name: 3 }`, `form.field("age")` and `form.field(mixed)` with `mixed: "name" | "country"` don't compile; the `value` of `Submitted` is the decoded type (`birthday: Date`), and with `save` it is the type of its success. A `save` that fails with an error other than `Rejected` doesn't compile, nor does mounting the form without the layer of its command. ✓
+- [x] Failing tests in `form.test.ts`, with `HtmlPlay` and the fields drawn by `form.field`. An `<output>` shows `` `${form.isValid} ${form.isDirty} ${form.submitted}` ``.
 
-| Test | Da | Asserzioni |
+| Test | From | Assertions |
 |---|---|---|
-| `shows what is typed` | `InputReactivity` | `type(name, "hello")` → `<span>` con `form.field("name").value` è `hello` e l'input ha valore `hello` |
-| `emits the decoded value once` | `SubmitEffect` | `FiniteFromString` con `"42"` → `emitted` è esattamente `[Saved({ n: 42 })]` |
-| `keeps the draft and names the error when it does not decode` | | nessun evento; testo invariato; `aria-invalid="true"`; `aria-describedby` uguale a `errorId`; output `false true true`; focus e blur sul campo lasciano il messaggio |
-| `decodes once per draft, whoever reads it` | | un filtro che dà sempre `true` conta i valori diversi da `""` (quello vuoto lo prova già `describe`); `form.isValid` e `form.values` sono letti dalla `view`. Scrivere prima del submit: 0; submit fermato da un altro campo: 1; correzione di quel campo: 2; submit subito dopo: ancora 2 |
-| `revalidates after a failed submit` | `SubmitErrorClear` | submit con `a` e `b` vuoti; `a = "ok"` → `a` senza `aria-invalid` (`toHaveAttribute("aria-invalid", false)`), output `false true true`; `b = "ok"` → `true true true` |
-| `checks on blur only a field that drives the UI` | | con `validateOnBlur`: focus e blur senza modifiche → `undefined false false`; `"x"` e blur → errore su `a`, nessuno su `b`, output `false true false`. Senza l'opzione: nessun errore |
-| `does not send twice while it is saving` ✓ | `SubmitEffect` | `save` ferma su un `Deferred`: due `submit` → una chiamata e nessun evento; input disabilitati; pulsante con `data-loading` e senza `disabled`; al successo → un solo `Submitted` con il risultato, input attivi, niente `data-loading` |
-| `never shows a secret` | | `form.field` su `RedactedFromValue(String)`, `card.pin` e "vuoto oppure password" → `type="password"` |
-| `resets to the initial values` | | dopo modifiche ed errori: valori iniziali, nessun `aria-invalid`, output `undefined false false` |
-| `starts over with a new key, not with a new initial` | | cambiare solo `initial` lascia la bozza; cambiare anche `key` riparte dal nuovo |
-| `shows a server error until its field changes` | | rifiuto su `a`: resta se cambia `b`, sparisce se cambia `a` |
-| `clears server errors while it saves` ✓ | | rifiuto su `a`. Submit fermato dallo Schema: l'errore resta. Submit valido: nessun errore durante il salvataggio. Lo stesso identico rifiuto: l'errore ricompare. Rifiuto dopo un reset: nessun errore |
+| `shows what is typed` | `InputReactivity` | `type(name, "hello")` → the `<span>` with `form.field("name").value` is `hello` and the input has the value `hello` |
+| `emits the decoded value once` | `SubmitEffect` | `FiniteFromString` with `"42"` → `emitted` is exactly `[Saved({ n: 42 })]` |
+| `keeps the draft and names the error when it does not decode` | | no event; text unchanged; `aria-invalid="true"`; `aria-describedby` equal to `errorId`; output `false true true`; focus and blur on the field leave the message there |
+| `decodes once per draft, whoever reads it` | | a filter that always gives `true` counts the values other than `""` (`describe` already tries the empty one); `form.isValid` and `form.values` are read by the `view`. Typing before the submit: 0; a submit stopped by another field: 1; correcting that field: 2; a submit right after: still 2 |
+| `revalidates after a failed submit` | `SubmitErrorClear` | submit with `a` and `b` empty; `a = "ok"` → `a` without `aria-invalid` (`toHaveAttribute("aria-invalid", false)`), output `false true true`; `b = "ok"` → `true true true` |
+| `checks on blur only a field that drives the UI` | | with `validateOnBlur`: focus and blur without changes → `undefined false false`; `"x"` and blur → an error on `a`, none on `b`, output `false true false`. Without the option: no error |
+| `does not send twice while it is saving` ✓ | `SubmitEffect` | `save` waiting on a `Deferred`: two `submit` → one call and no event; inputs disabled; button with `data-loading` and without `disabled`; on success → a single `Submitted` with the result, inputs enabled, no `data-loading` |
+| `never shows a secret` | | `form.field` on `RedactedFromValue(String)`, `card.pin` and "empty or password" → `type="password"` |
+| `resets to the initial values` | | after changes and errors: initial values, no `aria-invalid`, output `undefined false false` |
+| `starts over with a new key, not with a new initial` | | changing only `initial` leaves the draft alone; changing `key` too starts over from the new one |
+| `shows a server error until its field changes` | | refusal on `a`: it stays if `b` changes, it goes away if `a` changes |
+| `clears server errors while it saves` ✓ | | refusal on `a`. A submit the Schema stops: the error stays. A valid submit: no error while saving. The very same refusal: the error comes back. A refusal after a reset: no error |
 
-- [x] Test che fallisce in `form.browser.test.ts`, con `BrowserHost.mountEffect` in uno `Scope` chiuso alla fine: Invio nel primo campo invia; con `b` e `c` sbagliati il focus va su `b` e `toHaveAccessibleDescription` trova il suo messaggio; corretti entrambi, Invio emette `Submitted`. ✓
-- [x] Test che fallisce in `form.browser.test.ts` sul salvataggio: Invio in `a` con la bozza valida → `a` disabilitato, focus sul pulsante, che resta attivo; Invio e Spazio sul pulsante non inviano di nuovo; rifiuto su `b` → focus su `b`; rifiuto generale → focus ancora sul pulsante; con il focus spostato fuori dal form durante il salvataggio, il rifiuto non lo tocca. ✓
-- [x] Eseguire `pnpm check` e `pnpm test`: falliscono per i moduli mancanti.
-- [x] Implementare.
-- [x] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md` le voci coperte, commit `feat(ui): add init, make and the headless form`.
+- [x] Failing test in `form.browser.test.ts`, with `BrowserHost.mountEffect` in a `Scope` closed at the end: Enter in the first field submits; with `b` and `c` wrong the focus goes to `b` and `toHaveAccessibleDescription` finds its message; once both are corrected, Enter emits `Submitted`. ✓
+- [x] Failing test in `form.browser.test.ts` on saving: Enter in `a` with a valid draft → `a` disabled, focus on the button, which stays enabled; Enter and Space on the button don't submit again; refusal on `b` → focus on `b`; general refusal → focus still on the button; with the focus moved outside the form while saving, the refusal leaves it alone. ✓
+- [x] Run `pnpm check` and `pnpm test`: they fail for the missing modules.
+- [x] Implement.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, tick the items covered in `TODO.md`, commit `feat(ui): add init, make and the headless form`.
 
 ### Task 4: `Input`
 
@@ -319,73 +319,73 @@ export default defineConfig({
 ```ts
 interface InputOptions { readonly label?: string; readonly required?: boolean; readonly validateOnBlur?: boolean }
 const makeInput: <const Name extends string, T, E, A, R>(name: Name, made: Made<Name, T, E, A, R>) =>
-  <M, const P extends Path<E>>(h: Html.H<M>, path: P & Holds<E, P, string>, options?: InputOptions) => /* figlio con key = path */
+  <M, const P extends Path<E>>(h: Html.H<M>, path: P & Holds<E, P, string>, options?: InputOptions) => /* child with key = path */
 ```
 
-Il componente si chiama `` `${name}Input` `` e riporta al form `{ path, label, id }`, con `label` solo se esplicita. Disegna un contenitore con `<label for>`, il controllo e, con un errore, il primo messaggio in un elemento con `id` uguale a `aria-describedby`. Un campo obbligatorio aggiunge alla label ` *` in uno `<span aria-hidden="true">`, come oggi.
+The component is called `` `${name}Input` `` and reports `{ path, label, id }` to the form, with `label` only if explicit. It draws a container with a `<label for>`, the control and, with an error, the first message in an element whose `id` equals `aria-describedby`. A required field adds ` *` to the label in a `<span aria-hidden="true">`, as today.
 
-- [x] Test di tipo che falliscono: `"name"`, `"address.city"`, `` `rows.${number}.text` `` e `"nick"` annullabile compilano. Non compilano un numero, dei `Literals`, `any`, una struct, una variabile `"name" | "country"`, `"nope"`, `"rows.first.text"` e una tupla letta alla riga sbagliata, il cui `At` è `never`. Un `Input` senza il suo `Form`, o nel `Form` di un altro Schema, non si monta, come in `test/foundation/generatedForm.types.ts`. ✓
-- [x] Test che falliscono in `input.test.ts`:
+- [x] Failing type tests: `"name"`, `"address.city"`, `` `rows.${number}.text` `` and a nullable `"nick"` compile. A number, some `Literals`, `any`, a struct, a variable `"name" | "country"`, `"nope"`, `"rows.first.text"` and a tuple read at the wrong row, whose `At` is `never`, don't compile. An `Input` without its `Form`, or in the `Form` of another Schema, doesn't mount, as in `test/foundation/generatedForm.types.ts`. ✓
+- [x] Failing tests in `input.test.ts`:
 
-| Test | Asserzioni |
+| Test | Assertions |
 |---|---|
-| `is named by its visible label` | `textbox` con nome `Name` per un campo obbligatorio, quindi senza asterisco; con `label: "Born"` il nome è `Born`; `aria-required="true"` solo se obbligatorio o con `required: true` |
-| `links its first error` | due errori sullo stesso campo: si vede il primo, dentro l'elemento indicato da `aria-describedby` |
-| `empties a nullable field to null` | `NullOr(String)` scritto e poi svuotato → `Submitted` con `null` |
-| `reads a row that already exists` | da `IndexedInputErrors`: `rows.0.text` con `initial` mostra `existing` |
-| `hides what is typed into a secret` | gli stessi tre segreti del Task 3 → `type="password"`; il valore emesso è un `Redacted` |
-| `checks on blur only when asked` | come nel Task 3, con `validateOnBlur: true` |
-| `keeps two forms on one page apart` | scrivere in uno lascia vuoto l'altro |
+| `is named by its visible label` | a `textbox` named `Name` for a required field, so without the asterisk; with `label: "Born"` the name is `Born`; `aria-required="true"` only if required or with `required: true` |
+| `links its first error` | two errors on the same field: the first one shows, inside the element `aria-describedby` points to |
+| `empties a nullable field to null` | `NullOr(String)` typed and then emptied → `Submitted` with `null` |
+| `reads a row that already exists` | from `IndexedInputErrors`: `rows.0.text` with `initial` shows `existing` |
+| `hides what is typed into a secret` | the same three secrets as Task 3 → `type="password"`; the emitted value is a `Redacted` |
+| `checks on blur only when asked` | as in Task 3, with `validateOnBlur: true` |
+| `keeps two forms on one page apart` | typing in one leaves the other empty |
 
-- [x] Eseguire i test: falliscono per `Input` mancante.
-- [x] Implementare e aggiungere `Input` a quello che restituisce `make`.
-- [x] `pnpm verify`, `pnpm lint:anti-slop`, spuntare in `TODO.md`, commit `feat(ui): add the text input`.
+- [x] Run the tests: they fail for the missing `Input`.
+- [x] Implement and add `Input` to what `make` returns.
+- [x] `pnpm verify`, `pnpm lint:anti-slop`, tick in `TODO.md`, commit `feat(ui): add the text input`.
 
-### Task 5: `Errors` e `Status`
+### Task 5: `Errors` and `Status`
 
 **Files:** Create `src/ui/errors.ts`, `src/ui/status.ts`. Modify `src/init.ts`, `TODO.md`. Test: `test/ui/errors.test.ts`, `test/ui/form.browser.test.ts`
 
-**Interfaces — Consumes:** `Made`, con `Shared.errors` e `Shared.fields`. **Produces:**
+**Interfaces — Consumes:** `Made`, with `Shared.errors` and `Shared.fields`. **Produces:**
 
 ```ts
 const makeErrors: <const Name extends string, T, E, A, R>(name: Name, made: Made<Name, T, E, A, R>, trans?: Trans) =>
-  <M>(h: Html.H<M>) => /* figlio */
+  <M>(h: Html.H<M>) => /* child */
 const makeStatus: <const Name extends string, T, E, A, R>(name: Name, made: Made<Name, T, E, A, R>, trans?: Trans) =>
-  <M>(h: Html.H<M>) => /* figlio */
-const FocusControl: Command con args { ref: Renderer.Ref, id: string }   // sul modello di FormFocusInvalid
+  <M>(h: Html.H<M>) => /* child */
+const FocusControl: Command with args { ref: Renderer.Ref, id: string }   // modeled on FormFocusInvalid
 ```
 
-Disegna sempre un `<div role="alert" aria-live="polite">`, vuoto quando non ci sono errori, così i lettori di schermo annunciano ciò che vi compare. Con errori, nell'ordine: il titolo `trans("form.includes_error")`, predefinito `The form includes errors`; gli errori generali; una voce per path, con label e primo messaggio. La label è un `<button type="button">` se un `Input` montato riporta quel path, altrimenti testo. Vale anche per i campi disegnati con `form.field`, che non si registrano: vedi i limiti noti.
+It always draws a `<div role="alert" aria-live="polite">`, empty when there are no errors, so screen readers announce what appears in it. With errors, in order: the title `trans("form.includes_error")`, `The form includes errors` by default; the general errors; one entry per path, with its label and first message. The label is a `<button type="button">` if a mounted `Input` reports that path, otherwise text. That includes the fields drawn with `form.field`, which don't register: see the known limits.
 
-`Status` disegna sempre un `<p role="status">`: vuoto, oppure con `trans("form.saving")`, predefinito `Saving…`, durante il salvataggio. Serve perché i lettori di schermo non annunciano in modo affidabile il cambio di stato del pulsante. ✓
+`Status` always draws a `<p role="status">`: empty, or with `trans("form.saving")`, `Saving…` by default, while saving. It is needed because screen readers don't reliably announce the button's change of state. ✓
 
-`FocusControl` cerca l'`id` da `getRootNode()` dell'elemento riferito, così funziona anche in uno shadow root, e non fa nulla dove non c'è un DOM, come in `TestHost`.
+`FocusControl` looks for the `id` from the `getRootNode()` of the referenced element, so it works in a shadow root too, and does nothing where there is no DOM, as in `TestHost`.
 
-- [x] Test che falliscono in `errors.test.ts`:
+- [x] Failing tests in `errors.test.ts`:
 
-| Test | Da | Asserzioni |
+| Test | From | Assertions |
 |---|---|---|
-| `lists a field nobody draws` | `UnregisteredFieldError` | solo `a` disegnato e valido, `b` sbagliato → il riepilogo contiene `B` e il suo messaggio, senza pulsante |
-| `shows a general error and clears it after correction` | `GeneralErrors` | filtro sulla struct con testo `Passwörter stimmen nicht überein` → nel riepilogo; corretta `confirmation`, il riepilogo è vuoto già prima di un nuovo submit |
-| `names one entry per indexed field`, con indice 0 e 13 | `IndexedInputErrors` | una voce `Row text` con pulsante; tolto l'`Input`, una voce `Text` senza pulsante |
-| `leaves the field its own name` | | con il riepilogo aperto, `textbox` con nome `Row text` si trova ancora ✓ |
-| `merges the schema's and the server's error on one field` | | una sola voce, con il messaggio dello Schema |
-| `says that it is saving` | | `status` presente e vuoto, `Saving…` durante il salvataggio, vuoto dopo; con `trans` su `form.saving` il testo cambia |
-| `translates its title and labels` | | `trans` su `form.includes_error` e `user.fields.b` con `i18nNamespace: "user"` |
+| `lists a field nobody draws` | `UnregisteredFieldError` | only `a` drawn and valid, `b` wrong → the summary contains `B` and its message, without a button |
+| `shows a general error and clears it after correction` | `GeneralErrors` | filter on the struct with the text `Passwörter stimmen nicht überein` → in the summary; once `confirmation` is corrected, the summary is empty even before a new submit |
+| `names one entry per indexed field`, with index 0 and 13 | `IndexedInputErrors` | one entry `Row text` with a button; with the `Input` taken out, one entry `Text` without a button |
+| `leaves the field its own name` | | with the summary open, a `textbox` named `Row text` can still be found ✓ |
+| `merges the schema's and the server's error on one field` | | a single entry, with the Schema's message |
+| `says that it is saving` | | `status` there and empty, `Saving…` while saving, empty afterwards; with `trans` on `form.saving` the text changes |
+| `translates its title and labels` | | `trans` on `form.includes_error` and `user.fields.b` with `i18nNamespace: "user"` |
 
-- [x] Test che fallisce in `form.browser.test.ts`: dopo un submit fallito, premere nel riepilogo il pulsante del secondo campo errato ci porta il focus. ✓
-- [x] Eseguire i test: falliscono per `Errors` e `Status` mancanti.
-- [x] Implementare e aggiungere `Errors` e `Status` a quello che restituisce `make`.
-- [x] Aggiornare `TODO.md`: fase 2 fatta, con i test Vue tradotti; prossimo passo la fase 3; tra i comandi, `pnpm exec playwright install chromium` la prima volta; `errors` di `init` tra le voci della fase 4; tolti i minori risolti nel Task 1 (path e label del `_tag`); aggiunti i limiti qui sotto.
+- [x] Failing test in `form.browser.test.ts`: after a failed submit, pressing the button of the second invalid field in the summary takes the focus there. ✓
+- [x] Run the tests: they fail for the missing `Errors` and `Status`.
+- [x] Implement and add `Errors` and `Status` to what `make` returns.
+- [x] Update `TODO.md`: phase 2 done, with the Vue tests translated; phase 3 as the next step; among the commands, `pnpm exec playwright install chromium` the first time; `errors` of `init` among the items of phase 4; the minor items solved in Task 1 (path and label of the `_tag`) taken out; the limits below added.
 - [x] `pnpm verify`, `pnpm lint:anti-slop`, commit `feat(ui): add the error summary and the saving status`.
 
-## Limiti noti, da portare nel TODO
+## Known limits, to carry over to the TODO
 
-- Effect esegue un filtro sull'intera struct solo quando tutti i campi sono validi. Se due password diverse sono già segnalate e si rende troppo corta la prima, il messaggio sulla differenza sparisce e torna al submit successivo.
-- Effect UI ferma un comando quando sparisce il componente che lo ha lanciato: se si chiude la pagina o cambia `key` durante il salvataggio, `save` viene interrotta. In Vue proseguiva. Chi ne ha bisogno non passa `save` e salva da un componente che resta, con `Submitted`. ✓
-- `save` sta a livello di modulo e non vede le props di chi usa il form. Un `id` si mette nello Schema e in `initial`, senza disegnarlo.
-- Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
-- `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.
-- Un errore generale del server non sposta il focus: lo annuncia il riepilogo.
-- Con un segreto nello Schema, la bozza in chiaro finisce ancora nello stato mandato dal server: `restore: false` non basta. Resta nella fase 7, prima di qualsiasi uscita.
-- Ogni modifica ridisegna tutti gli `Input`: è la misura della fase 3.
+- Effect runs a filter on the whole struct only when every field is valid. If two different passwords are already reported and the first is made too short, the message about the difference goes away and comes back at the next submit.
+- Effect UI stops a command when the component that issued it goes away: if the page is closed or `key` changes while saving, `save` is interrupted. In Vue it went on. Whoever needs that doesn't pass `save` and saves from a component that stays, with `Submitted`. ✓
+- `save` lives at module level and doesn't see the props of whoever uses the form. An `id` goes in the Schema and in `initial`, without drawing it.
+- Whoever draws the button without the `submit` part loses the focus after Enter.
+- `form.field` is computed while rendering and can't register the field. In the summary that field appears as text, without a button; the focus after a failed submit still reaches the first invalid field.
+- A general error from the server doesn't move the focus: the summary announces it.
+- With a secret in the Schema, the plain draft still ends up in the state the server sends: `restore: false` isn't enough. It stays in phase 7, before any release.
+- Every change renders all the `Input`s again: that is what phase 3 measures.
