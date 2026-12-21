@@ -1,6 +1,6 @@
 # OmegaForm on Effect UI: design
 
-Design from 2026-12-16, updated on 2026-12-18 with the [OmegaForm UX principles](../../../README.md#ux-principles). The [roadmap](../../../TODO.md) distinguishes the core already available from the renderers still to be implemented.
+Design from 2026-12-16, updated on 2026-12-21 with the [OmegaForm UX principles](../../../README.md#ux-principles). The [roadmap](../../../TODO.md) distinguishes the core already available from the renderers still to be implemented.
 
 ## Intent
 
@@ -51,7 +51,7 @@ We are rewriting it as a standalone project whose only runtime dependency is `ef
 ```ts
 // once per application
 export const omega = OmegaForm.init({
-  trans,   // optional: label and message translations
+  trans,   // optional: translator function or typed Messages dictionary
   frame,   // optional: label + control + error wrapper
   errors,  // optional: how to render the summary
   inputs: {
@@ -107,7 +107,7 @@ Parts passed to `Form`'s `view`:
 | `submit` | part for the submit button: loading (`data-loading`) and `aria-disabled="true"` while saving, never `disabled` |
 | `saving` | true while saving |
 
-Props of `Form`: `initial` (partial encoded values, nested included, read only at startup). Changing `key` restarts the form with the new `initial`.
+Props of `Form`: `initial` (partial encoded values, nested included, read only at startup) and `trans` (optional reactive translator function or typed `Messages` dictionary, merged over `init`'s `trans` so switching language or overriding copy per form updates labels, `(optional)`, summary, status, and visible errors without losing the draft). Changing `key` restarts the form with the new `initial`.
 
 The form has no `disabled` prop. People who cannot edit the data see it as text, not as a disabled form.
 
@@ -230,7 +230,7 @@ Today: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-comp
 - The field displays the first error in text. The control gets `aria-invalid` and references the message via `aria-describedby` while it is visible.
 - **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a link (`<a href="#id">`) that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with `form.field` (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
 - **Union with no branch:** when `_tag` is missing or unknown and no branch applies, the error is reported on `X._tag`, where the select lives, not on the union.
-- **Messages:** go through `trans` using the existing keys (`validation.empty`, `validation.string.minLength`, ...), with English defaults.
+- **Messages:** validation produces language-independent issues (`ValidationIssue`), formatted on read through `trans` (either a translator function or a typed `Messages` dictionary covering all `form.*`, `validation.*`, and `<namespace>.fields.*` keys) with plain-English actionable defaults. Formatting on read keeps the decoder's `WeakMap` cache valid across runtime locale switches.
 - Focus keeps errors visible and does not trigger validation. After an invalid submit the form moves focus to the summary if one is rendered, otherwise to the first invalid control (Davide, 2026-12-21).
 - The UI hides server errors via `rejections` when the affected value changes. Reset restores the initial draft, clears submit attempts, and drops server messages from the previous draft, including any that arrive later. A new valid submit clears all of them, as Davide decided on 2026-12-18: the form runs `save`, so it knows when a new response arrives.
 
@@ -248,13 +248,16 @@ core/      no imports from effect/ui
   meta       Schema AST -> metadata by path, defaults
   path       Path/At types, get, set, delete
   draft      initialization, partial edits, candidate preparation
-  validate   candidate -> decoded value or errors by path
+  trans      Trans function, typed Messages dictionary, resolve/merge
+  validate   candidate -> decoded value or language-independent issues
   label      label resolution
   state      pure state and transitions (change, submit, reset, rows)
+  session    validation timing and decode cache
 ui/
   Form       headless component, state provider
   Input      reader: resolves the type and calls the renderer
   Errors     reader: summary
+  Status     reader: saving status live region
   AutoGen    reader: field list
   inputs     default renderers and Match
   omega.css
@@ -270,7 +273,7 @@ Effect UI already provides the equivalent of `provide/inject(OmegaFormKey)` ([`u
 ```ts
 // Form
 shares: {
-  value: ({ model, collected }) => ({ ...model, errors, fields: collected }),
+  value: ({ model, collected, props }) => ({ ...model, errors, trans, fields: collected }),
   schema: Shared,
   receives: ["ChangedField", "LeftField"],
   collects: { schema: FieldInfo }          // path, label, id
@@ -346,7 +349,7 @@ The [35 existing test files](../../../../effect-app/libs/packages/vue-components
 
 - Package name and build setup.
 - Exact CSS class and variable names.
-- How `AutoGen` renders arrays and unions: proposal is rows with add/remove and a tag select followed by the branch's fields.
+- How `AutoGen` renders arrays and unions: proposal is rows with add/remove ("Add another" above submit) and a tag select followed by the branch's fields, using sibling sections rather than nested `<fieldset>` elements.
 
 ## To remember for later
 

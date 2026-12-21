@@ -89,12 +89,12 @@ Minor items deferred from the core reviews, to revisit when needed:
 
 - An annotation written before `.check()` is lost: `String.annotate({ title }).check(...)` does not produce a label, and `format: "email"` before a check does not produce the email message. This is in `meta`.
 - A failing union produces one message per member, even duplicates on the same path.
-- A half-typed number in an `optional` or `NullOr` field produces "The entered value is not valid" instead of "Expected a number, actual -". `NullOr(Literals)` loses its option list.
+- A half-typed number in an `optional` or `NullOr` field produces `validation.not_a_valid` ("Enter a valid value") instead of `validation.number.expected` ("Enter a number"). `NullOr(Literals)` loses its option list.
 - `clear` on an already-empty field inside a `null` struct creates the struct, causing errors on required siblings.
 - `readable("URL")` gives `U R L`.
 - A custom check without a message loses Effect's `expected` description, which could become a parameter to `validation.not_a_valid`.
 - A partial constructor default is ignored instead of being completed with nested defaults the way `make` does.
-- A mixed union like `Union([Redacted(String), Int])` is described by its first member: a `3` gets wrapped in a `Redacted` and fails to decode. Similarly, `Union([Literal(""), Password])` starts as a select with no value, and leaving the field empty yields "The field cannot be empty". Putting `Password` first works.
+- A mixed union like `Union([Redacted(String), Int])` is described by its first member: a `3` gets wrapped in a `Redacted` and fails to decode. Similarly, `Union([Literal(""), Password])` starts as a select with no value, and leaving the field empty yields "Enter a value". Putting `Password` first works.
 - `validatorFor` uses `decodeUnknownResult`: a Schema with an async check (out of scope for v1) makes the validator throw instead of returning an error. `decodeUnknownExit` would keep it in an `Exit`, though we would need to decide which error to show.
 
 Intended differences from today:
@@ -110,7 +110,7 @@ Intended differences from today:
 - Emptying a number, a date, a select, or an `optional` field removes the key, so the draft returns equal to its starting value. Today an `optional` field becomes `undefined`. An `optionalKey(NullOr(...))` becomes `null` instead, because there `null` asks to clear the value whereas an absent key does not. An array row becomes `undefined`, so subsequent rows do not shift.
 - An array without fixed rows starts from `[]` and returns to `[]` when emptied, including a multiple select. Today it stays absent and the form cannot be submitted until a row is added.
 - Writing a whole struct, row, or list at once completes it just as at startup.
-- An error on a secret does not expose the value: `Expected an integer, actual <redacted>`. Today the typed number appears in the message.
+- An error on a secret does not expose the value: `actualValue` is `"<redacted>"`. Today the typed number appears in the message.
 - Changing or emptying the `_tag` of a union counts as editing the whole union: server errors on its fields disappear until the next submit.
 - Rewriting the same value, even in a secret, or emptying an already-empty field does not count as an edit.
 - A hand-written check without a message gives `validation.not_a_valid`. Today Effect's English message appears, e.g. `Expected a string matching the pattern @`.
@@ -129,14 +129,14 @@ Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 
 - [x] `OmegaForm.init` and `omega.make`
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
-- [x] `initial` prop and saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
+- [x] `initial` and reactive `trans` props (`Form` accepts a `Trans` function or typed `Messages` dictionary, merged over `init`'s `trans`; validation issues stay language-independent so switching locale updates labels, `(optional)`, summary, status, and visible errors without losing the draft). Saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
 - [x] `Input` with the text renderer only and compiler-checked paths, rejecting paths whose `At` is `never`
 - [x] `Errors`: rendered fields, unrendered fields, general errors
 - [x] Validate on submit. No validation on focus or initial typing, even with a reader of `isValid`. Focus preserves the message
 - [x] After a Schema error, revalidate on value change while visible errors remain. Update only already-shown messages, including those that depend on other fields. At most one full decode per revision
 - [x] Hide server errors when the affected value changes. On reset, restore initial values and clear errors and submit attempts
 - [x] On blur, validate only an edited field that drives the UI, such as a filter or a branch. Avoid showing errors on other fields
-- [x] Connect the visible label and text error to the control. Test submit via Enter and focus on the summary, or on the first invalid field if there is no summary
+- [x] Connect the visible label (sentence case, `(optional)` on optional fields via `trans`) and text error to the control. Error summary links (`<a href="#id">`) jump to each control. Test submit via Enter and focus on the summary, or on the first invalid field if there is no summary
 
 Vue tests already translated: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. From `SubmitEffect`: delivering the decoded value and in-flight saving, pending decision 4.
 
@@ -203,7 +203,7 @@ Test to translate: `OmegaAutoGen`.
 ## Phase 7. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), and translations (`stories/translations`: custom copy, translated, live switch, external i18n), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/7
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), and translations (`stories/translations`: custom copy, translated, live switch, external i18n), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/7
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
@@ -212,7 +212,7 @@ Test to translate: `OmegaAutoGen`.
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
-  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, persistent `hint` instead of `placeholder`, no `accept` on file uploads, review step in multi-step forms, i18n conventions (`trans`), custom renderer contract (`frame`, `pendingNumber`)
+  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, persistent `hint` instead of `placeholder`, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`frame`, `pendingNumber`)
 - [ ] Package name, build, publishing
 
 ## After v1
