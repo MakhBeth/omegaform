@@ -1,6 +1,12 @@
 import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 import readme from "../README.md?raw"
 
+export const repoBlob = "https://github.com/MakhBeth/omegaform/blob/main/"
+export const content = readme.replace(
+  /\]\((?!https?:\/\/|#|mailto:|assets\/)([^)]+)\)/g,
+  `](${repoBlob}$1)`
+)
+
 <Meta title="OmegaForm/README" />
 
-<Markdown>{readme}</Markdown>
+<Markdown>{content}</Markdown>
