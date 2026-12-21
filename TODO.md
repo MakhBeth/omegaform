@@ -15,7 +15,7 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 
 | Fase | Cosa consegna | Stato |
 |---|---|---|
-| 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta, tranne la CI |
+| 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta |
 | 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ✅ fatta, con review finale, Codex, Poteto e chicazzotelhachiesto |
 | 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors`, `Status` | ✅ fatta |
 | 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
@@ -30,7 +30,7 @@ Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lanc
 
 - [x] **1. Codice da riusare.** Il 2026-12-17 Davide ha dato l'ok ad adattare il codice di `@effect-app/vue-components`. Questo progetto è MIT. `vue-components` non dichiara una licenza, mentre quasi tutti gli altri pacchetti di effect-app sono MIT: da confermare con effect-app.
 - [ ] **2. Campo numerico.** *Blocca `number` nella fase 4.* Il design vuole che `-` resti visibile dopo un submit fallito. Il `NumberField` del kit non emette il testo incompleto e lo scarta quando il campo perde il focus. Proposta: un `<input inputmode="decimal">` nostro con lettura del numero secondo la lingua.
-- [ ] **3. Remoto git.** Il remoto è [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), pubblico. Manca la CI.
+- [x] **3. Remoto git.** Il remoto è [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), pubblico. CI e pubblicazione di Storybook in `.github/workflows/ci.yml`.
 - [ ] **4. Funzioni di oggi che il design non cita.** Per ognuna: dentro la v1, dopo, o mai.
   - [ ] attributi HTML aggiuntivi sull'input, tra cui `placeholder` e classe
   - [ ] pulsante per svuotare una select (`clearable`)
@@ -62,7 +62,7 @@ L'ultima riga conferma il rischio n. 1 del design. La prova era usa e getta, con
 - [x] `strict` ed `exactOptionalPropertyTypes` attivi
 - [x] Prove dell'architettura come test: [comportamento](test/foundation/generatedForm.test.ts) e [tipi](test/foundation/generatedForm.types.ts)
 - [x] Repository git locale
-- [ ] CI che esegue `pnpm verify` (decisione 3)
+- [x] CI che esegue `pnpm verify` (decisione 3)
 
 ## Fase 1. Core
 
@@ -199,7 +199,7 @@ Test da tradurre: `OmegaAutoGen`.
 ## Fase 7. Uscita
 
 - [ ] Pagina di esempio con un form completo
-- [ ] Catalogo dei componenti su GitHub Pages con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Storie: il README e il form (`stories/form`, un file intero per storia, mostrato nel pannello Code: pronto, con errori, in salvataggio, rifiutato, tradotto)
+- [ ] Catalogo dei componenti su [GitHub Pages](https://makhbeth.github.io/omegaform/) con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Pubblicazione automatica da `main` attiva in CI. Storie: il README e il form (`stories/form`, un file intero per storia, mostrato nel pannello Code: pronto, con errori, in salvataggio, rifiutato, tradotto)
 - [x] [Regole UX nel README](README.md#ux-principles)
 - [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
 - [ ] Nome del pacchetto, build, pubblicazione
