@@ -3,3 +3,4 @@ dist
 coverage
 storybook-static
 .DS_Store
+.impeccable
