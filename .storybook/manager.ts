@@ -5,7 +5,7 @@ addons.setConfig({
   theme: create({
     base: "light",
     brandTitle: "OmegaForm",
-    brandImage: "assets/logo.svg",
+    brandImage: "assets/logo.svg#still",
     brandTarget: "_self"
   })
 })
