@@ -1,224 +1,220 @@
-# OmegaForm su Effect UI: a che punto siamo
+# OmegaForm on Effect UI: where we stand
 
-Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le scelte del [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). Qui c'è solo lo stato.
+Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Adesso:** la fase 2 è su `main` (2026-12-18): `init`, `make`, `Form` con il salvataggio, `Input` di testo, `Errors` e `Status`.
-**Prossimo passo:** la fase 3, prestazioni.
+**Now:** phase 2 is on `main` (2026-12-18): `init`, `make`, `Form` with saving, text `Input`, `Errors`, and `Status`.
+**Next step:** phase 3, performance.
 
-## Da dove riprendere
+## Where to pick up
 
-- Tutti i task del core sono su `main`. Per verificare il branch corrente eseguire `pnpm verify`.
-- L'API pubblica del core sta in `src/core/index.ts`.
-- Review del branch `core`, 2026-12-17: revisore finale (5 correzioni, più `__proto__`); Codex (15 rilievi, 11 corretti, 2 ritirati dopo la decisione 6; F12 e F14a respinti, Codex non li ha visti); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (tolte 6 aggiunte nate dai rilievi di Codex). Log di Codex: `/tmp/codex-review-chat-1797530007-66178.md`.
-- Review del branch `feat/form-minimo`, 2026-12-18: Codex, 3 scambi, 10 rilievi: 6 corretti, 1 ritirato (F2), 1 corretto in parte (F7, vedi i limiti della fase 2), 2 sui segreti (F1 e F10) caduti con la decisione 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- Nessuna decisione aperta blocca il core. La 2 serve prima della fase 4, la 5 prima della fase 5.
+- All core tasks are on `main`. To verify the current branch, run `pnpm verify`.
+- The public API of the core lives in `src/core/index.ts`.
+- Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
+- Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
+- No open decision blocks the core. Decision 2 is needed before phase 4, decision 5 before phase 5.
 
-| Fase | Cosa consegna | Stato |
+| Phase | Deliverables | Status |
 |---|---|---|
-| 0. Base | Progetto, vincoli, prova che l'architettura regge | ✅ fatta |
-| 1. Core | Dallo Schema a metadati, bozza, errori e label, senza UI | ✅ fatta, con review finale, Codex, Poteto e chicazzotelhachiesto |
-| 2. Form minimo | `init`, `make`, `Form`, `Input` di testo, `Errors`, `Status` | ✅ fatta |
-| 3. Prestazioni | Benchmark con 100 campi e scelta su come condividere lo stato | ⬜ |
-| 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
-| 5. Array e union | Righe con chiavi stabili, cambio di ramo | ⬜ |
-| 6. AutoGen | Form intero dallo Schema | ⬜ |
-| 7. JSDoc, lint e skill | JSDoc sull'API pubblica, plugin oxlint, micro-skill | ⬜ |
-| 8. Uscita | Esempio, documentazione, pacchetto | ⬜ |
+| 0. Foundation | Project, constraints, proof that the architecture holds | ✅ done |
+| 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
+| 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
+| 3. Performance | 100-field benchmark and decision on how to share state | ⬜ |
+| 4. Input | All default renderers, registry, frame, CSS | ⬜ |
+| 5. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
+| 6. AutoGen | Whole form generated from the Schema | ⬜ |
+| 7. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
-Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test, in Node e in Chromium: la prima volta serve `pnpm exec playwright install chromium`. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
+Commands: `pnpm verify` runs everything, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck, and passes cleanly today. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
 
-## Decisioni aperte
+## Open decisions
 
-- [x] **1. Codice da riusare.** Il 2026-12-17 Davide ha dato l'ok ad adattare il codice di `@effect-app/vue-components`. Questo progetto è MIT. `vue-components` non dichiara una licenza, mentre quasi tutti gli altri pacchetti di effect-app sono MIT: da confermare con effect-app.
-- [ ] **2. Campo numerico.** *Blocca `number` nella fase 4.* Il design vuole che `-` resti visibile dopo un submit fallito. Il `NumberField` del kit non emette il testo incompleto e lo scarta quando il campo perde il focus. Proposta: un `<input inputmode="decimal">` nostro con lettura del numero secondo la lingua.
-- [x] **3. Remoto git.** Il remoto è [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), pubblico. CI e pubblicazione di Storybook in `.github/workflows/ci.yml`.
-- [ ] **4. Funzioni di oggi che il design non cita.** Per ognuna: dentro la v1, dopo, o mai.
-  - [ ] attributi HTML aggiuntivi sull'input, tra cui `placeholder` e classe
-  - [ ] pulsante per svuotare una select (`clearable`)
-  - [ ] submit da codice (`handleSubmit`, `handleSubmitEffect` con `checkErrors`)
-  - [ ] `clear()`, che svuota tutti i campi, diverso da `reset`
-  - [ ] disegno personalizzato di un singolo campo dentro `AutoGen`
-  - [ ] label personalizzata su un singolo `Input`
-  - [ ] tornare a "nessuna scelta" in una tagged union annullabile, che oggi porta il valore a `null`. Il core lo sa già fare: svuotare `_tag` svuota la union intera
-  - [ ] riepilogo errori senza dettagli (`hideErrorDetails`)
-- [ ] **5. Campo con lo stesso nome in due rami.** Al cambio di `_tag` i valori già presenti restano, come vuole il design. Se lo stesso nome ha tipi diversi nei due rami, per esempio una struct in uno e una stringa nell'altro, resta il valore vecchio e la decodifica fallisce finché non lo si cambia. Proposta: al cambio di ramo, dare il valore iniziale ai campi il cui nodo cambia tipo.
-- [x] **6. Segreti nella bozza.** Il 2026-12-17 Davide ha deciso che nella bozza i segreti stanno in chiaro, come il resto del form. Il `Redacted` nasce alla decodifica, e i messaggi d'errore continuano a non mostrare il valore. Il 2026-12-18 ha aggiunto che ciò che arriva al frontend non è segreto: un campo `Redacted` si mostra come testo normale e nessuna review deve chiedere di nasconderlo.
+- [x] **1. Code to reuse.** On 2026-12-17 Davide approved adapting code from `@effect-app/vue-components`. This project is MIT. `vue-components` does not declare a license, while almost all other effect-app packages are MIT: to be confirmed with effect-app.
+- [ ] **2. Number field.** *Blocks `number` in phase 4.* The design requires `-` to remain visible after a failed submit. The kit's `NumberField` does not emit incomplete text and discards it on blur. Proposal: our own `<input inputmode="decimal">` with locale-aware number parsing.
+- [x] **3. Git remote.** The remote is [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), public. CI and Storybook publishing live in `.github/workflows/ci.yml`.
+- [ ] **4. Existing features not mentioned in the design.** For each: in v1, later, or never.
+  - [ ] extra HTML attributes on the input, including `placeholder` and class
+  - [ ] button to clear a select (`clearable`)
+  - [ ] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`)
+  - [ ] `clear()`, which empties all fields, distinct from `reset`
+  - [ ] custom rendering of a single field inside `AutoGen`
+  - [ ] custom label on a single `Input`
+  - [ ] returning to "no selection" in a nullable tagged union, which today sets the value to `null`. The core already supports this: emptying `_tag` empties the whole union
+  - [ ] error summary without details (`hideErrorDetails`)
+- [ ] **5. Field with the same name in two branches.** When switching `_tag`, existing values are kept, as required by the design. If the same name has different types in the two branches, for example a struct in one and a string in the other, the old value remains and decoding fails until it is changed. Proposal: on branch switch, give initial values to fields whose node changes type.
+- [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
 
-## Cosa sappiamo già
+## What we already know
 
-| Verifica su `effect` 4.2.1 | Esito |
+| Check on `effect` 4.2.1 | Result |
 |---|---|
-| Un `Form` generato da uno Schema generico compila con `strict` ed `exactOptionalPropertyTypes` | ✅ |
-| `Input` scrive nel `Form`, il submit emette il valore decodificato (stringa → `Date`) | ✅ |
-| Una bozza non valida non emette nulla e resta com'è | ✅ |
-| Due form nella stessa pagina restano separati | ✅ |
-| Un `Input` senza il suo `Form`, o nel `Form` di un altro Schema, non compila | ✅ |
-| **Una modifica ridisegna solo il campo toccato** | ❌ con 100 campi ha rieseguito 100 view |
+| A `Form` generated from a generic Schema compiles with `strict` and `exactOptionalPropertyTypes` | ✅ |
+| `Input` writes into `Form`, submit emits the decoded value (string → `Date`) | ✅ |
+| An invalid draft emits nothing and stays as is | ✅ |
+| Two forms on the same page stay separate | ✅ |
+| An `Input` without its `Form`, or inside the `Form` of another Schema, fails to compile | ✅ |
+| **A change re-renders only the touched field** | ❌ with 100 fields it re-ran 100 views |
 
-L'ultima riga conferma il rischio n. 1 del design. La prova era usa e getta, con l'host di test e non in un browser: dice quante view girano, non quanto costano. La misura vera è la fase 3.
+The last row confirms risk #1 of the design. The test was throwaway, run with the test host rather than a browser: it tells how many views ran, not how much they cost. The real measurement is phase 3.
 
-## Fase 0. Base
+## Phase 0. Foundation
 
-- [x] Progetto TypeScript con `effect` bloccato a `4.2.1`, unica dipendenza runtime
-- [x] `strict` ed `exactOptionalPropertyTypes` attivi
-- [x] Prove dell'architettura come test: [comportamento](test/foundation/generatedForm.test.ts) e [tipi](test/foundation/generatedForm.types.ts)
-- [x] Repository git locale
-- [x] CI che esegue `pnpm verify` (decisione 3)
+- [x] TypeScript project with `effect` pinned to `4.2.1`, sole runtime dependency
+- [x] `strict` and `exactOptionalPropertyTypes` enabled
+- [x] Architecture proofs as tests: [behavior](test/foundation/generatedForm.test.ts) and [types](test/foundation/generatedForm.types.ts)
+- [x] Local git repository
+- [x] CI running `pnpm verify` (decision 3)
 
-## Fase 1. Core
+## Phase 1. Core
 
-Nessun import da `effect/ui`. Ogni voce arriva con i suoi test. Dettagli nel [piano](docs/superpowers/plans/2026-12-17-core.md).
+No imports from `effect/ui`. Each item comes with its tests. Details in the [plan](docs/superpowers/plans/2026-12-17-core.md).
 
-- [x] `path`: tipi `Path` e `At`, `has`, `get`, `set`, `remove`, fino a 6 segmenti
-- [x] `meta`: tipo del campo, `required`, limiti, opzioni dei `Literals`
-- [x] `meta`: albero di nodi, quindi due union con gli stessi tag non si mescolano più
-- [x] `draft`: default, struct annullabili, `PendingNumber`, preparazione del candidato
-- [x] `draft`: campo svuotato → `null`, `undefined`, chiave assente o valore vuoto
-- [x] `meta`: `secret` al posto di `redacted`, con `wrapped` e `label`
-- [x] `validate`: valore decodificato oppure errori per path, con le chiavi di traduzione attuali
-- [x] `validate`: messaggi delle select senza ricostruire i nodi dell'AST
-- [x] `label`: le cinque regole in ordine, indici tolti dalle chiavi
-- [x] `state`: `change`, `submit`, `reset`, righe, `isDirty`, errori del server nascosti dopo una modifica
-- [x] `Redacted`: accettare la stringa digitata (bozza)
-- [x] `Redacted`: decodificarla con i messaggi giusti
+- [x] `path`: `Path` and `At` types, `has`, `get`, `set`, `remove`, up to 6 segments
+- [x] `meta`: field type, `required`, limits, `Literals` options
+- [x] `meta`: tree of nodes, so two unions with the same tags no longer collide
+- [x] `draft`: defaults, nullable structs, `PendingNumber`, candidate preparation
+- [x] `draft`: emptied field → `null`, `undefined`, absent key, or empty value
+- [x] `meta`: `secret` instead of `redacted`, with `wrapped` and `label`
+- [x] `validate`: decoded value or errors by path, with the existing translation keys
+- [x] `validate`: select messages without rebuilding AST nodes
+- [x] `label`: the five rules in order, indices stripped from keys
+- [x] `state`: `change`, `submit`, `reset`, rows, `isDirty`, server errors hidden after an edit
+- [x] `Redacted`: accept the typed string (draft)
+- [x] `Redacted`: decode it with the right messages
 
-Test Vue già tradotti: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot`, `Defaults` (tranne `defaultValuesPriority`), `Defaults.values`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `TransformationSchema`, `RedactedMeta`, `DecodeTransformFallback`, `TransformedStruct`, `DateValidation`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`.
+Vue tests already translated: `Meta`, `OptionalKey`, `EmailFormatDetection`, `TaggedUnionNested`, `TaggedUnionRequired`, `TaggedUnionRoot`, `Defaults` (except `defaultValuesPriority`), `Defaults.values`, `NullableFieldInitialization`, `NullableNestedStructValidation`, `EmptyStringValidation`, `TransformationSchema`, `RedactedMeta`, `DecodeTransformFallback`, `TransformedStruct`, `DateValidation`, `CustomFilterFieldSchema`, `SelectMultipleLocalization`.
 
-Nessun test del core resta da tradurre. `DefaultValuesPriority` prova solo `deepMerge` di TanStack e resta fuori, come le opzioni `defaultValuesPriority` di `Defaults`.
+No core tests remain to be translated. `DefaultValuesPriority` only tests TanStack's `deepMerge` and stays out, along with the `defaultValuesPriority` options of `Defaults`.
 
-Minori rimandati dalle review del core, da riprendere quando servono:
+Minor items deferred from the core reviews, to revisit when needed:
 
-- Un'annotazione scritta prima di `.check()` si perde: `String.annotate({ title }).check(...)` non dà la label, `format: "email"` prima del check non dà il messaggio sull'email. È in `meta`.
-- Una union che fallisce dà un messaggio per membro, anche uguali sullo stesso path.
-- Un numero a metà in un campo `optional` o `NullOr` dà "The entered value is not valid" invece di "Expected a number, actual -". `NullOr(Literals)` perde l'elenco delle opzioni.
-- `clear` su un campo già vuoto dentro una struct `null` crea la struct, con errori sui fratelli obbligatori.
-- `readable("URL")` dà `U R L`.
-- Un controllo senza testo perde la descrizione `expected` di Effect, che potrebbe diventare un parametro di `validation.not_a_valid`.
-- Un default parziale del costruttore si ignora, invece di completarlo con i default annidati come fa `make`.
-- Una union mista come `Union([Redacted(String), Int])` è descritta dal primo membro: un `3` viene chiuso in un `Redacted` e non si decodifica. Allo stesso modo `Union([Literal(""), Password])` parte come una select senza valore, e un campo lasciato vuoto dà "The field cannot be empty". Con `Password` per primo va bene.
-- `validatorFor` usa `decodeUnknownResult`: uno Schema con un controllo asincrono (fuori dalla v1) fa lanciare il validatore invece di dare un errore. `decodeUnknownExit` lo terrebbe in un `Exit`, ma va deciso quale errore mostrare.
+- An annotation written before `.check()` is lost: `String.annotate({ title }).check(...)` does not produce a label, and `format: "email"` before a check does not produce the email message. This is in `meta`.
+- A failing union produces one message per member, even duplicates on the same path.
+- A half-typed number in an `optional` or `NullOr` field produces "The entered value is not valid" instead of "Expected a number, actual -". `NullOr(Literals)` loses its option list.
+- `clear` on an already-empty field inside a `null` struct creates the struct, causing errors on required siblings.
+- `readable("URL")` gives `U R L`.
+- A custom check without a message loses Effect's `expected` description, which could become a parameter to `validation.not_a_valid`.
+- A partial constructor default is ignored instead of being completed with nested defaults the way `make` does.
+- A mixed union like `Union([Redacted(String), Int])` is described by its first member: a `3` gets wrapped in a `Redacted` and fails to decode. Similarly, `Union([Literal(""), Password])` starts as a select with no value, and leaving the field empty yields "The field cannot be empty". Putting `Password` first works.
+- `validatorFor` uses `decodeUnknownResult`: a Schema with an async check (out of scope for v1) makes the validator throw instead of returning an error. `decodeUnknownExit` would keep it in an `Exit`, though we would need to decide which error to show.
 
-Differenze volute rispetto a oggi:
+Intended differences from today:
 
-- `DateFromString` è riconosciuto come data; oggi risulta una stringa.
-- Una stringa è obbligatoria quando lo Schema rifiuta il campo vuoto, quindi anche con un pattern, un UUID o un filtro; oggi conta solo `minLength`.
-- Un `Redacted` che contiene una struct, un array o una union di struct è un valore unico, senza campi dentro.
-- Una data è obbligatoria anche se codificata come stringa.
-- I campi dentro `optionalKey(Struct)` restano obbligatori secondo il loro tipo, come già succede con `optional` e `NullOr`.
-- Con più controlli sullo stesso campo vale il limite più stretto; oggi vince l'ultimo scritto.
-- Una union parte con i campi di un solo ramo; oggi li riceve tutti.
-- Un default del costruttore entra nella bozza codificato: `FiniteFromString` con `1000` dà `"1000"`, oggi `1000`.
-- Svuotare un numero, una data, una select o un campo `optional` toglie la chiave, così la bozza torna uguale a quella di partenza. Oggi un campo `optional` diventa `undefined`. Un `optionalKey(NullOr(...))` diventa invece `null`, perché lì `null` chiede di cancellare il valore e la chiave assente no. Una riga di un array diventa `undefined`, per non spostare le righe dopo.
-- Un array senza righe fisse parte da `[]` e svuotato torna `[]`, anche una select multipla. Oggi resta assente e il form non si invia finché non si aggiunge una riga.
-- Scrivere tutta insieme una struct, una riga o una lista la completa come all'avvio.
-- Un errore su un segreto non mostra il valore: `Expected an integer, actual <redacted>`. Oggi il numero digitato compare nel messaggio.
-- Cambiare o svuotare il `_tag` di una union conta come modifica di tutta la union: gli errori del server sui suoi campi spariscono fino al submit successivo.
-- Riscrivere lo stesso valore, anche in un segreto, o svuotare un campo già vuoto non conta come modifica.
-- Un controllo scritto a mano senza testo dà `validation.not_a_valid`. Oggi esce l'inglese di Effect, per esempio `Expected a string matching the pattern @`.
-- Una select senza valore dà `validation.empty`; con un valore fuori elenco, anche `undefined`, dà l'elenco delle opzioni come oggi.
-- `isBetweenLength` dà i messaggi di lunghezza minima e massima; oggi esce l'inglese di Effect.
-- Un'email si riconosce dal `format: "email"` scritto sul valore, sulla chiave o sulla union, come fa già `meta`. Oggi serve `S.Email` di effect-app.
-- Un errore dentro un segreto esce sul path del segreto, anche quando il segreto contiene una struct.
-- `reset` dà nuove chiavi alle righe di partenza e toglie il segno del submit.
-- La label di riserva usa l'ultimo nome del path senza indici: `address.city` dà `City`, `users.0.name` dà `Name`, `tags.2` dà `Tags`. Oggi `Address.city`.
-- Un default di decodifica entra come lo ricodifica lo Schema: `withDecodingDefault("2024-01-01")` su `DateFromString` dà `"2024-01-01T00:00:00.000Z"`.
-- Gli Schemi ricorsivi funzionano.
+- `DateFromString` is recognized as a date; today it shows up as a string.
+- A string is required whenever the Schema rejects the empty string, so also with a pattern, a UUID, or a filter; today only `minLength` counts.
+- A `Redacted` holding a struct, an array, or a union of structs is a single value, with no inner fields.
+- A date is required even when encoded as a string.
+- Fields inside `optionalKey(Struct)` stay required according to their type, as already happens with `optional` and `NullOr`.
+- With multiple checks on the same field, the strictest limit wins; today the last one written wins.
+- A union starts with the fields of a single branch; today it receives all of them.
+- A constructor default enters the draft encoded: `FiniteFromString` with `1000` gives `"1000"`, today `1000`.
+- Emptying a number, a date, a select, or an `optional` field removes the key, so the draft returns equal to its starting value. Today an `optional` field becomes `undefined`. An `optionalKey(NullOr(...))` becomes `null` instead, because there `null` asks to clear the value whereas an absent key does not. An array row becomes `undefined`, so subsequent rows do not shift.
+- An array without fixed rows starts from `[]` and returns to `[]` when emptied, including a multiple select. Today it stays absent and the form cannot be submitted until a row is added.
+- Writing a whole struct, row, or list at once completes it just as at startup.
+- An error on a secret does not expose the value: `Expected an integer, actual <redacted>`. Today the typed number appears in the message.
+- Changing or emptying the `_tag` of a union counts as editing the whole union: server errors on its fields disappear until the next submit.
+- Rewriting the same value, even in a secret, or emptying an already-empty field does not count as an edit.
+- A hand-written check without a message gives `validation.not_a_valid`. Today Effect's English message appears, e.g. `Expected a string matching the pattern @`.
+- A select without a value gives `validation.empty`; with an out-of-list value, including `undefined`, it lists the options as today.
+- `isBetweenLength` produces the min and max length messages; today Effect's English message appears.
+- An email is recognized from `format: "email"` written on the value, on the key, or on the union, as `meta` already does. Today it requires `S.Email` from effect-app.
+- An error inside a secret is reported on the secret's path, even when the secret holds a struct.
+- `reset` assigns fresh keys to the starting rows and clears the submitted flag.
+- The fallback label uses the last segment of the path without indices: `address.city` gives `City`, `users.0.name` gives `Name`, `tags.2` gives `Tags`. Today `Address.city`.
+- A decoding default enters as the Schema re-encodes it: `withDecodingDefault("2024-01-01")` on `DateFromString` gives `"2024-01-01T00:00:00.000Z"`.
+- Recursive Schemas work.
 
-## Fase 2. Form minimo
+## Phase 2. Minimal form
 
-Dettagli nel [piano](docs/superpowers/plans/2026-12-18-form-minimo.md).
+Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 
-- [x] `OmegaForm.init` e `omega.make`
+- [x] `OmegaForm.init` and `omega.make`
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
-- [x] Prop `initial` e salvataggio con `save` in `make`, che può fallire con `Rejected`. Durante il salvataggio: input disabilitati, pulsante in caricamento ma raggiungibile, stato annunciato da `Status`, focus mai perso
-- [x] `Input` con il solo renderer di testo e path controllati dal compilatore, rifiutando quelli il cui `At` è `never`
-- [x] `Errors`: campi disegnati, campi non disegnati, errori generali
-- [x] Validare al submit. Nessuna validazione al focus o alla prima digitazione, anche con un lettore di `isValid`. Il focus conserva il messaggio
-- [x] Dopo un errore dello Schema, rivalidare al cambio di valore finché restano errori visibili. Aggiornare solo i messaggi già mostrati, inclusi quelli che dipendono da altri campi. Al massimo una decodifica completa per revisione
-- [x] Nascondere gli errori del server alla modifica del valore interessato. Al reset ripristinare i valori iniziali e azzerare errori e tentativi di invio
-- [x] Al blur validare solo un campo modificato che guida la UI, per esempio un filtro o un ramo. Evitare errori sugli altri campi
-- [x] Collegare la label visibile e l'errore testuale al controllo. Provare il submit con Invio e il focus sul primo campo errato
+- [x] `initial` prop and saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
+- [x] `Input` with the text renderer only and compiler-checked paths, rejecting paths whose `At` is `never`
+- [x] `Errors`: rendered fields, unrendered fields, general errors
+- [x] Validate on submit. No validation on focus or initial typing, even with a reader of `isValid`. Focus preserves the message
+- [x] After a Schema error, revalidate on value change while visible errors remain. Update only already-shown messages, including those that depend on other fields. At most one full decode per revision
+- [x] Hide server errors when the affected value changes. On reset, restore initial values and clear errors and submit attempts
+- [x] On blur, validate only an edited field that drives the UI, such as a filter or a branch. Avoid showing errors on other fields
+- [x] Connect the visible label and text error to the control. Test submit via Enter and focus on the summary, or on the first invalid field if there is no summary
 
-Test Vue già tradotti: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. Di `SubmitEffect` la consegna del valore decodificato e il salvataggio in corso, salvo la decisione 4.
+Vue tests already translated: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. From `SubmitEffect`: delivering the decoded value and in-flight saving, pending decision 4.
 
-Limiti noti:
+Known limits:
 
-- Effect esegue un filtro sull'intera struct solo quando tutti i campi sono validi. Se due password diverse sono già segnalate e si rende troppo corta la prima, il messaggio sulla differenza sparisce e torna al submit successivo.
-- Effect UI ferma un comando quando sparisce il componente che lo ha lanciato: se si chiude la pagina o cambia `key` durante il salvataggio, `save` viene interrotta. In Vue proseguiva. Chi ne ha bisogno non passa `save` e salva da un componente che resta, con `Submitted`.
-- `save` sta a livello di modulo e non vede le props di chi usa il form. Un `id` si mette nello Schema e in `initial`, senza disegnarlo.
-- `save` deve finire con un successo o con `Rejected`. Se viene interrotta senza risposta, il form resta in salvataggio: Effect UI non segnala le interruzioni di un comando. Un timeout va trasformato in `Rejected`.
-- `form.values` può mancare, senza che il tipo lo dica, quando la radice è un tipo opaco fatto con `Schema.declare`. Un form così non ha campi da disegnare.
-- Un campo chiamato `contains` fa crashare Effect UI 4.2.1 quando il form sparisce (`node.contains is not a function`). Da segnalare a Effect.
-- Chi disegna il pulsante senza la parte `submit` perde il focus dopo Invio.
-- `form.field` è calcolato durante il disegno e non può registrare il campo. Nel riepilogo quel campo compare come testo, senza pulsante; il focus dopo un submit fallito arriva comunque al primo campo errato.
-- Un errore generale del server non sposta il focus: lo annuncia il riepilogo.
-- Ogni modifica ridisegna tutti gli `Input`: è la misura della fase 3.
+- Effect runs a filter on the whole struct only when all fields are valid. If two differing passwords are already reported and the first is made too short, the mismatch message disappears and returns on the next submit.
+- Effect UI stops a command when the component that issued it unmounts: if the page is closed or `key` changes while saving, `save` is interrupted. In Vue it continued. Whoever needs that omits `save` and saves from a component that stays mounted, using `Submitted`.
+- `save` lives at module level and does not see the props of the form's caller. Put an `id` in the Schema and `initial`, without rendering it.
+- `save` must end in a success or `Rejected`. If it is interrupted without answering, the form stays in saving state: Effect UI does not report command interrupts. Turn timeouts into `Rejected`.
+- `form.values` can be missing, without the type saying so, when the root is an opaque type built with `Schema.declare`. Such a form has no fields to render.
+- A field named `contains` crashes Effect UI 4.2.1 when the form unmounts (`node.contains is not a function`). To be reported to Effect.
+- Rendering the button without the `submit` part loses focus after Enter.
+- `form.field` is computed during render and cannot register the field. In the summary that field appears as plain text, without a button; focus after a failed submit still lands on the summary or the first invalid field.
+- A general server error appears only in the summary: a form without a summary does not show it and does not move focus.
+- Every edit re-renders all `Input`s: that is what phase 3 measures.
 
-## Fase 3. Prestazioni
+## Phase 3. Performance
 
-Prima di scrivere gli altri renderer.
+Before writing the other renderers.
 
-- [ ] Benchmark in browser come da [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md#benchmark-iniziale-con-100-campi), con i risultati salvati nel repository
-- [ ] Provare a ridisegnare solo i campi cambiati. Prima pista: un valore condiviso per campo, come fa `UiAtom.family` con `select`
-- [ ] Coprire l'errore che dipende da un altro campo
-- [ ] Fissare la soglia di latenza sui dati raccolti
+- [ ] Browser benchmark per the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md#initial-100-field-benchmark), with results saved in the repository
+- [ ] Try re-rendering only changed fields. First lead: one shared value per field, as `UiAtom.family` does with `select`
+- [ ] Cover an error that depends on another field
+- [ ] Set the latency threshold based on the collected data
 
-## Fase 4. Input
+## Phase 4. Input
 
-- [ ] Registro: `renderer<V>`, tipi nuovi e sostituzione di quelli predefiniti. `init` riceve `inputs`, `frame` ed `errors`
-- [ ] Compatibilità tra campo e renderer, con i casi `@ts-expect-error` del design
+- [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `frame`, and `errors`
+- [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
 - [ ] `string`, `email`, `date`, `password`, `text`, `unknown`
 - [ ] `tel`, `url`, `color`, `time`, `search`, `range`, `radio`
-- [ ] `number` (decisione 2) accetta `.` e `,` e conserva il testo anche al blur e al submit fallito. Evitare formattazione forzata e blocchi durante la digitazione
-- [ ] Checkbox per `boolean`. Riservare `switch` a effetti immediati e percepibili
-- [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, con opzioni ricavate dallo Schema
-- [ ] Tipo sconosciuto: input di testo e avviso in console
-- [ ] `frame` sostituibile e `omega.css` opzionale
-- [ ] Stati iniziale, hover, focus, compilato ed errore distinguibili. Verificare `aria-invalid`, `aria-describedby` e focus visibile su ogni elemento interattivo con la sola tastiera
-- [ ] Invio inserisce una nuova riga nella textarea e lascia confermare composizione e suggerimenti senza inviare il form
-- [ ] Token HTML `autocomplete` quando applicabile. Default configurabili per campo con `autocapitalize="none"`, `autocorrect="off"` e `spellcheck="false"`
+- [ ] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
+- [ ] Checkbox for `boolean`. Reserve `switch` for immediate, perceptible effects
+- [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
+- [ ] Unknown type: text input and console warning
+- [ ] Replaceable `frame` and optional `omega.css`
+- [ ] Distinguishable default, hover, focus, filled, and error states. Verify `aria-invalid`, `aria-describedby`, and visible focus on every interactive element using keyboard only
+- [ ] Enter inserts a newline in textareas and lets composition and suggestions confirm without submitting the form
+- [ ] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
 
-Test da tradurre: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
+Tests to translate: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
 
-## Fase 5. Array e union
+## Phase 5. Arrays and unions
 
-- [ ] `array(path)`: `rows`, `add`, `remove`, con chiavi stabili
-- [ ] Togliere una riga non sposta lo stato locale di un renderer sulla riga accanto
-- [ ] `tag(path)` e cambio di ramo, con i valori del ramo precedente conservati
-- [ ] Union alla radice, annidate e annullabili
+- [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys
+- [ ] Removing a row does not shift a renderer's local state onto the neighboring row
+- [ ] `tag(path)` and branch switching, preserving values from the previous branch
+- [ ] Root, nested, and nullable unions
 
-Test da tradurre: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
-## Fase 6. AutoGen
+## Phase 6. AutoGen
 
 - [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
-- [ ] Array con aggiungi e rimuovi, union con select del tag
-- [ ] Stessa regola delle label di `Input`
+- [ ] Arrays with add/remove, unions with a tag select
+- [ ] Same label rules as `Input`
 
-Test da tradurre: `OmegaAutoGen`.
+Test to translate: `OmegaAutoGen`.
 
-## Fase 7. JSDoc, lint e skill
+## Phase 7. Release
 
-- [ ] JSDoc sull'API pubblica (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer` e parti del form) così ogni agente e IDE vede contratti e limiti direttamente dai tipi
-- [ ] Plugin oxlint nel pacchetto (`omegaform/oxlint`) per le regole strutturali verificabili sull'AST, con messaggi che guidano al fix:
-  - `no-make-in-view` (`make` solo a livello di modulo), `no-disabled-submit` (mai `.disabled(...)` su `form.submit`), `require-root-part` (`form.root` obbligatorio), `errors-before-buttons` (`Errors(h)` subito prima dei pulsanti), `require-status-with-save` (`Status(h)` quando c'è `save`), `annotate-after-check` (`.annotate` dopo `.check`), `no-blur-validation-everywhere` (`validateOnBlur` solo su campi che guidano altra UI)
-  - alberi decisionali verificabili staticamente (warn, se l'utente non chiede altro): `no-errors-on-small-form` (omettere `Errors(h)` sotto i 3 campi, tenendo conto di eventuali errori generali di `save`), `prefer-select-for-many-options` (preferire `select` quando le opzioni visibili sono più di 3) e altri da aggiungere via via
-- [ ] Micro-skill per agenti nel pacchetto (`skills/omegaform/SKILL.md`, 30–40 righe):
-  - un esempio canonico completo con `save` e `OmegaForm.Rejected` per partire al primo colpo senza leggere `node_modules`
-  - solo ciò che né TypeScript né oxlint possono verificare: cambiare `key` su `Form` per ricaricare `initial`, `save` che termina sempre in successo o `Rejected` (timeout inclusi, `path: ""` per errori generali), niente form disabilitati in sola lettura, `checkbox` vs `switch` (effetto salvato vs immediato), step di review nei multi-step, convenzioni i18n (`trans`), contratto dei renderer custom (`frame`, `pendingNumber`) e alberi decisionali non rilevabili via AST (es. union discriminate definite in altri file con > 3 rami → `select`)
+- [ ] Example page with a complete form
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Stories: the README and the form (`stories/form`, one full file per story, shown in the Code panel: ready, with errors, saving, refused, translated)
+- [x] [UX principles in the README](README.md#ux-principles)
+- [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
+- [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
+- [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
+  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI)
+  - statically checkable decision trees (warn, unless the user asks otherwise): `no-errors-on-small-form` (omit `Errors(h)` under 3 fields, accounting for any general `save` errors), `prefer-select-for-many-options` (prefer `select` when there are more than 3 visible options), and more to add over time
+- [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
+  - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
+  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, `checkbox` vs `switch` (saved vs immediate effect), review step in multi-step forms, i18n conventions (`trans`), custom renderer contract (`frame`, `pendingNumber`), and decision trees not detectable via AST (e.g. discriminated unions defined in other files with > 3 branches → `select`)
+- [ ] Package name, build, publishing
 
-## Fase 8. Uscita
+## After v1
 
-- [ ] Pagina di esempio con un form completo
-- [ ] Catalogo dei componenti su [GitHub Pages](https://makhbeth.github.io/omegaform/) con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Pubblicazione automatica da `main` attiva in CI. Storie: il README e il form (`stories/form`, un file intero per storia, mostrato nel pannello Code: pronto, con errori, in salvataggio, rifiutato, tradotto)
-- [x] [Regole UX nel README](README.md#ux-principles)
-- [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
-- [ ] Nome del pacchetto, build, pubblicazione
+- Persistence (local, session, querystring). Note: today `banKeys` appears inverted.
+- Navigation blocking with unsaved changes.
+- Asynchronous per-field checks.
 
-## Dopo la v1
-
-- Persistenza (local, session, querystring). Attenzione: oggi `banKeys` sembra invertita.
-- Blocco dell'uscita con modifiche non salvate.
-- Controlli asincroni per campo.
-
-Restano fuori con loro i test `WithDefaultConstructorPersistency` e `DialogBlockingI18n`.
+Left out alongside them: the `WithDefaultConstructorPersistency` and `DialogBlockingI18n` tests.

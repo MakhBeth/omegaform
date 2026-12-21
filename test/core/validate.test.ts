@@ -207,8 +207,8 @@ describe("a union on none of its branches", () => {
   })
 
   it("lets a message written in the schema win, on the tag too", () => {
-    const schema = Schema.Struct({ figure: Figure.annotate({ message: "Scegli una forma" }) })
-    assert.deepStrictEqual(english(schema, { figure: {} }), [{ path: "figure._tag", message: "Scegli una forma" }])
+    const schema = Schema.Struct({ figure: Figure.annotate({ message: "Choose a shape" }) })
+    assert.deepStrictEqual(english(schema, { figure: {} }), [{ path: "figure._tag", message: "Choose a shape" }])
   })
 
   it("stays on the union when a member has no tag to choose", () => {
@@ -413,11 +413,11 @@ describe("secrets", () => {
   })
 
   it("show the text of a custom check, with either codec", () => {
-    const Digit = Schema.String.check(Schema.makeFilter((s: string) => /\d/.test(s) || "Serve una cifra"))
+    const Digit = Schema.String.check(Schema.makeFilter((s: string) => /\d/.test(s) || "Must include a digit"))
     const schema = Schema.Struct({ wrapped: Schema.Redacted(Digit), raw: Schema.RedactedFromValue(Digit) })
     assert.deepStrictEqual(errorsOf(schema, typed(schema, { wrapped: "abc", raw: "abc" })), [
-      { path: "wrapped", message: "Serve una cifra" },
-      { path: "raw", message: "Serve una cifra" }
+      { path: "wrapped", message: "Must include a digit" },
+      { path: "raw", message: "Must include a digit" }
     ])
   })
 

@@ -48,7 +48,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
 
   it.effect("shows a general error and clears it after correction", () =>
     Effect.gen(function*() {
-      const mismatch = "Passwörter stimmen nicht überein"
+      const mismatch = "Passwords do not match"
       const Passwords = Schema.Struct({ password: Text, confirmation: Text }).check(
         Schema.makeFilter(({ confirmation, password }) => password === confirmation || mismatch)
       )

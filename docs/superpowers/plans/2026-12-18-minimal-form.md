@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript 7.0.2, `effect` 4.2.1 (`effect/ui`, `effect/ui/kit`), `vitest` 5.1.2. New, for the tests only: `@vitest/browser-playwright` 5.1.2, `playwright` 1.65.2.
 
-**Spec:** [2026-12-16-omegaform-effect-ui-design.md](../specs/2026-12-16-omegaform-effect-ui-design.md), with the [UX rules](../../../README.md#ux-principles) and [phase 2 of the TODO](../../../TODO.md#fase-2-form-minimo).
+**Spec:** [2026-12-16-omegaform-effect-ui-design.md](../specs/2026-12-16-omegaform-effect-ui-design.md), with the [UX rules](../../../README.md#ux-principles) and [phase 2 of the TODO](../../../TODO.md#phase-2-minimal-form).
 
 **Tried before writing:** a throwaway prototype on `effect` 4.2.1, with `strict` and `exactOptionalPropertyTypes`, confirmed the generic types split over several files, Enter and focus in Chromium, and every behavior marked with ✓.
 
@@ -366,7 +366,7 @@ It always draws a `<div role="alert" aria-live="polite">`, empty when there are 
 | Test | From | Assertions |
 |---|---|---|
 | `lists a field nobody draws` | `UnregisteredFieldError` | only `a` drawn and valid, `b` wrong → the summary contains `B` and its message, without a button |
-| `shows a general error and clears it after correction` | `GeneralErrors` | filter on the struct with the text `Passwörter stimmen nicht überein` → in the summary; once `confirmation` is corrected, the summary is empty even before a new submit |
+| `shows a general error and clears it after correction` | `GeneralErrors` | filter on the struct with the text `Passwords do not match` → in the summary; once `confirmation` is corrected, the summary is empty even before a new submit |
 | `names one entry per indexed field`, with index 0 and 13 | `IndexedInputErrors` | one entry `Row text` with a button; with the `Input` taken out, one entry `Text` without a button |
 | `leaves the field its own name` | | with the summary open, a `textbox` named `Row text` can still be found ✓ |
 | `merges the schema's and the server's error on one field` | | a single entry, with the Schema's message |

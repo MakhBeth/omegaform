@@ -76,13 +76,13 @@ describe("validation", () => {
     const matching = (path: ReadonlyArray<string>) =>
       Schema.Struct({ password: Text, confirmation: Text }).check(
         Schema.makeFilter(({ confirmation, password }) =>
-          password === confirmation || { path, issue: "Passwörter stimmen nicht überein" }
+          password === confirmation || { path, issue: "Passwords do not match" }
         )
       )
     for (const path of [["confirmation"], []]) {
       const { change, start, submit } = form(matching(path))
       const failed = submit(start({ password: "secret", confirmation: "secre" })).session
-      assert.deepStrictEqual(failed.shown, [{ path: path.join("."), message: "Passwörter stimmen nicht überein" }])
+      assert.deepStrictEqual(failed.shown, [{ path: path.join("."), message: "Passwords do not match" }])
       const corrected = change(failed, "password", "secre")
       assert.deepStrictEqual([corrected.shown, corrected.isValid], [[], true])
     }

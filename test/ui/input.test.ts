@@ -51,7 +51,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
     Effect.gen(function*() {
       const Code = Schema.String.check(
         Schema.isMinLength(5),
-        Schema.makeFilter((code: string) => code.startsWith("IT") || "Deve iniziare con IT")
+        Schema.makeFilter((code: string) => code.startsWith("IT") || "Must start with IT")
       )
       const CodeForm = make("CodeForm", Schema.Struct({ code: Code }))
       const Page = Html.component(page).make({
@@ -69,7 +69,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.click(save)
       yield* play.expect(textbox("Code")).toHaveAttributes({ "aria-invalid": "true", "aria-describedby": /./ })
       yield* play.expect(Locator.text("The field requires at least 5 characters")).toExist()
-      yield* play.expect(Locator.text("Deve iniziare con IT")).toBeAbsent()
+      yield* play.expect(Locator.text("Must start with IT")).toBeAbsent()
     }))
 
   it.effect("empties a nullable field to null", () =>

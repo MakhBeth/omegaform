@@ -72,10 +72,10 @@ layer(TestHost.layer(), { buildPerTest: true })("generated form", (it) => {
   it.effect("keeps two forms on one page apart", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(Page, {})
-      yield* play.type(textbox("city"), "Roma")
+      yield* play.type(textbox("city"), "Rome")
       yield* play.expect(textbox("name")).toHaveValue("")
       yield* play.click(button("Save right"))
-      assert.deepStrictEqual(play.root.emitted, [PageEvents.SavedRight({ city: "Roma" })])
+      assert.deepStrictEqual(play.root.emitted, [PageEvents.SavedRight({ city: "Rome" })])
     }))
 
   it.effect("reports mounted inputs to the form", () =>

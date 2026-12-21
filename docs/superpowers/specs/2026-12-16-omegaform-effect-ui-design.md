@@ -1,59 +1,59 @@
-# OmegaForm su Effect UI: design
+# OmegaForm on Effect UI: design
 
-Design del 2026-12-16, aggiornato il 2026-12-18 con le [regole UX di OmegaForm](../../../README.md#ux-principles). Lo [stato dei lavori](../../../TODO.md) distingue il core già disponibile dai renderer ancora da implementare.
+Design from 2026-12-16, updated on 2026-12-18 with the [OmegaForm UX principles](../../../README.md#ux-principles). The [roadmap](../../../TODO.md) distinguishes the core already available from the renderers still to be implemented.
 
-## Intento
+## Intent
 
-OmegaForm parte da uno Schema di Effect e produce un form: riconosce il tipo di ogni campo, sceglie l'input, ricava label ed errori, consegna il valore decodificato. Oggi vive in [`effect-app/libs/packages/vue-components`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/) e dipende da Vue, Vuetify, TanStack Form ed effect-app.
+OmegaForm starts from an Effect Schema and produces a form: it detects each field's type, picks the input, derives labels and errors, and delivers the decoded value. Today it lives in [`effect-app/libs/packages/vue-components`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/) and depends on Vue, Vuetify, TanStack Form, and effect-app.
 
-Lo si riscrive come progetto indipendente la cui unica dipendenza è `effect`, usando Effect UI (`effect/ui`) per il rendering.
+We are rewriting it as a standalone project whose only runtime dependency is `effect`, using Effect UI (`effect/ui`) for rendering.
 
-**Obiettivi**
+**Goals**
 
-- Dallo Schema al form funzionante senza scrivere messaggi, `update` o validazione.
-- Due livelli d'uso: markup tuo (headless) oppure input già pronti, con un default in HTML e CSS.
-- Ogni renderer dichiara il tipo di valore che legge e scrive. Il registro permette sia di sostituire un renderer predefinito sia di aggiungerne uno.
-- Il compilatore controlla i path, la compatibilità tra campo e renderer e il valore in uscita.
+- From Schema to a working form without writing messages, `update`, or validation.
+- Two usage levels: your own markup (headless) or ready-made inputs, with an HTML and CSS default.
+- Each renderer declares the value type it reads and writes. The registry lets you both override a built-in renderer and add a new one.
+- The compiler checks paths, field/renderer compatibility, and the output value.
 
-**Fuori dalla prima versione**
+**Out of scope for v1**
 
-- Persistenza (local, session, querystring, [`persistency.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/persistency.ts)) e blocco dell'uscita con modifiche non salvate ([`blockDialog.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/blockDialog.ts)).
-- Controlli asincroni per campo.
-- Adattatori per Vue, React, terminale o native.
+- Persistence (local, session, querystring, [`persistency.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/persistency.ts)) and navigation blocking with unsaved changes ([`blockDialog.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/blockDialog.ts)).
+- Asynchronous per-field checks.
+- Adapters for Vue, React, terminal, or native.
 
-**Cosa lo renderebbe un fallimento**
+**What would make this a failure**
 
-- Dover riscrivere tutti gli input per cambiare aspetto.
-- Un secondo modello di validazione accanto allo Schema.
-- Una copia dell'API di TanStack.
+- Having to rewrite every input just to change appearance.
+- A second validation model alongside Schema.
+- A clone of TanStack's API.
 
-## Vincoli
+## Constraints
 
-- Unica dipendenza runtime: `effect`, bloccato a una versione esatta. Le verifiche sono state fatte su **4.2.1**.
-- `effect/ui` è marcato `@stability experimental`: aggiornare `effect` è un'operazione deliberata, con i test verdi.
-- `strict` ed `exactOptionalPropertyTypes` attivi dal primo giorno: Effect UI li richiede. La bozza di verifica girava senza il secondo.
-- Il codice riusato da effect-app richiede di controllarne prima la licenza.
+- Sole runtime dependency: `effect`, pinned to an exact version. Verification was done on **4.2.1**.
+- `effect/ui` is marked `@stability experimental`: upgrading `effect` is a deliberate step, with green tests.
+- `strict` and `exactOptionalPropertyTypes` enabled from day one: Effect UI requires them. The initial spike ran without the second flag.
+- Code reused from effect-app requires checking its license first.
 
-## Approcci valutati
+## Approaches considered
 
-| | Cosa | Pro | Contro |
+| | What | Pros | Cons |
 |---|---|---|---|
-| A | Componente headless generato dallo Schema | markup libero, poco codice | lo stato vive nel form, il genitore riceve eventi |
-| B | Solo funzioni pure, come `Validation` di Effect | controllo totale | messaggi e `update` da riscrivere in ogni form |
-| C | Form completo già disegnato | il più rapido | porta con sé un aspetto da personalizzare |
+| A | Headless component generated from the Schema | free markup, little code | state lives in the form, parent receives events |
+| B | Pure functions only, like Effect's `Validation` | total control | messages and `update` rewritten in every form |
+| C | Complete pre-styled form | fastest to adopt | ships with a look to customize |
 
-**Scelta: A come base, con C sopra tramite `init` e registro degli input.** Le funzioni pure di B restano il nucleo interno.
+**Choice: A as the foundation, with C on top via `init` and the input registry.** The pure functions of B remain the internal core.
 
-`Validation` di `effect/ui` non basta come nucleo: ha campi piatti e regole scritte a mano, senza path annidati, array o metadati ricavati dallo Schema.
+`Validation` from `effect/ui` is not enough as a core: it has flat fields and hand-written rules, with no nested paths, arrays, or metadata derived from Schema.
 
 ## API
 
 ```ts
-// una volta per applicazione
+// once per application
 export const omega = OmegaForm.init({
-  trans,   // facoltativo: traduzioni di label e messaggi
-  frame,   // facoltativo: cornice label + controllo + errore
-  errors,  // facoltativo: come disegnare il riepilogo
+  trans,   // optional: label and message translations
+  frame,   // optional: label + control + error wrapper
+  errors,  // optional: how to render the summary
   inputs: {
     rating: OmegaForm.renderer<number>((h, f) =>
       f.frame(Stars(h, {
@@ -63,103 +63,103 @@ export const omega = OmegaForm.init({
   }
 })
 
-// una volta per form, a livello di modulo
+// once per form, at module level
 const User = Schema.Struct({ name: Schema.String, score: Schema.Number })
 const UserForm = omega.make("UserForm", User, {
   i18nNamespace: "user",
-  save: (user) => SaveUser.make({ user })   // un Command.Service che può fallire con OmegaForm.Rejected
+  save: (user) => SaveUser.make({ user })   // a Command.Service that can fail with OmegaForm.Rejected
 })
 
-// nella view di un componente Effect UI
+// inside an Effect UI component view
 UserForm.Form(h, {
   props: { initial: { name: "Ada" } },
   onEmit: { Submitted: ({ value }) => Msg.SavedUser({ value }) },
   view: (form) => form.root(h.form).children(
     UserForm.Input(h, "name"),
-    UserForm.Input(h, "score", { label: "Voto", type: "rating" }),
+    UserForm.Input(h, "score", { label: "Rating", type: "rating" }),
     UserForm.Errors(h),
-    form.submit(h.button).children("Salva"),
+    form.submit(h.button).children("Save"),
     UserForm.Status(h))
 })
 ```
 
-`omega.make` restituisce:
+`omega.make` returns:
 
-| Membro | Cosa fa |
+| Member | What it does |
 |---|---|
-| `Form` | componente headless: stato, validazione, submit |
-| `Input(h, path, { label?, type?, options?, required?, validateOnBlur? })` | un campo, scelto dal registro |
-| `Errors(h)` | riepilogo degli errori |
-| `Status(h)` | `role="status"` con "Saving…" durante il salvataggio |
-| `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | tutti i campi dallo Schema |
+| `Form` | headless component: state, validation, submit |
+| `Input(h, path, { label?, type?, options?, required?, validateOnBlur? })` | one field, picked from the registry |
+| `Errors(h)` | error summary |
+| `Status(h)` | `role="status"` with "Saving…" while saving |
+| `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | all fields from the Schema |
 
-Parti ricevute dalla `view` di `Form`:
+Parts passed to `Form`'s `view`:
 
-| Parte | Cosa fa |
+| Part | What it does |
 |---|---|
-| `root` | applica `novalidate` e il submit al tuo `<form>` |
-| `field(path, { validateOnBlur? })` | valore, errori, label, `required`, gli `id` di controllo ed errore e parte `input`, per disegnare un campo da zero |
-| `array(path)` | `rows` (con `key`, `index`, `path` e parte `remove`) e parte `add` |
-| `tag(path)` | il `_tag` corrente di una tagged union, per scegliere quale ramo disegnare |
-| `reset` | parte per il pulsante che riporta ai valori iniziali |
-| `values` | bozza corrente in sola lettura (`Draft`) |
-| `isDirty`, `isValid`, `submitted` | modifiche rispetto all'avvio, esito della validazione completa di questa bozza e presenza di un tentativo di submit. `isValid` è `undefined` finché la bozza corrente non è stata validata, e leggerlo non avvia la validazione |
-| `submit` | parte per il pulsante di invio: in caricamento (`data-loading`) durante il salvataggio, mai `disabled` |
-| `saving` | vero durante il salvataggio |
+| `root` | applies `novalidate` and submit handling to your `<form>` |
+| `field(path, { validateOnBlur? })` | value, errors, label, `required`, control and error `id`s, and an `input` part, for rendering a field from scratch |
+| `array(path)` | `rows` (with `key`, `index`, `path`, and a `remove` part) and an `add` part |
+| `tag(path)` | current `_tag` of a tagged union, to choose which branch to render |
+| `reset` | part for the button that restores initial values |
+| `values` | current read-only draft (`Draft`) |
+| `isDirty`, `isValid`, `submitted` | edits relative to startup, result of full validation for this draft, and whether a submit has been attempted. `isValid` is `undefined` until the current draft has been validated, and reading it never triggers validation |
+| `submit` | part for the submit button: loading (`data-loading`) and `aria-disabled="true"` while saving, never `disabled` |
+| `saving` | true while saving |
 
-Props di `Form`: `initial` (valori codificati parziali, anche annidati, letti solo all'avvio). Cambiare `key` fa ripartire il form con il nuovo `initial`.
+Props of `Form`: `initial` (partial encoded values, nested included, read only at startup). Changing `key` restarts the form with the new `initial`.
 
-Il form non ha una prop `disabled`. Chi non può modificare i dati li vede come testo, non come un form spento.
+The form has no `disabled` prop. People who cannot edit the data see it as text, not as a disabled form.
 
-I path usano solo il punto, anche negli array: `users.0.name`. OmegaForm attuale usa `users[0].name`.
+Paths use dots only, including in arrays: `users.0.name`. Current OmegaForm uses `users[0].name`.
 
-## Dalla bozza al submit
+## From draft to submit
 
-| Rappresentazione | Dove si usa | Esempio |
+| Representation | Where it is used | Example |
 |---|---|---|
-| `Draft` | Stato modificabile del form. Può contenere campi mancanti e testo numerico incompleto. | `{ name: "Ada", score: { _tag: "PendingNumber", text: "-" } }` |
-| `Encoded` | Tipo di ingresso previsto dallo Schema. Determina i path e i tipi dei campi. | `{ name: "Ada", score: 3 }` |
-| `Type` | Risultato della decodifica riuscita, consegnato con `Submitted`. | Con `Schema.DateFromString` una data entra come stringa ed esce come `Date`. |
+| `Draft` | Mutable form state. Can hold missing fields and unfinished numeric text. | `{ name: "Ada", score: { _tag: "PendingNumber", text: "-" } }` |
+| `Encoded` | Input type expected by the Schema. Determines paths and field types. | `{ name: "Ada", score: 3 }` |
+| `Type` | Result of successful decoding, delivered via `Submitted`. | With `Schema.DateFromString` a date enters as a string and leaves as a `Date`. |
 
-All'avvio si applicano i default alle chiavi assenti da `initial`. Il form conserva questa bozza come riferimento per `isDirty` e `reset`. Le chiavi delle struct possono mancare a qualsiasi profondità, anche nelle righe di un array. Un campo assente resta distinto da una chiave presente con valore `undefined`.
+At startup, defaults are applied to keys absent from `initial`. The form keeps this draft as the baseline for `isDirty` and `reset`. Struct keys may be missing at any depth, including in array rows. An absent field remains distinct from a key present with the value `undefined`.
 
-Per i campi con valore codificato di tipo `number`, la bozza può contenere un `PendingNumber` mentre si digita `-` o `1,` in italiano. Quando il numero è completo, il controllo lo sostituisce con il valore numerico. Per uno Schema che accetta stringhe in ingresso e restituisce numeri, il campo conserva invece la stringa. Svuotare il controllo segue le [regole del campo svuotato](#comportamenti-da-conservare). Il reset elimina anche il testo in corso.
+For fields whose encoded type is `number`, the draft may hold a `PendingNumber` while someone is typing `-` or `1,` in a comma-decimal locale. Once the number is complete, the control replaces it with the numeric value. For a Schema that accepts strings as input and produces numbers, the field keeps the string instead. Emptying the control follows the [emptied-field rules](#behaviors-to-keep). Reset also drops any in-progress text.
 
-Per validare, il core prepara dalla bozza un candidato di tipo `unknown` e lo passa al decoder dello Schema. Per un numero ancora incompleto passa il testo al posto dell'oggetto `PendingNumber`. Così lo Schema numerico segnala l'errore sul path corretto e il form evita di inviare l'ultimo numero valido. Nessun cast della bozza a `Encoded`. Il risultato della stessa decodifica alimenta `isValid`, gli errori e, se richiesto, `Submitted`. Un tentativo fallito lascia intatta la bozza.
+To validate, the core prepares an `unknown` candidate from the draft and passes it to the Schema's decoder. For an unfinished number it passes the text in place of the `PendingNumber` object. That way the numeric Schema reports the error on the right path and the form avoids submitting the last valid number. No casting of the draft to `Encoded`. The result of that single decode feeds `isValid`, the errors, and, when requested, `Submitted`. A failed attempt leaves the draft untouched.
 
-## Scelta dell'input
+## Input selection
 
-Oggi: detect in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue) e [`meta/checks.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/checks.ts), default in [`OmegaInputVuetify.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInputVuetify.vue), registro in [`createUseFormWithCustomInput.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/createUseFormWithCustomInput.ts) (esempio: [`InputRegistry.vue`](../../../../effect-app/libs/packages/vue-components/stories/OmegaForm/InputRegistry.vue)), elenco dei tipi in [`types.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/types.ts).
+Today: detection in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue) and [`meta/checks.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/checks.ts), defaults in [`OmegaInputVuetify.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInputVuetify.vue), registry in [`createUseFormWithCustomInput.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/createUseFormWithCustomInput.ts) (example: [`InputRegistry.vue`](../../../../effect-app/libs/packages/vue-components/stories/OmegaForm/InputRegistry.vue)), type list in [`types.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/types.ts).
 
-1. **Tipo:** `type` esplicito, altrimenti detect dallo Schema.
-2. **Registro:** se `inputs` contiene quel tipo, vince lui, anche su un tipo predefinito.
-3. **Default:** un `Match` esaustivo sui tipi predefiniti. Aggiungere un tipo senza il suo caso non compila.
+1. **Type:** explicit `type`, otherwise detected from the Schema.
+2. **Registry:** if `inputs` contains that type, it wins, even over a built-in type.
+3. **Default:** an exhaustive `Match` over the built-in types. Adding a type without its case fails to compile.
 
-Un tipo senza renderer a runtime cade su un input di testo con un avviso in console, come oggi.
+A type with no renderer at runtime falls back to a text input with a console warning, as today.
 
-| Tipo | Origine | Default |
+| Type | Source | Default |
 |---|---|---|
-| `string`, `email`, `date` | detect | `<input>` |
-| `number` | detect | controllo che conserva il testo digitato, da scegliere nella fase 4 |
-| `boolean` | detect | checkbox nativa |
-| `select` | detect (`Literals`, `_tag`) | `<select>` |
-| `multiple` | detect (array di valori) | `Select` del kit con `multiple` |
-| `password` | solo con `type` | `<input type="password">` |
-| `unknown` | detect | `<input>` di testo |
+| `string`, `email`, `date` | detected | `<input>` |
+| `number` | detected | control that preserves typed text, to be chosen in phase 4 |
+| `boolean` | detected | native checkbox |
+| `select` | detected (`Literals`, `_tag`) | `<select>` |
+| `multiple` | detected (array of values) | kit `Select` with `multiple` |
+| `password` | explicit `type` only | `<input type="password">` |
+| `unknown` | detected | text `<input>` |
 | `text` | `type` | `<textarea>` |
-| `radio`, `range`, `tel`, `url`, `color`, `time`, `search` | `type` | elemento nativo |
-| `switch` | `type` | solo per effetti immediati e percepibili. Per le preferenze da salvare si usa una checkbox |
-| `autocomplete`, `autocompletemultiple` | `type` | `Combobox` del kit |
+| `radio`, `range`, `tel`, `url`, `color`, `time`, `search` | `type` | native element |
+| `switch` | `type` | only for immediate, perceptible effects. Use a checkbox for saved preferences |
+| `autocomplete`, `autocompletemultiple` | `type` | kit `Combobox` |
 
-Regole:
+Rules:
 
-- **Opzioni:** esplicite se passate, altrimenti dai valori di `Schema.Literals`. Oggi vanno sempre passate a mano.
-- Il controllo numerico accetta sia `.` sia `,` e conserva il testo digitato anche al blur. La conversione per lo Schema non deve riscrivere il testo visibile. I limiti si verificano in validazione.
-- Il renderer applica [le preferenze di scrittura e autofill](../../../README.md#respect-what-people-type). Il token HTML `autocomplete` descrive lo scopo del campo ed è indipendente dal renderer `Combobox`.
+- **Options:** explicit if passed, otherwise derived from `Schema.Literals`. Today they always have to be passed manually.
+- The numeric control accepts both `.` and `,` and preserves typed text on blur too. Converting for the Schema must not rewrite visible text. Limits are checked during validation.
+- The renderer applies [the typing and autofill preferences](../../../README.md#respect-what-people-type). The HTML `autocomplete` token describes the field's purpose and is independent of the `Combobox` renderer.
 
-### Contratto dei renderer
+### Renderer contract
 
-`OmegaForm.renderer<V>` dichiara il valore che il controllo sa leggere e scrivere. Per esempio, `rating` lavora con `number`. L'estratto mostra come `V` determina le operazioni disponibili sul campo.
+`OmegaForm.renderer<V>` declares the value the control knows how to read and write. For example, `rating` works with `number`. The excerpt shows how `V` determines the operations available on the field.
 
 ```ts
 type Renderer<V> = (h: Html.H<InputMessage>, field: Field<V>) => View
@@ -172,98 +172,98 @@ interface Field<V> {
   readonly clear: () => InputMessage
   readonly blur: () => InputMessage
   readonly frame: (control: View) => View
-  // Anche id, path, label, type, required, errors, options e meta
+  // Also id, path, label, type, required, errors, options, and meta
 }
 ```
 
-Il controllo numerico invia il testo incompleto con `pendingNumber(text)`. Il form lo restituisce in `pendingText` con `value: undefined`. `change(value)` e `clear()` eliminano il testo in corso. Se al renderer serve stato locale, per esempio per un popup, disegna un componente e ne mappa gli eventi sui messaggi del campo.
+The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
-Per un path `P`, `Input` ricava `NonNullable<At<Encoded, P>>`. Per scegliere un renderer esplicito, il valore del campo deve essere assegnabile a `V` in lettura e `V` deve essere assegnabile al campo in scrittura. Si confrontano i tipi interi, comprese le union. Un renderer che può scrivere qualunque numero non è sicuro per un campo limitato a `1 | 2 | 3`. I controlli a opzioni ricavano il tipo dei valori dalle alternative ammesse. Una sostituzione in `init` deve conservare il contratto del renderer predefinito anche quando lo sceglie `AutoGen`.
+For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls derive their value type from the allowed alternatives. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 
 ```ts
 UserForm.Input(h, "score", { type: "rating" })
-// @ts-expect-error rating scrive numeri e name è una stringa
+// @ts-expect-error rating writes numbers and name is a string
 UserForm.Input(h, "name", { type: "rating" })
-// @ts-expect-error il registro non contiene stars
+// @ts-expect-error the registry does not contain stars
 UserForm.Input(h, "score", { type: "stars" })
 ```
 
-### Cornice e CSS
+### Frame and CSS
 
-`frame` disegna label, controllo ed errore; si sostituisce una volta in `init`. Un renderer che non lo chiama disegna tutto da sé, utile per una checkbox con la label a fianco.
+`frame` renders the label, control, and error; you replace it once in `init`. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
 
-Anche i renderer personalizzati collegano la label visibile al controllo e distinguono gli stati iniziale, hover, focus, compilato ed errore. Ogni azione deve essere accessibile da tastiera. Il CSS di OmegaForm adotta un indicatore di focus coerente sui propri controlli e l'applicazione lo estende a tutti gli elementi interattivi della pagina.
+Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 
-Il CSS di default sta in un solo file, importato a parte: classi `omega-*`, variabili `--omega-*`, stato dagli attributi ARIA e `data-*`. Chi non lo importa ottiene HTML senza stile ma funzionante.
+Default CSS lives in a single file, imported separately: `omega-*` classes, `--omega-*` variables, state driven by ARIA and `data-*` attributes. Skipping the import yields unstyled but working HTML.
 
-## Label automatiche
+## Automatic labels
 
-Oggi: `useErrorLabel` in [`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts), usata da [`OmegaInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInput.vue).
+Today: `useErrorLabel` in [`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts), used by [`OmegaInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInput.vue).
 
-In ordine:
+In order:
 
-1. `label` esplicita (o `labelMap` in `AutoGen`)
-2. `trans` con chiave `{i18nNamespace}.fields.{path}`
-3. `trans` con chiave `general.fields.{path}`
-4. annotazione `title` dello Schema
-5. ultimo segmento del path reso leggibile: `firstName` diventa `First Name`
+1. explicit `label` (or `labelMap` in `AutoGen`)
+2. `trans` with key `{i18nNamespace}.fields.{path}`
+3. `trans` with key `general.fields.{path}`
+4. Schema `title` annotation
+5. last path segment made readable: `firstName` becomes `First Name`
 
-Nelle chiavi di traduzione gli indici si tolgono: `users.0.name` usa `users.name`.
+Row indices are stripped from translation keys: `users.0.name` uses `users.name`.
 
-`Input`, `AutoGen`, `Errors` e `form.field` usano la stessa funzione. Corregge tre difetti attuali:
+`Input`, `AutoGen`, `Errors`, and `form.field` all share the same function. This fixes three current flaws:
 
-| Caso | Oggi | Nuovo |
+| Case | Today | New |
 |---|---|---|
 | `address.city` | `Address.city` | `City` |
-| campo in un array | indice nella label e nella chiave di traduzione | `Name`, una chiave per tutte le righe |
-| [`AutoGen`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaAutoGen.vue) senza `labelMap` | path grezzo | regola comune |
+| field in an array | index in label and translation key | `Name`, one key for all rows |
+| [`AutoGen`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaAutoGen.vue) without `labelMap` | raw path | shared rule |
 
-## Errori
+## Errors
 
-Oggi: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaErrorsInternal.vue) per il riepilogo, [`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts) per la raccolta, [`validation/localized.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/localized.ts) per i messaggi.
+Today: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaErrorsInternal.vue) for the summary, [`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts) for collection, [`validation/localized.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/localized.ts) for messages.
 
-- Lo Schema valida l'intera bozza al submit. Finché non ci sono errori dello Schema visibili, la digitazione aggiorna solo la bozza.
-- Dopo un submit fallito, ogni cambio di valore rivalida lo Schema finché restano errori da correggere. Si aggiornano solo i messaggi sui path già in errore, sia sul campo sia nel riepilogo. Un errore può dipendere da un altro campo. I nuovi errori si mostrano al prossimo submit o al blur previsto per quel campo.
-- Al blur si valida solo un campo modificato che guida la UI, per esempio un filtro o la scelta di un ramo. Si mostrano solo gli errori di quel campo e li si ricontrolla alle successive modifiche del valore fino alla correzione. Un campo guida la UI quando lo dice `validateOnBlur: true`, su `Input` o su `field`; un `_tag` la guida sempre. Lo ha deciso Davide il 2026-12-18.
-- Il campo mostra il primo errore in testo. Il controllo riceve `aria-invalid` e il riferimento al messaggio in `aria-describedby` finché è visibile.
-- **Riepilogo (`Errors`):** sta sempre in fondo al form, subito prima dei pulsanti (Davide, 2026-12-18). Contiene una voce per campo, con il primo errore e un pulsante che porta il focus al controllo tramite il suo `id`. Non è una seconda `<label for>`, come oggi: due label sullo stesso input ne raddoppiano il nome accessibile ("Name Name"), e una label non si raggiunge da tastiera. Gli errori di campi non disegnati, e di quelli disegnati con `form.field`, che non si registra, compaiono comunque, come testo, con la label automatica. Gli errori senza path compaiono come generali.
-- **Union senza ramo:** quando il `_tag` manca o non esiste e nessun ramo è applicabile, l'errore esce su `X._tag`, dove sta la select, e non sulla union.
-- **Messaggi:** passano da `trans` con le chiavi attuali (`validation.empty`, `validation.string.minLength`...), con un default in inglese.
-- Il focus conserva gli errori e non avvia la validazione. Dopo un submit non valido il form porta il focus sul primo controllo errato.
-- La UI nasconde gli errori del server tramite `rejections` alla modifica del valore interessato. Il reset ripristina la bozza iniziale, azzera i tentativi e rimuove anche i messaggi del server relativi alla bozza precedente, compresi quelli che arrivano dopo. Un nuovo invio valido li cancella tutti, come ha deciso Davide il 2026-12-18: il form lancia `save`, quindi sa quando arriva una nuova risposta.
+- Schema validates the whole draft on submit. While there are no visible Schema errors, typing only updates the draft.
+- After a failed submit, every value change revalidates the Schema as long as errors remain to be fixed. Only messages on paths already in error are updated, both on the field and in the summary. An error may depend on another field. New errors wait for the next submit or an applicable blur.
+- On blur, only an edited field that drives the UI is validated, such as a filter or branch selector. Only that field's errors are shown and rechecked on subsequent edits until fixed. A field drives the UI when `validateOnBlur: true` is set on `Input` or `field`; a `_tag` always does. Decided by Davide on 2026-12-18.
+- The field displays the first error in text. The control gets `aria-invalid` and references the message via `aria-describedby` while it is visible.
+- **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a button that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with `form.field` (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
+- **Union with no branch:** when `_tag` is missing or unknown and no branch applies, the error is reported on `X._tag`, where the select lives, not on the union.
+- **Messages:** go through `trans` using the existing keys (`validation.empty`, `validation.string.minLength`, ...), with English defaults.
+- Focus keeps errors visible and does not trigger validation. After an invalid submit the form moves focus to the summary if one is rendered, otherwise to the first invalid control (Davide, 2026-12-21).
+- The UI hides server errors via `rejections` when the affected value changes. Reset restores the initial draft, clears submit attempts, and drops server messages from the previous draft, including any that arrive later. A new valid submit clears all of them, as Davide decided on 2026-12-18: the form runs `save`, so it knows when a new response arrives.
 
-## Comportamenti da conservare
+## Behaviors to keep
 
-- **Campo svuotato** (`handleChange` in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue)): diventa `null` se lo Schema ammette null, `undefined` se ammette undefined; la chiave sparisce se è `optionalKey`; altrimenti resta il valore vuoto.
-- **Struct annullabile:** quando si compila un figlio, i fratelli non toccati prendono il loro default (`fillNestedDefaults` in [`meta/defaults.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/defaults.ts)).
-- **Uscita:** lo stato conserva il `Draft` anche dopo un submit riuscito. Solo `Submitted` consegna al genitore il valore decodificato (`Type`).
-- **Cambio di ramo in una union** ([`OmegaTaggedUnion.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnion.vue), [`OmegaTaggedUnionInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnionInternal.vue)): i valori del ramo precedente restano nello stato; la decodifica scarta quelli che non servono.
+- **Emptied field** (`handleChange` in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue)): becomes `null` if the Schema allows null, `undefined` if it allows undefined; the key disappears if it is `optionalKey`; otherwise it keeps the empty value.
+- **Nullable struct:** when a child is filled in, untouched siblings get their defaults (`fillNestedDefaults` in [`meta/defaults.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/defaults.ts)).
+- **Output:** state keeps the `Draft` even after a successful submit. Only `Submitted` delivers the decoded value (`Type`) to the parent.
+- **Branch switch in a union** ([`OmegaTaggedUnion.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnion.vue), [`OmegaTaggedUnionInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnionInternal.vue)): values from the previous branch remain in state; decoding drops what is not needed.
 
-## Architettura
+## Architecture
 
 ```
-core/      nessun import da effect/ui
-  meta       AST dello Schema -> metadati per path, default
-  path       tipi Path/At, get, set, delete
-  draft      inizializzazione, modifiche parziali, preparazione del candidato
-  validate   candidato -> valore decodificato oppure errori per path
-  label      risoluzione delle label
-  state      stato e transizioni pure (change, submit, reset, righe)
+core/      no imports from effect/ui
+  meta       Schema AST -> metadata by path, defaults
+  path       Path/At types, get, set, delete
+  draft      initialization, partial edits, candidate preparation
+  validate   candidate -> decoded value or errors by path
+  label      label resolution
+  state      pure state and transitions (change, submit, reset, rows)
 ui/
-  Form       componente headless, fornitore dello stato
-  Input      lettore: risolve il tipo e chiama il renderer
-  Errors     lettore: riepilogo
-  AutoGen    lettore: elenco dei campi
-  inputs     renderer di default e Match
+  Form       headless component, state provider
+  Input      reader: resolves the type and calls the renderer
+  Errors     reader: summary
+  AutoGen    reader: field list
+  inputs     default renderers and Match
   omega.css
-init.ts      registro e make
+init.ts      registry and make
 ```
 
-[`meta/`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/) e [`validation/`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/) si ricavano dal codice attuale (circa 1.150 righe).
+[`meta/`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/) and [`validation/`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/) are adapted from the existing code (roughly 1,150 lines).
 
-### Come parlano i pezzi
+### How the pieces talk
 
-Effect UI offre già l'equivalente di `provide/inject(OmegaFormKey)` ([`useOmegaForm.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/useOmegaForm.ts)) e di `registerField` ([`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts)):
+Effect UI already provides the equivalent of `provide/inject(OmegaFormKey)` ([`useOmegaForm.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/useOmegaForm.ts)) and `registerField` ([`errors.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/errors.ts)):
 
 ```ts
 // Form
@@ -279,80 +279,80 @@ reads: { form: { provider: Form, report: (_m, props, id) => ({ path, label, id: 
 update: ($, m) => $.send(Form, Message.ChangedField({ path: $.props.path, value: m.value }))
 ```
 
-Un input scrive direttamente nel form che lo contiene. Il fornitore prende il nome passato a `make`, quindi usare un `Input` fuori dal suo `Form` è un errore di tipo al mount, e più form convivono nella pagina.
+An input writes directly into the form that contains it. The provider takes the name passed to `make`, so using an `Input` outside its `Form` is a compile-time error at mount, and multiple forms coexist on the same page.
 
-Il form decodifica l'intera bozza al massimo una volta per revisione, al submit o durante la correzione di errori già mostrati. I lettori condividono l'esito. Dopo una modifica, l'esito precedente non certifica la nuova bozza. Né la lettura di `isValid` né il rendering avviano una decodifica. Il risultato decodificato resta privato dell'istanza del form e fuori dal Model serializzabile. Una volta consegnato con `Submitted` si dimentica, e un nuovo invio della stessa bozza decodifica di nuovo: chi lo ha ricevuto può averlo modificato (`Date`) o cancellato (`Redacted`).
+The form decodes the entire draft at most once per revision, on submit or while fixing already-shown errors. Readers share the result. After an edit, the previous result no longer certifies the new draft. Neither reading `isValid` nor rendering triggers a decode. The decoded result stays private to the form instance and outside the serializable Model. Once delivered with `Submitted` it is forgotten, and a new submit of the same draft decodes again: the recipient may have mutated it (`Date`) or wiped it (`Redacted`).
 
 ### Submit
 
-Oggi: [`submit.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/submit.ts).
+Today: [`submit.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/submit.ts).
 
-Il submit nativo funziona anche con Invio nei campi a riga singola. Invio conserva il suo ruolo nelle textarea, nella composizione del testo e nella scelta dei suggerimenti. Nei form a più passi si arriva sempre a un riepilogo modificabile prima della conferma finale.
+Native submit also works with Enter in single-line inputs. Enter keeps its role in textareas, text composition, and suggestion lists. Multi-step forms always end with an editable review step before final confirmation.
 
-Come in Vue con `onSubmit`, il salvataggio si dà al form, che così sa quando inizia e come finisce: `save`, in `make`, riceve il valore decodificato e restituisce un `Command`. Lo ha deciso Davide il 2026-12-18. Se fallisce con `Rejected({ errors })`, con errori `{ path, message }` e path vuoto per quelli generali, il form li mostra. Se riesce, emette `Submitted` con il risultato. Senza `save`, per esempio in un form di filtri, emette subito `Submitted` con il valore decodificato. Durante il salvataggio un nuovo submit non fa nulla. Vale anche dopo un reset, che riporta subito i valori iniziali ma aspetta la risposta: un rifiuto si ignora, un successo emette comunque `Submitted`. `save` deve quindi finire sempre con un successo o con `Rejected`: un timeout va trasformato in `Rejected`, e così un'interruzione, che Effect UI non segnala.
+As in Vue with `onSubmit`, saving belongs to the form so it knows when saving starts and how it ends: `save`, in `make`, receives the decoded value and returns a `Command`. Decided by Davide on 2026-12-18. If it fails with `Rejected({ errors })`, with `{ path, message }` entries and an empty path for general errors, the form shows them. If it succeeds, it emits `Submitted` with the result. Without `save`, for example in a filter form, it immediately emits `Submitted` with the decoded value. While saving, a second submit does nothing. The same holds after a reset, which restores initial values immediately while waiting for the response: a refusal is ignored, while a success still emits `Submitted`. Therefore `save` must always finish with either a success or `Rejected`: timeouts must be converted into `Rejected`, and likewise interrupts, which Effect UI does not report.
 
-Durante il salvataggio gli input sono disabilitati e il pulsante di invio è in caricamento: non è `disabled`, resta raggiungibile da tastiera e il testo di `Status` dice che cosa succede. Lo ha deciso Davide il 2026-12-18. Il browser toglie il focus a un campo che si disabilita, quindi il form lo passa al pulsante, e dopo un rifiuto lo porta sul primo campo errato. Se nel frattempo la persona si è spostata altrove, non lo tocca.
+While saving, inputs are disabled and the submit button is in a loading state: it has `aria-disabled="true"` rather than `disabled`, stays keyboard-focusable, and `Status` explains in text what is happening. Decided by Davide on 2026-12-18. Because the browser drops focus from a field that becomes disabled, the form moves focus to the button, and after a refusal moves it to the summary, or to the first invalid field if the form has no summary. If the user moved focus elsewhere in the meantime, it is left alone.
 
-### Campi segreti
+### Secret fields
 
-Ciò che arriva al frontend non è segreto: un campo `Redacted` si mostra come testo normale, anche nello stato mandato dal server. I pallini si hanno solo scegliendo `type: "password"`. Lo ha deciso Davide il 2026-12-18.
+What reaches the frontend is not secret: a `Redacted` field is shown as plain text, including in server-sent state. Masked characters only appear when choosing `type: "password"`. Decided by Davide on 2026-12-18.
 
-Nella bozza, e quindi nel Model, un campo segreto tiene il testo digitato, in chiaro. Il `Redacted` nasce solo alla decodifica, con la `label` dello Schema (oggi [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Lo ha deciso Davide il 2026-12-17, al posto della regola precedente che teneva il `Redacted` anche nel Model. I messaggi d'errore non mostrano mai il valore di un segreto: al suo posto c'è `<redacted>`, anche quando l'errore viene da un altro membro della stessa union. `Form` usa `restore: false`.
+In the draft, and thus in the Model, a secret field holds the typed text in plain text. `Redacted` is created only during decoding, with the Schema's `label` (today [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Decided by Davide on 2026-12-17, replacing the earlier rule that kept `Redacted` in the Model as well. Error messages never show a secret's value: `<redacted>` appears in its place, even when the error comes from another member of the same union. `Form` uses `restore: false`.
 
-## Prime verifiche da conservare nel progetto
+## Initial checks to keep in the project
 
-Le bozze originali su `effect` 4.2.1 sono state scartate. All'avvio del progetto ricostruire le prove come test versionati, con `strict` ed `exactOptionalPropertyTypes` attivi. La seconda opzione era disattivata nelle bozze. Tenere distinti i casi già provati dalle nuove verifiche.
+The original spikes on `effect` 4.2.1 were discarded. At project startup, rebuild those proofs as versioned tests with `strict` and `exactOptionalPropertyTypes` enabled (the second option was off in the spikes). Keep already-proven cases distinct from new regression checks.
 
-| Area | Da riprodurre dalle bozze | Nuovi casi di regressione |
+| Area | To reproduce from the spikes | New regression cases |
 |---|---|---|
-| Core | Metadati, default e validazione con il piccolo adattamento che rimuove la dipendenza da effect-app | Chiave assente e `undefined` esplicito, reset dei valori annidati, data codificata come stringa e decodificata come `Date` |
-| Tipi | Componente generato da uno Schema generico, path annidati validi, rifiuto di path inesistenti e tipi non registrati | `rating` su numero anche opzionale o annullabile, rifiuto su stringa e su unione di letterali numerici, rifiuto di `change("3")` e di override incompatibili |
-| Rendering | `init`, registro, `Match` di default, renderer con stato locale e riepilogo `Errors` | Sostituire `3` con `-`, tentare il submit e verificare che resti `-` senza emissioni. Completare con `-2` e ripetere il submit. Atteso un solo `Submitted` con `-2` |
-| Composizione | Array di struct a righe fisse, cambio di ramo di una tagged union e due form nella stessa pagina | Aggiungere e rimuovere righe con stato locale, distinguere union con tag uguali in path diversi e verificare l'isolamento tra istanze |
+| Core | Metadata, defaults, and validation with the small adaptation removing the effect-app dependency | Absent key vs explicit `undefined`, reset of nested values, date encoded as string and decoded as `Date` |
+| Types | Component generated from a generic Schema, valid nested paths, rejection of nonexistent paths and unregistered types | `rating` on optional/nullable numbers, rejection on strings and numeric literal unions, rejection of `change("3")` and incompatible overrides |
+| Rendering | `init`, registry, default `Match`, renderer with local state, and `Errors` summary | Replace `3` with `-`, attempt submit and verify `-` stays with no emissions. Complete with `-2` and submit again. Expect a single `Submitted` with `-2` |
+| Composition | Fixed-row struct array, tagged union branch switch, and two forms on the same page | Adding and removing rows with local state, distinguishing unions with identical tags at different paths, and verifying isolation between instances |
 
-Eseguire i test di tipo e di comportamento in CI a ogni modifica, inclusi gli aggiornamenti di Effect. Conservare nel repository anche lo scenario di misura seguente.
+Run type and behavior tests in CI on every change, including Effect upgrades. Keep the following benchmark scenario in the repository as well.
 
-### Benchmark iniziale con 100 campi
+### Initial 100-field benchmark
 
-Eseguirlo appena funzionano `Form`, `Input` ed `Errors`, prima di implementare il resto dei renderer della v1. Serve a decidere se la condivisione dello stato tra i componenti è sostenibile.
+Run it as soon as `Form`, `Input`, and `Errors` work, before implementing the rest of the v1 renderers. It decides whether state sharing across components is viable.
 
-1. Montare in browser una build di produzione con 100 campi stringa inizialmente vuoti che richiedono almeno un carattere, un riepilogo e un lettore di `isValid`. Usare lo stesso Schema e gli stessi valori iniziali in ogni esecuzione.
-2. Dopo un riscaldamento, alternare inserimento e cancellazione sullo stesso campo per 100 modifiche, attendendo l'aggiornamento del DOM tra una modifica e l'altra. Ripetere dopo un submit non valido, con gli errori visibili.
-3. Per ciascuna fase registrare mediana e p95 del tempo dall'evento all'aggiornamento del DOM, numero di decodifiche dell'intero form e numero di esecuzioni dei renderer per modifica. Annotare browser, macchina, versione di Effect e comando di esecuzione insieme ai risultati.
-4. Verificare con un test automatico che la digitazione non avvii decodifiche prima del primo errore e dopo la correzione dell'ultimo. Al submit e durante le correzioni ci deve essere al massimo una decodifica completa per revisione, anche con 100 lettori. Includere un errore che si risolve modificando un altro campo. Se una modifica fa rieseguire tutti i renderer, provare a limitare gli aggiornamenti ai campi con valore, metadati o errori cambiati e ripetere la misura.
+1. Mount a production build in a browser with 100 initially empty string fields requiring at least one character, a summary, and an `isValid` reader. Use the same Schema and initial values on every run.
+2. After warmup, alternate typing and deleting in the same field for 100 edits, waiting for the DOM update between edits. Repeat after an invalid submit, with errors visible.
+3. For each phase record median and p95 time from event to DOM update, number of full-form decodes, and number of renderer runs per edit. Note browser, machine, Effect version, and run command alongside the results.
+4. Verify with an automated test that typing triggers no decodes before the first error and after the last error is fixed. On submit and during fixes there must be at most one full decode per revision, even with 100 readers. Include an error resolved by editing a different field. If an edit re-runs all renderers, try restricting updates to fields whose value, metadata, or errors changed and repeat the measurement.
 
-Conservare la prima misura come riferimento per i confronti successivi. La soglia di latenza va concordata sui dati raccolti, tenendo separati i tempi di esecuzione dal vincolo sul numero di decodifiche.
+Keep the first measurement as a baseline for future comparisons. Agree on the latency threshold using the collected data, keeping execution times separate from the decode-count constraint.
 
-## Rischi, da affrontare per primi
+## Risks, to tackle first
 
-1. **Prestazioni:** la condivisione dello stato potrebbe ridisegnare tutti i lettori a ogni modifica. Eseguire il [benchmark iniziale](#benchmark-iniziale-con-100-campi) prima di estendere il registro.
-2. **Righe degli array** (oggi [`OmegaArray.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaArray.vue)): aggiunta e rimozione vogliono chiavi stabili, non l'indice, altrimenti un renderer con stato lo passa alla riga sbagliata.
-3. **Metadati delle union** ([`meta/walker.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/walker.ts)): oggi sono indicizzati solo per `_tag`. Due union con lo stesso tag nello stesso Schema si mescolano: indicizzare per path e tag.
-4. **AST dello Schema** ([`validation/localized.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/localized.ts)): i messaggi per le select ricostruiscono i nodi con costruttori posizionali, fragili agli aggiornamenti. Preferire un formatter degli errori.
-5. **Tipi:** `Path` su Schemi profondi o ricorsivi può rallentare il compilatore. Serve un limite di profondità e un test sui tipi.
+1. **Performance:** sharing state could re-render every reader on every edit. Run the [initial benchmark](#initial-100-field-benchmark) before expanding the registry.
+2. **Array rows** (today [`OmegaArray.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaArray.vue)): adding and removing rows need stable keys, not indices, otherwise a stateful renderer transfers state to the wrong row.
+3. **Union metadata** ([`meta/walker.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/walker.ts)): today it is indexed by `_tag` alone. Two unions with the same tag in the same Schema collide: index by path and tag.
+4. **Schema AST** ([`validation/localized.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/validation/localized.ts)): select messages rebuild nodes with positional constructors, which are fragile across upgrades. Prefer an error formatter.
+5. **Types:** `Path` on deep or recursive Schemas can slow down the compiler. Needs a depth limit and a type test.
 
-## Test
+## Testing
 
-- `core/`: test unitari puri.
-- `Input`, `Errors`: `Scene`, con lo stato del form fornito dal test.
-- Form completo: `Play`, perché `Scene` non esegue l'`update` dei componenti headless.
-- Tipi: casi `@ts-expect-error` su path, tipi di input e valore in uscita.
+- `core/`: pure unit tests.
+- `Input`, `Errors`: `Scene`, with form state provided by the test.
+- Full form: `Play`, because `Scene` does not run headless components' `update`.
+- Types: `@ts-expect-error` cases on paths, input types, and output value.
 
-I [35 file di test attuali](../../../../effect-app/libs/packages/vue-components/__tests__/OmegaForm/) (142 casi) montano Vue e non si possono riusare: valgono come specifica, da tradurre tranne quelli su persistenza, dialog e Vuetify.
+The [35 existing test files](../../../../effect-app/libs/packages/vue-components/__tests__/OmegaForm/) (142 cases) mount Vue and cannot be reused directly: they serve as a specification to translate, excluding persistence, dialog, and Vuetify tests.
 
-## Lasciato a chi implementa
+## Left to the implementer
 
-- Nome del pacchetto e struttura di build.
-- Nomi esatti delle classi e delle variabili CSS.
-- Come `AutoGen` disegna array e union: proposta, righe con aggiungi/rimuovi e select del tag seguita dai campi del ramo.
+- Package name and build setup.
+- Exact CSS class and variable names.
+- How `AutoGen` renders arrays and unions: proposal is rows with add/remove and a tag select followed by the branch's fields.
 
-## Da ricordare per dopo
+## To remember for later
 
-Quando si porterà la persistenza: in [`persistency.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/persistency.ts) l'opzione `banKeys` sembra invertita, cioè salva solo le chiavi vietate.
+When porting persistence: in [`persistency.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/persistency.ts) the `banKeys` option appears inverted, i.e., it saves only the banned keys.
 
-## Riferimenti
+## References
 
-- OmegaForm attuale: [sorgente](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/), [test](../../../../effect-app/libs/packages/vue-components/__tests__/OmegaForm/), [stories](../../../../effect-app/libs/packages/vue-components/stories/OmegaForm/)
-- [Design del refactor precedente](../../../../effect-app/libs/packages/vue-components/docs/superpowers/specs/2026-04-27-omegaform-refactor-design.md)
-- [Guida di Effect UI](https://github.com/Effect-TS/effect/tree/main/ai-docs/src/90_ui): `03_headless`, `05_state`, `06_forms`, `11_kit`
-- [Annuncio di Effect UI](https://effect.website/blog/effect-ui)
+- Current OmegaForm: [source](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/), [tests](../../../../effect-app/libs/packages/vue-components/__tests__/OmegaForm/), [stories](../../../../effect-app/libs/packages/vue-components/stories/OmegaForm/)
+- [Previous refactor design](../../../../effect-app/libs/packages/vue-components/docs/superpowers/specs/2026-04-27-omegaform-refactor-design.md)
+- [Effect UI guide](https://github.com/Effect-TS/effect/tree/main/ai-docs/src/90_ui): `03_headless`, `05_state`, `06_forms`, `11_kit`
+- [Effect UI announcement](https://effect.website/blog/effect-ui)
