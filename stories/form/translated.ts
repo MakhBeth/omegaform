@@ -4,41 +4,60 @@ import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
 const Signup = Schema.Struct({
-  name: Schema.NonEmptyString,
+  name: Schema.String.check(Schema.isMinLength(2)),
   email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
   nickname: Schema.NullOr(Schema.String)
 })
 
-const italian = new Map([
-  ["signup.fields.name", "Nome"],
-  ["signup.fields.email", "Email"],
-  ["signup.fields.nickname", "Soprannome"],
-  ["form.includes_error", "Il modulo contiene errori"],
-  ["validation.empty", "Il campo è obbligatorio"],
-  ["validation.email.invalid", "Scrivi un indirizzo come ada@example.com"]
-])
+const italian: OmegaForm.Messages = {
+  "signup.fields.name": "Nome",
+  "signup.fields.email": "Email",
+  "signup.fields.nickname": "Soprannome",
+  "form.includes_error": "Il modulo contiene errori",
+  "form.optional": "opzionale",
+  "validation.empty": "Compila questo campo",
+  "validation.string.minLength": ({ minLength }) => `Scrivi almeno ${minLength} caratteri`,
+  "validation.email.invalid": "Scrivi un indirizzo come ada@example.com"
+}
 
-const { make } = OmegaForm.init({ trans: (key) => italian.get(key) })
+const { make } = OmegaForm.init()
 
 const SignupForm = make("SignupForm", Signup, { i18nNamespace: "signup" })
 
-const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
+const Message = UiSchema.TaggedEnum({
+  SignedUp: { name: Schema.String },
+  SwitchedLanguage: {}
+})
 
-export const SignupPage = Html.component({ name: "SignupPage", model: Schema.String, message: Message }).make({
-  init: () => "",
-  update: (_, { name }) => name,
-  view: (h, signedUp) =>
-    SignupForm.Form(h, {
-      onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
-      view: (form) =>
-        form.root(h.form).children(
-          SignupForm.Input(h, "name"),
-          SignupForm.Input(h, "email"),
-          SignupForm.Input(h, "nickname"),
-          SignupForm.Errors(h),
-          form.submit(h.button).children("Iscriviti"),
-          form.reset(h.button).children("Ricomincia"),
-          signedUp === "" ? null : h.p(`Iscrizione di ${signedUp}`)
-        )
-    })
+const Model = Schema.Struct({
+  locale: Schema.Literals(["it", "en"]),
+  signedUp: Schema.String
+})
+
+export const SignupPage = Html.component({ name: "SignupPage", model: Model, message: Message }).make({
+  init: () => ({ locale: "it", signedUp: "" }),
+  update: {
+    SignedUp: ($, { name }) => $.evolve({ signedUp: name }),
+    SwitchedLanguage: ($) => $.evolve({ locale: $.model.locale === "it" ? "en" : "it" })
+  },
+  view: (h, { locale, signedUp }) =>
+    h.div(
+      h.button
+        .attr("type", "button")
+        .on("click", Message.SwitchedLanguage())
+        .children(locale === "it" ? "Switch to English" : "Passa all’italiano"),
+      SignupForm.Form(h, {
+        props: { trans: locale === "it" ? italian : undefined },
+        onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+        view: (form) =>
+          form.root(h.form).children(
+            SignupForm.Input(h, "name"),
+            SignupForm.Input(h, "email"),
+            SignupForm.Input(h, "nickname"),
+            SignupForm.Errors(h),
+            form.submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
+            signedUp === "" ? null : h.p(locale === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
+          )
+      })
+    )
 })

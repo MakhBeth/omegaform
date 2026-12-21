@@ -1,7 +1,6 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import type { Trans } from "../core/validate.ts"
 import type { Made } from "./form.ts"
 
 const ErrorsMessage = UiSchema.TaggedEnum({ ClickedField: { id: Schema.String } })
@@ -23,8 +22,7 @@ const FocusControl = Command.make("OmegaForm.focusControl", { args: { id: Schema
 // On the page also when empty: screen readers announce only what appears in an element already there.
 export const errorsFor = <const Name extends string, T, E, A, R>(
   name: Name,
-  { Form, readField }: Made<Name, T, E, A, R>,
-  trans?: Trans
+  { Form, readField }: Made<Name, T, E, A, R>
 ) => {
   const Errors = Html.component({
     name: `${name}Errors`,
@@ -52,13 +50,16 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
         return h.li.key(path).children(
           drawn === undefined
             ? h.span(label)
-            : h.button.attr("type", "button").on("click", ErrorsMessage.ClickedField({ id: drawn.id })).children(label),
+            : h.a
+                .attr("href", `#${drawn.id}`)
+                .on("click", ErrorsMessage.ClickedField({ id: drawn.id }), { preventDefault: true })
+                .children(label),
           " ",
           errors[0]
         )
       })
       return summary.children(
-        h.p(trans?.("form.includes_error") ?? "The form includes errors"),
+        h.p(form.trans?.("form.includes_error") ?? "The form includes errors"),
         [...general].map((message) => h.p.key(message).children(message)),
         paths.size === 0 ? null : h.ul(entries)
       )

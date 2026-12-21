@@ -2,11 +2,9 @@ import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type Sche
 import { candidate } from "./draft.ts"
 import { describe, filterMeta, isDeclared, lookup, type Node } from "./meta.ts"
 import { child, contains, get } from "./path.ts"
+import { type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
 
-type Params = Readonly<Record<string, unknown>>
-
-/** Turns a message key and its parameters into text. `undefined` leaves the English default. */
-export type Trans = (key: string, params?: Params) => string | undefined
+export type { Trans } from "./trans.ts"
 
 /** A message about one path of the draft. The empty path is a general error, about no field in particular. */
 export interface FieldError {
@@ -14,38 +12,43 @@ export interface FieldError {
   readonly message: string
 }
 
-type Key =
-  | "validation.empty"
-  | "validation.not_a_valid"
-  | "validation.number.expected"
-  | "validation.integer.expected"
-  | "validation.number.min"
-  | "validation.number.max"
-  | "validation.number.positive"
-  | "validation.string.minLength"
-  | "validation.string.maxLength"
-  | "validation.email.invalid"
+/** A language-independent validation issue, formatted on read so locale changes never stale errors or caches. */
+export type ValidationIssue =
+  | { readonly path: string; readonly key: ValidationKey; readonly params?: Params }
+  | { readonly path: string; readonly message: string }
 
 const english = {
-  "validation.empty": () => "The field cannot be empty",
-  "validation.not_a_valid": ({ type, message }) =>
-    Predicate.isString(type)
-      ? `The entered value is not a valid ${type}${Predicate.isString(message) ? `: ${message}` : ""}`
-      : "The entered value is not valid",
-  "validation.number.expected": ({ actualValue }) => `Expected a number, actual ${String(actualValue)}`,
-  "validation.integer.expected": ({ actualValue }) => `Expected an integer, actual ${String(actualValue)}`,
+  "validation.empty": () => "Enter a value",
+  "validation.not_a_valid": ({ type, message }) => {
+    if ((type === "select" || type === "multiple") && Predicate.isString(message)) return `Choose from ${message}`
+    if (type === "boolean") return "Choose yes or no"
+    return Predicate.isString(type)
+      ? `Enter a valid ${type}${Predicate.isString(message) ? `: ${message}` : ""}`
+      : "Enter a valid value"
+  },
+  "validation.number.expected": () => "Enter a number",
+  "validation.integer.expected": () => "Enter a whole number",
   "validation.number.min": ({ minimum, isExclusive }) =>
-    `The value should be ${isExclusive === true ? "larger than" : "at least"} ${String(minimum)}`,
+    isExclusive === true ? `Enter a number greater than ${String(minimum)}` : `Enter ${String(minimum)} or more`,
   "validation.number.max": ({ maximum, isExclusive }) =>
-    `The value should be ${isExclusive === true ? "smaller than" : "at most"} ${String(maximum)}`,
+    isExclusive === true ? `Enter a number less than ${String(maximum)}` : `Enter ${String(maximum)} or less`,
   "validation.number.positive": ({ isExclusive }) =>
-    isExclusive === true ? "The value should be larger than 0" : "The value should be at least 0",
-  "validation.string.minLength": ({ minLength }) => `The field requires at least ${String(minLength)} characters`,
-  "validation.string.maxLength": ({ maxLength }) => `The field cannot have more than ${String(maxLength)} characters`,
-  "validation.email.invalid": () => "The email address is not valid"
-} satisfies { readonly [K in Key]: (params: Params) => string }
+    isExclusive === true ? "Enter a number greater than 0" : "Enter 0 or more",
+  "validation.string.minLength": ({ minLength }) => `Enter at least ${String(minLength)} characters`,
+  "validation.string.maxLength": ({ maxLength }) => `Enter ${String(maxLength)} characters or fewer`,
+  "validation.email.invalid": () => "Enter an email address like name@example.com"
+} satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
-type Say = (key: Key, params?: Params) => string
+type IssueText =
+  | { readonly key: ValidationKey; readonly params?: Params }
+  | { readonly message: string }
+
+const say = (key: ValidationKey, params?: Params): IssueText => params === undefined ? { key } : { key, params }
+
+export const formatIssue = (issue: ValidationIssue, trans?: Trans): FieldError =>
+  "message" in issue
+    ? issue
+    : { path: issue.path, message: trans?.(issue.key, issue.params) ?? english[issue.key](issue.params ?? {}) }
 
 interface OpenTag {
   readonly path: string
@@ -54,7 +57,6 @@ interface OpenTag {
 }
 
 interface Context {
-  readonly say: Say
   readonly nodeAt: (path: string) => Node | undefined
   readonly openTagAt: (path: string) => OpenTag | undefined
   /** Inside a secret, whose value no message may show. */
@@ -94,8 +96,7 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
   return Predicate.isString(message) ? message : undefined
 }
 
-const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | undefined => {
-  const { say } = context
+const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | undefined => {
   const { id, payload } = filterMeta(issue.filter)
   const input = issue.input
   const minLength = (minLength: unknown) =>
@@ -129,8 +130,8 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): string | und
   )
 }
 
-const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): string => {
-  const { nodeAt, say } = context
+const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): IssueText => {
+  const { nodeAt } = context
   return Match.value(issue).pipe(
     Match.tags({
       MissingKey: () => say("validation.empty"),
@@ -197,7 +198,7 @@ const openTag = (root: Node, draft: unknown, path: string): OpenTag | undefined 
   return options.some((option) => option === value) ? undefined : { path: tagPath, value, options }
 }
 
-const tagMessage = ({ options, value }: OpenTag, { say }: Context): string =>
+const tagMessage = ({ options, value }: OpenTag): IssueText =>
   value === undefined
     ? say("validation.empty")
     : say("validation.not_a_valid", { type: "select", message: options.join(", ") })
@@ -205,42 +206,65 @@ const tagMessage = ({ options, value }: OpenTag, { say }: Context): string =>
 const collect = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey>,
-  override: string | undefined,
+  override: IssueText | undefined,
   context: Context
-): Array<FieldError> => {
+): Array<ValidationIssue> => {
   // A secret is one value: whatever fails inside it belongs to its own path, and no message shows it, also
   // when another member of a union got the same value.
   const around = context.secret ? undefined : context.secretAround(join(path))
   if (around !== undefined) {
     return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: around }))
   }
-  const message = override ?? written(issue)
+  const own = written(issue)
+  const text: IssueText | undefined = override ?? (own === undefined ? undefined : { message: own })
   return Match.value(issue).pipe(
     Match.tags({
-      Pointer: (pointer) => collect(pointer.issue, [...path, ...pointer.path], message, context),
-      Encoding: (encoding) => collect(encoding.issue, path, message, context),
+      Pointer: (pointer) => collect(pointer.issue, [...path, ...pointer.path], text, context),
+      Encoding: (encoding) => collect(encoding.issue, path, text, context),
       Composite: (composite) => {
         const inside = insideSecret(composite)
         const issues = inside === undefined ? composite.issues : [inside]
-        return issues.flatMap((inner) => collect(inner, path, message, context))
+        return issues.flatMap((inner) => collect(inner, path, text, context))
       },
-      Filter: (filter) => collect(filter.issue, path, message ?? checkMessage(filter, context), context),
-      AnyOf: (anyOf): Array<FieldError> => {
+      Filter: (filter) => collect(filter.issue, path, text ?? checkMessage(filter, context), context),
+      AnyOf: (anyOf): Array<ValidationIssue> => {
         // No errors inside: no branch applied, so what is wrong is the tag.
         const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined
-        if (tag !== undefined) return [{ path: tag.path, message: message ?? tagMessage(tag, context) }]
-        if (message !== undefined) return [{ path: join(path), message }]
+        if (tag !== undefined) return [{ path: tag.path, ...(text ?? tagMessage(tag)) }]
+        if (text !== undefined) return [{ path: join(path), ...text }]
         const options = optionsOf(anyOf.ast)
         if (options !== undefined) {
-          const select = { type: "select", message: options.join(", ") }
-          return [{ path: join(path), message: context.say("validation.not_a_valid", select) }]
+          return [{ path: join(path), ...say("validation.not_a_valid", { type: "select", message: options.join(", ") }) }]
         }
         if (anyOf.issues.length > 0) return anyOf.issues.flatMap((inner) => collect(inner, path, undefined, context))
-        return [{ path: join(path), message: context.say("validation.not_a_valid") }]
+        return [{ path: join(path), ...say("validation.not_a_valid") }]
       }
     }),
-    Match.orElse((leaf) => [{ path: join(path), message: message ?? leafMessage(leaf, join(path), context) }])
+    Match.orElse((leaf) => [{ path: join(path), ...(text ?? leafMessage(leaf, join(path), context)) }])
   )
+}
+
+/**
+ * Decodes drafts of `schema`: the value on success, otherwise language-independent issues formatted on read.
+ */
+export const issuesFor = <T, E>(
+  schema: Schema.Codec<T, E>
+): (draft: unknown) => Result.Result<T, ReadonlyArray<ValidationIssue>> => {
+  const root = describe(schema)
+  const decode = Schema.decodeUnknownResult(schema)
+  return (draft) => {
+    const result = decode(candidate(root, draft), parseOptions)
+    if (Result.isSuccess(result)) return Result.succeed(result.success)
+    const issue = result.failure.issue
+    const secrets = [...secretPaths(issue, [], new Set())]
+    const context: Context = {
+      nodeAt: (path) => lookup(root, path, draft),
+      openTagAt: (path) => openTag(root, draft, path),
+      secret: false,
+      secretAround: (path) => secrets.find((secret) => contains(secret, path))
+    }
+    return Result.fail(collect(issue, [], undefined, context))
+  }
 }
 
 /**
@@ -249,23 +273,9 @@ const collect = (
  */
 export const validatorFor = <T, E>(
   schema: Schema.Codec<T, E>,
-  trans?: Trans
+  trans?: TransInput
 ): (draft: unknown) => Result.Result<T, ReadonlyArray<FieldError>> => {
-  const root = describe(schema)
-  const decode = Schema.decodeUnknownResult(schema)
-  const say: Say = (key, params) => trans?.(key, params) ?? english[key](params ?? {})
-  return (draft) => {
-    const result = decode(candidate(root, draft), parseOptions)
-    if (Result.isSuccess(result)) return Result.succeed(result.success)
-    const issue = result.failure.issue
-    const secrets = [...secretPaths(issue, [], new Set())]
-    const context: Context = {
-      say,
-      nodeAt: (path) => lookup(root, path, draft),
-      openTagAt: (path) => openTag(root, draft, path),
-      secret: false,
-      secretAround: (path) => secrets.find((secret) => contains(secret, path))
-    }
-    return Result.fail(collect(issue, [], undefined, context))
-  }
+  const validate = issuesFor(schema)
+  const format = resolveTrans(trans)
+  return (draft) => Result.mapError(validate(draft), (issues) => issues.map((issue) => formatIssue(issue, format)))
 }

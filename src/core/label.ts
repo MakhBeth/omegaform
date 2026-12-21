@@ -2,9 +2,9 @@ import type { Node } from "./meta.ts"
 import { isIndex, segments } from "./path.ts"
 import type { Trans } from "./validate.ts"
 
-/** `firstName` becomes `First Name`. */
+/** `firstName` becomes `First name`. */
 const readable = (name: string): string =>
-  name.replace(/([A-Z])/g, " $1").replace(/^./, (first) => first.toUpperCase()).trim()
+  name.replace(/([A-Z])/g, " $1").trim().toLowerCase().replace(/^./, (first) => first.toUpperCase())
 
 /**
  * The label of the field at `path`: the one given, a translation in the form's namespace, a general

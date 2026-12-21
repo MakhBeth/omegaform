@@ -125,15 +125,32 @@ describe("messages", () => {
     })
     const draft = { name: "", short: "a", score: "-", age: 3, color: "x" }
     const english = [
-      { path: "name", message: "The field cannot be empty" },
-      { path: "short", message: "The field requires at least 3 characters" },
-      { path: "score", message: "Expected a number, actual -" },
-      { path: "age", message: "The value should be larger than 17" },
-      { path: "color", message: "The entered value is not a valid select: red, blue" }
+      { path: "name", message: "Enter a value" },
+      { path: "short", message: "Enter at least 3 characters" },
+      { path: "score", message: "Enter a number" },
+      { path: "age", message: "Enter a number greater than 17" },
+      { path: "color", message: "Choose from red, blue" }
     ]
     const result = validatorFor(schema)(draft)
     assert.deepStrictEqual(Result.isFailure(result) ? result.failure : [], english)
     assert.deepStrictEqual(errorsOf(schema, draft, () => undefined), english)
+  })
+
+  it("overrides selected messages with a typed dictionary, leaving the rest in English", () => {
+    const schema = Schema.Struct({
+      name: Schema.NonEmptyString,
+      short: Schema.String.check(Schema.isMinLength(3)),
+      score: Schema.Finite
+    })
+    const result = validatorFor(schema, {
+      "validation.empty": "Required",
+      "validation.string.minLength": ({ minLength }) => `At least ${minLength} chars`
+    })({ name: "", short: "a", score: "-" })
+    assert.deepStrictEqual(Result.isFailure(result) ? result.failure : [], [
+      { path: "name", message: "Required" },
+      { path: "short", message: "At least 3 chars" },
+      { path: "score", message: "Enter a number" }
+    ])
   })
 
   it("lets a message written in the schema win", () => {
@@ -183,7 +200,7 @@ describe("a union on none of its branches", () => {
   const Circle = Schema.Struct({ _tag: Schema.Literal("Circle"), radius: Schema.Finite })
   const Square = Schema.Struct({ _tag: Schema.Literal("Square"), side: Schema.Finite })
   const Figure = Schema.Union([Circle, Square])
-  const empty = "The field cannot be empty"
+  const empty = "Enter a value"
 
   const english = <T, E>(schema: Schema.Codec<T, E>, draft: unknown) => errorsOf(schema, draft, () => undefined)
 
@@ -202,7 +219,7 @@ describe("a union on none of its branches", () => {
 
   it("lists the tags when the one it has is none of them", () => {
     assert.deepStrictEqual(english(Schema.Struct({ figure: Figure }), { figure: { _tag: "No" } }), [
-      { path: "figure._tag", message: "The entered value is not a valid select: Circle, Square" }
+      { path: "figure._tag", message: "Choose from Circle, Square" }
     ])
   })
 

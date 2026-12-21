@@ -1,11 +1,12 @@
 import type { Schema } from "effect"
-import type { Trans } from "./core/validate.ts"
+import type { TransInput } from "./core/trans.ts"
 import { errorsFor } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
 import { formFor, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { statusFor } from "./ui/status.ts"
 
+export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
 export { Rejected } from "./ui/form.ts"
 
 const componentsFor = <const Name extends string, T, E, A, R>(
@@ -17,8 +18,8 @@ const componentsFor = <const Name extends string, T, E, A, R>(
   return {
     Form: made.Form,
     Input: inputFor(name, made),
-    Errors: errorsFor(name, made, options.trans),
-    Status: statusFor(name, made, options.trans)
+    Errors: errorsFor(name, made),
+    Status: statusFor(name, made)
   }
 }
 
@@ -38,7 +39,7 @@ export interface Make {
   ): Components<Name, T, E, T, never>
 }
 
-export const init = ({ trans }: { readonly trans?: Trans } = {}) => {
+export const init = ({ trans }: { readonly trans?: TransInput } = {}) => {
   const make: Make = <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,

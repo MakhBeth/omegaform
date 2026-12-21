@@ -28,10 +28,15 @@ form input {
 
 form input,
 form button {
+  min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid #767676;
   border-radius: 0.375rem;
   font: inherit;
+}
+
+form input:hover:not(:disabled) {
+  border-color: #1f1f1f;
 }
 
 form input[aria-invalid="true"] {
@@ -47,13 +52,9 @@ form [role="alert"] {
   color: #b3261e;
 }
 
-form [role="alert"] button {
-  padding: 0;
-  border: 0;
-  background: none;
+form [role="alert"] a {
   color: inherit;
   font-weight: 600;
-  text-decoration: underline;
 }
 
 form > button {
@@ -64,6 +65,10 @@ form button[type="submit"] {
   border-color: #1f1f1f;
   background: #1f1f1f;
   color: #fff;
+}
+
+form button[type="submit"]:hover {
+  background: #333;
 }
 
 form button[data-loading]::after {

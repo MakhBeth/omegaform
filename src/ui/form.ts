@@ -6,18 +6,18 @@ import { describe } from "../core/meta.ts"
 import type { Path } from "../core/path.ts"
 import {
   changeField,
-  leaveField,
   decoderFor,
+  leaveField,
   resetSession,
-  Session,
+  sessionSchema,
   startSession,
-  trySubmit,
-  visibleErrors
+  trySubmit
 } from "../core/session.ts"
 import type { Holds, Initial, RootDraft } from "../core/shape.ts"
-import { isDirty } from "../core/state.ts"
-import { validatorFor } from "../core/validate.ts"
-import { controlAttrs, guides, fieldReaderFor, type Shared, type Texts } from "./field.ts"
+import { isDirty, rejections } from "../core/state.ts"
+import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
+import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
+import { controlAttrs, fieldReaderFor, guides, type Shared, type Texts } from "./field.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -40,7 +40,7 @@ export const FormMessage = UiSchema.TaggedEnum({
 })
 
 const FormModel = Schema.Struct({
-  session: Session,
+  session: sessionSchema<ValidationIssue>(),
   saving: Schema.Boolean,
   /** Reset while it saved: a refusal is about a draft that is gone. */
   outdated: Schema.Boolean,
@@ -130,39 +130,51 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
 ) => {
   const { save } = options
+  const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
-  const decoder = decoderFor(validatorFor(schema, options.trans))
+  const decoder = decoderFor(issuesFor(schema))
   const readField = fieldReaderFor(root, options)
   const Events = UiSchema.TaggedEnum({ Submitted: { value: Schema.declare((_): _ is A => true) } })
 
   const share = (
     { rejected, saving, session }: typeof FormModel.Type,
-    collected: ReadonlyArray<Report>
-  ): Shared => ({
-    state: session.state,
-    errors: visibleErrors(session, rejected),
-    saving,
-    fields: collected.filter((report) => report._tag === "Field")
-  })
+    collected: ReadonlyArray<Report>,
+    override?: TransInput
+  ): Shared => {
+    const trans = mergeTrans(resolveTrans(override), baseTrans)
+    return {
+      state: session.state,
+      errors: [
+        ...session.shown.map((issue) => formatIssue(issue, trans)),
+        ...rejections(session.state, rejected)
+      ],
+      saving,
+      trans,
+      fields: collected.filter((report) => report._tag === "Field")
+    }
+  }
 
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
   const Form = Html.component({
     name,
-    props: Schema.Struct({ initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)) }),
+    props: Schema.Struct({
+      initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
+      trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
+    }),
     model: FormModel,
     message: FormMessage,
     events: Events,
     shares: {
-      value: ({ collected, model }): Shared => share(model, collected),
+      value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
       receives: ["ChangedField", "LeftField"],
       collects: { schema: Report }
     },
     restore: false
   }).make({
     init: ($) => ({
-      session: startSession(root, $.props.initial),
+      session: startSession<ValidationIssue>(root, $.props.initial),
       saving: false,
       outdated: false,
       rejected: []
@@ -199,7 +211,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model) => {
       const { saving, session } = model
-      const form = share(model, p.collected)
+      const form = share(model, p.collected, p.props.trans)
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
         /** Never `disabled`: it holds the focus while the form saves. */

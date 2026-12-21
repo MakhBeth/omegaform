@@ -9,10 +9,11 @@ import { OmegaForm } from "../../src/index.ts"
 const { make } = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
-const tooShort = "The field requires at least 2 characters"
+const tooShort = "Enter at least 2 characters"
 
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const button = (name: string) => HtmlLocator.role("button", { name })
+const link = (name: string) => HtmlLocator.role("link", { name })
 const summary = HtmlLocator.role("alert")
 const status = HtmlLocator.role("status")
 const save = button("Save")
@@ -43,7 +44,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
       yield* play.expect(summary).toHaveText("")
       yield* play.click(save)
       yield* play.expect(summary).toHaveText(new RegExp(`The form includes errors.*B.*${tooShort}`))
-      yield* play.expect(button("B")).toBeAbsent()
+      yield* play.expect(link("B")).toBeAbsent()
     }))
 
   it.effect("shows a general error and clears it after correction", () =>
@@ -104,13 +105,13 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
         yield* play.click(save)
         yield* play.expect(entries).toHaveCount(1)
         yield* play.expect(entries).toHaveText(new RegExp(`^Row text.*${tooShort}$`))
-        yield* play.expect(button("Row text")).toExist()
+        yield* play.expect(link("Row text")).toHaveAttribute("href", /^#/)
         yield* play.expect(textbox("Row text")).toExist()
 
         yield* play.click(button("Hide"))
         yield* play.expect(entries).toHaveCount(1)
         yield* play.expect(entries).toHaveText(new RegExp(`^Text.*${tooShort}$`))
-        yield* play.expect(button("Text")).toBeAbsent()
+        yield* play.expect(link("Text")).toBeAbsent()
       }))
   }
 
@@ -132,6 +133,64 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(save)
       yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Cognome/)
+    }))
+
+  it.effect("switches language at runtime without losing the draft or showing stale errors", () =>
+    Effect.gen(function*() {
+      const Fields = Schema.Struct({ a: Text, note: Schema.NullOr(Schema.String) })
+      const LiveForm = OmegaForm.init({ trans: { "form.optional": "if needed" } }).make("LiveForm", Fields, {
+        i18nNamespace: "live"
+      })
+      const italian: OmegaForm.Messages = {
+        "live.fields.a": "Nome",
+        "live.fields.note": "Nota",
+        "form.includes_error": "Il modulo contiene errori",
+        "form.optional": "opzionale",
+        "validation.string.minLength": ({ minLength }) => `Almeno ${minLength} caratteri`
+      }
+      const SwitchMessage = UiSchema.TaggedEnum({ Sent: {}, ClickedLocale: { locale: Schema.Literals(["en", "it"]) } })
+      const Page = Html.component({ name: "Page", model: Schema.Literals(["en", "it"]), message: SwitchMessage }).make({
+        init: () => "en",
+        update: {
+          Sent: ($) => $.model,
+          ClickedLocale: (_, { locale }) => locale
+        },
+        view: (h, locale) =>
+          h.div(
+            h.button.attr("type", "button").on("click", SwitchMessage.ClickedLocale({ locale: "it" })).children("IT"),
+            h.button.attr("type", "button").on("click", SwitchMessage.ClickedLocale({ locale: "en" })).children("EN"),
+            LiveForm.Form(h, {
+              props: { trans: locale === "it" ? italian : undefined },
+              onEmit: { Submitted: () => SwitchMessage.Sent() },
+              view: (form) =>
+                form.root(h.form).children(
+                  LiveForm.Input(h, "a"),
+                  LiveForm.Input(h, "note"),
+                  LiveForm.Errors(h),
+                  form.submit(h.button).children("Save")
+                )
+            })
+          )
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(textbox("Note (if needed)")).toExist()
+      yield* play.type(textbox("A"), "x")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/The form includes errors.*A.*Enter at least 2 characters/)
+
+      yield* play.click(button("IT"))
+      yield* play.expect(textbox("Nome")).toHaveValue("x")
+      yield* play.expect(textbox("Nota (opzionale)")).toExist()
+      yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Nome.*Almeno 2 caratteri/)
+
+      // Re-submitting the unchanged draft (cached by reference) still formats in the active language.
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Nome.*Almeno 2 caratteri/)
+
+      yield* play.click(button("EN"))
+      yield* play.expect(textbox("A")).toHaveValue("x")
+      yield* play.expect(textbox("Note (if needed)")).toExist()
+      yield* play.expect(summary).toHaveText(/The form includes errors.*A.*Enter at least 2 characters/)
     }))
 })
 

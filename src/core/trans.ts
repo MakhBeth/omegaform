@@ -1,0 +1,60 @@
+import { Predicate } from "effect"
+
+export type Params = Readonly<Record<string, unknown>>
+
+/** Turns a message key and its parameters into text. `undefined` leaves the English default. */
+export type Trans = (key: string, params?: Params) => string | undefined
+
+export interface MessageParams {
+  readonly "form.includes_error": Record<never, never>
+  readonly "form.saving": Record<never, never>
+  readonly "form.optional": Record<never, never>
+  readonly "validation.empty": Record<never, never>
+  readonly "validation.not_a_valid": { readonly type?: string | undefined; readonly message?: string | undefined }
+  readonly "validation.number.expected": { readonly actualValue: string }
+  readonly "validation.integer.expected": { readonly actualValue: string }
+  readonly "validation.number.min": { readonly minimum: number; readonly isExclusive: boolean }
+  readonly "validation.number.max": { readonly maximum: number; readonly isExclusive: boolean }
+  readonly "validation.number.positive": { readonly minimum: number; readonly isExclusive: boolean }
+  readonly "validation.string.minLength": { readonly minLength: number }
+  readonly "validation.string.maxLength": { readonly maxLength: number }
+  readonly "validation.email.invalid": Record<never, never>
+}
+
+export type MessageKey = keyof MessageParams
+
+export type ValidationKey = Extract<MessageKey, `validation.${string}`>
+
+/** Partial overrides for built-in UI/validation copy and field labels (`<namespace>.fields.<path>`). */
+export type Messages = {
+  readonly [K in MessageKey]?:
+    keyof MessageParams[K] extends never
+      ? string
+      : string | ((params: MessageParams[K]) => string)
+} & {
+  readonly [key: `${string}.fields.${string}`]: string | undefined
+}
+
+/** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
+export type TransInput = Trans | Messages
+
+export const resolveTrans = (input: TransInput | undefined): Trans | undefined => {
+  if (input === undefined || Predicate.isFunction(input)) return input
+  const entries = new Map<string, unknown>(Object.entries(input))
+  return (key, params) => {
+    const entry = entries.get(key)
+    if (Predicate.isString(entry)) return entry
+    if (Predicate.isFunction(entry)) {
+      // SAFETY: `Messages` only permits functions taking the key's params object and returning `string`.
+      return (entry as (params: Params) => string)(params ?? {})
+    }
+    return undefined
+  }
+}
+
+export const mergeTrans = (override: Trans | undefined, base: Trans | undefined): Trans | undefined =>
+  override === undefined
+    ? base
+    : base === undefined
+      ? override
+      : (key, params) => override(key, params) ?? base(key, params)

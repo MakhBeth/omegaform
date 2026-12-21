@@ -88,7 +88,7 @@ UserForm.Form(h, {
 | Member | What it does |
 |---|---|
 | `Form` | headless component: state, validation, submit |
-| `Input(h, path, { label?, type?, options?, required?, validateOnBlur? })` | one field, picked from the registry |
+| `Input(h, path, { label?, hint?, type?, options?, required?, validateOnBlur? })` | one field, picked from the registry |
 | `Errors(h)` | error summary |
 | `Status(h)` | `role="status"` with "Saving…" while saving |
 | `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | all fields from the Schema |
@@ -139,7 +139,8 @@ A type with no renderer at runtime falls back to a text input with a console war
 
 | Type | Source | Default |
 |---|---|---|
-| `string`, `email`, `date` | detected | `<input>` |
+| `string`, `email` | detected | `<input>` |
+| `date` | detected | 3 separate inputs (Day, Month, Year) |
 | `number` | detected | control that preserves typed text, to be chosen in phase 4 |
 | `boolean` | detected | native checkbox |
 | `select` | detected (`Literals`, `_tag`) | `<select>` |
@@ -147,8 +148,9 @@ A type with no renderer at runtime falls back to a text input with a console war
 | `password` | explicit `type` only | `<input type="password">` |
 | `unknown` | detected | text `<input>` |
 | `text` | `type` | `<textarea>` |
-| `radio`, `range`, `tel`, `url`, `color`, `time`, `search` | `type` | native element |
-| `switch` | `type` | only for immediate, perceptible effects. Use a checkbox for saved preferences |
+| `time` | `type` | 3 separate inputs or flexible text input (avoid native `type="time"`) |
+| `radio`, `tel`, `url`, `color`, `search` | `type` | native element |
+| `range` | `type` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
 | `autocomplete`, `autocompletemultiple` | `type` | kit `Combobox` |
 
 Rules:
@@ -206,7 +208,7 @@ In order:
 2. `trans` with key `{i18nNamespace}.fields.{path}`
 3. `trans` with key `general.fields.{path}`
 4. Schema `title` annotation
-5. last path segment made readable: `firstName` becomes `First Name`
+5. last path segment made readable in sentence case: `firstName` becomes `First name`
 
 Row indices are stripped from translation keys: `users.0.name` uses `users.name`.
 
@@ -226,7 +228,7 @@ Today: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-comp
 - After a failed submit, every value change revalidates the Schema as long as errors remain to be fixed. Only messages on paths already in error are updated, both on the field and in the summary. An error may depend on another field. New errors wait for the next submit or an applicable blur.
 - On blur, only an edited field that drives the UI is validated, such as a filter or branch selector. Only that field's errors are shown and rechecked on subsequent edits until fixed. A field drives the UI when `validateOnBlur: true` is set on `Input` or `field`; a `_tag` always does. Decided by Davide on 2026-12-18.
 - The field displays the first error in text. The control gets `aria-invalid` and references the message via `aria-describedby` while it is visible.
-- **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a button that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with `form.field` (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
+- **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a link (`<a href="#id">`) that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with `form.field` (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
 - **Union with no branch:** when `_tag` is missing or unknown and no branch applies, the error is reported on `X._tag`, where the select lives, not on the union.
 - **Messages:** go through `trans` using the existing keys (`validation.empty`, `validation.string.minLength`, ...), with English defaults.
 - Focus keeps errors visible and does not trigger validation. After an invalid submit the form moves focus to the summary if one is rendered, otherwise to the first invalid control (Davide, 2026-12-21).

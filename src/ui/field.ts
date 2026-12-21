@@ -3,10 +3,11 @@ import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
 import type { FormState } from "../core/state.ts"
-import type { FieldError, Trans } from "../core/validate.ts"
+import type { Trans, TransInput } from "../core/trans.ts"
+import type { FieldError } from "../core/validate.ts"
 
 export interface Texts {
-  readonly trans?: Trans | undefined
+  readonly trans?: TransInput | undefined
   readonly i18nNamespace?: string | undefined
 }
 
@@ -14,6 +15,7 @@ export interface Shared {
   readonly state: FormState
   readonly errors: ReadonlyArray<FieldError>
   readonly saving: boolean
+  readonly trans: Trans | undefined
   readonly fields: ReadonlyArray<{ readonly path: string; readonly label: string | undefined; readonly id: string }>
 }
 
@@ -31,17 +33,18 @@ export interface FieldOverrides {
 
 export type ReadField = (form: Shared, path: string, overrides?: FieldOverrides) => FieldView
 
-export const fieldReaderFor = (root: Node, { i18nNamespace, trans }: Texts): ReadField => (form, path, overrides) => {
-  const { draft } = form.state
-  const node = lookup(root, path, draft)
-  const value = get(draft, path)
-  return {
-    value: Predicate.isString(value) ? value : "",
-    label: fieldLabel({ path, node, label: overrides?.label, trans, i18nNamespace }),
-    required: overrides?.required ?? node?.required === true,
-    errors: form.errors.flatMap((error) => error.path === path ? [error.message] : [])
+export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nNamespace">): ReadField =>
+  (form, path, overrides) => {
+    const { draft } = form.state
+    const node = lookup(root, path, draft)
+    const value = get(draft, path)
+    return {
+      value: Predicate.isString(value) ? value : "",
+      label: fieldLabel({ path, node, label: overrides?.label, trans: form.trans, i18nNamespace }),
+      required: overrides?.required ?? node?.required === true,
+      errors: form.errors.flatMap((error) => error.path === path ? [error.message] : [])
+    }
   }
-}
 
 // `required` makes some screen readers call an empty field invalid before any submit.
 export const controlAttrs = (

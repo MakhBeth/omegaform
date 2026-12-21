@@ -42,9 +42,27 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.expect(textbox("Name")).toHaveAttribute("aria-required", "true")
       yield* play.expect(textbox("Born")).toHaveAttribute("aria-required", "true")
-      yield* play.expect(textbox("Nick")).toHaveAttribute("aria-required", false)
+      yield* play.expect(textbox("Nick (optional)")).toHaveAttribute("aria-required", false)
       yield* play.expect(textbox("Motto")).toHaveAttribute("aria-required", "true")
       yield* play.expect(textbox("Name")).toHaveAttribute("required", false)
+    }))
+
+  it.effect("translates the optional suffix", () =>
+    Effect.gen(function*() {
+      const Italian = OmegaForm.init({
+        trans: (key) => key === "form.optional" ? "opzionale" : undefined
+      }).make("ItalianForm", Schema.Struct({ nick: Schema.NullOr(Schema.String) }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          Italian.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) => form.root(h.form).children(Italian.Input(h, "nick"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(textbox("Nick (opzionale)")).toExist()
     }))
 
   it.effect("links its first error", () =>
@@ -68,7 +86,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.type(textbox("Code"), "DE1")
       yield* play.click(save)
       yield* play.expect(textbox("Code")).toHaveAttributes({ "aria-invalid": "true", "aria-describedby": /./ })
-      yield* play.expect(Locator.text("The field requires at least 5 characters")).toExist()
+      yield* play.expect(Locator.text("Enter at least 5 characters")).toExist()
       yield* play.expect(Locator.text("Must start with IT")).toBeAbsent()
     }))
 
@@ -86,8 +104,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
-      yield* play.type(textbox("Nick"), "ada")
-      yield* play.type(textbox("Nick"), "")
+      yield* play.type(textbox("Nick (optional)"), "ada")
+      yield* play.type(textbox("Nick (optional)"), "")
       yield* play.click(save)
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { nick: null } })])
     }))
@@ -195,8 +213,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
           )
       })
       const play = yield* HtmlPlay.make(Page, {})
-      yield* play.type(textbox("Left"), "ada")
-      yield* play.expect(textbox("Left")).toHaveValue("ada")
-      yield* play.expect(textbox("Right")).toHaveValue("")
+      yield* play.type(textbox("Left (optional)"), "ada")
+      yield* play.expect(textbox("Left (optional)")).toHaveValue("ada")
+      yield* play.expect(textbox("Right (optional)")).toHaveValue("")
     }))
 })

@@ -32,7 +32,7 @@ Commands: `pnpm verify` runs everything, `pnpm check` type-checks, `pnpm lint` r
 - [ ] **2. Number field.** *Blocks `number` in phase 4.* The design requires `-` to remain visible after a failed submit. The kit's `NumberField` does not emit incomplete text and discards it on blur. Proposal: our own `<input inputmode="decimal">` with locale-aware number parsing.
 - [x] **3. Git remote.** The remote is [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), public. CI and Storybook publishing live in `.github/workflows/ci.yml`.
 - [ ] **4. Existing features not mentioned in the design.** For each: in v1, later, or never.
-  - [ ] extra HTML attributes on the input, including `placeholder` and class
+  - [ ] extra HTML attributes on the input (no `placeholder` — discourage placeholders and use persistent `hint` text instead)
   - [ ] button to clear a select (`clearable`)
   - [ ] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`)
   - [ ] `clear()`, which empties all fields, distinct from `reset`
@@ -149,7 +149,7 @@ Known limits:
 - `form.values` can be missing, without the type saying so, when the root is an opaque type built with `Schema.declare`. Such a form has no fields to render.
 - A field named `contains` crashes Effect UI 4.2.1 when the form unmounts (`node.contains is not a function`). To be reported to Effect.
 - Rendering the button without the `submit` part loses focus after Enter.
-- `form.field` is computed during render and cannot register the field. In the summary that field appears as plain text, without a button; focus after a failed submit still lands on the summary or the first invalid field.
+- `form.field` is computed during render and cannot register the field. In the summary that field appears as plain text, without a link; focus after a failed submit still lands on the summary or the first invalid field.
 - A general server error appears only in the summary: a form without a summary does not show it and does not move focus.
 - Every edit re-renders all `Input`s: that is what phase 3 measures.
 
@@ -166,13 +166,16 @@ Before writing the other renderers.
 
 - [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `frame`, and `errors`
 - [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
-- [ ] `string`, `email`, `date`, `password`, `text`, `unknown`
-- [ ] `tel`, `url`, `color`, `time`, `search`, `range`, `radio`
+- [ ] `string`, `email`, `password`, `text`, `unknown`
+- [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error); discourage `placeholder`
+- [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
+- [ ] `tel`, `url`, `color`, `search`, `radio`, and opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
 - [ ] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
-- [ ] Checkbox for `boolean`. Reserve `switch` for immediate, perceptible effects
+- [ ] Never emit HTML `maxlength` from `StringMeta.maxLength` (validate on submit or show a character count instead)
+- [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
 - [ ] Unknown type: text input and console warning
-- [ ] Replaceable `frame` and optional `omega.css`
+- [ ] Replaceable `frame` and optional `omega.css` (input height ≥ 44px; size input widths to expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`)
 - [ ] Distinguishable default, hover, focus, filled, and error states. Verify `aria-invalid`, `aria-describedby`, and visible focus on every interactive element using keyboard only
 - [ ] Enter inserts a newline in textareas and lets composition and suggestions confirm without submitting the form
 - [ ] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
@@ -181,7 +184,7 @@ Tests to translate: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`,
 
 ## Phase 5. Arrays and unions
 
-- [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys
+- [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
 - [ ] Removing a row does not shift a renderer's local state onto the neighboring row
 - [ ] `tag(path)` and branch switching, preserving values from the previous branch
 - [ ] Root, nested, and nullable unions
@@ -192,23 +195,24 @@ Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLega
 
 - [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
 - [ ] Arrays with add/remove, unions with a tag select
+- [ ] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
 - [ ] Same label rules as `Input`
 
 Test to translate: `OmegaAutoGen`.
 
 ## Phase 7. Release
 
-- [ ] Example page with a complete form
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Stories: the README and the form (`stories/form`, one full file per story, shown in the Code panel: ready, with errors, saving, refused, translated)
+- [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Stories: the README and the form (`stories/form`, one full file per story, shown in the Code panel: ready, with errors, saving, refused, translated; plus `range` warning and file upload example in phase 4/7)
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
   - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI)
-  - statically checkable decision trees (warn, unless the user asks otherwise): `no-errors-on-small-form` (omit `Errors(h)` under 3 fields, accounting for any general `save` errors), `prefer-select-for-many-options` (prefer `select` when there are more than 3 visible options), and more to add over time
+  - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
-  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, `checkbox` vs `switch` (saved vs immediate effect), review step in multi-step forms, i18n conventions (`trans`), custom renderer contract (`frame`, `pendingNumber`), and decision trees not detectable via AST (e.g. discriminated unions defined in other files with > 3 branches → `select`)
+  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, persistent `hint` instead of `placeholder`, no `accept` on file uploads, review step in multi-step forms, i18n conventions (`trans`), custom renderer contract (`frame`, `pendingNumber`)
 - [ ] Package name, build, publishing
 
 ## After v1

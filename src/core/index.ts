@@ -25,6 +25,7 @@ export {
   decoderFor,
   resetSession,
   Session,
+  sessionSchema,
   startSession,
   trySubmit,
   type Validate,
@@ -46,4 +47,15 @@ export {
   rows,
   submit
 } from "./state.ts"
-export { type FieldError, validatorFor, type Trans } from "./validate.ts"
+export {
+  mergeTrans,
+  type MessageKey,
+  type MessageParams,
+  type Messages,
+  type Params,
+  resolveTrans,
+  type Trans,
+  type TransInput,
+  type ValidationKey
+} from "./trans.ts"
+export { type FieldError, formatIssue, issuesFor, type ValidationIssue, validatorFor } from "./validate.ts"

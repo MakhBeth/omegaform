@@ -96,4 +96,21 @@ export const cases = () => {
   make("MaybeForm", User, maybeSave ? { save: (user: typeof User.Type) => SaveUser.make({ user }) } : {})
   // @ts-expect-error the form can't show a failure that is not `Rejected`
   make("OtherForm", User, { save: (user) => SaveElsewhere.make({ user }) })
+
+  // Typed message dictionary in `init`: known keys, parameterized callbacks, and field labels compile.
+  OmegaForm.init({
+    trans: {
+      "form.includes_error": "There is a problem",
+      "form.optional": "if you have one",
+      "validation.string.minLength": ({ minLength }) => {
+        same<typeof minLength, number>(true)
+        return `Use at least ${minLength} characters`
+      },
+      "user.fields.name": "Your name"
+    }
+  })
+  // @ts-expect-error unknown built-in message key (typo)
+  OmegaForm.init({ trans: { "form.include_error": "Typo" } })
+  // @ts-expect-error key without parameters does not take a function
+  OmegaForm.init({ trans: { "form.optional": () => "optional" } })
 }

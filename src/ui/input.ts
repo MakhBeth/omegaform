@@ -58,7 +58,7 @@ export const inputFor = <const Name extends string, T, E, A, R>(
       return h.div(
         h.label.attr("for", ids.id).children(
           field.label,
-          field.required ? h.span.attr("aria-hidden", "true").children(" *") : null
+          field.required ? null : ` (${form.trans?.("form.optional") ?? "optional"})`
         ),
         guides(path, validateOnBlur) ? control.on("blur", InputMessage.Left()) : control,
         error === undefined ? null : h.p.attr("id", ids.errorId).children(error)

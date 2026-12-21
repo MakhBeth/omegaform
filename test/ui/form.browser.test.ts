@@ -197,7 +197,7 @@ it("takes people to the summary, and from an entry to its field", async () => {
   await userEvent.keyboard("{Enter}")
   await expect.element(summary).toHaveFocus()
   await expect.element(summary).toMatchTextContent(/^The form includes errors/)
-  await page.getByRole("button", { name: "B", exact: true }).click()
+  await page.getByRole("link", { name: "B", exact: true }).click()
   await expect.element(textbox("B")).toHaveFocus()
   await expect.element(textbox("B")).toHaveAccessibleDescription(/at least 2 characters/)
 })

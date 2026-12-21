@@ -1,6 +1,6 @@
-<h1><img src="assets/logo.svg" alt="OmegaForm" width="200"></h1>
+<h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
 
 Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
 
@@ -35,8 +35,7 @@ SignupForm.Form(h, {
       SignupForm.Input(h, "email"),
       SignupForm.Input(h, "nickname"),
       SignupForm.Errors(h),
-      form.submit(h.button).children("Sign up"),
-      form.reset(h.button).children("Start over")
+      form.submit(h.button).children("Sign up")
     )
 })
 ```
@@ -49,13 +48,15 @@ These principles guide both built-in controls and custom renderers. The Effect U
 
 ### Make every control understandable
 
-- Give every field a visible, descriptive label. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled.
+- Give every field a visible, descriptive label in sentence case. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled. Mark optional fields with `(optional)` (translated via `trans`) rather than marking required fields with `*`.
+- Use persistent hint text below the label instead of `placeholder` attributes.
 - Make the **default**, **hover**, **focus**, **filled** and **error** states distinguishable. A focused field with an error should still look focused.
 - Explain each error in text and say how to fix it when possible. Colour alone is insufficient. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
-- Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit.
+- Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit. Link each entry to its control with `<a href="#id">`.
 - Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what needs fixing.
+- Avoid reset buttons on regular forms: people rarely need them and can click them by mistake.
 - While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable with `aria-disabled="true"` instead of `disabled`, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
-- Prefer a checkbox for a yes/no choice. Reserve switches for changes with an immediate, obvious effect, such as a live theme change. Use a checkbox for a preference that takes effect after saving.
+- Avoid toggle switches. Use a checkbox for an opt-in preference that takes effect after saving, radio buttons for an explicit yes/no choice, or a toggle button with a clear verb for an immediate in-page action.
 
 ### Support keyboard use throughout
 

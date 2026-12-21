@@ -29,7 +29,6 @@ export const SignupPage = Html.component({ name: "SignupPage", model: Schema.Str
           SignupForm.Input(h, "nickname"),
           SignupForm.Errors(h),
           form.submit(h.button).children("Sign up"),
-          form.reset(h.button).children("Start over"),
           signedUp === "" ? null : h.p(`Signed up: ${signedUp}`)
         )
     })

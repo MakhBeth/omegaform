@@ -41,7 +41,7 @@ describe("field labels", () => {
   })
 
   it("then the last name in the path, made readable", () => {
-    assert.strictEqual(fieldLabel({ path: "firstName", node: undefined }), "First Name")
+    assert.strictEqual(fieldLabel({ path: "firstName", node: undefined }), "First name")
     assert.strictEqual(fieldLabel({ path: "address.city", node: undefined }), "City")
     assert.strictEqual(fieldLabel({ path: "users.0.name", node: undefined }), "Name")
     assert.strictEqual(fieldLabel({ path: "tags.2", node: undefined }), "Tags")
