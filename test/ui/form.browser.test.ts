@@ -120,7 +120,8 @@ it("keeps the focus while it saves, and takes people to what was refused", async
   await userEvent.keyboard("{Enter}")
   await expect.element(a).toBeDisabled()
   await expect.element(save).toHaveFocus()
-  await expect.element(save).toBeEnabled()
+  await expect.element(save).toHaveAttribute("aria-disabled", "true")
+  await expect.element(save).not.toHaveAttribute("disabled")
   await userEvent.keyboard("{Enter}")
   await userEvent.keyboard(" ")
   expect(calls).toBe(1)
@@ -188,11 +189,44 @@ const SummaryPage = Html.component(base).make({
     })
 })
 
-it("goes from an entry of the summary to its field", async () => {
+const summary = page.getByRole("alert")
+
+it("takes people to the summary, and from an entry to its field", async () => {
   await open((container) => BrowserHost.mountEffect(SummaryPage, {}, container))
-  await save.click()
-  await expect.element(textbox("A")).toHaveFocus()
+  await textbox("A").click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(summary).toHaveFocus()
+  await expect.element(summary).toMatchTextContent(/^The form includes errors/)
   await page.getByRole("button", { name: "B", exact: true }).click()
   await expect.element(textbox("B")).toHaveFocus()
   await expect.element(textbox("B")).toHaveAccessibleDescription(/at least 2 characters/)
 })
+
+const SavingSummaryPage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h) =>
+    Saving.Form(h, {
+      props: { initial: { a: "ok", b: "ok", c: "ok" } },
+      onEmit: { Submitted: () => Message.Sent({ text: "saved" }) },
+      view: (form) =>
+        form.root(h.form).children(
+          Saving.Input(h, "a"),
+          Saving.Errors(h),
+          form.submit(h.button).children("Save")
+        )
+    })
+})
+
+it.each([["a field", "b"], ["the whole form", ""]] as const)(
+  "takes people to the summary when the server refuses %s",
+  async (_, path) => {
+    await open((container) => BrowserHost.mountEffect(SavingSummaryPage, {}, container))
+    await textbox("A").click()
+    await userEvent.keyboard("{Enter}")
+    await expect.element(save).toHaveFocus()
+    refuse(path)
+    await expect.element(summary).toHaveFocus()
+    await expect.element(summary).toMatchTextContent(/taken/)
+  }
+)

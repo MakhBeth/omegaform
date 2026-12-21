@@ -30,13 +30,19 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
     name: `${name}Errors`,
     model: Schema.Null,
     message: ErrorsMessage,
-    reads: { form: Form }
+    reads: { form: { provider: Form, report: (_model, _props, id) => ({ _tag: "Summary", id: id("summary") }) } }
   }).make({
     init: () => null,
     update: ($, { id }) => $.run(FocusControl.make({ id })),
     view: (h) => {
       const { form } = h.reads
-      const summary = h.div.ref(Summary).attrs({ role: "alert", "aria-live": "polite" })
+      // `tabindex` also when empty: removing it from the focused summary would drop the focus.
+      const summary = h.div.ref(Summary).attrs({
+        id: h.id("summary"),
+        tabindex: "-1",
+        role: "alert",
+        "aria-live": "polite"
+      })
       if (form.errors.length === 0) return summary
       const general = new Set(form.errors.flatMap(({ message, path }) => path === "" ? [message] : []))
       const paths = new Set(form.errors.flatMap(({ path }) => path === "" ? [] : [path]))

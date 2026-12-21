@@ -278,12 +278,14 @@ layer(Layer.mergeAll(TestHost.layer(), SavePair.layer), { buildPerTest: true })(
       yield* play.expect(a).toBeDisabled()
       yield* play.expect(b).toBeDisabled()
       yield* play.expect(save).toHaveAttribute("data-loading", "")
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true")
       yield* play.expect(save).toHaveAttribute("disabled", false)
 
       yield* accept(7)
       yield* play.expect(output).toHaveText("false")
       yield* play.expect(a).toHaveAttribute("disabled", false)
       yield* play.expect(save).toHaveAttribute("data-loading", false)
+      yield* play.expect(save).toHaveAttribute("aria-disabled", false)
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: 7 })])
     }))
 

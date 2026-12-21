@@ -35,7 +35,7 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { label, path }, id) => ({ path, label, id: id("control") })
+        report: (_model, { label, path }, id) => ({ _tag: "Field", path, label, id: id("control") })
       }
     }
   }).make({

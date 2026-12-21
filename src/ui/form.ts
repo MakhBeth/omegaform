@@ -47,6 +47,16 @@ const FormModel = Schema.Struct({
   rejected: Errors
 })
 
+const Report = Schema.Union([
+  Schema.TaggedStruct("Field", { path: Schema.String, label: Schema.UndefinedOr(Schema.String), id: Schema.String }),
+  Schema.TaggedStruct("Summary", { id: Schema.String })
+])
+
+type Report = typeof Report.Type
+
+const summaryOf = (collected: ReadonlyArray<Report>) =>
+  collected.find((report) => report._tag === "Summary")?.id
+
 const Root = Html.ref("OmegaForm", "form")
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
@@ -81,15 +91,38 @@ const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer
     Effect.as(Component.noop)
   )
 
+// With a summary on the page people land on it, and its entries take them to each field.
+const FocusErrors = Command.make(
+  "OmegaForm.focusErrors",
+  { args: { summary: Schema.UndefinedOr(Schema.String) } },
+  ({ summary }) =>
+    summary === undefined
+      ? FormFocusInvalid.make({ ref: Root }).effect
+      : Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
+          Effect.map(Option.map((form) => {
+            // No DOM in a test host.
+            if (!("getRootNode" in form)) return
+            // SAFETY: the form is on the page, so its root is the document or a shadow root.
+            const page = form.getRootNode() as Document | ShadowRoot
+            page.getElementById(summary)?.focus()
+          })),
+          Effect.as(Component.noop)
+        )
+)
+
 // The browser drops the focus of a field it disables.
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   withFocus(({ button, lost, stranded }) => lost || stranded ? Effect.sync(() => button.focus()) : Effect.void))
 
 // Unless people moved on while it saved.
-const FocusRejected = Command.make("OmegaForm.focusRejected", {}, () =>
-  withFocus(({ active, button, lost }) =>
-    lost || active === button ? FormFocusInvalid.make({ ref: Root }).effect : Effect.void
-  ))
+const FocusRejected = Command.make(
+  "OmegaForm.focusRejected",
+  { args: { summary: Schema.UndefinedOr(Schema.String) } },
+  ({ summary }) =>
+    withFocus(({ active, button, lost }) =>
+      lost || active === button ? FocusErrors.make({ summary }).effect : Effect.void
+    )
+)
 
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
@@ -104,8 +137,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   const share = (
     { rejected, saving, session }: typeof FormModel.Type,
-    fields: Shared["fields"]
-  ): Shared => ({ state: session.state, errors: visibleErrors(session, rejected), saving, fields })
+    collected: ReadonlyArray<Report>
+  ): Shared => ({
+    state: session.state,
+    errors: visibleErrors(session, rejected),
+    saving,
+    fields: collected.filter((report) => report._tag === "Field")
+  })
 
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
@@ -119,9 +157,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     shares: {
       value: ({ collected, model }): Shared => share(model, collected),
       receives: ["ChangedField", "LeftField"],
-      collects: {
-        schema: Schema.Struct({ path: Schema.String, label: Schema.UndefinedOr(Schema.String), id: Schema.String })
-      }
+      collects: { schema: Report }
     },
     restore: false
   }).make({
@@ -138,7 +174,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model
         const { session, value } = trySubmit(decoder, $.model.session)
-        if (Option.isNone(value)) return $.evolve({ session }).run(FormFocusInvalid.make({ ref: Root }))
+        if (Option.isNone(value)) {
+          return $.evolve({ session }).run(FocusErrors.make({ summary: summaryOf($.collected) }))
+        }
         if (save === undefined) return $.evolve({ session }).emit(submitted({ result: value.value }))
         return $.evolve({ session, saving: true, outdated: false, rejected: [] })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
@@ -153,17 +191,24 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ClickedReset: ($) =>
         $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
-      Refused: ($, { errors }) =>
-        $.evolve({ saving: false, rejected: $.model.outdated ? [] : errors }).run(FocusRejected.make())
+      Refused: ($, { errors }) => {
+        const rejected = $.model.outdated ? [] : errors
+        const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
+        return $.evolve({ saving: false, rejected }).run(FocusRejected.make({ summary }))
+      }
     },
     parts: (p, model) => {
       const { saving, session } = model
       const form = share(model, p.collected)
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
-        /** Never disabled: it holds the focus while the form saves. */
+        /** Never `disabled`: it holds the focus while the form saves. */
         submit: p.part("button", (b) =>
-          b.ref(SubmitButton).attrs({ type: "submit", "data-loading": saving ? "" : undefined })),
+          b.ref(SubmitButton).attrs({
+            type: "submit",
+            "aria-disabled": saving ? "true" : undefined,
+            "data-loading": saving ? "" : undefined
+          })),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         field: <const P extends Path<E>>(
           path: P & Holds<E, P, string>,
