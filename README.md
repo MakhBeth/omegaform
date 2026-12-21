@@ -1,6 +1,47 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="200"></h1>
 
-OmegaForm is a form framework for Effect schemas. The [core](src/core/index.ts) derives field metadata and labels, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows.
+
+Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
+
+## Why OmegaForm
+
+- **Token-efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: define your schema once, bind fields by path and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer tokens for coding agents to spend generating and editing forms.
+- **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by tests. Instead of leaving subtle interaction and accessibility details to the non-deterministic output of an AI, OmegaForm turns them into deterministic, reusable behaviour.
+- **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring. If it compiles, it works.
+
+## Example
+
+```ts
+import { Schema } from "effect"
+import { OmegaForm } from "omegaform"
+
+const Signup = Schema.Struct({
+  name: Schema.NonEmptyString,
+  email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
+  nickname: Schema.NullOr(Schema.String)
+})
+
+const { make } = OmegaForm.init()
+const SignupForm = make("SignupForm", Signup)
+
+// Inside an Effect UI component view:
+SignupForm.Form(h, {
+  props: { initial: { name: "Ada" } },
+  onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+  view: (form) =>
+    form.root(h.form).children(
+      SignupForm.Input(h, "name"),
+      SignupForm.Input(h, "email"),
+      SignupForm.Input(h, "nickname"),
+      SignupForm.Errors(h),
+      form.submit(h.button).children("Sign up"),
+      form.reset(h.button).children("Start over")
+    )
+})
+```
+
+Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
 
 ## UX principles
 
@@ -13,7 +54,7 @@ These principles guide both built-in controls and custom renderers. The Effect U
 - Explain each error in text and say how to fix it when possible. Colour alone is insufficient. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
 - Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit.
 - Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what needs fixing.
-- While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
+- While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable with `aria-disabled="true"` instead of `disabled`, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
 - Prefer a checkbox for a yes/no choice. Reserve switches for changes with an immediate, obvious effect, such as a live theme change. Use a checkbox for a preference that takes effect after saving.
 
 ### Support keyboard use throughout
@@ -37,7 +78,7 @@ Let people finish entering a value before showing an error. Once they see an err
 | Focus | Keep the message visible. Focusing a field never validates it or clears its errors. |
 | Typing | Update the draft without running validation while there are no visible schema errors. |
 | Leaving a field | Validate on blur only when the edited value drives another part of the UI, such as a filter or a form branch. Show feedback for that field only. |
-| Submitting | Validate the entire draft. If validation fails, show the errors and focus the first invalid control. |
+| Submitting | Validate the entire draft. If validation fails, show the errors and move the focus to the error summary, or to the first invalid control when the form has no summary. |
 | Correcting an error | Recheck on value changes. Update existing messages and remove each one as soon as its cause is fixed. Save new errors for the next submit or applicable blur. |
 | Reset | Restore the initial values, clear errors and return to the initial validation behaviour. |
 
