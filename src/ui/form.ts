@@ -17,7 +17,7 @@ import type { Holds, Initial, RootDraft } from "../core/shape.ts"
 import { isDirty, rejections } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
-import { controlAttrs, fieldReaderFor, guides, type Shared, type Texts } from "./field.ts"
+import { controlAttrs, fieldReaderFor, guides, messagesByPath, type Shared, type Texts } from "./field.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -142,12 +142,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     override?: TransInput
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
+    const errors = [
+      ...session.shown.map((issue) => formatIssue(issue, trans)),
+      ...rejections(session.state, rejected)
+    ]
     return {
       state: session.state,
-      errors: [
-        ...session.shown.map((issue) => formatIssue(issue, trans)),
-        ...rejections(session.state, rejected)
-      ],
+      errors,
+      messages: messagesByPath(errors),
       saving,
       trans,
       fields: collected.filter((report) => report._tag === "Field")
@@ -233,7 +235,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             ...ids,
             input: p.part("input", (b) => {
               const control = b
-                .attrs(controlAttrs(field, ids, path))
+                .attrs(controlAttrs({ invalid: field.errors.length > 0, required: field.required }, ids, path))
                 .disabled(saving)
                 .value(field.value)
                 .on("input", ({ value }) => FormMessage.ChangedField({ path, value }))

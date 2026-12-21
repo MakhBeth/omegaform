@@ -44,8 +44,9 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       if (form.errors.length === 0) return summary
       const general = new Set(form.errors.flatMap(({ message, path }) => path === "" ? [message] : []))
       const paths = new Set(form.errors.flatMap(({ path }) => path === "" ? [] : [path]))
+      const fields = new Map(form.fields.map((field) => [field.path, field]))
       const entries = [...paths].map((path) => {
-        const drawn = form.fields.find((field) => field.path === path)
+        const drawn = fields.get(path)
         const { errors, label } = readField(form, path, { label: drawn?.label })
         return h.li.key(path).children(
           drawn === undefined
