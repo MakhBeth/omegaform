@@ -1,0 +1,46 @@
+import { Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { OmegaForm } from "../../src/index.ts"
+
+const Signup = Schema.Struct({
+  name: Schema.String.check(Schema.isMinLength(2)),
+  email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
+  nickname: Schema.NullOr(Schema.String)
+})
+
+const italian: OmegaForm.Messages = {
+  "signup.fields.name": "Nome",
+  "signup.fields.email": "Email",
+  "signup.fields.nickname": "Soprannome",
+  "form.includes_error": "Il modulo contiene errori",
+  "form.optional": "opzionale",
+  "validation.empty": "Compila questo campo",
+  "validation.string.minLength": ({ minLength }) => `Scrivi almeno ${minLength} caratteri`,
+  "validation.email.invalid": "Scrivi un indirizzo come ada@example.com"
+}
+
+const { make } = OmegaForm.init({ trans: italian })
+
+const SignupForm = make("SignupForm", Signup, { i18nNamespace: "signup" })
+
+const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
+
+export const SignupPage = Html.component({ name: "SignupPage", model: Schema.String, message: Message }).make({
+  init: () => "",
+  update: (_, { name }) => name,
+  view: (h, signedUp) =>
+    SignupForm.Form(h, {
+      props: { initial: { name: "A" } },
+      onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+      view: (form) =>
+        form.root(h.form).children(
+          SignupForm.Input(h, "name"),
+          SignupForm.Input(h, "email"),
+          SignupForm.Input(h, "nickname"),
+          SignupForm.Errors(h),
+          form.submit(h.button).children("Iscriviti"),
+          signedUp === "" ? null : h.p(`Iscrizione di ${signedUp}`)
+        )
+    })
+})

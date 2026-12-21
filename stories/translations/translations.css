@@ -1,0 +1,17 @@
+.language-switch {
+  margin-block-end: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #767676;
+  border-radius: 0.375rem;
+  background: #fff;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.language-switch:hover {
+  border-color: #1f1f1f;
+}
+
+.language-switch:focus-visible {
+  outline: 3px solid #2f6fed;
+  outline-offset: 2px;
+}
