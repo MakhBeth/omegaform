@@ -5,10 +5,9 @@ import "./form.css"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
-import * as translated from "./translated.ts"
 import * as withErrors from "./with-errors.ts"
 
-const meta: Meta = { title: "OmegaForm/Form", parameters: { effect: { actions: "all" } } }
+const meta: Meta = { title: "OmegaForm/Form" }
 
 export default meta
 
@@ -47,10 +46,4 @@ export const Refused = withCode(
   caseStory(Case.make(refused.SignupPage, { story: { layer: refused.SaveSignup.layer } }).story),
   "./refused.ts",
   "Sign up"
-)
-
-export const Translated = withCode(
-  caseStory(Case.make(translated.SignupPage, { story: {} }).story),
-  "./translated.ts",
-  "Iscriviti"
 )
