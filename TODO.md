@@ -22,7 +22,7 @@ Aggiornato il 2026-12-18. Le [regole UX](README.md#ux-principles) guidano le sce
 | 4. Input | Tutti i renderer di default, registro, cornice, CSS | ⬜ |
 | 5. Array e union | Righe con chiavi stabili, cambio di ramo | ⬜ |
 | 6. AutoGen | Form intero dallo Schema | ⬜ |
-| 7. Uscita | Esempio, documentazione, pacchetto | ⬜ |
+| 7. Uscita | Esempio, documentazione, JSDoc, plugin oxlint, skill, pacchetto | ⬜ |
 
 Comandi: `pnpm verify` fa tutto, `pnpm check` controlla i tipi, `pnpm lint` lancia oxlint (regole di effect-app, regole Effect di `@effect/tsgo`, formatting con `@stylistic`), `pnpm lint-fix` corregge quello che può, `pnpm test` lancia i test, in Node e in Chromium: la prima volta serve `pnpm exec playwright install chromium`. `pnpm lint:anti-slop` resta fuori da `verify`, come in dataduck, e oggi passa pulito. Le quattro regole su `unknown` sono spente in `src/core`, che lavora sulla bozza non ancora decodificata: il perché sta in `.oxlintrc.anti-slop.json`.
 
@@ -202,6 +202,13 @@ Test da tradurre: `OmegaAutoGen`.
 - [ ] Catalogo dei componenti su [GitHub Pages](https://makhbeth.github.io/omegaform/) con Storybook, tramite `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` e su [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), con storie dai `Case`; la 0.2.0 è su npm. Pubblicazione automatica da `main` attiva in CI. Storie: il README e il form (`stories/form`, un file intero per storia, mostrato nel pannello Code: pronto, con errori, in salvataggio, rifiutato, tradotto)
 - [x] [Regole UX nel README](README.md#ux-principles)
 - [ ] Guida rapida nel README. Per i form a più passi documentare il riepilogo obbligatorio con modifica prima della conferma
+- [ ] JSDoc sull'API pubblica (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer` e parti del form) così ogni agente e IDE vede contratti e limiti direttamente dai tipi
+- [ ] Plugin oxlint nel pacchetto (`omegaform/oxlint`) per le regole strutturali verificabili sull'AST, con messaggi che guidano al fix:
+  - `no-make-in-view` (`make` solo a livello di modulo), `no-disabled-submit` (mai `.disabled(...)` su `form.submit`), `require-root-part` (`form.root` obbligatorio), `errors-before-buttons` (`Errors(h)` subito prima dei pulsanti), `require-status-with-save` (`Status(h)` quando c'è `save`), `annotate-after-check` (`.annotate` dopo `.check`), `no-blur-validation-everywhere` (`validateOnBlur` solo su campi che guidano altra UI)
+  - alberi decisionali verificabili staticamente (warn, se l'utente non chiede altro): `no-errors-on-small-form` (omettere `Errors(h)` sotto i 3 campi, tenendo conto di eventuali errori generali di `save`), `prefer-select-for-many-options` (preferire `select` quando le opzioni visibili sono più di 3) e altri da aggiungere via via
+- [ ] Micro-skill per agenti nel pacchetto (`skills/omegaform/SKILL.md`, 30–40 righe):
+  - un esempio canonico completo con `save` e `OmegaForm.Rejected` per partire al primo colpo senza leggere `node_modules`
+  - solo ciò che né TypeScript né oxlint possono verificare: cambiare `key` su `Form` per ricaricare `initial`, `save` che termina sempre in successo o `Rejected` (timeout inclusi, `path: ""` per errori generali), niente form disabilitati in sola lettura, `checkbox` vs `switch` (effetto salvato vs immediato), step di review nei multi-step, convenzioni i18n (`trans`), contratto dei renderer custom (`frame`, `pendingNumber`) e alberi decisionali non rilevabili via AST (es. union discriminate definite in altri file con > 3 rami → `select`)
 - [ ] Nome del pacchetto, build, pubblicazione
 
 ## Dopo la v1
