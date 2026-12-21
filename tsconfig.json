@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "test", "stories", ".storybook"]
+  "include": ["src", "test", "stories", "bench", ".storybook"]
 }

@@ -1,0 +1,67 @@
+{
+  "label": "baseline-1000",
+  "date": "2026-12-21T16:57:13.367Z",
+  "command": "pnpm bench baseline-1000 1000",
+  "browser": "Chromium 159.0.8154.6 headless, cross-origin isolated",
+  "machine": "Apple M4 Pro, 14 cores, 48 GB",
+  "os": "macOS 27.0",
+  "node": "v24.24.0",
+  "effect": "4.2.1",
+  "setup": {
+    "fields": 1000,
+    "runs": 10,
+    "warmup": 20,
+    "edits": 100,
+    "field": "f0",
+    "values": [
+      "a",
+      ""
+    ]
+  },
+  "results": {
+    "mount": {
+      "median": 128.37,
+      "p95": 136.68
+    },
+    "typing": {
+      "latency": {
+        "median": 2.87,
+        "p95": 3.35
+      },
+      "flush": {
+        "median": 2.83,
+        "p95": 3.28
+      },
+      "decodesPerEdit": 0,
+      "viewsPerEdit": {
+        "Bench": 1,
+        "BenchInput": 1000,
+        "BenchErrors": 1
+      }
+    },
+    "submit": {
+      "decodes": 1,
+      "views": {
+        "Bench": 2,
+        "BenchInput": 1000,
+        "BenchErrors": 1
+      }
+    },
+    "withErrors": {
+      "latency": {
+        "median": 17.65,
+        "p95": 19.92
+      },
+      "flush": {
+        "median": 15.5,
+        "p95": 17.69
+      },
+      "decodesPerEdit": 1,
+      "viewsPerEdit": {
+        "Bench": 1,
+        "BenchInput": 1000,
+        "BenchErrors": 1
+      }
+    }
+  }
+}

@@ -10,11 +10,12 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "effect-tsgo oxlint --type-aware --deny-warnings src test stories .storybook",
-    "lint-fix": "effect-tsgo oxlint --type-aware --fix src test stories .storybook",
-    "lint:anti-slop": "oxlint -c .oxlintrc.anti-slop.json src test stories .storybook",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings src test stories bench .storybook",
+    "lint-fix": "effect-tsgo oxlint --type-aware --fix src test stories bench .storybook",
+    "lint:anti-slop": "oxlint -c .oxlintrc.anti-slop.json src test stories bench .storybook",
     "test": "vitest run",
     "test:watch": "vitest",
+    "bench": "node bench/run.ts",
     "verify": "pnpm check && pnpm lint && pnpm test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
