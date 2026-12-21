@@ -6,7 +6,7 @@ Because `effect` is its only runtime dependency, OmegaForm brings the full Effec
 
 ## Why OmegaForm
 
-- **Token-efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: define your schema once, bind fields by path and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer tokens for coding agents to spend generating and editing forms.
+- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: define your schema once, bind fields by path and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer tokens for coding agents to spend generating and editing forms.
 - **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by tests. Instead of leaving subtle interaction and accessibility details to the non-deterministic output of an AI, OmegaForm turns them into deterministic, reusable behaviour.
 - **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring. If it compiles, it works.
 
