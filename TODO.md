@@ -2,8 +2,8 @@
 
 Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 2 is on `main` (2026-12-18): `init`, `make`, `Form` with saving, text `Input`, `Errors`, and `Status`.
-**Next step:** phase 3, performance.
+**Now:** phase 3 is on `main` (2026-12-21): benchmark, results, threshold, and only the changed field draws again.
+**Next step:** decisions 2 and 4, then phase 4.
 
 ## Where to pick up
 
@@ -11,20 +11,20 @@ Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- No open decision blocks the core. Decision 2 is needed before phase 4, decision 5 before phase 5.
+- No open decision blocks the core. Decisions 2 and 4 are needed before phase 4, decision 5 before phase 5.
 
 | Phase | Deliverables | Status |
 |---|---|---|
 | 0. Foundation | Project, constraints, proof that the architecture holds | ✅ done |
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
-| 3. Performance | 100-field benchmark and decision on how to share state | ⬜ |
+| 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, frame, CSS | ⬜ |
 | 5. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 6. AutoGen | Whole form generated from the Schema | ⬜ |
 | 7. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
-Commands: `pnpm verify` runs everything, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck, and passes cleanly today. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
+Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
 
 ## Open decisions
 
@@ -41,6 +41,7 @@ Commands: `pnpm verify` runs everything, `pnpm check` type-checks, `pnpm lint` r
   - [ ] returning to "no selection" in a nullable tagged union, which today sets the value to `null`. The core already supports this: emptying `_tag` empties the whole union
   - [ ] error summary without details (`hideErrorDetails`)
 - [ ] **5. Field with the same name in two branches.** When switching `_tag`, existing values are kept, as required by the design. If the same name has different types in the two branches, for example a struct in one and a string in the other, the old value remains and decoding fails until it is changed. Proposal: on branch switch, give initial values to fields whose node changes type.
+- [x] **7. Latency threshold.** On 2026-12-21 Davide approved: at 100 fields, on the reference machine (M4 Pro, headless Chromium, `pnpm bench`), p95 from event to DOM within 2 ms while typing and with errors on show. That is about two and a half times the worst p95 measured (0.75 ms), and a device eight times slower would still stay within one frame (16 ms). The 1000-field numbers are a reference, with no threshold. Decodes keep their own rule, checked by tests: none while no error is on show, one per edit while one is.
 - [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
 
 ## What we already know
@@ -52,9 +53,9 @@ Commands: `pnpm verify` runs everything, `pnpm check` type-checks, `pnpm lint` r
 | An invalid draft emits nothing and stays as is | ✅ |
 | Two forms on the same page stay separate | ✅ |
 | An `Input` without its `Form`, or inside the `Form` of another Schema, fails to compile | ✅ |
-| **A change re-renders only the touched field** | ❌ with 100 fields it re-ran 100 views |
+| **A change re-renders only the touched field** | ✅ since phase 3: the 100 `Input` readers still run, but only the changed field draws again |
 
-The last row confirms risk #1 of the design. The test was throwaway, run with the test host rather than a browser: it tells how many views ran, not how much they cost. The real measurement is phase 3.
+The last row was risk #1 of the design. Phase 3 measured it in a browser: see [Phase 3](#phase-3-performance).
 
 ## Phase 0. Foundation
 
@@ -151,20 +152,43 @@ Known limits:
 - Rendering the button without the `submit` part loses focus after Enter.
 - `form.field` is computed during render and cannot register the field. In the summary that field appears as plain text, without a link; focus after a failed submit still lands on the summary or the first invalid field.
 - A general server error appears only in the summary: a form without a summary does not show it and does not move focus.
-- Every edit re-renders all `Input`s: that is what phase 3 measures.
+- Every edit re-rendered all `Input`s: phase 3 measured it and fixed it.
 
 ## Phase 3. Performance
 
 Before writing the other renderers.
 
-- [ ] Browser benchmark per the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md#initial-100-field-benchmark), with results saved in the repository
-- [ ] Try re-rendering only changed fields. First lead: one shared value per field, as `UiAtom.family` does with `select`
-- [ ] Cover an error that depends on another field
-- [ ] Set the latency threshold based on the collected data
+- [x] Browser benchmark per the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md#initial-100-field-benchmark), with results saved in [`bench/results`](bench/results)
+- [x] Re-render only changed fields: `Input` reads the form and hands plain props to a `Control`, which Effect UI skips when they are equal
+- [x] Each field finds its errors through an index by path, and the summary its fields: with every error on show, the work no longer grows with fields times errors
+- [x] Cover an error that depends on another field: [`hundred.test.ts`](test/ui/hundred.test.ts) counts decodes and drawn fields with 102 readers, and a field whose label comes from another one
+- [x] Set the latency threshold based on the collected data (decision 7)
+
+Effect UI 4.2.1 marks every reader of a provider dirty when its shared value changes (`internal/sharedRun.ts`), with no per-reader selection. `select` exists only for keys with members, like `UiAtom.family`'s, which would move the form state into Atoms. Splitting `Input` was enough: its readers still run on every edit, but they only compute the field's props.
+
+`pnpm bench <label> [fields]`: production build, Chromium headless and cross-origin isolated, M4 Pro, Effect 4.2.1. Empty string fields of at least one character, a summary, an `isValid` reader. After 20 warmup edits, 100 edits alternating `"a"` and `""` in `f0`, 10 page loads per phase. Views are counted on a separate load, through `Renderer.slowPhases`. Event → DOM, median / p95; `main` is the code before phase 3.
+
+| Fields | Phase | `main` | Now | Decodes per edit | Views per edit, now |
+|---|---|---|---|---|---|
+| 100 | Mount | 11 ms | 11 ms | | |
+| 100 | Typing | 0.31 / 0.43 ms | 0.19 / 0.28 ms | 0 | 100 `Input`, 1 `Control` |
+| 100 | With errors | 0.80 / 1.04 ms | 0.54 / 0.75 ms | 1 | 100 `Input`, 1 `Control` |
+| 1000 | Mount | 128 ms | 126 ms | | |
+| 1000 | Typing | 2.87 / 3.35 ms | 1.67 / 1.93 ms | 0 | 1000 `Input`, 1 `Control` |
+| 1000 | With errors | 17.65 / 19.92 ms | 5.06 / 5.49 ms | 1 | 1000 `Input`, 1 `Control` |
+
+The submit decodes once. With errors on show, about 2 ms of the 5 at 1000 fields are the decode, outside the flush. CPU throttling through Chrome DevTools is left out: it pauses the thread at intervals, so short tasks run at full speed and only the p95 changes.
+
+Known limits:
+
+- Every edit still runs every `Input` and the `Errors` summary, since every reader of the form runs again. It grows linearly: 1.7 ms at 1000 fields on an M4 Pro. Beyond that, `select` from Effect UI or a virtualized list.
+- Mounting 1000 fields takes 126 ms in one task, as on `main`: it is Effect UI mounting 2000 components. Each `Input` draws twice, because the reports it sends the form change the shared value; that second pass costs about 2 ms.
+- `Input(h, name)` with a `name` typed as the union of 1000 paths stops TypeScript with TS2589. Literal paths compile, even on a 1000-field Schema.
 
 ## Phase 4. Input
 
 - [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `frame`, and `errors`
+- [ ] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit. What depends on another field, such as a minimum, reaches it through `Input`'s options (decision 4)
 - [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
 - [ ] `string`, `email`, `password`, `text`, `unknown`
 - [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error); discourage `placeholder`
