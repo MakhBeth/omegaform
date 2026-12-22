@@ -29,22 +29,33 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
       onEmit: { Submitted: ({ value }) => Message.Saved({ postcode: value.postcode }) },
       view: (form) =>
         form.root(h.form).children(
-          ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } }),
-          ProfileForm.Input(h, "email"),
-          // `Redacted` keeps the submitted value out of logs, `kind` hides what people type: neither implies the other.
+          ProfileForm.Input(h, "postcode", {
+            hint: "attrs: { autocomplete: \"postal-code\" }. The browser offers the postcode it knows.",
+            attrs: { autocomplete: "postal-code" }
+          }),
+          ProfileForm.Input(h, "email", {
+            hint: "No kind: the email format in the schema picks it. Phones show a keyboard with @."
+          }),
           ProfileForm.Input(h, "password", {
             kind: "password",
-            hint: "At least 8 characters",
+            hint: "At least 8 characters. The kind hides them, Redacted in the schema keeps the sent value out of logs.",
             attrs: { autocomplete: "new-password" }
           }),
-          // The only kind here that draws another element, a textarea.
-          ProfileForm.Input(h, "bio", { kind: "text" }),
-          // Built in, and shorthand for attributes: `tel` is `attrs: { type: "tel", autocomplete: "tel" }`.
-          // They validate nothing, the schema does: `website` takes any string. `inputs` in `init` replaces them.
-          ProfileForm.Input(h, "phone", { kind: "tel" }),
-          ProfileForm.Input(h, "website", { kind: "url" }),
-          ProfileForm.Input(h, "search", { kind: "search" }),
-          ProfileForm.Input(h, "color", { kind: "color" }),
+          ProfileForm.Input(h, "bio", { kind: "text", hint: "A textarea: Enter starts a new line." }),
+          // The next four are built in, and shorthand for `attrs`. `inputs` in `init` replaces them.
+          ProfileForm.Input(h, "phone", {
+            kind: "tel",
+            hint: "Phone keypad and autofill, the same as attrs: { type: \"tel\", autocomplete: \"tel\" }."
+          }),
+          ProfileForm.Input(h, "website", {
+            kind: "url",
+            hint: "Keyboard with / and autofill. It accepts any text: only the schema validates."
+          }),
+          ProfileForm.Input(h, "search", {
+            kind: "search",
+            hint: "Some keyboards show a Search key, some browsers an × that empties the field."
+          }),
+          ProfileForm.Input(h, "color", { kind: "color", hint: "The color picker of the browser." }),
           ProfileForm.Errors(h),
           form.submit(h.button).children("Save"),
           saved === "" ? null : h.p(`Saved: ${saved}`)

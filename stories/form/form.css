@@ -13,6 +13,10 @@ form > div {
   margin-block-end: 1rem;
 }
 
+form label + p {
+  font-size: 0.75em;
+}
+
 form > div:empty {
   margin: 0;
 }
