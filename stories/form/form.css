@@ -80,7 +80,7 @@ form div:has(> input[type="range"]) > input {
   min-width: 0;
 }
 
-/* --omega-step, set on anything around the field, places the buttons: near (the default), spaced, compact or none.
+/* --omega-step, set on anything around the field, places the buttons: near (the default), split, stacked or none.
    A browser without style queries draws them near. */
 form div:has(> [data-omega="step"]) {
   border: 1px solid #767676;
@@ -130,7 +130,7 @@ form div:has(> [data-omega="step"]):has(> input:focus-visible) {
 }
 
 /* One control, with − before the number and + after it. */
-@container style(--omega-step: spaced) {
+@container style(--omega-step: split) {
   form div:has(> [data-omega="step"]) > input {
     order: 0;
   }
@@ -144,7 +144,7 @@ form div:has(> [data-omega="step"]):has(> input:focus-visible) {
 }
 
 /* + above −, each 24px tall: the least for a finger. */
-@container style(--omega-step: compact) {
+@container style(--omega-step: stacked) {
   form div:has(> [data-omega="step"]) {
     display: grid;
     grid-template: 1.5rem 1.5rem / 1fr 2.75rem;
