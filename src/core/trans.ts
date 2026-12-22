@@ -12,6 +12,13 @@ export interface MessageParams {
   readonly "form.decimal_separator": Record<never, never>
   readonly "form.increase": { readonly label: string }
   readonly "form.decrease": { readonly label: string }
+  readonly "form.yes": Record<never, never>
+  readonly "form.no": Record<never, never>
+  readonly "form.clear": { readonly label: string }
+  readonly "form.remove": { readonly label: string }
+  readonly "form.removed": Record<never, never>
+  readonly "form.no_match": Record<never, never>
+  readonly "form.close": Record<never, never>
   readonly "validation.empty": Record<never, never>
   readonly "validation.not_a_valid": { readonly type?: string | undefined; readonly message?: string | undefined }
   readonly "validation.number.expected": { readonly actualValue: string }

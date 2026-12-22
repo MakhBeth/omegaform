@@ -81,7 +81,6 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       // @ts-expect-error limits are only for numbers, and the path may be a string
       Form.Input(h, nameOrScore, { min: 1 }),
       Form.Input(h, scoreOrMaybe, { min: 1 }),
-      // @ts-expect-error the number input takes any number, not only 1 | 2 | 3
       Form.Input(h, "small"),
       // @ts-expect-error neither a string nor a number
       Form.Input(h, "either"),

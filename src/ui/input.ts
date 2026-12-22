@@ -3,14 +3,17 @@ import { Html } from "effect/ui/html"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
+import { type ChoiceValue, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
 import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
+import { ChoiceTextsProps, OptionProps } from "./options.ts"
 import {
   type AnyRenderer,
   type AttributesOf,
+  type ChoiceOptions,
   type ControlAttributes,
   InputMessage,
   type Inputs,
@@ -88,7 +91,9 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       guides: Schema.Boolean,
       attrs: Schema.UndefinedOr(Extra),
       meta: Schema.UndefinedOr(Schema.declare((_): _ is FieldMeta => true)),
-      numeric: Schema.UndefinedOr(NumericProps)
+      numeric: Schema.UndefinedOr(NumericProps),
+      options: Schema.Array(OptionProps),
+      texts: ChoiceTextsProps
     }),
     model: Schema.Null,
     message: InputMessage
@@ -147,7 +152,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       attrs: Schema.optional(Extra),
       min: Schema.optional(Schema.Finite),
       max: Schema.optional(Schema.Finite),
-      step: Schema.optional(Schema.Finite)
+      step: Schema.optional(Schema.Finite),
+      options: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.Unknown, label: Schema.String })))
     }),
     model: Schema.Null,
     message: Schema.Never,
@@ -161,7 +167,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, kind, max, min, path, step, tip, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, max, min, options: given, path, step, tip, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       const { label } = field
@@ -174,6 +180,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
             decrease: form.trans?.("form.decrease", { label }) ?? `Decrease ${label}`
           }
         : undefined
+      const options = optionsFor(field.node, given, field.value, form.trans)
       return Control(h, {
         props: {
           path,
@@ -193,13 +200,15 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           guides: guides(path, validateOnBlur),
           attrs,
           meta: isMeta(field.node) ? field.node : undefined,
-          numeric
+          numeric,
+          options: options ?? [],
+          texts: textsFor(label, options && form.trans)
         }
       })
     }
   })
 
-  type Options = (Untyped | Typed<string>) & NumberOptions
+  type Options = (Untyped | Typed<string>) & NumberOptions & ChoiceOptions<ChoiceValue>
 
   const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Options = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
@@ -207,15 +216,20 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
 
   // Two overloads, so a `kind` the compiler checked is always there at runtime.
   // The one without `kind` is last: TypeScript reports the last one, and most calls pass no `kind`.
-  function typedInput<M, const P extends Path<E>, const T extends keyof Reg & string>(
+  function typedInput<
+    M,
+    const P extends Path<E>,
+    const T extends keyof Reg & string,
+    const O extends ChoiceValue = never
+  >(
     h: Html.H<M>,
-    path: P & Usable<E, P, Reg, T>,
-    options: Typed<T> & NumberOptionsAt<E, P>
+    path: P & Usable<E, P, Reg, T, O>,
+    options: Typed<T> & NumberOptionsAt<E, P> & ChoiceOptions<O>
   ): ReturnType<typeof draw<M>>
-  function typedInput<M, const P extends Path<E>>(
+  function typedInput<M, const P extends Path<E>, const O extends ChoiceValue = never>(
     h: Html.H<M>,
-    path: P & Usable<E, P, Reg, never>,
-    options?: Untyped & NumberOptionsAt<E, P>
+    path: P & Usable<E, P, Reg, never, O>,
+    options?: Untyped & NumberOptionsAt<E, P> & ChoiceOptions<O>
   ): ReturnType<typeof draw<M>>
   function typedInput<M>(h: Html.H<M>, path: string, options?: Options) {
     return draw(h, path, options)

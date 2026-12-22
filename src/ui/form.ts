@@ -2,8 +2,8 @@ import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
-import { describe } from "../core/meta.ts"
-import type { Path } from "../core/path.ts"
+import { describe, lookup } from "../core/meta.ts"
+import { contains, type Path } from "../core/path.ts"
 import {
   changeField,
   clearSession,
@@ -144,17 +144,28 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     override?: TransInput
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
-    const errors = [
+    const fields = collected.filter((report) => report._tag === "Field")
+    const found = [
       ...session.shown.map((issue) => formatIssue(issue, trans)),
       ...rejections(session.state, rejected)
     ]
+    // A field that draws a whole list shows what is wrong with its items too.
+    const lists = found.length === 0
+      ? []
+      : fields.filter(({ path }) => lookup(root, path, session.state.draft)?.type === "array")
+    const errors = lists.length === 0
+      ? found
+      : found.map(({ message, path }) => ({
+          message,
+          path: lists.find((list) => contains(list.path, path))?.path ?? path
+        }))
     return {
       state: session.state,
       errors,
       messages: messagesByPath(errors),
       saving,
       trans,
-      fields: collected.filter((report) => report._tag === "Field")
+      fields
     }
   }
 

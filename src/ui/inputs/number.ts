@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { formatNumber, parseNumber, stepNumber } from "../../core/number.ts"
+import { isLocked } from "../field.ts"
 import { renderer } from "../renderer.ts"
 import { typing } from "./text.ts"
 
@@ -35,10 +36,6 @@ export const NumericProps = Schema.Struct({
 const hidden = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
 
 const isFiniteNumber = Schema.is(Schema.Finite)
-
-// Saving sets `disabled` in `attrs` too.
-const isLocked = (attrs: Readonly<Record<string, string | undefined>>): boolean =>
-  attrs.disabled !== undefined || attrs.readonly !== undefined
 
 /** The value a step leads to, or `undefined` when there is nothing to change. */
 const stepped = (

@@ -82,9 +82,7 @@ const LeftInLeft = Html.component(page).make({
           // @ts-expect-error an id, from a variable too
           Left.Input(h, "name", { attrs: stored }),
           Left.Input(h, "age"),
-          // @ts-expect-error a select
           Left.Input(h, "country"),
-          // @ts-expect-error a path that may be a select
           Left.Input(h, mixed),
           // @ts-expect-error anything at all
           Left.Input(h, "any"),

@@ -364,7 +364,8 @@ describe("arrays", () => {
   })
 
   it("describes rows at any index", () => {
-    expectAt(schema, "tags", { type: "array", required: true, rest: { type: "select", options: ["a", "b"] } })
+    expectAt(schema, "tags", { type: "array", required: false, rest: { type: "select", options: ["a", "b"] } })
+    expectAt(schema, "some", { type: "array", required: true })
     expectAt(schema, "users.7.name", { type: "string", required: true })
     expectAt(schema, "some.0", { type: "string" })
     expectAt(schema, "some.3", { type: "string" })

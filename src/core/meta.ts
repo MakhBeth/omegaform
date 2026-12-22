@@ -244,9 +244,9 @@ const limitsOf = (ast: AST.AST) => {
   }
 }
 
-const refusesEmpty = (codec: AST.AST): boolean | undefined => {
+const refusesEmpty = (codec: AST.AST, empty: "" | ReadonlyArray<never>): boolean | undefined => {
   try {
-    return Result.isFailure(Schema.decodeResult(Schema.make<Schema.Codec<unknown>>(codec))(""))
+    return Result.isFailure(Schema.decodeResult(Schema.make<Schema.Codec<unknown>>(codec))(empty))
   } catch {
     // The schema is asynchronous, needs a service or has a filter that throws, so it can't be asked here.
     return undefined
@@ -269,7 +269,7 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
     return {
       ...leaf,
       type: "string",
-      required: base.required && (refusesEmpty(source.codec) ?? (length.minLength ?? 0) > 0),
+      required: base.required && (refusesEmpty(source.codec, "") ?? (length.minLength ?? 0) > 0),
       ...length,
       ...defined({ format: source.format })
     }
@@ -300,12 +300,13 @@ const describeStruct = (ast: AST.Objects, base: Base): StructNode => {
   }
 }
 
-const describeArray = (ast: AST.Arrays, base: Base): ArrayNode => {
+const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode => {
   const elements = lazy(() => ast.elements.map(describeAst))
   const rest = lazy(() => ast.rest[0] === undefined ? undefined : describeAst(ast.rest[0]))
   return {
     ...base,
     type: "array",
+    required: base.required && (refusesEmpty(codec, []) ?? ast.elements.length > 0),
     get elements() {
       return elements()
     },
@@ -382,7 +383,7 @@ const describeSource = (source: Source, base: Base): Node => {
   const struct = structIn(source)
   if (struct !== undefined) return describeStruct(struct, base)
   const array = arrayIn(source)
-  return array === undefined ? describeLeaf(source, base) : describeArray(array, base)
+  return array === undefined ? describeLeaf(source, base) : describeArray(array, source.codec, base)
 }
 
 const describeAst = (ast: AST.AST): Node => {

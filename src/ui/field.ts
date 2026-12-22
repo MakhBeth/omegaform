@@ -59,6 +59,9 @@ export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nN
     }
   }
 
+/** Saving sets `disabled` in `attrs` too. */
+export const isLocked = (attrs: Attrs): boolean => attrs.disabled !== undefined || attrs.readonly !== undefined
+
 const joinIds = (...ids: ReadonlyArray<string | false | undefined>): string | undefined =>
   ids.filter(Boolean).join(" ") || undefined
 

@@ -9,6 +9,7 @@ import type { AnyRenderer, Builtins, Inputs, Overrides, Registry, Wrapper } from
 import { statusFor } from "./ui/status.ts"
 import { defaultWrapper } from "./ui/wrapper.ts"
 
+export type { Choice, ChoiceOption, ChoiceTexts, FieldOption } from "./core/options.ts"
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
 export type { Summary, SummaryView } from "./ui/errors.ts"
 export { Rejected } from "./ui/form.ts"

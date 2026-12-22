@@ -3,6 +3,7 @@ import { UiSchema, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { FieldMeta } from "../core/meta.ts"
 import type { Limits } from "../core/number.ts"
+import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
 import type { At, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
 
@@ -111,6 +112,9 @@ export interface Field<V> {
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
   /** On a number field only. */
   readonly numeric: Numeric | undefined
+  /** Passed to `Input` or read from the schema, with any value the draft holds that isn't among them. */
+  readonly options: ReadonlyArray<FieldOption>
+  readonly texts: ChoiceTexts
   /** A control that never sends it makes `validateOnBlur` do nothing. */
   readonly blur: () => InputMessage
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
@@ -131,6 +135,9 @@ export type Builtins = Readonly<
     Renderer<string>
   >
   & Record<"number" | "range", Renderer<number>>
+  & Record<"boolean", Renderer<boolean>>
+  & Record<"select" | "radio" | "autocomplete", Renderer<Choice>>
+  & Record<"multiple" | "autocompletemultiple", Renderer<ReadonlyArray<Choice>>>
 >
 
 /** Any renderer: a field typed `never` takes every `Field<V>`. */
@@ -157,20 +164,56 @@ export type Overrides<I> =
 /** The text of a secret, which is what a control edits. */
 type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
 
-// Leaves only: the draft of a struct may lack its fields.
-type Fits<V, Reg, T> = [Path<V, 1>] extends [never]
-  ? [T] extends [never] ? Same<V, string> extends true ? true : Same<V, number>
-  : T extends keyof Reg ? Reg[T] extends Renderer<infer W> ? Same<V, W> : false
+type Item<V> = V extends ReadonlyArray<infer I> ? I : V
+
+// `string`, `number`, `bigint` and template literals have no list to choose from.
+type Closed<V> = [V] extends [never] ? false
+  : true extends (
+    V extends string | number ? {} extends Record<V, 1> ? true : false
+      : V extends bigint ? bigint extends V ? true : false
+      : V extends boolean ? false
+      : true
+  ) ? false
+  : true
+
+// `O` is what the options passed hold, `never` without options: then only a closed list has something to choose.
+type Offers<V, O> = [O] extends [never] ? Closed<V>
+  : [V] extends [ChoiceValue] ? [O] extends [V] ? true : false
+  : false
+
+type FitsKind<V, W, O> = Same<W, Choice> extends true ? Offers<V, O>
+  : Same<W, ReadonlyArray<Choice>> extends true ? V extends ReadonlyArray<infer I> ? Offers<I, O> : false
+  : [O] extends [never] ? Same<V, W>
+  : false
+
+type FitsText<V, O> = [O] extends [never] ? Same<V, string> extends true ? true : Same<V, number> : false
+
+type FitsClosed<V, O> = Closed<Item<V>> extends true ? Offers<Item<V>, O> : false
+
+// Leaves and lists of leaves only: the draft of a struct may lack its fields.
+type IsLeaf<V> = [Item<V>] extends [ChoiceValue] ? true : [Path<Item<V>, 1>] extends [never] ? true : false
+
+type Fits<V, Reg, T, O> = IsLeaf<V> extends true
+  ? [T] extends [never] ? FitsText<V, O> extends true ? true : FitsClosed<V, O>
+  : T extends keyof Reg ? Reg[T] extends Renderer<infer W> ? FitsKind<V, W, O> : false
   : false
   : false
 
 // Asking for `any` before opening a `Redacted` keeps TypeScript from trying every path of a 1000-field schema (TS2589).
-type Takes<A, Reg, T> = 0 extends 1 & A ? false : Fits<Editable<A>, Reg, T>
+type Takes<A, Reg, T, O> = 0 extends 1 & A ? false : Fits<Editable<A>, Reg, T, O>
 
-/** The paths of `P` that the renderer of `T` can edit, or a text input when `T` is `never`. */
-export type Usable<E, P extends string, Reg, T> = P extends unknown
-  ? Takes<NonNullable<At<E, P>>, Reg, T> extends true ? P : never
+/**
+ * The paths of `P` that the renderer of `T` can edit, or the one the schema asks for when `T` is `never`. `O` is
+ * checked here too: an option that read `At<E, P>` by itself would stop TypeScript on a 1000-field schema (TS2589).
+ */
+export type Usable<E, P extends string, Reg, T, O = never> = P extends unknown
+  ? Takes<NonNullable<At<E, P>>, Reg, T, O> extends true ? P : never
   : never
+
+export interface ChoiceOptions<O> {
+  /** What people choose from. Without them, the values the schema lists. */
+  readonly options?: ReadonlyArray<ChoiceOption<O>> | undefined
+}
 
 type NoNumberOptions = { readonly [K in keyof NumberOptions]?: never }
 
