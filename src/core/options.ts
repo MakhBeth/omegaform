@@ -71,11 +71,14 @@ export const optionsFor = (
     keys.add(key)
     return key
   }
+  // Two lists joined in a union may share a value.
+  const seen = new Set<unknown>()
   return [...offered, ...others.map((value: unknown) => ({ value, label: labelOf(value) }))].flatMap(
-    ({ label, value }) =>
-      isValue(value)
-        ? [{ value, key: keyOf(value), label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
-        : []
+    ({ label, value }) => {
+      if (!isValue(value) || seen.has(value)) return []
+      seen.add(value)
+      return [{ value, key: keyOf(value), label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
+    }
   )
 }
 

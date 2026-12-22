@@ -19,7 +19,8 @@ const Trip = Schema.Struct({
   second: Schema.NullOr(Country),
   days: Schema.Array(Schema.Literals(["mon", "tue", "wed"])),
   visited: Schema.NonEmptyArray(Country),
-  even: Schema.Literals([2, 3, 4]).check(Schema.makeFilter((n) => n % 2 === 0 || "Choose an even number")),
+  even: Schema.NullOr(Schema.Literals([2, 3, 4]).check(Schema.makeFilter((n) => n % 2 === 0 || "Choose an even number"))),
+  twice: Schema.Array(Schema.Union([Schema.Literals(["a", "b"]), Schema.Literals(["b", "c"])])),
   city: Schema.String,
   mixed: Schema.Literals([1, "1"]),
   wish: Schema.Literals(["", "Sea"]),
@@ -52,6 +53,7 @@ const valid: Trip = {
   days: [],
   visited: ["IT"],
   even: 4,
+  twice: [],
   city: "Rome",
   mixed: 1,
   wish: "Sea",
@@ -513,10 +515,10 @@ it("readonly radio buttons and checkboxes can't be changed", async () => {
 
 it("radio buttons validate on leaving the group, not on moving inside it", async () => {
   await mount((h) => Input(h, "even", { validateOnBlur: true }))
-  const group = page.getByRole("radiogroup", { name: "Even" })
-  await radio("2").click()
-  await userEvent.keyboard("{ArrowDown}")
-  await expect.poll(() => values.even).toBe(3)
+  const group = page.getByRole("radiogroup", { name: "Even (optional)" })
+  await radio("3").click()
+  await userEvent.tab()
+  await expect.element(page.getByRole("button", { name: "Clear Even" })).toHaveFocus()
   await expect.element(group).not.toHaveAttribute("aria-invalid")
   await userEvent.tab()
   await expect.element(group).toHaveAttribute("aria-invalid", "true")
@@ -564,4 +566,28 @@ it("checkboxes show a value that isn't among the options", async () => {
   await expect.element(box("sun")).toBeChecked()
   await box("sun").click()
   await expect.poll(() => values.days).toEqual([])
+  await expect.element(box("sun")).not.toBeInTheDocument()
+  await expect.element(page.getByRole("group", { name: "Days (optional)" })).toHaveFocus()
+})
+
+it("a value two lists share is one option", async () => {
+  await mount((h) => Input(h, "twice"))
+  await box("b").click()
+  await expect.poll(() => values.twice).toEqual(["b"])
+  await box("b").click()
+  await expect.poll(() => values.twice).toEqual([])
+})
+
+it("no × on an option that already stands for empty", async () => {
+  const options = [{ value: "", label: "Anywhere" }, { value: "Rome", label: "Rome" }]
+  const clear = page.getByRole("button", { name: "Clear City" })
+  await mount((h) => Input(h, "city", { kind: "radio", options }))
+  await clear.click()
+  await expect.element(radio("Anywhere")).toBeChecked()
+  await expect.element(clear).not.toBeInTheDocument()
+  await close()
+  await mount((h) => Input(h, "city", { kind: "select", options }))
+  await clear.click()
+  await expect.element(combobox("City (optional)")).toHaveDisplayValue("Anywhere")
+  await expect.element(clear).not.toBeInTheDocument()
 })

@@ -1,9 +1,9 @@
-import { Effect, Option, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Schema } from "effect"
+import { Component, UiSchema } from "effect/ui"
+import { Html, HtmlCommand } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
 import { isLocked } from "../field.ts"
-import { OptionProps } from "../options.ts"
+import { clearName, OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({ Chose: { value: OptionProps.fields.value }, Emptied: {}, Blurred: {} })
@@ -11,15 +11,6 @@ const Edit = UiSchema.TaggedEnum({ Chose: { value: OptionProps.fields.value }, E
 const Emitted = UiSchema.TaggedEnum({ Changed: { value: OptionProps.fields.value }, Cleared: {}, Left: {} })
 
 const Group = Html.ref("OmegaForm.radio", "fieldset")
-
-const FocusGroup = Command.make("OmegaForm.focusRadio", {}, () =>
-  Renderer.Refs.use((refs) => refs.lookup(Group)).pipe(
-    Effect.map(Option.map((group) => {
-      // No DOM in a test host.
-      if ("focus" in group) group.focus()
-    })),
-    Effect.as(Component.noop)
-  ))
 
 /** Native radios: the browser gives them one Tab stop, the arrow keys and the disabled state of the fieldset. */
 const RadioControl = Html.component({
@@ -40,7 +31,7 @@ const RadioControl = Html.component({
   update: {
     Chose: ($, { value }) => $.emit(Emitted.Changed({ value })),
     // × goes away with the value, and the focus with it.
-    Emptied: ($) => $.emit(Emitted.Cleared()).run(FocusGroup.make()),
+    Emptied: ($) => $.emit(Emitted.Cleared()).run(HtmlCommand.focus(Group, () => Component.noop)),
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
@@ -83,7 +74,7 @@ export const radioInput = renderer<Choice>((h, f) =>
         selected: f.options.find(({ value }) => value === f.value)?.key,
         options: f.options,
         labelId: f.labelId,
-        clear: f.required ? undefined : f.texts.clear,
+        clear: f.required ? undefined : clearName(f),
         attrs: f.attrs
       },
       onEmit: {

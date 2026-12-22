@@ -1,5 +1,5 @@
-import { Schema } from "effect"
-import { UiSchema } from "effect/ui"
+import { Effect, Option, Schema } from "effect"
+import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
 import { isLocked } from "../field.ts"
@@ -13,6 +13,18 @@ const Emitted = UiSchema.TaggedEnum({
   Cleared: {},
   Left: {}
 })
+
+const Group = Html.ref("OmegaForm.checkboxes", "fieldset")
+
+// A value out of the options goes away with its box, and the focus with it.
+const KeepFocus = Command.make("OmegaForm.keepFocus", {}, () =>
+  Renderer.Refs.use((refs) => refs.lookup(Group)).pipe(
+    Effect.map(Option.map((group) => {
+      // No DOM in a test host.
+      if ("focus" in group && group.ownerDocument.activeElement === group.ownerDocument.body) group.focus()
+    })),
+    Effect.as(Component.noop)
+  ))
 
 const CheckboxesControl = Html.component({
   name: "OmegaFormCheckboxes",
@@ -34,13 +46,14 @@ const CheckboxesControl = Html.component({
       const value = options
         .filter((option) => option.key === key ? checked : selected.includes(option.key))
         .map(({ value }) => value)
-      return $.emit(value.length === 0 ? Emitted.Cleared() : Emitted.Changed({ value }))
+      return $.emit(value.length === 0 ? Emitted.Cleared() : Emitted.Changed({ value })).run(KeepFocus.make())
     },
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
     const { attrs, labelId, options, selected } = h.props
     return h.fieldset
+      .ref(Group)
       .attrs({ tabindex: "-1", "aria-labelledby": labelId, "data-omega": "choices" })
       .attrs(attrs)
       // ARIA has no required groups.

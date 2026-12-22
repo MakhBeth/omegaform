@@ -1,9 +1,9 @@
-import { Effect, Option, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Schema } from "effect"
+import { Component, UiSchema } from "effect/ui"
+import { Html, HtmlCommand } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
 import { isLocked } from "../field.ts"
-import { OptionProps } from "../options.ts"
+import { clearName, OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({ Chose: { key: Schema.String }, Emptied: {}, Blurred: {} })
@@ -12,21 +12,12 @@ const Emitted = UiSchema.TaggedEnum({ Changed: { value: OptionProps.fields.value
 
 const Control = Html.ref("OmegaForm.select", "select")
 
-const FocusSelect = Command.make("OmegaForm.focusSelect", {}, () =>
-  Renderer.Refs.use((refs) => refs.lookup(Control)).pipe(
-    Effect.map(Option.map((select) => {
-      // No DOM in a test host.
-      if ("focus" in select) select.focus()
-    })),
-    Effect.as(Component.noop)
-  ))
-
 const SelectControl = Html.component({
   name: "OmegaFormSelect",
   props: Schema.Struct({
     selected: Schema.UndefinedOr(Schema.String),
     options: Schema.Array(OptionProps),
-    clear: Schema.String,
+    clear: Schema.UndefinedOr(Schema.String),
     attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: Schema.Null,
@@ -40,7 +31,7 @@ const SelectControl = Html.component({
       return $.emit(option === undefined ? Emitted.Cleared() : Emitted.Changed({ value: option.value }))
     },
     // × goes away with the value, and the focus with it.
-    Emptied: ($) => $.emit(Emitted.Cleared()).run(FocusSelect.make()),
+    Emptied: ($) => $.emit(Emitted.Cleared()).run(HtmlCommand.focus(Control, () => Component.noop)),
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
@@ -60,7 +51,7 @@ const SelectControl = Html.component({
         )
         .on("change", ({ value }) => Edit.Chose({ key: value }))
         .on("blur", Edit.Blurred()),
-      selected === undefined
+      selected === undefined || clear === undefined
         ? null
         // Out of the Tab order: from the keyboard the blank option does the same.
         : h.button
@@ -78,7 +69,7 @@ export const selectInput = renderer<Choice>((h, f) =>
       props: {
         selected: f.options.find(({ value }) => value === f.value)?.key,
         options: f.options,
-        clear: f.texts.clear,
+        clear: clearName(f),
         attrs: f.attrs
       },
       onEmit: {
