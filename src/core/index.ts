@@ -20,6 +20,7 @@ export {
 export { type At, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
 export {
   changeField,
+  clearSession,
   type Decoder,
   leaveField,
   decoderFor,

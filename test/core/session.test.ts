@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Option, Redacted, Schema } from "effect"
+import { Effect, Option, Redacted, Schema } from "effect"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
   changeField,
+  clearSession,
   leaveField,
   decoderFor,
   resetSession,
@@ -111,6 +112,23 @@ describe("validation", () => {
     const session = resetSession(submit(change(start({ a: "ok" }), "a", "x")).session)
     assert.deepStrictEqual(session.state.draft, start({ a: "ok" }).state.draft)
     assert.deepStrictEqual([session.shown, session.isValid, session.state.submitted], [[], undefined, false])
+  })
+
+  it("goes back to the defaults on clear, with keys never used before", () => {
+    const schema = Schema.Struct({
+      tags: Schema.Array(Schema.String).pipe(Schema.withConstructorDefault(Effect.succeed(["a", "b"])))
+    })
+    const root = describeSchema(schema)
+    const keys = ({ state }: Session) => Object.values(state.rowKeys).flat()
+    const started = startSession(root, { tags: ["x", "y", "z"] })
+    const cleared = clearSession(root, started)
+    const again = clearSession(root, cleared)
+    for (const { state } of [cleared, again]) {
+      assert.deepStrictEqual([state.draft, state.baseline], [{ tags: ["a", "b"] }, { tags: ["a", "b"] }])
+    }
+    const used = [...keys(started), ...keys(cleared), ...keys(again)]
+    assert.lengthOf(used, 7)
+    assert.strictEqual(new Set(used).size, 7)
   })
 })
 

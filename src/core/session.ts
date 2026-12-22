@@ -115,6 +115,9 @@ export const resetSession = <E extends { readonly path: string }>(session: Sessi
   isValid: undefined
 })
 
+export const clearSession = <E extends { readonly path: string }>(root: Node, session: Session<E>): Session<E> =>
+  resetSession({ ...session, state: { ...init(root), nextKey: session.state.nextKey } })
+
 export const visibleErrors = (session: Session, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> => [
   ...session.shown,
   ...rejections(session.state, rejected)

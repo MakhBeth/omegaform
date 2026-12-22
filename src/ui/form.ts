@@ -6,6 +6,7 @@ import { describe } from "../core/meta.ts"
 import type { Path } from "../core/path.ts"
 import {
   changeField,
+  clearSession,
   decoderFor,
   leaveField,
   resetSession,
@@ -206,7 +207,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ClickedReset: ($) =>
         $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
       ClickedClear: ($) =>
-        $.evolve({ session: startSession<ValidationIssue>(root), outdated: $.model.saving, rejected: [] }),
+        $.evolve({ session: clearSession(root, $.model.session), outdated: $.model.saving, rejected: [] }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
       Refused: ($, { errors }) => {
         const rejected = $.model.outdated ? [] : errors
