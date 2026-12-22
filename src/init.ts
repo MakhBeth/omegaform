@@ -4,7 +4,7 @@ import { defaultSummary, errorsFor, type SummaryView } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
 import { formFor, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
-import { textInputs } from "./ui/inputs/text.ts"
+import { builtins } from "./ui/inputs/index.ts"
 import type { AnyRenderer, Builtins, Inputs, Overrides, Registry, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
 import { defaultWrapper } from "./ui/wrapper.ts"
@@ -18,6 +18,8 @@ export type {
   ControlAttributes,
   Field,
   InputMessage,
+  Numeric,
+  NumberOptions,
   Renderer,
   TextareaAttributes,
   Wrapper,
@@ -94,4 +96,4 @@ export const init: Init = (
     readonly trans?: TransInput
     readonly inputs?: Readonly<Record<string, AnyRenderer>>
   } = {}
-) => ({ make: makeWith({ ...textInputs, ...inputs }, { wrapper, errors }, trans) })
+) => ({ make: makeWith({ ...builtins, ...inputs }, { wrapper, errors }, trans) })

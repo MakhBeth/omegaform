@@ -1,16 +1,21 @@
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
+import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
+import { limitsOf } from "../core/number.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
-import { detect } from "./inputs/text.ts"
+import { detect } from "./inputs/index.ts"
+import { NumericProps } from "./inputs/number.ts"
 import {
   type AnyRenderer,
   type AttributesOf,
   type ControlAttributes,
   InputMessage,
   type Inputs,
+  type NumberOptions,
+  type NumberOptionsAt,
   type Renderer,
   type Usable,
   type Wrapper
@@ -82,7 +87,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       saving: Schema.Boolean,
       guides: Schema.Boolean,
       attrs: Schema.UndefinedOr(Extra),
-      meta: Schema.UndefinedOr(Schema.declare((_): _ is FieldMeta => true))
+      meta: Schema.UndefinedOr(Schema.declare((_): _ is FieldMeta => true)),
+      numeric: Schema.UndefinedOr(NumericProps)
     }),
     model: Schema.Null,
     message: InputMessage
@@ -94,7 +100,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.path })) : $.model
     },
     view: (h) => {
-      const { attrs: extra, guides: _, optional, value, ...field } = h.props
+      const { attrs: extra, guides: _, optional, value: held, ...field } = h.props
       const { errorId, errors, hint, hintId, id, label, path, required, saving, tip, tipId } = field
       const labelId = h.id("label")
       const own = controlAttrs(
@@ -103,10 +109,15 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         path
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
+      const pending = field.meta?.type === "number" && isPendingNumber(held) ? held : undefined
+      // SAFETY: only a renderer of numbers can call it, and `unknown` is not one to the compiler.
+      const unfinished = ((text: string) => InputMessage.Changed({ value: pendingNumber(text) })) as never
       return rendererFor(field.kind).render(h, {
         ...field,
         labelId,
-        value,
+        value: pending === undefined ? held : undefined,
+        pendingText: pending?.text,
+        pendingNumber: unfinished,
         change: (value) => InputMessage.Changed({ value }),
         clear: () => InputMessage.Cleared(),
         blur: () => InputMessage.Left(),
@@ -133,7 +144,11 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       validateOnBlur: Schema.optional(Schema.Boolean),
       hint: Schema.optional(Schema.String),
       tip: Schema.optional(Schema.String),
-      attrs: Schema.optional(Extra)
+      attrs: Schema.optional(Extra),
+      min: Schema.optional(Schema.Finite),
+      max: Schema.optional(Schema.Finite),
+      step: Schema.optional(Schema.Finite),
+      largeStep: Schema.optional(Schema.Finite)
     }),
     model: Schema.Null,
     message: Schema.Never,
@@ -147,9 +162,19 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, kind, path, tip, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, largeStep, max, min, path, step, tip, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
+      const { label } = field
+      const numeric = field.node?.type === "number"
+        ? {
+            ...limitsOf(field.node, { min, max, step, largeStep }),
+            integer: field.node.integer,
+            decimalSeparator: form.trans?.("form.decimal_separator") ?? ".",
+            increase: form.trans?.("form.increase", { label }) ?? `Increase ${label}`,
+            decrease: form.trans?.("form.decrease", { label }) ?? `Decrease ${label}`
+          }
+        : undefined
       return Control(h, {
         props: {
           path,
@@ -159,7 +184,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           hintId: h.id("hint"),
           tipId: h.id("tip"),
           value: field.value,
-          label: field.label,
+          label,
           required: field.required,
           optional: field.required ? undefined : form.trans?.("form.optional") ?? "optional",
           hint,
@@ -168,13 +193,16 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           saving: form.saving,
           guides: guides(path, validateOnBlur),
           attrs,
-          meta: isMeta(field.node) ? field.node : undefined
+          meta: isMeta(field.node) ? field.node : undefined,
+          numeric
         }
       })
     }
   })
 
-  const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Untyped | Typed<string> = {}) =>
+  type Options = (Untyped | Typed<string>) & NumberOptions
+
+  const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Options = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
     Input(h, { key: path, props: { ...options, path, attrs: attrs && { ...attrs } } })
 
@@ -183,14 +211,14 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   function typedInput<M, const P extends Path<E>, const T extends keyof Reg & string>(
     h: Html.H<M>,
     path: P & Usable<E, P, Reg, T>,
-    options: Typed<T>
+    options: Typed<T> & NumberOptionsAt<E, P>
   ): ReturnType<typeof draw<M>>
   function typedInput<M, const P extends Path<E>>(
     h: Html.H<M>,
     path: P & Usable<E, P, Reg, never>,
-    options?: Untyped
+    options?: Untyped & NumberOptionsAt<E, P>
   ): ReturnType<typeof draw<M>>
-  function typedInput<M>(h: Html.H<M>, path: string, options?: Untyped | Typed<string>) {
+  function typedInput<M>(h: Html.H<M>, path: string, options?: Options) {
     return draw(h, path, options)
   }
   return typedInput

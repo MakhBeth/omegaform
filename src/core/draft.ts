@@ -30,7 +30,7 @@ export type PendingNumber = typeof PendingNumber.Type
 
 export const pendingNumber = (text: string): PendingNumber => PendingNumber.make({ text })
 
-const isPendingNumber = Schema.is(PendingNumber)
+export const isPendingNumber = Schema.is(PendingNumber)
 
 type Fields = Record.ReadonlyRecord<string, unknown>
 

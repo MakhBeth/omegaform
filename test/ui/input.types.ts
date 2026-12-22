@@ -81,7 +81,6 @@ const LeftInLeft = Html.component(page).make({
           Left.Input(h, "name", { attrs: { rows: "4" } }),
           // @ts-expect-error an id, from a variable too
           Left.Input(h, "name", { attrs: stored }),
-          // @ts-expect-error a number
           Left.Input(h, "age"),
           // @ts-expect-error a select
           Left.Input(h, "country"),

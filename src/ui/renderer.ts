@@ -2,6 +2,7 @@ import { type Redacted, Schema } from "effect"
 import { UiSchema, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { FieldMeta } from "../core/meta.ts"
+import type { Limits } from "../core/number.ts"
 import type { At, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
 
@@ -69,6 +70,22 @@ export type TextareaAttributes = ControlAttributes & {
 
 export type AttributesOf<T> = [T] extends ["textarea"] ? TextareaAttributes : ControlAttributes
 
+export interface NumberOptions {
+  readonly min?: number | undefined
+  readonly max?: number | undefined
+  /** What an arrow key or a button adds: 1 unless given. */
+  readonly step?: number | undefined
+  /** What Page Up and Page Down add: ten steps unless given. */
+  readonly largeStep?: number | undefined
+}
+
+export interface Numeric extends Limits {
+  readonly integer: boolean
+  readonly decimalSeparator: string
+  readonly increase: string
+  readonly decrease: string
+}
+
 export interface Field<V> {
   readonly path: string
   readonly kind: string
@@ -90,6 +107,11 @@ export interface Field<V> {
   readonly value: V | null | undefined
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
+  /** Text that isn't a number yet, such as `-`. `value` is `undefined` meanwhile. */
+  readonly pendingText: string | undefined
+  readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
+  /** On a number field only. */
+  readonly numeric: Numeric | undefined
   /** A control that never sends it makes `validateOnBlur` do nothing. */
   readonly blur: () => InputMessage
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
@@ -105,7 +127,11 @@ export interface Renderer<V> {
 export const renderer = <V>(render: Renderer<V>["render"]): Renderer<V> => ({ render })
 
 export type Builtins = Readonly<
-  Record<"string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown", Renderer<string>>
+  & Record<
+    "string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown",
+    Renderer<string>
+  >
+  & Record<"number", Renderer<number>>
 >
 
 /** Any renderer: a field typed `never` takes every `Field<V>`. */
@@ -134,7 +160,7 @@ type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
 
 // Leaves only: the draft of a struct may lack its fields.
 type Fits<V, Reg, T> = [Path<V, 1>] extends [never]
-  ? [T] extends [never] ? Same<V, string>
+  ? [T] extends [never] ? Same<V, string> extends true ? true : Same<V, number>
   : T extends keyof Reg ? Reg[T] extends Renderer<infer W> ? Same<V, W> : false
   : false
   : false
@@ -146,6 +172,12 @@ type Takes<A, Reg, T> = 0 extends 1 & A ? false : Fits<Editable<A>, Reg, T>
 export type Usable<E, P extends string, Reg, T> = P extends unknown
   ? Takes<NonNullable<At<E, P>>, Reg, T> extends true ? P : never
   : never
+
+type NoNumberOptions = { readonly [K in keyof NumberOptions]?: never }
+
+// Through `Usable`: reading `At<E, P>` here stops TypeScript on a 1000-field schema (TS2589).
+export type NumberOptionsAt<E, P extends string> = [Usable<E, P, Builtins, "number">] extends [never] ? NoNumberOptions
+  : NumberOptions
 
 export interface WrapperField {
   readonly id: string

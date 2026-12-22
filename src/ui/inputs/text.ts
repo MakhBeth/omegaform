@@ -1,8 +1,7 @@
 import { Predicate } from "effect"
-import type { Node } from "../../core/meta.ts"
 import { type Attrs, type Builtins, type Field, renderer } from "../renderer.ts"
 
-const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
+export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 
 const textOf = ({ value }: Field<string>) => Predicate.isString(value) ? value : ""
 
@@ -27,7 +26,7 @@ const textarea = renderer<string>((h, field) =>
   )
 )
 
-export const textInputs: Builtins = {
+export const textInputs: Omit<Builtins, "number"> = {
   string: stringInput,
   email: inputOf("email", { ...typing, autocomplete: "email" }),
   password: inputOf("password", typing),
@@ -37,9 +36,4 @@ export const textInputs: Builtins = {
   search: inputOf("search", typing),
   color: inputOf("color", {}),
   unknown: stringInput
-}
-
-export const detect = (node: Node | undefined): string => {
-  if (node?.type === "string") return node.format === "email" ? "email" : "string"
-  return node?.type === "date" && node.encoded === "string" ? "string" : "unknown"
 }

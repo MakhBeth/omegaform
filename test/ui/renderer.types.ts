@@ -65,8 +65,20 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "score", { kind: "stars" }),
       // @ts-expect-error a renderer that writes any number on 1 | 2 | 3
       Form.Input(h, "small", { kind: "rating" }),
-      // @ts-expect-error no built-in for numbers yet: plan 4.2
       Form.Input(h, "score"),
+      Form.Input(h, "score", { min: 1, step: 0.5 }),
+      Form.Input(h, "maybe", { max: 1 }),
+      Form.Input(h, "score", { kind: "rating", max: 5 }),
+      // @ts-expect-error limits are only for numbers
+      Form.Input(h, "name", { min: 1 }),
+      // @ts-expect-error limits are only for numbers
+      Form.Input(h, "name", { kind: "textarea", min: 1 }),
+      // @ts-expect-error the number input takes any number, not only 1 | 2 | 3
+      Form.Input(h, "small"),
+      // @ts-expect-error neither a string nor a number
+      Form.Input(h, "either"),
+      // @ts-expect-error only on a textarea
+      Form.Input(h, "score", { attrs: { rows: "1" } }),
       // @ts-expect-error a kind that may be missing at runtime
       Form.Input(h, "score", maybeRating),
       // @ts-expect-error a struct, whose draft may lack fields
@@ -83,6 +95,8 @@ export const cases = () => {
   renderer<number>((_h, f) => f.wrap(f.control(_h.input).on("input", () => f.change("3"))))
   // @ts-expect-error an override keeps the value of the built-in
   OmegaForm.init({ inputs: { email: renderer<number>((h) => h.span("")) } })
+  // @ts-expect-error the number built-in keeps numbers
+  OmegaForm.init({ inputs: { number: renderer<string>((h) => h.span("")) } })
   // @ts-expect-error unknown is a built-in too
   OmegaForm.init({ inputs: { unknown: renderer<number>((h) => h.span("")) } })
   // @ts-expect-error a registry named but not passed

@@ -23,7 +23,7 @@ const noTyping = { autocapitalize: false, autocorrect: false, spellcheck: false 
 
 type Options =
   | { readonly kind?: undefined; readonly attrs?: ControlAttributes }
-  | { readonly kind: keyof Builtins; readonly attrs?: ControlAttributes }
+  | { readonly kind: Exclude<keyof Builtins, "number" | "range">; readonly attrs?: ControlAttributes }
 
 const pageOf = (
   form: typeof NameForm,
