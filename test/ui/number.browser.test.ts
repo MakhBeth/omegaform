@@ -6,7 +6,10 @@ import { OmegaForm } from "../../src/index.ts"
 
 const form = OmegaForm.init()
 const AmountForm = form.make("AmountForm", Schema.Struct({ amount: Schema.Finite }))
-const QuantityForm = form.make("QuantityForm", Schema.Struct({ quantity: Schema.Int }))
+const QuantityForm = form.make(
+  "QuantityForm",
+  Schema.Struct({ quantity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })) })
+)
 const NoteForm = form.make("NoteForm", Schema.Struct({ title: Schema.NonEmptyString }))
 
 const sent: Array<unknown> = []
@@ -93,6 +96,47 @@ it("two clicks in one task step twice", async () => {
   button.click()
   button.click()
   await expect.element(locator).toHaveValue("7")
+})
+
+const press = (input: HTMLInputElement, key: string) =>
+  !input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+
+for (
+  const [action, act] of [
+    ["Home", (input: HTMLInputElement) => press(input, "Home")],
+    ["ArrowUp", (input: HTMLInputElement) => press(input, "ArrowUp")],
+    ["a click on +", () => page.getByRole("button", { name: "Increase Quantity" }).element().dispatchEvent(
+      new MouseEvent("click", { bubbles: true })
+    )]
+  ] as const
+) {
+  it(`${action} in the same task as unfinished text leaves it`, async () => {
+    await mount(QuantityPage)
+    const { input, locator } = await textbox("Quantity")
+    input.value = "-"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    act(input)
+    await new Promise(requestAnimationFrame)
+    await expect.element(locator).toHaveValue("-")
+  })
+}
+
+it("the buttons control the input", async () => {
+  await mount(QuantityPage)
+  const { input } = await textbox("Quantity")
+  for (const name of ["Increase Quantity", "Decrease Quantity"]) {
+    expect(page.getByRole("button", { name }).element().getAttribute("aria-controls")).toBe(input.id)
+  }
+})
+
+it("a key at a limit still has its default prevented", async () => {
+  await mount(QuantityPage)
+  const { input, locator } = await textbox("Quantity")
+  press(input, "End")
+  await expect.element(locator).toHaveValue("20")
+  expect(press(input, "ArrowUp")).toBe(true)
+  expect(press(input, "PageUp")).toBe(true)
+  await expect.element(locator).toHaveValue("20")
 })
 
 it("the wheel changes nothing", async () => {

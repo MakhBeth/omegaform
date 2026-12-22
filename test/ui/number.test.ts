@@ -225,8 +225,12 @@ const counterOf = (
       form.Form(h, {
         props: initial === undefined ? {} : { initial: { quantity: initial } },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: ({ root, submit }) =>
-          root(h.form).children(form.Input(h, "quantity", options), submit(h.button).children("Save"))
+        view: ({ reset, root, submit }) =>
+          root(h.form).children(
+            form.Input(h, "quantity", options),
+            submit(h.button).children("Save"),
+            reset(h.button).children("Reset")
+          )
       })
   })
 
@@ -284,7 +288,7 @@ layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
       for (const button of [increase, decrease]) {
-        yield* play.expect(button).toHaveAttributes({ type: "button", tabindex: "-1", "aria-controls": /control/ })
+        yield* play.expect(button).toHaveAttributes({ type: "button", tabindex: "-1" })
       }
       yield* play.expect(status).toHaveText("")
       yield* play.click(increase)
@@ -297,6 +301,17 @@ layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
       yield* play.keydown(quantity, "ArrowUp")
       yield* play.expect(quantity).toHaveValue("7")
       yield* play.expect(status).toHaveText("")
+    }))
+
+  it.effect("says nothing the input no longer shows", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      yield* play.click(increase)
+      yield* play.expect(status).toHaveText("6")
+      yield* play.click(reset)
+      yield* play.expect(status).toHaveText("")
+      yield* play.click(increase)
+      yield* play.expect(status).toHaveText("6")
     }))
 
   it.effect("says nothing new at a limit", () =>

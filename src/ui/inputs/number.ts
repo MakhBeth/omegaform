@@ -37,17 +37,29 @@ const hidden = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path
 
 const isFiniteNumber = Schema.is(Schema.Finite)
 
+// Saving sets `disabled` in `attrs` too.
+const isLocked = (attrs: Readonly<Record<string, string | undefined>>): boolean =>
+  attrs.disabled !== undefined || attrs.readonly !== undefined
+
+// Stepping from unfinished text would replace what was typed.
+const isFrozen = (
+  { attrs, pendingText }: {
+    readonly attrs: Readonly<Record<string, string | undefined>>
+    readonly pendingText: string | undefined
+  }
+): boolean => pendingText !== undefined || isLocked(attrs)
+
 /** The value a step leads to, or `undefined` when there is nothing to change. */
 const stepped = (
-  { numeric, pendingText, value }: {
+  props: Parameters<typeof isFrozen>[0] & {
     readonly numeric: typeof NumericProps.Type | undefined
-    readonly pendingText: string | undefined
     readonly value: unknown
   },
   by: number
 ): number | undefined => {
-  // Stepping from unfinished text would replace what was typed.
-  if (numeric === undefined || pendingText !== undefined) return undefined
+  const { numeric, value } = props
+  // An event queued before the redraw passes the checks of the view, so they are made here too.
+  if (numeric === undefined || isFrozen(props)) return undefined
   const current = isFiniteNumber(value) ? value : undefined
   const next = stepNumber(current, by, numeric)
   return next === current ? undefined : next
@@ -83,7 +95,7 @@ const NumberText = Html.component({
       return value === undefined ? $.model : $.evolve({ text: "", announced: "" }).emit(Emitted.Changed({ value }))
     },
     Jumped: ($, { to }) =>
-      $.props.value === to
+      isFrozen($.props) || $.props.value === to
         ? $.model
         : $.evolve({ text: "", announced: "" }).emit(Emitted.Changed({ value: to })),
     // Only a button says the value: after a key the focus is on the text itself.
@@ -111,8 +123,6 @@ const NumberText = Html.component({
       .on("input", ({ value }) => Edit.Typed({ text: value }))
       .on("blur", Edit.Blurred())
     if (numeric === undefined) return input
-    // Saving sets `disabled` in `attrs` too.
-    const locked = attrs.disabled !== undefined || attrs.readonly !== undefined
     const action = (key: string) => {
       switch (key) {
         case "ArrowUp":
@@ -134,7 +144,7 @@ const NumberText = Html.component({
     const button = (sign: string, label: string, by: number) =>
       h.button
         .attrs({ type: "button", tabindex: "-1", "aria-label": label, "aria-controls": attrs.id })
-        .disabled(locked)
+        .disabled(isLocked(attrs))
         .on("click", Edit.Clicked({ by }))
         .on("blur", Edit.Blurred())
         .children(sign)
@@ -144,11 +154,12 @@ const NumberText = Html.component({
       input.on(
         "keydown",
         ({ alt, composing, ctrl, key, meta, shift }) =>
-          locked || pendingText !== undefined || composing || alt || ctrl || meta || shift ? undefined : action(key),
+          isFrozen(h.props) || composing || alt || ctrl || meta || shift ? undefined : action(key),
         { preventDefault: true }
       ),
       button("+", numeric.increase, numeric.step),
-      h.span.attrs({ role: "status", style: hidden }).children(announced)
+      // A number the input no longer shows, as after a reset, is taken back so that it can be said again.
+      h.span.attrs({ role: "status", style: hidden }).children(announced === shown ? announced : "")
     )
   }
 })
