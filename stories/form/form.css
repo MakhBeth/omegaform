@@ -5,7 +5,8 @@ form {
 }
 
 form p,
-form ul {
+form ul,
+form ol {
   margin: 0;
 }
 

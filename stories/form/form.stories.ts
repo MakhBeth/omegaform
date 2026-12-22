@@ -2,6 +2,8 @@ import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-
 import { Case } from "effect/ui/testing"
 import { userEvent, within } from "storybook/test"
 import "./form.css"
+import * as clear from "./clear.ts"
+import * as customSummary from "./custom-summary.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
@@ -46,4 +48,15 @@ export const Refused = withCode(
   caseStory(Case.make(refused.SignupPage, { story: { layer: refused.SaveSignup.layer } }).story),
   "./refused.ts",
   "Sign up"
+)
+
+export const Clear = withCode(
+  caseStory(Case.make(clear.TicketPage, { story: {} }).story),
+  "./clear.ts"
+)
+
+export const CustomSummary = withCode(
+  caseStory(Case.make(customSummary.ContactPage, { story: {} }).story),
+  "./custom-summary.ts",
+  "Send"
 )
