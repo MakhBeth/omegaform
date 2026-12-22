@@ -1,0 +1,45 @@
+import { Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { OmegaForm } from "../../src/index.ts"
+
+const Profile = Schema.Struct({
+  postcode: Schema.NonEmptyString,
+  email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
+  password: Schema.String.check(Schema.isMinLength(8)),
+  bio: Schema.String,
+  phone: Schema.String,
+  website: Schema.String,
+  search: Schema.String,
+  color: Schema.String
+})
+
+const { make } = OmegaForm.init()
+
+const ProfileForm = make("ProfileForm", Profile)
+
+const Message = UiSchema.TaggedEnum({ Saved: { postcode: Schema.String } })
+
+export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.String, message: Message }).make({
+  init: () => "",
+  update: (_, { postcode }) => postcode,
+  view: (h, saved) =>
+    ProfileForm.Form(h, {
+      props: { initial: { color: "#2f6fed" } },
+      onEmit: { Submitted: ({ value }) => Message.Saved({ postcode: value.postcode }) },
+      view: (form) =>
+        form.root(h.form).children(
+          ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } }),
+          ProfileForm.Input(h, "email"),
+          ProfileForm.Input(h, "password", { type: "password", hint: "At least 8 characters" }),
+          ProfileForm.Input(h, "bio", { type: "text" }),
+          ProfileForm.Input(h, "phone", { type: "tel" }),
+          ProfileForm.Input(h, "website", { type: "url" }),
+          ProfileForm.Input(h, "search", { type: "search" }),
+          ProfileForm.Input(h, "color", { type: "color" }),
+          ProfileForm.Errors(h),
+          form.submit(h.button).children("Save"),
+          saved === "" ? null : h.p(`Saved: ${saved}`)
+        )
+    })
+})

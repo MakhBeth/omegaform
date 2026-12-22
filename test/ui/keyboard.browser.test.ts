@@ -1,0 +1,114 @@
+import { Effect, Exit, Schema, Scope } from "effect"
+import { BrowserHost, Html } from "effect/ui/html"
+import { afterEach, expect, it } from "vitest"
+import { type Locator, page, userEvent } from "vitest/browser"
+import { OmegaForm } from "../../src/index.ts"
+import { rating } from "./stars.ts"
+
+const Profile = Schema.Struct({
+  name: Schema.String.check(Schema.isMinLength(5)),
+  email: Schema.String.annotate({ format: "email" }),
+  password: Schema.String,
+  bio: Schema.String,
+  phone: Schema.String.check(Schema.isMinLength(10)),
+  website: Schema.String,
+  search: Schema.String,
+  color: Schema.String,
+  score: Schema.Number.check(Schema.isGreaterThanOrEqualTo(4))
+})
+const ProfileForm = OmegaForm.init({ inputs: { rating } }).make("ProfileForm", Profile)
+
+const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    ProfileForm.Form(h, {
+      view: (form) =>
+        form.root(h.form).children(
+          ProfileForm.Input(h, "name"),
+          ProfileForm.Input(h, "email"),
+          ProfileForm.Input(h, "password", { type: "password" }),
+          ProfileForm.Input(h, "bio", { type: "text" }),
+          ProfileForm.Input(h, "phone", { type: "tel" }),
+          ProfileForm.Input(h, "website", { type: "url" }),
+          ProfileForm.Input(h, "search", { type: "search" }),
+          ProfileForm.Input(h, "color", { type: "color" }),
+          ProfileForm.Input(h, "score", { type: "rating" }),
+          ProfileForm.Errors(h),
+          form.submit(h.button).children("Save")
+        )
+    })
+})
+
+let close = () => Promise.resolve()
+afterEach(() => close())
+
+const tabTo = async (target: Locator) => {
+  await userEvent.tab()
+  await expect.element(target).toHaveFocus()
+}
+
+it("reaches everything with the keyboard", async () => {
+  const before = document.createElement("button")
+  const container = document.createElement("div")
+  document.body.append(before, container)
+  const scope = Scope.makeUnsafe()
+  close = async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    before.remove()
+    container.remove()
+  }
+  await Effect.runPromise(BrowserHost.mountEffect(Page, {}, container).pipe(Scope.provide(scope)))
+
+  const name = page.getByLabelText("Name")
+  const texts = [
+    [name, "Ada"],
+    [page.getByLabelText("Email (optional)"), "ada@example.com"],
+    [page.getByLabelText("Password (optional)"), "secret"],
+    [page.getByLabelText("Bio (optional)"), "Hello"],
+    [page.getByLabelText("Phone"), "123"],
+    [page.getByLabelText("Website (optional)"), "https://example.com"],
+    [page.getByLabelText("Search (optional)"), "forms"]
+  ] as const
+  const star = (label: string) => page.getByRole("radio", { name: label })
+  const save = page.getByRole("button", { name: "Save" })
+  const summary = page.getByRole("alert")
+  const link = (label: string) => page.getByRole("link", { name: label })
+
+  await expect.element(name).toBeInTheDocument()
+  before.focus()
+  for (const [control, text] of texts) {
+    await tabTo(control)
+    await userEvent.keyboard(text)
+    await expect.element(control).toHaveValue(text)
+  }
+  await tabTo(page.getByLabelText("Color (optional)"))
+  await tabTo(star("1 star"))
+  await userEvent.keyboard(" ")
+  await expect.element(star("1 star")).toBeChecked()
+  await userEvent.keyboard("{ArrowRight}")
+  await expect.element(star("2 stars")).toHaveFocus()
+  await expect.element(star("2 stars")).toBeChecked()
+  await tabTo(save)
+
+  await userEvent.keyboard("{Enter}")
+  await expect.element(summary).toHaveFocus()
+  await tabTo(link("Name"))
+  await tabTo(link("Phone"))
+  await tabTo(link("Score"))
+  await tabTo(save)
+  await userEvent.tab({ shift: true })
+  await userEvent.tab({ shift: true })
+  await userEvent.tab({ shift: true })
+  await expect.element(link("Name")).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(name).toHaveFocus()
+
+  await userEvent.keyboard("{Enter}")
+  await expect.element(summary).toHaveFocus()
+  await tabTo(link("Name"))
+  await tabTo(link("Phone"))
+  await tabTo(link("Score"))
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("radiogroup", { name: "Score" })).toHaveFocus()
+})

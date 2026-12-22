@@ -21,12 +21,31 @@ form > [role="status"] {
   margin-block-start: 1rem;
 }
 
-form input {
-  box-sizing: border-box;
-  width: 100%;
+form > section {
+  margin-block-end: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
 }
 
-form input,
+form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+form input:where(:not([type="radio"])),
+form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  vertical-align: top;
+}
+
+form input:where(:not([type="radio"])),
+form textarea,
 form button {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -35,19 +54,28 @@ form button {
   font: inherit;
 }
 
-form input:hover:not(:disabled) {
+form input[type="color"] {
+  width: 4rem;
+  padding: 0.25rem;
+}
+
+form input:hover:not(:disabled),
+form textarea:hover:not(:disabled) {
   border-color: #1f1f1f;
 }
 
-form input[aria-invalid="true"] {
+form input[aria-invalid="true"],
+form textarea[aria-invalid="true"] {
   border-color: #b3261e;
 }
 
-form input:disabled {
+form input:disabled,
+form textarea:disabled {
   background: #f1f1f1;
 }
 
-form input + p,
+form > div > div + p,
+form .error,
 form [role="alert"] {
   color: #b3261e;
 }

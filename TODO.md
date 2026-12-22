@@ -2,8 +2,8 @@
 
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 3 is on `main` (2026-12-21): benchmark, results, threshold, and only the changed field draws again.
-**Next step:** run plan 4.1 (`docs/superpowers/plans/2026-12-22-inputs-registry.md`, Codex approved it on 2026-12-22), then write plans 4.2–4.4. Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
+**Now:** plan 4.1 is done on `main` (2026-12-22): registry, renderer contract, text inputs, `hint`, `attrs`, `wrapper` and summary from `init`, `clear`. Phase 4 stays open.
+**Next step:** write plan 4.2 (`number` and `range`). Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
 
 ## Where to pick up
 
@@ -19,7 +19,7 @@ Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the ch
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, wrapper | ⬜ |
+| 4. Input | All default renderers, registry, wrapper | ⬜ plan 4.1 done, 4.2–4.4 left |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -188,32 +188,72 @@ Known limits:
 
 ## Phase 4. Input
 
-- [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `wrapper`, and `errors`
-- [ ] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit. What depends on another field, such as a minimum, reaches it through `Input`'s options (decision 4)
-- [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
-- [ ] `string`, `email`, `password`, `text`, `unknown`
-- [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error), in place of `placeholder`
-- [ ] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4). Checked when compiling: a closed list of names (`aria-*` included, `data-*` free), the platform's values (`autocomplete` tokens, `inputmode`…), `id`, `name` and `value` refused. What else OmegaForm sets can be overridden, with an oxlint warning (phase 8); `aria-describedby` joins OmegaForm's ids
-- [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
-- [ ] `tel`, `url`, `color`, `search`, `radio`, and opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
+Four plans, each ending in working, tested software:
+
+| Plan | What | Status |
+|---|---|---|
+| [4.1](docs/superpowers/plans/2026-12-22-inputs-registry.md) | Registry, renderer contract, text inputs, `hint`, `attrs`, `clear` | ✅ done |
+| 4.2 | `number` and `range` | ⬜ |
+| 4.3 | `boolean`, `radio`, `select`, `autocomplete` and their multiple forms | ⬜ |
+| 4.4 | `date` and `time` | ⬜ |
+
+### Plan 4.1: registry and text inputs
+
+- [x] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `wrapper`, and `errors`
+- [x] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit
+- [x] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
+- [x] `string`, `email`, `password`, `text`, `unknown`
+- [x] `tel`, `url`, `color`, `search`
+- [x] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error), in place of `placeholder`
+- [x] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4). Checked when compiling: a closed list of names (`aria-*` included, `data-*` free), the platform's values (`autocomplete` tokens, `inputmode`…), `id`, `name` and `value` refused. What else OmegaForm sets can be overridden, with an oxlint warning (phase 8); `aria-describedby` joins OmegaForm's ids
+- [x] Never emit HTML `maxlength` from `StringMeta.maxLength` (validate on submit or show a character count instead)
+- [x] `clear` part on the form (decision 4): restarts from the Schema's defaults, ignoring `initial`, like a new form. The baseline moves too, so a later `reset` stays on the defaults; errors and submit attempts go
+- [x] Unknown type: text input and console warning
+- [x] Replaceable `wrapper`: label, hint and error around the control. The stylesheet comes in phase 5
+- [x] `aria-invalid` and `aria-describedby` on the text inputs and on a custom renderer
+- [x] Keyboard only: the text inputs, a radio group from a custom renderer, the summary links and submit ([`keyboard.browser.test.ts`](test/ui/keyboard.browser.test.ts))
+- [x] Enter inserts a newline in textareas
+- [x] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
+
+Tests translated: `InputRegistry`, `InputAttributes`, `createUseFormWithCustomInput`.
+
+Known limits:
+
+- An empty `color` shows black, since the native control can't be empty, so it looks filled.
+- `Input` refuses `Redacted(NullOr(String))`, while `NullOr(Redacted(String))` works.
+- A custom `wrapper` must give the control a keyed parent or a fixed position, or it loses the focus when the hint or error comes and goes.
+
+### Plan 4.2: `number` and `range`
+
 - [ ] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
 - [ ] `number` keys and −/+ buttons as in decision 2. A value changed by the buttons is announced
-- [ ] Never emit HTML `maxlength` from `StringMeta.maxLength` (validate on submit or show a character count instead)
+- [ ] Opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
+- [ ] What depends on another field, such as a minimum, reaches the renderer through `Input`'s options (decision 4)
+
+Test to translate: `DecimalSeparatorInput`.
+
+### Plan 4.3: choices
+
 - [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
+- [ ] `radio`
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
 - [ ] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
-- [ ] `clear` part on the form (decision 4): restarts from the Schema's defaults, ignoring `initial`, like a new form. The baseline moves too, so a later `reset` stays on the defaults; errors and submit attempts go
-- [ ] Unknown type: text input and console warning
-- [ ] Replaceable `wrapper`: label, hint and error around the control. The stylesheet comes in phase 5
-- [ ] Verify `aria-invalid` and `aria-describedby` on every control, and reach every interactive element with the keyboard only
-- [ ] Enter inserts a newline in textareas and lets composition and suggestions confirm without submitting the form
-- [ ] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
+- [ ] Enter that confirms a suggestion does not submit the form
 
-Tests to translate: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
+### Plan 4.4: `date` and `time`
+
+- [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
+
+### In each of 4.2–4.4
+
+- [ ] `aria-invalid` and `aria-describedby` on every new control, and every interactive element reachable with the keyboard only
+- [ ] Check that Enter confirming an IME composition does not submit the form (not tested on the text inputs either)
 
 ## Phase 5. CSS
 
 Right after the inputs, before arrays, unions and AutoGen: those phases style their new parts (rows, add and remove buttons, sections) with the tokens defined here.
+
+The default DOM has two extra divs: the wrapper puts the control in its own, and the summary's content sits in one inside the `role="alert"` container. CSS can't treat label, control and error as direct siblings, nor the summary's title as a direct child of the container.
 
 - [ ] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
 - [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
@@ -243,12 +283,12 @@ Test to translate: `OmegaAutoGen`.
 ## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), and translations (`stories/translations`: custom copy, translated, live switch, external i18n), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/8
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, custom renderer), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/8
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
-  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, and the control, so nothing gets lost), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId` and error with `f.errorId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
+  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, and the control under a keyed parent or in a fixed position, so nothing gets lost, focus included), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId` and error with `f.errorId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
