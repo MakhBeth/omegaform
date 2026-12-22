@@ -52,6 +52,7 @@ export const optionsFor = (
   const labelOf = (value: unknown) => {
     if (value === true) return trans?.("form.yes") ?? "Yes"
     if (value === false) return trans?.("form.no") ?? "No"
+    if (value === "") return trans?.("form.empty") ?? "Empty"
     return String(value)
   }
   const declared = listed(node)

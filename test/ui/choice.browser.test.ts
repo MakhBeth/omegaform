@@ -22,6 +22,7 @@ const Trip = Schema.Struct({
   city: Schema.String,
   mixed: Schema.Literals([1, "1"]),
   wish: Schema.Literals(["", "Sea"]),
+  wishes: Schema.Array(Schema.Literals(["", "Sea"])),
   flags: Schema.Array(Schema.Boolean),
   pair: Schema.Array(Schema.Literals(["a", "b", "c"])).check(Schema.isMinLength(2))
 })
@@ -52,6 +53,7 @@ const valid: Trip = {
   city: "Rome",
   mixed: 1,
   wish: "Sea",
+  wishes: [],
   flags: [],
   pair: ["a", "b"]
 }
@@ -463,5 +465,14 @@ it("an empty text can be an answer", async () => {
 
 it("an empty text chosen before stays on show without its option", async () => {
   await mount((h) => Input(h, "wish", { options: [{ value: "Sea", label: "Sea" }] }), { ...valid, wish: "" })
-  await expect.element(page.getByRole("button", { name: "Clear Wish" })).toBeVisible()
+  await expect.element(combobox("Wish")).toHaveDisplayValue("Empty")
+})
+
+it("an empty text in a list stays on show without its option", async () => {
+  const options = [{ value: "Sea", label: "Sea" }] as const
+  await mount((h) => Input(h, "wishes", { options }), { ...valid, wishes: [""] })
+  await expect.element(combobox("Wishes (optional)")).toHaveTextContent("Empty▾")
+  await close()
+  await mount((h) => Input(h, "wishes", { kind: "autocompletemultiple", options }), { ...valid, wishes: [""] })
+  await expect.element(page.getByRole("button", { name: "Remove Empty" })).toBeVisible()
 })

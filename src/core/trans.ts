@@ -14,6 +14,7 @@ export interface MessageParams {
   readonly "form.decrease": { readonly label: string }
   readonly "form.yes": Record<never, never>
   readonly "form.no": Record<never, never>
+  readonly "form.empty": Record<never, never>
   readonly "form.clear": { readonly label: string }
   readonly "form.remove": { readonly label: string }
   readonly "form.removed": Record<never, never>

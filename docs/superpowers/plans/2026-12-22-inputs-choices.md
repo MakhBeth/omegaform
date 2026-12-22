@@ -78,7 +78,7 @@ export type Usable<E, P extends string, Reg, T, O = never>
 export const optionsFor: (node: Node | undefined, given: ReadonlyArray<ChoiceOption<unknown>> | undefined, held: unknown, trans: Trans | undefined) => ReadonlyArray<FieldOption> | undefined
 ```
 
-`key` is `String(value)`: what an `<option>` or the kit holds. Trans keys: `form.yes`, `form.no`, `form.clear` `{ label }` "Clear Country", `form.remove` `{ label }` "Remove Italy", `form.removed` "removed", `form.no_match` "No option matches", `form.close` "Close".
+`key` is `String(value)`: what an `<option>` or the kit holds. Trans keys: `form.yes`, `form.no`, `form.empty` "Empty" (a `""` without a label of its own), `form.clear` `{ label }` "Clear Country", `form.remove` `{ label }` "Remove Italy", `form.removed` "removed", `form.no_match` "No option matches", `form.close` "Close".
 
 - [x] **Step 1:** `test/ui/choice.types.ts` with the accepted and refused calls: every built-in on its field; a value out of the list, an open string without options, several values on one, one on several, structs, `any`, a template literal, options on a text input. `test/ui/thousand.types.ts`: the same calls on 1000 fields. Turn the refusals of `country` and `small` in `input.types.ts` and `renderer.types.ts` into accepted calls.
 - [x] **Step 2:** core test: `Array(Literals)` isn't required, `NonEmptyArray(Literals)` is.
