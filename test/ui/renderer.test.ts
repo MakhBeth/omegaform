@@ -292,6 +292,28 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       yield* play.expect(at("needed")).toHaveText(`Needed|${tooShort}`)
     }))
 
+  it.effect("empties a field and reads its metadata", () =>
+    Effect.gen(function*() {
+      const emptying = OmegaForm.renderer<number>((h, f) =>
+        h.button.attr("type", "button").on("click", f.clear()).children(`${f.meta?.type} ${String(f.value)}`)
+      )
+      const CountForm = OmegaForm.init({ inputs: { emptying } })
+        .make("CountForm", Schema.Struct({ count: Schema.Number }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          CountForm.Form(h, {
+            props: { initial: { count: 3 } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root }) => root(h.form).children(CountForm.Input(h, "count", { kind: "emptying" }))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(HtmlLocator.role("button", { name: "number 3" }))
+      yield* play.expect(HtmlLocator.role("button", { name: "number undefined" })).toExist()
+    }))
+
   it.effect("sends blur only for a field that drives the UI", () =>
     Effect.gen(function*() {
       const blurring = OmegaForm.renderer<string>((h, f) =>
