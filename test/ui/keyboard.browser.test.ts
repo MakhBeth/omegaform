@@ -16,6 +16,11 @@ const Profile = Schema.Struct({
   color: Schema.String,
   guests: Schema.Int,
   volume: Schema.Finite,
+  news: Schema.Boolean,
+  room: Schema.Literals(["Single", "Double"]),
+  days: Schema.Array(Schema.Literals(["Monday", "Tuesday"])),
+  country: Schema.Literals(["Italy", "Germany"]),
+  visited: Schema.Array(Schema.Literals(["Italy", "Germany"])),
   score: Schema.Number.check(Schema.isGreaterThanOrEqualTo(4))
 })
 const ProfileForm = OmegaForm.init({ inputs: { rating } }).make("ProfileForm", Profile)
@@ -37,6 +42,11 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
           ProfileForm.Input(h, "color", { kind: "color" }),
           ProfileForm.Input(h, "guests"),
           ProfileForm.Input(h, "volume", { kind: "range" }),
+          ProfileForm.Input(h, "news"),
+          ProfileForm.Input(h, "room"),
+          ProfileForm.Input(h, "days"),
+          ProfileForm.Input(h, "country", { kind: "autocomplete" }),
+          ProfileForm.Input(h, "visited", { kind: "autocompletemultiple" }),
           ProfileForm.Input(h, "score", { kind: "rating" }),
           ProfileForm.Errors(h),
           submit(h.button).children("Save")
@@ -99,6 +109,29 @@ it("reaches everything with the keyboard", async () => {
   await expect.element(volume).toHaveValue("51")
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}")
   await expect.element(volume).toHaveValue("49")
+  const news = page.getByRole("checkbox", { name: "News" })
+  await tabTo(news)
+  await userEvent.keyboard(" ")
+  await expect.element(news).toBeChecked()
+  const room = page.getByRole("combobox", { name: "Room" })
+  await tabTo(room)
+  await userEvent.keyboard("D")
+  await expect.element(room).toHaveDisplayValue("Double")
+  const days = page.getByRole("combobox", { name: "Days (optional)" })
+  await tabTo(days)
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("option", { name: "Monday" })).toHaveFocus()
+  await userEvent.keyboard("{Enter}{Escape}")
+  await expect.element(days).toHaveFocus()
+  await expect.element(days).toHaveTextContent("Monday▾")
+  const country = page.getByRole("combobox", { name: "Country" })
+  await tabTo(country)
+  await userEvent.keyboard("{ArrowDown}{Enter}")
+  await expect.element(country).toHaveValue("Italy")
+  const visited = page.getByRole("combobox", { name: "Visited (optional)" })
+  await tabTo(visited)
+  await userEvent.keyboard("ger{Enter}")
+  await expect.element(page.getByRole("button", { name: "Remove Germany" })).toBeVisible()
   await tabTo(star("1 star"))
   await userEvent.keyboard(" ")
   await expect.element(star("1 star")).toBeChecked()

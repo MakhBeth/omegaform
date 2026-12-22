@@ -25,7 +25,6 @@ const MultipleControl = Html.component({
   props: Schema.Struct({
     selected: Schema.Array(Schema.String),
     options: Schema.Array(OptionProps),
-    close: Schema.String,
     labelId: Schema.String,
     attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
@@ -45,7 +44,7 @@ const MultipleControl = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h, { open }) => {
-    const { attrs, close, labelId, options, selected } = h.props
+    const { attrs, labelId, options, selected } = h.props
     const locked = isLocked(attrs)
     return Select(h, {
       props: {
@@ -55,7 +54,7 @@ const MultipleControl = Html.component({
         items: options.map(({ key, label }) => ({ value: key, label })),
         disabled: locked,
         alignItemWithTrigger: false,
-        dismissLabel: close,
+        modal: false,
         id: attrs.id ?? h.id("control")
       },
       onEmit: {
@@ -71,8 +70,8 @@ const MultipleControl = Html.component({
             .attrs(attrs)
             .disabled(locked)
             .children(select.value(h.span), select.icon(h.span).children("▾")),
-          select.positioner(h.div.attr("data-omega", "popup")).children(
-            select.popup(h.div.attr("aria-labelledby", labelId)).children(
+          select.positioner(h.div.attr("data-omega", "positioner")).children(
+            select.popup(h.div.attrs({ "aria-labelledby": labelId, "data-omega": "popup" })).children(
               options.map(({ key, label }) =>
                 select.item({ element: h.div, value: key }).children(
                   select.itemText(h.div).children(label),
@@ -93,7 +92,6 @@ export const multipleInput = renderer<ReadonlyArray<Choice>>((h, f) => {
       props: {
         selected: f.options.filter(({ value }) => held.includes(value)).map(({ key }) => key),
         options: f.options,
-        close: f.texts.close,
         labelId: f.labelId,
         attrs: f.attrs
       },

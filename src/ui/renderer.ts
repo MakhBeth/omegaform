@@ -114,6 +114,7 @@ export interface Field<V> {
   readonly numeric: Numeric | undefined
   /** Passed to `Input` or read from the schema, with any value the draft holds that isn't among them. */
   readonly options: ReadonlyArray<FieldOption>
+  /** For a field with options: on the others they don't name it. */
   readonly texts: ChoiceTexts
   /** A control that never sends it makes `validateOnBlur` do nothing. */
   readonly blur: () => InputMessage

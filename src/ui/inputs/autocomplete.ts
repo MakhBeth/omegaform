@@ -122,8 +122,8 @@ const AutocompleteControl = Html.component({
                   element: h.button.attrs({ "aria-label": texts.clear, "data-omega": "clear" })
                 })?.disabled(locked).children("×")
               ),
-          combobox.positioner(h.div.attr("data-omega", "popup")).children(
-            combobox.popup(h.div).children(
+          combobox.positioner(h.div.attr("data-omega", "positioner")).children(
+            combobox.popup(h.div.attr("data-omega", "popup")).children(
               combobox.empty(h.div).children(texts.noMatch),
               combobox.list(h.div.attr("aria-labelledby", labelId)).children(
                 combobox.items.map(({ label, value }) =>

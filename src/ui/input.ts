@@ -3,7 +3,7 @@ import { Html } from "effect/ui/html"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
-import { type ChoiceValue, optionsFor, textsFor } from "../core/options.ts"
+import { type ChoiceValue, type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
@@ -25,6 +25,10 @@ import {
 } from "./renderer.ts"
 
 const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+
+// Shared, so that the fields without options, on every edit, compare the same objects.
+const noOptions: ReadonlyArray<FieldOption> = []
+const noTexts = textsFor("", undefined)
 
 const isMeta = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
@@ -201,8 +205,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           attrs,
           meta: isMeta(field.node) ? field.node : undefined,
           numeric,
-          options: options ?? [],
-          texts: textsFor(label, options && form.trans)
+          options: options ?? noOptions,
+          texts: options === undefined ? noTexts : textsFor(label, form.trans)
         }
       })
     }
