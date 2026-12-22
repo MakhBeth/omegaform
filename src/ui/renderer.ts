@@ -124,14 +124,11 @@ export type Overrides<I> = { readonly [K in keyof I & keyof Builtins]: Builtins[
 /** The text of a secret, which is what a control edits. */
 type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
 
-// One by one, so a `kind` that may be one of several needs each of them to fit.
-type Misfits<V, Reg, T> = T extends keyof Reg
-  ? Reg[T] extends Renderer<infer W> ? Same<V, W> extends true ? never : T : T
-  : T
-
 // Leaves only: the draft of a struct may lack its fields.
 type Fits<V, Reg, T> = [Path<V, 1>] extends [never]
-  ? [T] extends [never] ? Same<V, string> : [Misfits<V, Reg, T>] extends [never] ? true : false
+  ? [T] extends [never] ? Same<V, string>
+  : T extends keyof Reg ? Reg[T] extends Renderer<infer W> ? Same<V, W> : false
+  : false
   : false
 
 // Asking for `any` before opening a `Redacted` keeps TypeScript from trying every path of a 1000-field schema (TS2589).

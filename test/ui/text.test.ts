@@ -119,19 +119,6 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
       assert.include(String(warn.mock.calls[0]), "\"nope\"")
     }))
 
-  it.effect("doesn't take a property of every object for a kind", () =>
-    Effect.gen(function*() {
-      const warn = yield* Effect.acquireRelease(
-        Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
-        (spy) => Effect.sync(() => spy.mockRestore())
-      )
-      const Fresh = form.make("NameForm", Schema.Struct({ name: Schema.String }))
-      // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
-      const play = yield* HtmlPlay.make(pageOf(Fresh, { kind: "toString" as never }), {})
-      yield* play.expect(control).toHaveAttribute("type", "text")
-      assert.strictEqual(warn.mock.calls.length, 1)
-    }))
-
   it.effect("edits and submits through every text kind", () =>
     Effect.gen(function*() {
       const typed = {

@@ -51,7 +51,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
 ) => {
   const warned = new Set<string>()
   const registered = (kind: string): AnyRenderer => {
-    const found = Object.hasOwn(registry, kind) ? registry[kind] : undefined
+    const found = registry[kind]
     if (found !== undefined) return found
     if (!warned.has(kind)) {
       warned.add(kind)

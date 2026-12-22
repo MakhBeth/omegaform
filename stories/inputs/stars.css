@@ -5,7 +5,6 @@ form .stars {
   padding: 1rem 0.75rem;
   border-radius: 0.375rem;
   background: #2a292a;
-  forced-color-adjust: none;
 }
 
 .stars label {
@@ -37,12 +36,7 @@ form .stars input {
   outline: 3px solid #8ab4ff;
 }
 
-.stars:disabled label {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.stars:where(:enabled) label:is(:hover, :has(~ label:hover)) {
+.stars label:is(:hover, :has(~ label:hover)) {
   --body: lightgoldenrodyellow;
   --cheeks: lightgoldenrodyellow;
   --shadow: lightgoldenrodyellow;
@@ -67,7 +61,7 @@ form .stars label:has(:checked) {
   color: transparent;
 }
 
-.stars:where(:enabled) label:hover .star {
+.stars label:hover .star {
   transform: scale(1.2);
 }
 
