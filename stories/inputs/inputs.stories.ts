@@ -1,6 +1,7 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
 import "../form/form.css"
+import * as choices from "./choices.ts"
 import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
 import * as hintsAndTips from "./hints-and-tips.ts"
@@ -46,6 +47,11 @@ export const Numbers = withCode(
 export const StepButtons = withCode(
   caseStory(Case.make(stepButtons.StepsPage, { story: {} }).story),
   "./step-buttons.ts"
+)
+
+export const Choices = withCode(
+  caseStory(Case.make(choices.ChoicesPage, { story: {} }).story),
+  "./choices.ts"
 )
 
 export const HintsAndTips = withCode(

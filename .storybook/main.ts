@@ -14,7 +14,7 @@ export default defineMain({
         "Form",
         ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary"],
         "Inputs",
-        ["Text types", "Numbers", "Step buttons", "Hints and tips", "Custom renderer", "Custom wrapper"],
+        ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
         "Translations",
         ["Custom copy", "Translated", "Live switch", "External i18n"]
       ]

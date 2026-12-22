@@ -80,28 +80,28 @@ export const optionsFor: (node: Node | undefined, given: ReadonlyArray<ChoiceOpt
 
 `key` is `String(value)`: what an `<option>` or the kit holds. Trans keys: `form.yes`, `form.no`, `form.clear` `{ label }` "Clear Country", `form.remove` `{ label }` "Remove Italy", `form.removed` "removed", `form.no_match` "No option matches", `form.close` "Close".
 
-- [ ] **Step 1:** `test/ui/choice.types.ts` with the accepted and refused calls: every built-in on its field; a value out of the list, an open string without options, several values on one, one on several, structs, `any`, a template literal, options on a text input. `test/ui/thousand.types.ts`: the same calls on 1000 fields. Turn the refusals of `country` and `small` in `input.types.ts` and `renderer.types.ts` into accepted calls.
-- [ ] **Step 2:** core test: `Array(Literals)` isn't required, `NonEmptyArray(Literals)` is.
-- [ ] **Step 3:** implement. `share` in `form.ts` moves an error inside a drawn list to the path of the list.
+- [x] **Step 1:** `test/ui/choice.types.ts` with the accepted and refused calls: every built-in on its field; a value out of the list, an open string without options, several values on one, one on several, structs, `any`, a template literal, options on a text input. `test/ui/thousand.types.ts`: the same calls on 1000 fields. Turn the refusals of `country` and `small` in `input.types.ts` and `renderer.types.ts` into accepted calls.
+- [x] **Step 2:** core test: `Array(Literals)` isn't required, `NonEmptyArray(Literals)` is.
+- [x] **Step 3:** implement. `share` in `form.ts` moves an error inside a drawn list to the path of the list.
 
 ### Task 2: `boolean`, `radio`, `select`
 
-- [ ] **Step 1:** tests in `choice.test.ts`: checkbox toggles, has its label after it and links hint, error and tip; no `aria-required`. Radio: `radiogroup` named by the label, numbers come back as numbers, "Yes" / "No" for booleans. Select: options from the Schema and passed; blank option clears; a held value out of the list is drawn; × empties, says "Clear Country", goes while the field is empty and is disabled while saving or `readonly`.
-- [ ] **Step 2:** browser tests: × leaves the focus on the select; two forms with the same radio name.
-- [ ] **Step 3:** implement. `readonly` draws a select, checkbox or radio group `disabled`, as `range` does.
+- [x] **Step 1:** tests in `choice.test.ts`: checkbox toggles, has its label after it and links hint, error and tip; no `aria-required`. Radio: `radiogroup` named by the label, numbers come back as numbers, "Yes" / "No" for booleans. Select: options from the Schema and passed; blank option clears; a held value out of the list is drawn; × empties, says "Clear Country", goes while the field is empty and is disabled while saving or `readonly`.
+- [x] **Step 2:** browser tests: × leaves the focus on the select; two forms with the same radio name.
+- [x] **Step 3:** implement. `readonly` draws a select, checkbox or radio group `disabled`, as `range` does.
 
 ### Task 3: `multiple`
 
-- [ ] **Step 1:** browser tests: open with the keyboard, pick two, the draft holds them in the order of the options, picking off the last one empties the field, `aria-invalid` / `aria-describedby` / `aria-required` on the trigger, an error on one item shows on the field and links from the summary.
-- [ ] **Step 2:** implement over the kit's `Select`, with OmegaForm's attributes applied after the part.
+- [x] **Step 1:** browser tests: open with the keyboard, pick two, the draft holds them in the order of the options, picking off the last one empties the field, `aria-invalid` / `aria-describedby` / `aria-required` on the trigger, an error on one item shows on the field and links from the summary.
+- [x] **Step 2:** implement over the kit's `Select`, with OmegaForm's attributes applied after the part.
 
 ### Task 4: `autocomplete`, `autocompletemultiple`
 
-- [ ] **Step 1:** browser tests: type and Enter picks without submitting, the next Enter submits; Enter on text without a match doesn't submit; Tab after an exact text picks it; Tab after other text shows the held value; × and Escape empty; a reset replaces the text; chips are removed with their button, named "Remove Italy", and with Backspace; an IME Enter doesn't submit.
-- [ ] **Step 2:** implement over the kit's `Combobox`. The text lives in the component and shows only while it is being edited, so a change from outside wins by itself.
+- [x] **Step 1:** browser tests: type and Enter picks without submitting, the next Enter submits; Enter on text without a match doesn't submit; Tab after an exact text picks it; Tab after other text shows the held value; × and Escape empty; a reset replaces the text; chips are removed with their button, named "Remove Italy", and with Backspace; an IME Enter doesn't submit.
+- [x] **Step 2:** implement over the kit's `Combobox`. The text lives in the component and shows only while it is being edited, so a change from outside wins by itself.
 
 ### Task 5: Keyboard, story, docs
 
-- [ ] **Step 1:** the new controls in `keyboard.browser.test.ts`.
-- [ ] **Step 2:** story *Choices* with its MDX page, and the popup's styles in `form.css`.
-- [ ] **Step 3:** `TODO.md`, spec (`Field<V>`, `radio` and `autocomplete` rows), README if a principle changes. `pnpm verify && pnpm lint:anti-slop`.
+- [x] **Step 1:** the new controls in `keyboard.browser.test.ts`.
+- [x] **Step 2:** story *Choices* with its MDX page, and the popup's styles in `form.css`.
+- [x] **Step 3:** `TODO.md`, spec (`Field<V>`, `radio` and `autocomplete` rows), README if a principle changes. `pnpm verify && pnpm lint:anti-slop`.

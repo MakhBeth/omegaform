@@ -156,7 +156,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 
 Rules:
 
-- **Options:** explicit if passed, otherwise derived from `Schema.Literals`. Today they always have to be passed manually.
+- **Options:** explicit if passed, as `{ value, label }`, otherwise derived from `Schema.Literals`. Today they always have to be passed manually. A field of any text or number needs them to be drawn as a choice. A value the draft holds that is not among them is drawn too.
 - **Several values:** an array of values is drawn as `multiple`, the kit `Select`. For options people already know, such as days of the week, states or cities, pass `kind: "autocompletemultiple"`: they type instead of looking through a list. The Schema can't tell the two apart, so whoever writes the form chooses. Decided by Davide on 2026-12-22.
 - The numeric control accepts both `.` and `,` and preserves typed text on blur too. Converting for the Schema must not rewrite visible text. Limits are checked during validation.
 - The renderer applies [the typing and autofill preferences](../../../README.md#respect-what-people-type). The HTML `autocomplete` token describes the field's purpose and is independent of the `Combobox` renderer.
@@ -176,18 +176,20 @@ interface Field<V> {
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
   readonly change: (value: V) => InputMessage
   readonly numeric: Numeric | undefined // on a number field only
+  readonly options: ReadonlyArray<FieldOption> // value, key, label and remove
+  readonly texts: ChoiceTexts // clear, noMatch, close and removed
   readonly clear: () => InputMessage
   readonly blur: () => InputMessage
   readonly wrap: (control: View) => View
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   readonly attrs: Attrs
-  // Also id, labelId, hintId, tipId, errorId, path, label, kind, required, hint, tip, errors, options, and meta
+  // Also id, labelId, hintId, tipId, errorId, path, label, kind, required, hint, tip, errors, and meta
 }
 ```
 
 The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the next integer inside. For decimals it stays as it is, and the Schema refuses it on submit. The −/+ buttons carry `data-omega="step"`: `[data-omega="step"] { display: none }` hides them, and the arrow keys still work. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
-For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls derive their value type from the allowed alternatives. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
+For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls are typed with `Choice`, an opaque value: they can only write one they got from `options`, so they fit every list. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 
 ```ts
 UserForm.Input(h, "score", { kind: "rating" })

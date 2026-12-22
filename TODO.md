@@ -2,8 +2,8 @@
 
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plans 4.1 and 4.2, `number` and `range`, are done on `main` (2026-12-22). Phase 4 stays open.
-**Next step:** write plan 4.3 (choices). Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
+**Now:** plans 4.1 and 4.2 are done on `main`; 4.3, the choices, is done on the branch `feat/choice-inputs` (2026-12-22), not merged yet. Phase 4 stays open.
+**Next step:** write plan 4.4 (`date` and `time`). CSS has its own phase after the inputs.
 
 ## Where to pick up
 
@@ -19,7 +19,7 @@ Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the ch
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, wrapper | ⬜ plans 4.1 and 4.2 done, 4.3 and 4.4 left |
+| 4. Input | All default renderers, registry, wrapper | ⬜ plans 4.1, 4.2 and 4.3 done, 4.4 left |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -194,7 +194,7 @@ Four plans, each ending in working, tested software:
 |---|---|---|
 | [4.1](docs/superpowers/plans/2026-12-22-inputs-registry.md) | Registry, renderer contract, text inputs, `hint`, `attrs`, `clear` | ✅ done |
 | [4.2](docs/superpowers/plans/2026-12-22-inputs-number.md) | `number` and `range` | ✅ done |
-| 4.3 | `boolean`, `radio`, `select`, `autocomplete` and their multiple forms | ⬜ |
+| [4.3](docs/superpowers/plans/2026-12-22-inputs-choices.md) | `boolean`, `radio`, `select`, `autocomplete` and their multiple forms | ✅ done |
 | 4.4 | `date` and `time` | ⬜ |
 
 ### Plan 4.1: registry and text inputs
@@ -222,7 +222,6 @@ Known limits:
 - An empty `color` shows black, since the native control can't be empty, so it looks filled.
 - `Input` refuses `Redacted(NullOr(String))`, while `NullOr(Redacted(String))` works.
 - A custom `wrapper` must leave the control under the same parent, or it loses the focus. OmegaForm gives it the key that keeps it when the hint or error comes and goes.
-- `Input` accepts leaves only, so a custom renderer for an array, such as `ReadonlyArray<string>`, is refused. `multiple` needs it (plan 4.3).
 
 ### Plan 4.2: `number` and `range`
 
@@ -243,12 +242,22 @@ Known limits:
 
 ### Plan 4.3: choices
 
-- [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
-- [ ] `radio`
-- [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
-- [ ] `Input` accepts an array of values, such as `ReadonlyArray<string>`, for `multiple` and for custom renderers: today it accepts leaves only
-- [ ] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
-- [ ] Enter that confirms a suggestion does not submit the form
+- [x] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
+- [x] `radio`
+- [x] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
+- [x] `Input` accepts an array of values, such as `ReadonlyArray<string>`, for `multiple` and for custom renderers
+- [x] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
+- [x] Enter that confirms a suggestion does not submit the form
+
+Known limits:
+
+- An optional `radio` can't go back to no answer. A `select` can.
+- `Schema.Boolean` starts at `false`, so its radio buttons start on "No". `Schema.Literals([true, false])` starts without an answer.
+- An error that lists the choices ("Choose from IT, DE") uses the values, not the labels passed in `options`. It takes a value from outside the form to see it.
+- A field of any text with `options` accepts a value that isn't among them, if `initial` has one: the schema decides what is valid.
+- Text in an autocomplete that matches no option goes when people leave the field.
+- `options` with a wrong value is reported on the path of the field, not on the option: checking it there stops TypeScript on a 1000-field schema.
+- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: in `stories/form/form.css` until phase 5.
 
 ### Plan 4.4: `date` and `time`
 
@@ -258,7 +267,8 @@ Known limits:
 
 - [ ] `aria-invalid` and `aria-describedby` on every new control, and every interactive element reachable with the keyboard only
 - [x] Enter confirming an IME composition does not submit the form: text inputs and `number` ([`number.browser.test.ts`](test/ui/number.browser.test.ts))
-- [ ] The same for the new controls of 4.3 and 4.4
+- [x] The same for the autocompletes ([`choice.browser.test.ts`](test/ui/choice.browser.test.ts))
+- [ ] The same for the new controls of 4.4
 
 ## Phase 5. CSS
 
@@ -294,7 +304,7 @@ Test to translate: `OmegaAutoGen`.
 ## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, hints and tips, custom renderer, custom wrapper), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types

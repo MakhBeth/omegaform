@@ -1,0 +1,48 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Choices" />
+
+# Choices
+
+A list of literals in the schema becomes a select, an array of them a select for several values, and a boolean a checkbox.
+
+<Canvas of={InputsStories.Choices} sourceState="none" />
+
+## Which one to use
+
+- `kind: "radio"`: a few options, all in view
+- `select`, the default: a list to look through
+- `kind: "autocomplete"`: a long list of options people already know, such as countries. They type instead of looking
+- `multiple`, the default for an array, and `kind: "autocompletemultiple"`: the same two for several values
+
+## Labels
+
+Without `options`, each value is its own label. Pass them to say it better, or to give a field of any text a list to choose from:
+
+```ts
+TripForm.Input(h, "country", {
+  kind: "autocomplete",
+  options: [{ value: "IT", label: "Italy" }, { value: "DE", label: "Germany" }]
+})
+```
+
+A value that isn't in the schema's list doesn't compile.
+
+## Yes or no
+
+A `Schema.Boolean` starts at `false`: right for a checkbox, but its radio buttons would start on "No". When people have to answer, list the two values, and the question starts without an answer:
+
+```ts
+visa: Schema.Literals([true, false])
+```
+
+## Keys
+
+- Autocomplete: Enter picks the highlighted option, and the next Enter submits the form. Escape closes the list, then empties the field
+- Leaving an autocomplete after typing a whole option picks it. Any other text goes, and the field shows the value it holds
+- Several values with autocomplete: Backspace in the empty input takes out the last one
+
+## Full code
+
+<Source of={InputsStories.Choices} />
