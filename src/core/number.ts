@@ -14,9 +14,10 @@ export const parseNumber = (text: string): number | undefined => {
   return Number.isFinite(value) ? value : undefined
 }
 
-// `String` writes exponents for very large and very small numbers.
-export const formatNumber = (value: number, separator: string): string =>
-  value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }).replace(".", separator)
+// `String` writes exponents for very large and very small numbers. Shared, as setting up a formatter is slow.
+const plain = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 20 })
+
+export const formatNumber = (value: number, separator: string): string => plain.format(value).replace(".", separator)
 
 const decimals = (value: number): number => formatNumber(value, ".").split(".")[1]?.length ?? 0
 
