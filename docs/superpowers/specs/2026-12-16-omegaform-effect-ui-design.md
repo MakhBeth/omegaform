@@ -142,7 +142,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 |---|---|---|
 | `string`, `email` | detected | `<input>` |
 | `date` | detected | 3 separate inputs (Day, Month, Year) |
-| `number` | detected | control that preserves typed text, to be chosen in phase 4 |
+| `number` | detected | control that preserves typed text |
 | `boolean` | detected | native checkbox |
 | `select` | detected (`Literals`, `_tag`) | `<select>` |
 | `multiple` | detected (array of values) | kit `Select` with `multiple` |
@@ -174,6 +174,7 @@ interface Field<V> {
   readonly pendingText: string | undefined
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
   readonly change: (value: V) => InputMessage
+  readonly numeric: Numeric | undefined // on a number field only
   readonly clear: () => InputMessage
   readonly blur: () => InputMessage
   readonly wrap: (control: View) => View
@@ -183,7 +184,7 @@ interface Field<V> {
 }
 ```
 
-The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
+The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `negative`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the nearest value inside. When two exclusive limits are closer than a step, the Schema's own bounds are used. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
 For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls derive their value type from the allowed alternatives. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 

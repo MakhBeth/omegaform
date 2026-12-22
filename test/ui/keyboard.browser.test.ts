@@ -14,6 +14,8 @@ const Profile = Schema.Struct({
   website: Schema.String,
   search: Schema.String,
   color: Schema.String,
+  guests: Schema.Int,
+  volume: Schema.Finite,
   score: Schema.Number.check(Schema.isGreaterThanOrEqualTo(4))
 })
 const ProfileForm = OmegaForm.init({ inputs: { rating } }).make("ProfileForm", Profile)
@@ -33,6 +35,8 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
           ProfileForm.Input(h, "website", { kind: "url" }),
           ProfileForm.Input(h, "search", { kind: "search" }),
           ProfileForm.Input(h, "color", { kind: "color" }),
+          ProfileForm.Input(h, "guests"),
+          ProfileForm.Input(h, "volume", { kind: "range" }),
           ProfileForm.Input(h, "score", { kind: "rating" }),
           ProfileForm.Errors(h),
           submit(h.button).children("Save")
@@ -83,6 +87,18 @@ it("reaches everything with the keyboard", async () => {
     await expect.element(control).toHaveValue(text)
   }
   await tabTo(page.getByLabelText("Color (optional)"))
+  const guests = page.getByRole("textbox", { name: "Guests" })
+  await tabTo(guests)
+  await userEvent.keyboard("{ArrowUp}{ArrowUp}")
+  await expect.element(guests).toHaveValue("2")
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.element(guests).toHaveValue("1")
+  const volume = page.getByRole("slider", { name: "Volume" })
+  await tabTo(volume)
+  await userEvent.keyboard("{ArrowRight}")
+  await expect.element(volume).toHaveValue("51")
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}")
+  await expect.element(volume).toHaveValue("49")
   await tabTo(star("1 star"))
   await userEvent.keyboard(" ")
   await expect.element(star("1 star")).toBeChecked()

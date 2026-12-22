@@ -4,6 +4,7 @@ import "../form/form.css"
 import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
 import * as hintsAndTips from "./hints-and-tips.ts"
+import * as numbers from "./numbers.ts"
 import * as textTypes from "./text-types.ts"
 
 const meta: Meta = { title: "OmegaForm/Inputs" }
@@ -33,6 +34,11 @@ const withCode = (story: StoryObj, file: string, ...imported: ReadonlyArray<stri
 export const TextTypes = withCode(
   caseStory(Case.make(textTypes.ProfilePage, { story: {} }).story),
   "./text-types.ts"
+)
+
+export const Numbers = withCode(
+  caseStory(Case.make(numbers.NumbersPage, { story: {} }).story),
+  "./numbers.ts"
 )
 
 export const HintsAndTips = withCode(
