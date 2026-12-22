@@ -12,6 +12,8 @@ const QuantityForm = form.make(
 )
 const NoteForm = form.make("NoteForm", Schema.Struct({ title: Schema.NonEmptyString }))
 
+const BudgetForm = form.make("BudgetForm", Schema.Struct({ budget: Schema.Finite }))
+
 const sent: Array<unknown> = []
 const shell = Html.component({ name: "Page", model: Schema.Null, message: Schema.Unknown })
 const update = ($: { readonly model: null }, value: unknown) => {
@@ -53,13 +55,30 @@ const NotePage = shell.make({
     })
 })
 
+const BudgetPage = shell.make({
+  init: () => null,
+  update,
+  view: (h) =>
+    BudgetForm.Form(h, {
+      props: { initial: { budget: 150 } },
+      onEmit: { Submitted: ({ value }) => value },
+      view: ({ root, submit }) =>
+        root(h.form).children(
+          BudgetForm.Input(h, "budget", { kind: "range", max: 200 }),
+          submit(h.button).children("Save")
+        )
+    })
+})
+
 let close = () => Promise.resolve()
 afterEach(async () => {
   await close()
   sent.length = 0
 })
 
-const mount = async (component: typeof AmountPage | typeof QuantityPage | typeof NotePage) => {
+const mount = async (
+  component: typeof AmountPage | typeof QuantityPage | typeof NotePage | typeof BudgetPage
+) => {
   const container = document.createElement("div")
   document.body.append(container)
   const scope = Scope.makeUnsafe()
@@ -185,3 +204,17 @@ for (
     await expect.poll(() => sent).toEqual([value])
   })
 }
+
+it("starts at its value whatever the limits", async () => {
+  await mount(BudgetPage)
+  const locator = page.getByRole("slider", { name: "Budget" })
+  await expect.element(locator).toBeVisible()
+  // SAFETY: a slider drawn by OmegaForm here is an input.
+  const slider = locator.element() as HTMLInputElement
+  expect(slider.value).toBe("150")
+  slider.focus()
+  await userEvent.keyboard("{ArrowRight}")
+  await expect.element(page.getByText("151", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Save" }).click()
+  await expect.poll(() => sent).toEqual([{ budget: 151 }])
+})

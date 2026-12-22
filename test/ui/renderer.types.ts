@@ -69,6 +69,9 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "score", { min: 1, step: 0.5 }),
       Form.Input(h, "maybe", { max: 1 }),
       Form.Input(h, "score", { kind: "rating", max: 5 }),
+      Form.Input(h, "score", { kind: "range", min: 0, max: 5 }),
+      // @ts-expect-error a slider keeps numbers and name is a string
+      Form.Input(h, "name", { kind: "range" }),
       // @ts-expect-error limits are only for numbers
       Form.Input(h, "name", { min: 1 }),
       // @ts-expect-error limits are only for numbers

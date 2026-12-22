@@ -26,7 +26,7 @@ const textarea = renderer<string>((h, field) =>
   )
 )
 
-export const textInputs: Omit<Builtins, "number"> = {
+export const textInputs: Omit<Builtins, "number" | "range"> = {
   string: stringInput,
   email: inputOf("email", { ...typing, autocomplete: "email" }),
   password: inputOf("password", typing),

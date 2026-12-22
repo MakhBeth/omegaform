@@ -132,7 +132,7 @@ export type Builtins = Readonly<
     "string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown",
     Renderer<string>
   >
-  & Record<"number", Renderer<number>>
+  & Record<"number" | "range", Renderer<number>>
 >
 
 /** Any renderer: a field typed `never` takes every `Field<V>`. */

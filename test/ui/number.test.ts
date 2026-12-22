@@ -408,3 +408,69 @@ layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true 
       yield* play.expect(quantity).toHaveValue("5")
     }))
 })
+
+const sliderOf = (form: typeof AmountForm, initial?: { readonly amount: number }) =>
+  Html.component(page).make({
+    init: () => null,
+    update: ($, message) => $.emit(message),
+    view: (h) =>
+      form.Form(h, {
+        props: initial === undefined ? {} : { initial },
+        onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+        view: ({ root }) => root(h.form).children(form.Input(h, "amount", { kind: "range" }))
+      })
+  })
+
+const shownValue = Locator.attr("aria-hidden", "true")
+
+layer(TestHost.layer(), { buildPerTest: true })("the range input", (it) => {
+  it.effect("draws a slider with its limits and value", () =>
+    Effect.gen(function*() {
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          QuantityForm.Form(h, {
+            props: { initial: { quantity: 5 } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root }) => root(h.form).children(QuantityForm.Input(h, "quantity", { kind: "range" }))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(quantity).toHaveAttributes({
+        type: "range",
+        min: "1",
+        max: "20",
+        step: "1",
+        "aria-required": false
+      })
+      yield* play.expect(quantity).toHaveValue("5")
+      yield* play.expect(shownValue).toHaveText("5")
+    }))
+
+  it.effect("writes its value with the separator of the translation", () =>
+    Effect.gen(function*() {
+      const Comma = OmegaForm.init({ trans: { "form.decimal_separator": "," } }).make("AmountForm", Amounts)
+      const play = yield* HtmlPlay.make(sliderOf(Comma, { amount: 1.5 }), {})
+      yield* play.expect(amount).toHaveAttributes({ min: false, max: false })
+      yield* play.expect(amount).toHaveValue("1.5")
+      yield* play.expect(shownValue).toHaveText("1,5")
+    }))
+
+  for (const value of [undefined, "abc", Infinity]) {
+    it.effect(`draws ${String(value)} as an empty slider`, () =>
+      Effect.gen(function*() {
+        // SAFETY: data from outside the form may not match its type, which is what is checked here.
+        const initial = value === undefined ? undefined : { amount: value as never }
+        const play = yield* HtmlPlay.make(sliderOf(AmountForm, initial), {})
+        yield* play.expect(amount).toHaveValue("")
+        yield* play.expect(shownValue).toHaveText("")
+      }))
+  }
+
+  it.effect("a number field is never a slider by itself", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      yield* play.expect(quantity).toHaveAttribute("type", "text")
+    }))
+})
