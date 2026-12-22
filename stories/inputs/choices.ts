@@ -3,25 +3,50 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
-const Country = Schema.Literals(["IT", "DE", "FR", "GR", "ES"])
+const countries = [
+  { value: "AT", label: "Austria" },
+  { value: "BE", label: "Belgium" },
+  { value: "BG", label: "Bulgaria" },
+  { value: "HR", label: "Croatia" },
+  { value: "CY", label: "Cyprus" },
+  { value: "CZ", label: "Czechia" },
+  { value: "DK", label: "Denmark" },
+  { value: "EE", label: "Estonia" },
+  { value: "FI", label: "Finland" },
+  { value: "FR", label: "France" },
+  { value: "DE", label: "Germany" },
+  { value: "GR", label: "Greece" },
+  { value: "HU", label: "Hungary" },
+  { value: "IE", label: "Ireland" },
+  { value: "IT", label: "Italy" },
+  { value: "LV", label: "Latvia" },
+  { value: "LT", label: "Lithuania" },
+  { value: "LU", label: "Luxembourg" },
+  { value: "MT", label: "Malta" },
+  { value: "NL", label: "Netherlands" },
+  { value: "PL", label: "Poland" },
+  { value: "PT", label: "Portugal" },
+  { value: "RO", label: "Romania" },
+  { value: "SK", label: "Slovakia" },
+  { value: "SI", label: "Slovenia" },
+  { value: "ES", label: "Spain" },
+  { value: "SE", label: "Sweden" }
+] as const
+
+const Country = Schema.Literals(countries.map(({ value }) => value))
 
 const Trip = Schema.Struct({
   visa: Schema.Literals([true, false]),
   room: Schema.Literals(["Single", "Double", "Suite"]),
   meals: Schema.NullOr(Schema.Literals(["Breakfast", "Half board", "Full board"])),
-  days: Schema.Array(Schema.Literals(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])),
+  extras: Schema.Array(Schema.Literals(["Parking", "Spa", "Late checkout"])),
+  days: Schema.Array(
+    Schema.Literals(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])
+  ),
   country: Country,
   visited: Schema.Array(Country),
   newsletter: Schema.Boolean
 })
-
-const countries = [
-  { value: "FR", label: "France" },
-  { value: "DE", label: "Germany" },
-  { value: "GR", label: "Greece" },
-  { value: "IT", label: "Italy" },
-  { value: "ES", label: "Spain" }
-] as const
 
 const TripForm = OmegaForm.init().make("TripForm", Trip)
 
@@ -38,7 +63,8 @@ export const ChoicesPage = Html.component({ name: "ChoicesPage", model: Schema.S
           TripForm.Input(h, "visa", { label: "Do you need a visa?" }),
           TripForm.Input(h, "room"),
           TripForm.Input(h, "meals"),
-          TripForm.Input(h, "days", { hint: "The days you can leave" }),
+          TripForm.Input(h, "extras"),
+          TripForm.Input(h, "days", { kind: "multiple", hint: "The days you can leave" }),
           TripForm.Input(h, "country", { kind: "autocomplete", options: countries }),
           TripForm.Input(h, "visited", {
             kind: "autocompletemultiple",
