@@ -21,6 +21,8 @@ export const rangeInput = renderer<number>((h, field) => {
       }))
         // A slider takes no `aria-required`, which `control` sets.
         .attrs({ "aria-required": undefined })
+        // HTML ignores `readonly` on a slider; `disabled` stops it, and the draft still submits the value.
+        .disabled(field.attrs.readonly !== undefined || field.attrs.disabled !== undefined)
         .value(attribute(current) ?? "")
         .on("input", ({ value }) => field.change(Number(value)))
         .on("blur", field.blur()),

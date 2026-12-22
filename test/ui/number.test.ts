@@ -409,7 +409,11 @@ layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true 
     }))
 })
 
-const sliderOf = (form: typeof AmountForm, initial?: { readonly amount: number }) =>
+const sliderOf = (
+  form: typeof AmountForm,
+  initial?: { readonly amount: number },
+  options: { readonly step?: number; readonly attrs?: { readonly readonly: "" } } = {}
+) =>
   Html.component(page).make({
     init: () => null,
     update: ($, message) => $.emit(message),
@@ -417,7 +421,11 @@ const sliderOf = (form: typeof AmountForm, initial?: { readonly amount: number }
       form.Form(h, {
         props: initial === undefined ? {} : { initial },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: ({ root }) => root(h.form).children(form.Input(h, "amount", { kind: "range" }))
+        view: ({ root, submit }) =>
+          root(h.form).children(
+            form.Input(h, "amount", { kind: "range", ...options }),
+            submit(h.button).children("Save")
+          )
       })
   })
 
@@ -451,7 +459,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the range input", (it) => {
   it.effect("writes its value with the separator of the translation", () =>
     Effect.gen(function*() {
       const Comma = OmegaForm.init({ trans: { "form.decimal_separator": "," } }).make("AmountForm", Amounts)
-      const play = yield* HtmlPlay.make(sliderOf(Comma, { amount: 1.5 }), {})
+      const play = yield* HtmlPlay.make(sliderOf(Comma, { amount: 1.5 }, { step: 0.5 }), {})
       yield* play.expect(amount).toHaveAttributes({ min: false, max: false })
       yield* play.expect(amount).toHaveValue("1.5")
       yield* play.expect(shownValue).toHaveText("1,5")
@@ -467,6 +475,37 @@ layer(TestHost.layer(), { buildPerTest: true })("the range input", (it) => {
         yield* play.expect(shownValue).toHaveText("")
       }))
   }
+
+  it.effect("a readonly field draws a disabled slider and keeps its value", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(sliderOf(AmountForm, { amount: 5 }, { attrs: { readonly: "" } }), {})
+      yield* play.expect(amount).toBeDisabled()
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { amount: 5 } })])
+    }))
+
+  it.effect("leaving a slider validates a field that asks for it", () =>
+    Effect.gen(function*() {
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          QuantityForm.Form(h, {
+            props: { initial: { quantity: 5 } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root }) =>
+              root(h.form).children(
+                QuantityForm.Input(h, "quantity", { kind: "range", max: 30, validateOnBlur: true })
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.focus(quantity)
+      yield* play.type(quantity, "25")
+      yield* play.expect(quantity).toHaveAttribute("aria-invalid", false)
+      yield* play.blur(quantity)
+      yield* play.expect(quantity).toHaveAttribute("aria-invalid", "true")
+    }))
 
   it.effect("a number field is never a slider by itself", () =>
     Effect.gen(function*() {
