@@ -260,6 +260,20 @@ it("Enter on text that matches nothing doesn't submit", async () => {
   expect(page.getByRole("alert").element().textContent).toBe("")
 })
 
+it("Enter on text that matches nothing leaves the chips alone", async () => {
+  await mount((h) => Input(h, "visited", { kind: "autocompletemultiple", options: countries }))
+  const input = combobox("Visited")
+  await input.fill("xyz")
+  await expect.element(page.getByText("No option matches")).toBeVisible()
+  await userEvent.keyboard("{Enter}")
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await userEvent.keyboard("{Enter}")
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await expect.element(input).toHaveValue("xyz")
+  expect(values.visited).toEqual(["IT"])
+  expect(sent).toEqual([])
+})
+
 it("leaving after a whole option picks it, and other text goes", async () => {
   await mount(country, without("country"))
   const input = combobox("Country")

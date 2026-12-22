@@ -10,6 +10,7 @@ import { type Attrs, type Field, renderer } from "../renderer.ts"
 const Edit = UiSchema.TaggedEnum({
   Opened: {},
   Closed: { left: Schema.Boolean },
+  Entered: {},
   Typed: { text: Schema.String },
   Dropped: { closing: Schema.Boolean },
   Chose: { keys: Schema.Array(Schema.String) },
@@ -73,6 +74,11 @@ const AutocompleteControl = Html.component({
       if (value === undefined) return $.evolve({ open: false, dropped: undefined })
       return $.evolve({ open: false, text: undefined, dropped: undefined }).emit(Emitted.Changed({ value }))
     },
+    // Enter with nothing highlighted: closing would put the value in place of the text.
+    Entered: ($) => {
+      const text = $.model.text ?? $.model.dropped
+      return $.evolve({ open: text !== undefined && text.trim() !== "", text, dropped: undefined })
+    },
     Typed: ($, { text }) => $.evolve({ text, dropped: undefined }),
     Dropped: ($, { closing }) => $.evolve({ text: undefined, dropped: closing ? $.model.text : undefined }),
     Chose: ($, { keys }) => {
@@ -95,7 +101,6 @@ const AutocompleteControl = Html.component({
     const labels = new Map(options.map(({ key, label }) => [key, label]))
     const names = new Map(options.map(({ key, remove }) => [key, remove]))
     const [only] = selected
-    const searching = text !== undefined && text.trim() !== ""
     return Combobox(h, {
       props: {
         open: open && !locked,
@@ -111,11 +116,8 @@ const AutocompleteControl = Html.component({
       },
       onEmit: {
         RequestedOpen: () => Edit.Opened(),
-        // "none" is Enter with nothing highlighted: closing would put the old value in place of the text.
         RequestedClose: ({ reason }) =>
-          reason === "none" && searching
-            ? undefined
-            : Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
+          reason === "none" ? Edit.Entered() : Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
         Picked: ({ value }) => Edit.Chose({ keys: value === null ? [] : Predicate.isString(value) ? [value] : value }),
         RequestedInputValue: ({ inputValue, reason }) =>
           reason === "input-change"
@@ -125,7 +127,7 @@ const AutocompleteControl = Html.component({
         Settled: () => undefined
       },
       view: (combobox) => {
-        const unmatched = searching && combobox.highlighted === null
+        const unmatched = text !== undefined && text.trim() !== "" && combobox.highlighted === null
         // OmegaForm's attributes come last: the part would take out `aria-required`.
         const input = combobox.input(
           h.input
