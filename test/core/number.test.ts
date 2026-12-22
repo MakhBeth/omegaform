@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { describe as describeSchema, type NumberMeta } from "../../src/core/meta.ts"
-import { formatNumber, limitsOf, parseNumber, stepNumber } from "../../src/core/number.ts"
+import { formatNumber, limitsOf, parseNumber, stepNumber, takesNegatives } from "../../src/core/number.ts"
 
 const metaOf = (schema: Schema.Top): NumberMeta => {
   const node = describeSchema(schema)
@@ -92,6 +92,28 @@ describe("limitsOf", () => {
   it("lets the options replace the limits of the schema", () => {
     const meta = metaOf(Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 9 })))
     assert.deepStrictEqual(limitsOf(meta, { min: 3, max: 20 }), { ...unlimited, min: 3, max: 20 })
+  })
+})
+
+describe("takesNegatives", () => {
+  it("follows the lower bound of the schema, before any step", () => {
+    const cases: ReadonlyArray<readonly [string, Schema.Top, boolean]> = [
+      ["minimum 0", Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)), false],
+      ["minimum -5", Schema.Finite.check(Schema.isGreaterThanOrEqualTo(-5)), true],
+      ["above 0", Schema.Finite.check(Schema.isGreaterThan(0)), false],
+      ["above -1", Schema.Finite.check(Schema.isGreaterThan(-1)), true],
+      ["an integer above -1", Schema.Int.check(Schema.isGreaterThan(-1)), false]
+    ]
+    assert.isTrue(takesNegatives(undefined, undefined))
+    for (const [title, schema, expected] of cases) {
+      assert.strictEqual(takesNegatives(metaOf(schema), undefined), expected, title)
+    }
+  })
+
+  it("lets the option replace the bound of the schema", () => {
+    const at = (minimum: number) => metaOf(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(minimum)))
+    assert.isFalse(takesNegatives(at(-5), 0))
+    assert.isTrue(takesNegatives(at(0), -5))
   })
 })
 

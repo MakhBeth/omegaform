@@ -81,6 +81,7 @@ export interface NumberOptions {
 
 export interface Numeric extends Limits {
   readonly integer: boolean
+  readonly negative: boolean
   readonly decimalSeparator: string
   readonly increase: string
   readonly decrease: string

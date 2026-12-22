@@ -52,6 +52,14 @@ export const limitsOf = (
   }
 }
 
+/** Read before any step: `> -1` takes `-0.5`, although the lowest value to step to is 0. */
+export const takesNegatives = (meta: NumberMeta | undefined, min: number | undefined): boolean => {
+  if (min !== undefined) return min < 0
+  const { exclusiveMinimum: above, integer, minimum } = meta ?? {}
+  return (minimum === undefined || (integer ? Math.ceil(minimum) : minimum) < 0)
+    && (above === undefined || (integer ? Math.floor(above) + 1 : above) < 0)
+}
+
 /** The value `by` away, within the limits. One already at or past the limit it is heading for stays. */
 export const stepNumber = (value: number | undefined, by: number, { max, min }: Limits): number => {
   const limit = by > 0 ? max : min

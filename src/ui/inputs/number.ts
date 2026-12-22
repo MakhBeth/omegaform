@@ -20,6 +20,7 @@ export const NumericProps = Schema.Struct({
   step: Schema.Finite,
   largeStep: Schema.Finite,
   integer: Schema.Boolean,
+  negative: Schema.Boolean,
   decimalSeparator: Schema.String,
   increase: Schema.String,
   decrease: Schema.String
@@ -53,11 +54,11 @@ const NumberText = Html.component({
   view: (h, { text }) => {
     const { attrs, numeric, pendingText, value } = h.props
     // What was typed stays while it says the value: `1,50` is not rewritten as `1.5`.
-    const shown = pendingText ?? (!Predicate.isNumber(value)
+    const shown = pendingText ?? (!Predicate.isNumber(value) || !Number.isFinite(value)
       ? ""
       : parseNumber(text) === value ? text : formatNumber(value, numeric?.decimalSeparator ?? "."))
     // Phones show no minus sign on the number keyboards.
-    const inputmode = numeric?.min === undefined || numeric.min < 0
+    const inputmode = numeric === undefined || numeric.negative
       ? undefined
       : numeric.integer ? "numeric" : "decimal"
     return h.input

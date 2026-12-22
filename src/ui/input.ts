@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
-import { limitsOf } from "../core/number.ts"
+import { limitsOf, takesNegatives } from "../core/number.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
@@ -170,6 +170,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         ? {
             ...limitsOf(field.node, { min, max, step, largeStep }),
             integer: field.node.integer,
+            negative: takesNegatives(field.node, min),
             decimalSeparator: form.trans?.("form.decimal_separator") ?? ".",
             increase: form.trans?.("form.increase", { label }) ?? `Increase ${label}`,
             decrease: form.trans?.("form.decrease", { label }) ?? `Decrease ${label}`

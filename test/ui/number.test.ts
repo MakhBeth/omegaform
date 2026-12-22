@@ -44,6 +44,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the number input", (it) => {
           count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
           price: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
           balance: Schema.Finite,
+          rate: Schema.Finite.check(Schema.isGreaterThan(-1)),
           cold: Schema.Int.check(Schema.isGreaterThanOrEqualTo(-10)),
           chosen: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
         })
@@ -59,13 +60,14 @@ layer(TestHost.layer(), { buildPerTest: true })("the number input", (it) => {
                 Kinds.Input(h, "count"),
                 Kinds.Input(h, "price"),
                 Kinds.Input(h, "balance"),
+                Kinds.Input(h, "rate"),
                 Kinds.Input(h, "cold"),
                 Kinds.Input(h, "chosen", { attrs: { inputmode: "text" } })
               )
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
-      const expected = { count: "numeric", price: "decimal", balance: false, cold: false, chosen: "text" } as const
+      const expected = { count: "numeric", price: "decimal", balance: false, rate: false, cold: false, chosen: "text" } as const
       for (const [name, inputmode] of Object.entries(expected)) {
         yield* play.expect(Locator.attr("name", name)).toHaveAttributes({ type: "text", role: false, inputmode })
       }
@@ -137,13 +139,15 @@ layer(TestHost.layer(), { buildPerTest: true })("the number input", (it) => {
       yield* play.expect(amount).toHaveValue("1,5")
     }))
 
-  it.effect("draws a value of another type as empty", () =>
-    Effect.gen(function*() {
-      // SAFETY: data from outside the form may not match its type, which is what is checked here.
-      const initial = { amount: "abc" as never }
-      const play = yield* HtmlPlay.make(pageOf(AmountForm, initial), {})
-      yield* play.expect(amount).toHaveValue("")
-    }))
+  for (const value of ["abc", Infinity, NaN]) {
+    it.effect(`draws ${String(value)} as empty`, () =>
+      Effect.gen(function*() {
+        // SAFETY: data from outside the form may not match its type, which is what is checked here.
+        const initial = { amount: value as never }
+        const play = yield* HtmlPlay.make(pageOf(AmountForm, initial), {})
+        yield* play.expect(amount).toHaveValue("")
+      }))
+  }
 
   it.effect("hands unfinished text to a custom renderer", () =>
     Effect.gen(function*() {
