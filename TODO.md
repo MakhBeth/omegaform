@@ -2,7 +2,7 @@
 
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plans 4.1 and 4.2 are done on `main`; 4.3, the choices, is done on the branch `feat/choice-inputs` (2026-12-22), not merged yet. Phase 4 stays open.
+**Now:** plans 4.1, 4.2 and 4.3, the choices, are done on `main` (2026-12-22). Phase 4 stays open.
 **Next step:** write plan 4.4 (`date` and `time`). CSS has its own phase after the inputs.
 
 ## Where to pick up
