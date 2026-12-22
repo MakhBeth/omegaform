@@ -16,9 +16,9 @@ const User = Schema.Struct({
   pair: Schema.Tuple([Schema.String, Schema.Struct({ n: Schema.String })])
 })
 
-const { make } = OmegaForm.init()
-const Left = make("LeftForm", User)
-const Right = make("RightForm", User)
+const form = OmegaForm.init()
+const Left = form.make("LeftForm", User)
+const Right = form.make("RightForm", User)
 
 const page = { name: "Page", model: Schema.Null, message: Schema.Never } as const
 const ignore = { Submitted: () => undefined }

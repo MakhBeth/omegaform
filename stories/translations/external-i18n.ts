@@ -41,9 +41,9 @@ const t: OmegaForm.Trans = (key, params) => {
       })
 }
 
-const { make } = OmegaForm.init({ trans: t })
+const form = OmegaForm.init({ trans: t })
 
-const SignupForm = make("SignupForm", Signup, {
+const SignupForm = form.make("SignupForm", Signup, {
   i18nNamespace: "signup",
   save: (signup) => SaveSignup.make({ signup })
 })

@@ -6,7 +6,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { OmegaForm } from "../../src/index.ts"
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
 const tooShort = "Enter at least 2 characters"
@@ -24,7 +24,7 @@ const page = { name: "Page", model: Schema.Null, message: Message } as const
 layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
   it.effect("lists a field nobody draws", () =>
     Effect.gen(function*() {
-      const PairForm = make("PairForm", Pair)
+      const PairForm = form.make("PairForm", Pair)
       const Page = Html.component(page).make({
         init: () => null,
         update: ($) => $.model,
@@ -53,7 +53,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
       const Passwords = Schema.Struct({ password: Text, confirmation: Text }).check(
         Schema.makeFilter(({ confirmation, password }) => password === confirmation || mismatch)
       )
-      const PasswordsForm = make("PasswordsForm", Passwords)
+      const PasswordsForm = form.make("PasswordsForm", Passwords)
       const Page = Html.component(page).make({
         init: () => null,
         update: ($) => $.model,
@@ -80,7 +80,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
   for (const index of [0, 13]) {
     it.effect(`names one entry per indexed field, at row ${index}`, () =>
       Effect.gen(function*() {
-        const RowsForm = make("RowsForm", Schema.Struct({ rows: Schema.Array(Schema.Struct({ text: Text })) }))
+        const RowsForm = form.make("RowsForm", Schema.Struct({ rows: Schema.Array(Schema.Struct({ text: Text })) }))
         const RowsMessage = UiSchema.TaggedEnum({ Sent: {}, ClickedHide: {} })
         const Page = Html.component({ name: "Page", model: Schema.Boolean, message: RowsMessage }).make({
           init: () => true,

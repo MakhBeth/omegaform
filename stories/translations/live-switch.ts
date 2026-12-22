@@ -20,9 +20,9 @@ const italian: OmegaForm.Messages = {
   "validation.email.invalid": "Scrivi un indirizzo come ada@example.com"
 }
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 
-const SignupForm = make("SignupForm", Signup, { i18nNamespace: "signup" })
+const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
 
 const Message = UiSchema.TaggedEnum({
   SignedUp: { name: Schema.String },

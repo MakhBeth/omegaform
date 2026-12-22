@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
-const { make } = OmegaForm.init({
+const form = OmegaForm.init({
   // Draws every field of every form made here: the box is the field, not a form.
   wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional }, control) =>
     h.section(
@@ -20,7 +20,7 @@ const Address = Schema.Struct({
   city: Schema.NonEmptyString
 })
 
-const AddressForm = make("AddressForm", Address)
+const AddressForm = form.make("AddressForm", Address)
 
 const Message = UiSchema.TaggedEnum({ Saved: { city: Schema.String } })
 

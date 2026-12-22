@@ -129,7 +129,7 @@ Intended differences from today:
 
 Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 
-- [x] `OmegaForm.init` and `omega.make`
+- [x] `OmegaForm.init` and `form.make`
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [x] `initial` and reactive `trans` props (`Form` accepts a `Trans` function or typed `Messages` dictionary, merged over `init`'s `trans`; validation issues stay language-independent so switching locale updates labels, `(optional)`, summary, status, and visible errors without losing the draft). Saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
 - [x] `Input` with the text renderer only and compiler-checked paths, rejecting paths whose `At` is `never`

@@ -6,13 +6,13 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { OmegaForm } from "../../src/index.ts"
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const save = HtmlLocator.role("button", { name: "Save" })
 
-const NameForm = make("NameForm", Schema.Struct({ name: Text }))
+const NameForm = form.make("NameForm", Schema.Struct({ name: Text }))
 const named = Locator.attr("name", "name")
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
@@ -37,7 +37,7 @@ const pageOf = (options: { readonly hint?: string; readonly attrs?: OmegaForm.Co
 layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
   it.effect("is named by its visible label", () =>
     Effect.gen(function*() {
-      const User = make("UserForm", Schema.Struct({
+      const User = form.make("UserForm", Schema.Struct({
         name: Schema.NonEmptyString,
         birthday: Schema.NonEmptyString,
         nick: Schema.String,
@@ -90,7 +90,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         Schema.isMinLength(5),
         Schema.makeFilter((code: string) => code.startsWith("IT") || "Must start with IT")
       )
-      const CodeForm = make("CodeForm", Schema.Struct({ code: Code }))
+      const CodeForm = form.make("CodeForm", Schema.Struct({ code: Code }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -111,7 +111,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
 
   it.effect("empties a nullable field to null", () =>
     Effect.gen(function*() {
-      const NickForm = make("NickForm", Schema.Struct({ nick: Schema.NullOr(Schema.String) }))
+      const NickForm = form.make("NickForm", Schema.Struct({ nick: Schema.NullOr(Schema.String) }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -131,7 +131,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
 
   it.effect("reads a row that already exists", () =>
     Effect.gen(function*() {
-      const RowsForm = make("RowsForm", Schema.Struct({ rows: Schema.Array(Schema.Struct({ text: Text })) }))
+      const RowsForm = form.make("RowsForm", Schema.Struct({ rows: Schema.Array(Schema.Struct({ text: Text })) }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -154,7 +154,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         card: Schema.RedactedFromValue(Schema.Struct({ pin: Schema.String })),
         emptyOr: Schema.Union([Schema.Literal(""), Password])
       })
-      const SecretsForm = make("SecretsForm", Secrets)
+      const SecretsForm = form.make("SecretsForm", Secrets)
       const sent: Array<typeof Secrets.Type> = []
       const Page = Html.component(page).make({
         init: () => null,
@@ -191,7 +191,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
 
   it.effect("checks on blur only when asked", () =>
     Effect.gen(function*() {
-      const PairForm = make("PairForm", Schema.Struct({ a: Text, b: Text }))
+      const PairForm = form.make("PairForm", Schema.Struct({ a: Text, b: Text }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -214,8 +214,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
 
   it.effect("keeps two forms on one page apart", () =>
     Effect.gen(function*() {
-      const Left = make("LeftForm", Schema.Struct({ name: Schema.String }))
-      const Right = make("RightForm", Schema.Struct({ name: Schema.String }))
+      const Left = form.make("LeftForm", Schema.Struct({ name: Schema.String }))
+      const Right = form.make("RightForm", Schema.Struct({ name: Schema.String }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -332,7 +332,7 @@ class SaveName extends Command.Service<SaveName>()("SaveName", {
   static readonly layer = Layer.fresh(this.toLayer(() => Effect.suspend(() => Deferred.await(answer))))
 }
 
-const SavedForm = make("SavedForm", Schema.Struct({ name: Schema.String }), { save: () => SaveName.make({}) })
+const SavedForm = form.make("SavedForm", Schema.Struct({ name: Schema.String }), { save: () => SaveName.make({}) })
 
 layer(Layer.mergeAll(TestHost.layer(), SaveName.layer), { buildPerTest: true })("Input of a saving form", (it) => {
   it.effect("is disabled until the save ends", () =>

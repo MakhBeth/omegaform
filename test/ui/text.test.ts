@@ -8,14 +8,14 @@ import { vi } from "vitest"
 import { OmegaForm } from "../../src/index.ts"
 import type { Builtins, ControlAttributes } from "../../src/ui/renderer.ts"
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
 
-const NameForm = make("NameForm", Schema.Struct({ name: Schema.NonEmptyString }))
+const NameForm = form.make("NameForm", Schema.Struct({ name: Schema.NonEmptyString }))
 // Named like `NameForm` so that both have one type.
-const EmailForm = make("NameForm", Schema.Struct({ name: Schema.String.annotate({ format: "email" }) }))
+const EmailForm = form.make("NameForm", Schema.Struct({ name: Schema.String.annotate({ format: "email" }) }))
 
 const control = Locator.attr("name", "name")
 const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
@@ -125,7 +125,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
         Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
         (spy) => Effect.sync(() => spy.mockRestore())
       )
-      const Fresh = make("NameForm", Schema.Struct({ name: Schema.String }))
+      const Fresh = form.make("NameForm", Schema.Struct({ name: Schema.String }))
       // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
       const play = yield* HtmlPlay.make(pageOf(Fresh, { kind: "toString" as never }), {})
       yield* play.expect(control).toHaveAttribute("type", "text")
@@ -145,7 +145,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
         color: "#ff0000",
         unknown: "?"
       } as const
-      const EveryForm = make(
+      const EveryForm = form.make(
         "EveryForm",
         Schema.Struct({
           string: Schema.String,

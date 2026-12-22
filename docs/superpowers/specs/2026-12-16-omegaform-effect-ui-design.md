@@ -50,7 +50,7 @@ We are rewriting it as a standalone project whose only runtime dependency is `ef
 
 ```ts
 // once per application
-export const omega = OmegaForm.init({
+export const form = OmegaForm.init({
   trans,   // optional: translator function or typed Messages dictionary
   wrapper, // optional: label, hint and error around the control
   errors,  // optional: how to render the summary
@@ -65,7 +65,7 @@ export const omega = OmegaForm.init({
 
 // once per form, at module level
 const User = Schema.Struct({ name: Schema.String, score: Schema.Number })
-const UserForm = omega.make("UserForm", User, {
+const UserForm = form.make("UserForm", User, {
   i18nNamespace: "user",
   save: (user) => SaveUser.make({ user })   // a Command.Service that can fail with OmegaForm.Rejected
 })
@@ -83,7 +83,7 @@ UserForm.Form(h, {
 })
 ```
 
-`omega.make` returns:
+`form.make` returns:
 
 | Member | What it does |
 |---|---|

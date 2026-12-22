@@ -17,9 +17,9 @@ export class SaveSignup extends Command.Service<SaveSignup>()("SaveSignup", {
   static readonly layer = this.toLayer(() => Effect.never)
 }
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 
-const SignupForm = make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
+const SignupForm = form.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
 
 const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
 

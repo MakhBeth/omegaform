@@ -9,7 +9,7 @@ import { OmegaForm } from "../../src/index.ts"
 import { Accepted, checkbox } from "./checkbox.ts"
 import { rating } from "./stars.ts"
 
-const { make } = OmegaForm.init({ inputs: { rating } })
+const form = OmegaForm.init({ inputs: { rating } })
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
@@ -19,7 +19,7 @@ const star = (name: string) => HtmlLocator.role("radio", { name })
 const group = HtmlLocator.role("radiogroup", { name: "Score" })
 
 const Score = Schema.Number.check(Schema.isGreaterThanOrEqualTo(1))
-const ScoreForm = make("ScoreForm", Schema.Struct({ score: Score }))
+const ScoreForm = form.make("ScoreForm", Schema.Struct({ score: Score }))
 const ScorePage = Html.component(page).make({
   init: () => null,
   update: ($, message) => $.emit(message),
@@ -211,7 +211,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
 
   it.effect("keeps the built-in when no entry matches", () =>
     Effect.gen(function*() {
-      const NameForm = make("NameForm", Schema.Struct({ name: Text }))
+      const NameForm = form.make("NameForm", Schema.Struct({ name: Text }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -299,7 +299,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
 
   it.effect("writes no option of Input as an attribute", () =>
     Effect.gen(function*() {
-      const BioForm = make("BioForm", Schema.Struct({ bio: Schema.String }))
+      const BioForm = form.make("BioForm", Schema.Struct({ bio: Schema.String }))
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -338,7 +338,7 @@ class SaveScore extends Command.Service<SaveScore>()("SaveScore", {
   static readonly layer = Layer.fresh(this.toLayer(() => Effect.suspend(() => Deferred.await(answer))))
 }
 
-const SavedForm = make("SavedForm", Schema.Struct({ score: Score }), { save: () => SaveScore.make({}) })
+const SavedForm = form.make("SavedForm", Schema.Struct({ score: Score }), { save: () => SaveScore.make({}) })
 
 layer(Layer.mergeAll(TestHost.layer(), SaveScore.layer), { buildPerTest: true })("a renderer while saving", (it) => {
   it.effect("disables a control drawn in a component while saving", () =>

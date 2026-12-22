@@ -6,7 +6,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { OmegaForm } from "../../src/index.ts"
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
 const tooShort = /at least 2 characters/
@@ -22,7 +22,7 @@ const summary = HtmlLocator.role("alert")
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const quiet = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
 
-const PairForm = make("PairForm", Pair)
+const PairForm = form.make("PairForm", Pair)
 
 const PairPage = Html.component({
   ...quiet,
@@ -50,7 +50,7 @@ const PairPage = Html.component({
     })
 })
 
-const TodoForm = make(
+const TodoForm = form.make(
   "TodoForm",
   Schema.Struct({
     title: Text,
@@ -93,7 +93,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
 
   it.effect("emits the decoded value once", () =>
     Effect.gen(function*() {
-      const Count = make("CountForm", Schema.Struct({ n: Schema.FiniteFromString }))
+      const Count = form.make("CountForm", Schema.Struct({ n: Schema.FiniteFromString }))
       const Page = Html.component(quiet).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -133,7 +133,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
         if (value !== "") runs++
         return true
       }))
-      const CountedForm = make("CountedForm", Schema.Struct({ a: Counted, b: Text }))
+      const CountedForm = form.make("CountedForm", Schema.Struct({ a: Counted, b: Text }))
       const Page = Html.component(quiet).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -298,7 +298,7 @@ class SavePair extends Command.Service<SavePair>()("SavePair", {
   ))
 }
 
-const SavedForm = make("SavedForm", Pair, { save: (pair) => SavePair.make({ pair }) })
+const SavedForm = form.make("SavedForm", Pair, { save: (pair) => SavePair.make({ pair }) })
 const SavedPage = Html.component(quiet).make({
   init: () => null,
   update: ($, message) => $.emit(message),

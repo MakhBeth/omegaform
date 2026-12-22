@@ -28,9 +28,9 @@ class SaveElsewhere extends Command.Service<SaveElsewhere>()("SaveElsewhere", {
   error: Schema.String
 }) {}
 
-const { make } = OmegaForm.init()
-const Plain = make("PlainForm", User)
-const Saving = make("SavingForm", User, { save: (user) => SaveUser.make({ user }) })
+const form = OmegaForm.init()
+const Plain = form.make("PlainForm", User)
+const Saving = form.make("SavingForm", User, { save: (user) => SaveUser.make({ user }) })
 
 const page = { name: "Page", model: Schema.Null, message: Schema.Never } as const
 const ignore = { Submitted: () => undefined as never }
@@ -93,9 +93,9 @@ export const cases = () => {
   run(HtmlPlay.make(SavingPage, {}))
   /* oxlint-enable effecttsgo/missing-effect-context */
   // @ts-expect-error a form that may or may not save doesn't know what it submits
-  make("MaybeForm", User, maybeSave ? { save: (user: typeof User.Type) => SaveUser.make({ user }) } : {})
+  form.make("MaybeForm", User, maybeSave ? { save: (user: typeof User.Type) => SaveUser.make({ user }) } : {})
   // @ts-expect-error the form can't show a failure that is not `Rejected`
-  make("OtherForm", User, { save: (user) => SaveElsewhere.make({ user }) })
+  form.make("OtherForm", User, { save: (user) => SaveElsewhere.make({ user }) })
 
   // Typed message dictionary in `init`: known keys, parameterized callbacks, and field labels compile.
   OmegaForm.init({

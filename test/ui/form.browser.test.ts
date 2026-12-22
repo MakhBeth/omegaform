@@ -5,7 +5,7 @@ import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
-const { make } = OmegaForm.init()
+const form = OmegaForm.init()
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Trio = Schema.Struct({ a: Text, b: Text, c: Text })
 
@@ -30,8 +30,8 @@ class SaveTrio extends Command.Service<SaveTrio>()("SaveTrio", {
   )
 }
 
-const Plain = make("PlainForm", Trio)
-const Saving = make("SavingForm", Trio, { save: (trio) => SaveTrio.make({ trio }) })
+const Plain = form.make("PlainForm", Trio)
+const Saving = form.make("SavingForm", Trio, { save: (trio) => SaveTrio.make({ trio }) })
 const Message = UiSchema.TaggedEnum({ Sent: { text: Schema.String } })
 const base = { name: "Page", model: Schema.String, message: Message } as const
 

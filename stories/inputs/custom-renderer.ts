@@ -4,14 +4,14 @@ import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 import { rating } from "./rating.ts"
 
-const { make } = OmegaForm.init({ inputs: { rating } })
+const form = OmegaForm.init({ inputs: { rating } })
 
 const Review = Schema.Struct({
   name: Schema.NonEmptyString,
   score: Schema.Finite
 })
 
-const ReviewForm = make("ReviewForm", Review)
+const ReviewForm = form.make("ReviewForm", Review)
 
 const Message = UiSchema.TaggedEnum({ Sent: { score: Schema.Finite } })
 

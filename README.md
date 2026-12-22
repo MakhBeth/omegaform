@@ -22,8 +22,8 @@ const Signup = Schema.Struct({
   nickname: Schema.NullOr(Schema.String)
 })
 
-const { make } = OmegaForm.init()
-const SignupForm = make("SignupForm", Signup)
+const form = OmegaForm.init()
+const SignupForm = form.make("SignupForm", Signup)
 
 // Inside an Effect UI component view:
 SignupForm.Form(h, {

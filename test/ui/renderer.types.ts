@@ -19,8 +19,8 @@ const { renderer } = OmegaForm
 const boxed = renderer<{ readonly score: number }>((h, f) => f.wrap(h.span(String(f.value?.score))))
 // oxlint-disable-next-line typescript/no-explicit-any
 const untyped = renderer<any>((h) => h.span(""))
-const omega = OmegaForm.init({ inputs: { rating, boxed, untyped } })
-const Form = omega.make("UserForm", User)
+const form = OmegaForm.init({ inputs: { rating, boxed, untyped } })
+const Form = form.make("UserForm", User)
 
 const stored = { trans: () => "", inputs: { rating } }
 const wrong = { inputs: { email: rating } }

@@ -10,7 +10,7 @@ const Signup = Schema.Struct({
 })
 
 // Override only the wording you want; every other key keeps its English default.
-const { make } = OmegaForm.init({
+const form = OmegaForm.init({
   trans: {
     "form.includes_error": "There is a problem",
     "form.optional": "if you have one",
@@ -18,7 +18,7 @@ const { make } = OmegaForm.init({
   }
 })
 
-const SignupForm = make("SignupForm", Signup)
+const SignupForm = form.make("SignupForm", Signup)
 
 const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
 
