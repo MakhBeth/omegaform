@@ -22,6 +22,7 @@ const Trip = Schema.Struct({
   even: Schema.NullOr(Schema.Literals([2, 3, 4]).check(Schema.makeFilter((n) => n % 2 === 0 || "Choose an even number"))),
   twice: Schema.Array(Schema.Union([Schema.Literals(["a", "b"]), Schema.Literals(["b", "c"])])),
   city: Schema.String,
+  stop: Schema.NullOr(Schema.String),
   mixed: Schema.Literals([1, "1"]),
   wish: Schema.Literals(["", "Sea"]),
   wishes: Schema.Array(Schema.Literals(["", "Sea"])),
@@ -55,6 +56,7 @@ const valid: Trip = {
   even: 4,
   twice: [],
   city: "Rome",
+  stop: null,
   mixed: 1,
   wish: "Sea",
   wishes: [],
@@ -590,4 +592,13 @@ it("no × on an option that already stands for empty", async () => {
   await clear.click()
   await expect.element(combobox("City (optional)")).toHaveDisplayValue("Anywhere")
   await expect.element(clear).not.toBeInTheDocument()
+})
+
+it("× empties a text that may be null, even from the option for empty text", async () => {
+  const options = [{ value: "", label: "Anywhere" }, { value: "Rome", label: "Rome" }]
+  await mount((h) => Input(h, "stop", { kind: "radio", options }), { ...valid, stop: "" })
+  await expect.element(radio("Anywhere")).toBeChecked()
+  await page.getByRole("button", { name: "Clear Stop" }).click()
+  await expect.poll(() => values.stop).toBe(null)
+  await expect.element(radio("Anywhere")).not.toBeChecked()
 })

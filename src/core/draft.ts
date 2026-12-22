@@ -228,7 +228,7 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
 }
 
 // Clearing an optional nullable key explicitly writes null. A fresh draft omits it.
-const emptyValue = Match.type<Node | undefined>().pipe(
+export const emptyValue = Match.type<Node | undefined>().pipe(
   Match.when({ nullable: "null" }, () => null),
   Match.when({ optionalKey: true }, () => absent),
   Match.when({ nullable: "undefined" }, () => undefined),

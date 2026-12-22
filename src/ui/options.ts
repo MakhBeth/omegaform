@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { emptyValue } from "../core/draft.ts"
 import { type Choice, isValue } from "../core/options.ts"
 import type { Field } from "./renderer.ts"
 
@@ -18,4 +19,4 @@ export const ChoiceTextsProps = Schema.Struct({
 
 /** `undefined` when an option stands for empty text, where clearing would choose it again. */
 export const clearName = ({ meta, texts, value }: Pick<Field<Choice>, "meta" | "texts" | "value">): string | undefined =>
-  isValue(value) && value === "" && meta?.type !== "select" ? undefined : texts.clear
+  isValue(value) && value === "" && emptyValue(meta) === "" ? undefined : texts.clear
