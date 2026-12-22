@@ -16,7 +16,7 @@ export const parseNumber = (text: string): number | undefined => {
 
 // `String` writes exponents for very large and very small numbers.
 export const formatNumber = (value: number, separator: string): string =>
-  value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 100 }).replace(".", separator)
+  value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }).replace(".", separator)
 
 const decimals = (value: number): number => formatNumber(value, ".").split(".")[1]?.length ?? 0
 
@@ -33,19 +33,20 @@ export const limitsOf = (
   options: { readonly [K in keyof Limits]?: number | undefined }
 ): Limits => {
   const step = options.step ?? 1
+  const bounds = (above: number | undefined, below: number | undefined) => ({
+    min: options.min ?? strongest(Math.max, meta?.minimum, above),
+    max: options.max ?? strongest(Math.min, meta?.maximum, below)
+  })
   const above = meta?.exclusiveMinimum
   const below = meta?.exclusiveMaximum
+  const inside = bounds(
+    above === undefined ? undefined : meta?.integer ? Math.floor(above) + 1 : sum(above, step),
+    below === undefined ? undefined : meta?.integer ? Math.ceil(below) - 1 : sum(below, -step)
+  )
+  const crossed = inside.min !== undefined && inside.max !== undefined && inside.min > inside.max
   return {
-    min: options.min ?? strongest(
-      Math.max,
-      meta?.minimum,
-      above === undefined ? undefined : meta?.integer ? Math.floor(above) + 1 : sum(above, step)
-    ),
-    max: options.max ?? strongest(
-      Math.min,
-      meta?.maximum,
-      below === undefined ? undefined : meta?.integer ? Math.ceil(below) - 1 : sum(below, -step)
-    ),
+    // Exclusive limits closer than a step leave no room inside, so the schema's own bounds guide instead.
+    ...(crossed ? bounds(above, below) : inside),
     step,
     largeStep: options.largeStep ?? Number((step * 10).toFixed(decimals(step)))
   }

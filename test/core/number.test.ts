@@ -67,6 +67,23 @@ describe("limitsOf", () => {
     assert.strictEqual(limitsOf(noisy, { step: 0.1 }).min, 0.3)
   })
 
+  it("moves the exclusive maximum of a decimal one step down", () => {
+    const below = metaOf(Schema.Finite.check(Schema.isLessThan(1)))
+    assert.strictEqual(limitsOf(below, { step: 0.1 }).max, 0.9)
+  })
+
+  it("keeps the schema's own bounds when the exclusive ones are closer than a step", () => {
+    const between = { minimum: 0, maximum: 1, exclusiveMinimum: true, exclusiveMaximum: true }
+    const narrow = limitsOf(metaOf(Schema.Finite.check(Schema.isBetween(between))), {})
+    assert.deepStrictEqual(narrow, { ...unlimited, min: 0, max: 1 })
+    assert.strictEqual(stepNumber(undefined, 1, narrow), 1)
+  })
+
+  it("keeps the options when an exclusive limit crosses them", () => {
+    const below = metaOf(Schema.Finite.check(Schema.isLessThan(1)))
+    assert.deepStrictEqual(limitsOf(below, { min: 0.5 }), { ...unlimited, min: 0.5, max: 1 })
+  })
+
   it("keeps the strongest of an inclusive and an exclusive limit", () => {
     const meta = metaOf(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isGreaterThan(5)))
     assert.strictEqual(limitsOf(meta, {}).min, 6)
