@@ -52,6 +52,29 @@ describe("messages", () => {
     assert.strictEqual(messageAt(schema, draft, "count"), "validation.integer.expected {\"actualValue\":\"1.5\"}")
   })
 
+  it("asks for a number where the field may be empty", () => {
+    const schema = Schema.Struct({
+      nullable: Schema.NullOr(Schema.Finite),
+      optional: Schema.optional(Schema.Finite),
+      limited: Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 }))),
+      wrapped: Schema.NullOr(Schema.Redacted(Schema.Finite)),
+      raw: Schema.NullOr(Schema.RedactedFromValue(Schema.Finite)),
+      pick: Schema.NullOr(Schema.Literals([1, 2]))
+    })
+    const text = pendingNumber("-")
+    const draft = typed(schema, { nullable: text, optional: text, limited: text, wrapped: text, raw: text, pick: "-" })
+    const expected = "validation.number.expected {\"actualValue\":\"-\"}"
+    const hidden = "validation.number.expected {\"actualValue\":\"<redacted>\"}"
+    assert.deepStrictEqual(errorsOf(schema, draft), [
+      { path: "nullable", message: expected },
+      { path: "optional", message: expected },
+      { path: "limited", message: expected },
+      { path: "wrapped", message: hidden },
+      { path: "raw", message: hidden },
+      { path: "pick", message: "validation.not_a_valid" }
+    ])
+  })
+
   it("names the limit a number broke", () => {
     const schema = Schema.Struct({
       atLeast: Schema.Number.check(Schema.isGreaterThanOrEqualTo(3)),

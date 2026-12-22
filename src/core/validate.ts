@@ -237,7 +237,12 @@ const collect = (
           return [{ path: join(path), ...say("validation.not_a_valid", { type: "select", message: options.join(", ") }) }]
         }
         if (anyOf.issues.length > 0) return anyOf.issues.flatMap((inner) => collect(inner, path, undefined, context))
-        return [{ path: join(path), ...say("validation.not_a_valid") }]
+        const node = context.nodeAt(join(path))
+        if (node?.type !== "number") return [{ path: join(path), ...say("validation.not_a_valid") }]
+        // A nullable `RedactedFromValue` fails here with no issue inside, so only the node says it is secret.
+        const secret = context.secret || node.secret !== undefined
+        const actualValue = shown(anyOf.input, { ...context, secret })
+        return [{ path: join(path), ...say("validation.number.expected", { actualValue }) }]
       }
     }),
     Match.orElse((leaf) => [{ path: join(path), ...(text ?? leafMessage(leaf, join(path), context)) }])

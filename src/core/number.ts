@@ -1,0 +1,59 @@
+import type { NumberMeta } from "./meta.ts"
+
+export interface Limits {
+  readonly min: number | undefined
+  readonly max: number | undefined
+  readonly step: number
+  readonly largeStep: number
+}
+
+export const parseNumber = (text: string): number | undefined => {
+  const trimmed = text.trim()
+  if (!/^-?(\d+([.,]\d+)?|[.,]\d+)$/.test(trimmed)) return undefined
+  const value = Number(trimmed.replace(",", "."))
+  return Number.isFinite(value) ? value : undefined
+}
+
+// `String` writes exponents for very large and very small numbers.
+export const formatNumber = (value: number, separator: string): string =>
+  value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 100 }).replace(".", separator)
+
+const decimals = (value: number): number => formatNumber(value, ".").split(".")[1]?.length ?? 0
+
+// Rounded to the decimals of its terms, so that 0.1 + 0.2 is 0.3.
+const sum = (a: number, b: number): number => Number((a + b).toFixed(Math.max(decimals(a), decimals(b))))
+
+const strongest = (select: (...values: Array<number>) => number, ...limits: ReadonlyArray<number | undefined>) => {
+  const found = limits.filter((limit) => limit !== undefined)
+  return found.length === 0 ? undefined : select(...found)
+}
+
+export const limitsOf = (
+  meta: NumberMeta | undefined,
+  options: { readonly [K in keyof Limits]?: number | undefined }
+): Limits => {
+  const step = options.step ?? 1
+  const above = meta?.exclusiveMinimum
+  const below = meta?.exclusiveMaximum
+  return {
+    min: options.min ?? strongest(
+      Math.max,
+      meta?.minimum,
+      above === undefined ? undefined : meta?.integer ? Math.floor(above) + 1 : sum(above, step)
+    ),
+    max: options.max ?? strongest(
+      Math.min,
+      meta?.maximum,
+      below === undefined ? undefined : meta?.integer ? Math.ceil(below) - 1 : sum(below, -step)
+    ),
+    step,
+    largeStep: options.largeStep ?? Number((step * 10).toFixed(decimals(step)))
+  }
+}
+
+/** The value `by` away, within the limits. One already at or past the limit it is heading for stays. */
+export const stepNumber = (value: number | undefined, by: number, { max, min }: Limits): number => {
+  const limit = by > 0 ? max : min
+  if (value !== undefined && limit !== undefined && (by > 0 ? value >= limit : value <= limit)) return value
+  return Math.min(Math.max(sum(value ?? 0, by), min ?? -Infinity), max ?? Infinity)
+}
