@@ -111,4 +111,5 @@ export interface WrapperField {
   readonly errorId: string
 }
 
+/** Give `control` a keyed parent or a fixed position, or it loses the focus when the hint or error comes and goes. */
 export type Wrapper = (h: Html.H<InputMessage>, field: WrapperField, control: Drawn) => Drawn
