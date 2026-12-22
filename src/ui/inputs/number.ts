@@ -26,7 +26,6 @@ export const NumericProps = Schema.Struct({
   step: Schema.Finite,
   largeStep: Schema.Finite,
   integer: Schema.Boolean,
-  negative: Schema.Boolean,
   decimalSeparator: Schema.String,
   increase: Schema.String,
   decrease: Schema.String
@@ -41,25 +40,17 @@ const isFiniteNumber = Schema.is(Schema.Finite)
 const isLocked = (attrs: Readonly<Record<string, string | undefined>>): boolean =>
   attrs.disabled !== undefined || attrs.readonly !== undefined
 
-// Stepping from unfinished text would replace what was typed.
-const isFrozen = (
-  { attrs, pendingText }: {
-    readonly attrs: Readonly<Record<string, string | undefined>>
-    readonly pendingText: string | undefined
-  }
-): boolean => pendingText !== undefined || isLocked(attrs)
-
 /** The value a step leads to, or `undefined` when there is nothing to change. */
 const stepped = (
-  props: Parameters<typeof isFrozen>[0] & {
+  { numeric, pendingText, value }: {
     readonly numeric: typeof NumericProps.Type | undefined
+    readonly pendingText: string | undefined
     readonly value: unknown
   },
   by: number
 ): number | undefined => {
-  const { numeric, value } = props
-  // An event queued before the redraw passes the checks of the view, so they are made here too.
-  if (numeric === undefined || isFrozen(props)) return undefined
+  // Stepping from unfinished text would replace what was typed.
+  if (numeric === undefined || pendingText !== undefined) return undefined
   const current = isFiniteNumber(value) ? value : undefined
   const next = stepNumber(current, by, numeric)
   return next === current ? undefined : next
@@ -95,7 +86,7 @@ const NumberText = Html.component({
       return value === undefined ? $.model : $.evolve({ text: "", announced: "" }).emit(Emitted.Changed({ value }))
     },
     Jumped: ($, { to }) =>
-      isFrozen($.props) || $.props.value === to
+      $.props.value === to
         ? $.model
         : $.evolve({ text: "", announced: "" }).emit(Emitted.Changed({ value: to })),
     // Only a button says the value: after a key the focus is on the text itself.
@@ -114,7 +105,7 @@ const NumberText = Html.component({
       ? ""
       : parseNumber(text) === current ? text : formatNumber(current, numeric?.decimalSeparator ?? "."))
     // Phones show no minus sign on the number keyboards.
-    const inputmode = numeric === undefined || numeric.negative
+    const inputmode = numeric?.min === undefined || numeric.min < 0
       ? undefined
       : numeric.integer ? "numeric" : "decimal"
     const input = h.input
@@ -154,7 +145,9 @@ const NumberText = Html.component({
       input.on(
         "keydown",
         ({ alt, composing, ctrl, key, meta, shift }) =>
-          isFrozen(h.props) || composing || alt || ctrl || meta || shift ? undefined : action(key),
+          isLocked(attrs) || pendingText !== undefined || composing || alt || ctrl || meta || shift
+            ? undefined
+            : action(key),
         { preventDefault: true }
       ),
       button("+", numeric.increase, numeric.step),

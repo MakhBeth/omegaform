@@ -33,6 +33,7 @@ declare const maybeInputs: boolean
 declare const maybeOverride: { readonly string?: typeof text }
 declare const nameOrBio: "name" | "bio"
 declare const nameOrScore: "name" | "score"
+declare const scoreOrMaybe: "score" | "maybe"
 declare const textOrRating: "textarea" | "rating"
 declare const textOrEmail: "textarea" | "email"
 
@@ -76,6 +77,10 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "name", { min: 1 }),
       // @ts-expect-error limits are only for numbers
       Form.Input(h, "name", { kind: "textarea", min: 1 }),
+      Form.Input(h, nameOrScore),
+      // @ts-expect-error limits are only for numbers, and the path may be a string
+      Form.Input(h, nameOrScore, { min: 1 }),
+      Form.Input(h, scoreOrMaybe, { min: 1 }),
       // @ts-expect-error the number input takes any number, not only 1 | 2 | 3
       Form.Input(h, "small"),
       // @ts-expect-error neither a string nor a number

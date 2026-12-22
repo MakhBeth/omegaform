@@ -17,7 +17,7 @@ export {
   type UnionNode,
   type UnknownMeta
 } from "./meta.ts"
-export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber, takesNegatives } from "./number.ts"
+export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber } from "./number.ts"
 export { type At, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
 export {
   changeField,

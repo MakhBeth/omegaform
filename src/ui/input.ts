@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
-import { limitsOf, takesNegatives } from "../core/number.ts"
+import { limitsOf } from "../core/number.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
@@ -147,8 +147,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       attrs: Schema.optional(Extra),
       min: Schema.optional(Schema.Finite),
       max: Schema.optional(Schema.Finite),
-      step: Schema.optional(Schema.Finite),
-      largeStep: Schema.optional(Schema.Finite)
+      step: Schema.optional(Schema.Finite)
     }),
     model: Schema.Null,
     message: Schema.Never,
@@ -162,15 +161,14 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, kind, largeStep, max, min, path, step, tip, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, max, min, path, step, tip, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       const { label } = field
       const numeric = field.node?.type === "number"
         ? {
-            ...limitsOf(field.node, { min, max, step, largeStep }),
+            ...limitsOf(field.node, { min, max, step }),
             integer: field.node.integer,
-            negative: takesNegatives(field.node, min),
             decimalSeparator: form.trans?.("form.decimal_separator") ?? ".",
             increase: form.trans?.("form.increase", { label }) ?? `Increase ${label}`,
             decrease: form.trans?.("form.decrease", { label }) ?? `Decrease ${label}`

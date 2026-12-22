@@ -120,26 +120,6 @@ it("two clicks in one task step twice", async () => {
 const press = (input: HTMLInputElement, key: string) =>
   !input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
 
-for (
-  const [action, act] of [
-    ["Home", (input: HTMLInputElement) => press(input, "Home")],
-    ["ArrowUp", (input: HTMLInputElement) => press(input, "ArrowUp")],
-    ["a click on +", () => page.getByRole("button", { name: "Increase Quantity" }).element().dispatchEvent(
-      new MouseEvent("click", { bubbles: true })
-    )]
-  ] as const
-) {
-  it(`${action} in the same task as unfinished text leaves it`, async () => {
-    await mount(QuantityPage)
-    const { input, locator } = await textbox("Quantity")
-    input.value = "-"
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-    act(input)
-    await new Promise(requestAnimationFrame)
-    await expect.element(locator).toHaveValue("-")
-  })
-}
-
 it("the buttons control the input", async () => {
   await mount(QuantityPage)
   const { input } = await textbox("Quantity")

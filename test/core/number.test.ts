@@ -1,12 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { describe as describeSchema, type NumberMeta } from "../../src/core/meta.ts"
-import { formatNumber, limitsOf, parseNumber, stepNumber, takesNegatives } from "../../src/core/number.ts"
+import { formatNumber, limitsOf, parseNumber, stepNumber } from "../../src/core/number.ts"
 
 const metaOf = (schema: Schema.Top): NumberMeta => {
   const node = describeSchema(schema)
   return node.type === "number" ? node : assert.fail("expected a number")
 }
+
+const anyNumber = metaOf(Schema.Finite)
 
 const unlimited = { min: undefined, max: undefined, step: 1, largeStep: 10 }
 
@@ -38,18 +40,20 @@ describe("formatNumber", () => {
     assert.strictEqual(formatNumber(1234567.891, "."), "1234567.891")
     assert.strictEqual(formatNumber(1e21, "."), "1000000000000000000000")
     assert.strictEqual(formatNumber(1e-7, "."), "0.0000001")
+    for (const value of [1e-21, 1 / 3, Number.MIN_VALUE, Number.MAX_VALUE]) {
+      assert.strictEqual(Number(formatNumber(value, ".")), value)
+    }
   })
 })
 
 describe("limitsOf", () => {
   it("steps by 1 and 10 without limits", () => {
-    assert.deepStrictEqual(limitsOf(undefined, {}), unlimited)
+    assert.deepStrictEqual(limitsOf(anyNumber, {}), unlimited)
   })
 
-  it("makes the large step ten steps, unless given", () => {
-    assert.strictEqual(limitsOf(undefined, { step: 0.5 }).largeStep, 5)
-    assert.strictEqual(limitsOf(undefined, { step: 0.07 }).largeStep, 0.7)
-    assert.strictEqual(limitsOf(undefined, { step: 2, largeStep: 3 }).largeStep, 3)
+  it("makes the large step ten steps", () => {
+    assert.strictEqual(limitsOf(anyNumber, { step: 0.5 }).largeStep, 5)
+    assert.strictEqual(limitsOf(anyNumber, { step: 0.07 }).largeStep, 0.7)
   })
 
   it("takes the limits of the schema", () => {
@@ -57,31 +61,12 @@ describe("limitsOf", () => {
     assert.deepStrictEqual(limitsOf(meta, {}), { ...unlimited, min: 1, max: 9 })
   })
 
-  it("moves an exclusive limit to the nearest value inside", () => {
+  it("moves an exclusive limit of an integer to the next one inside, and keeps a decimal's", () => {
     const between = { minimum: 0, maximum: 10, exclusiveMinimum: true, exclusiveMaximum: true }
     const integer = metaOf(Schema.Int.check(Schema.isBetween(between)))
     assert.deepStrictEqual(limitsOf(integer, {}), { ...unlimited, min: 1, max: 9 })
-    const above = metaOf(Schema.Finite.check(Schema.isGreaterThan(0)))
-    assert.strictEqual(limitsOf(above, { step: 0.1 }).min, 0.1)
-    const noisy = metaOf(Schema.Finite.check(Schema.isGreaterThan(0.2)))
-    assert.strictEqual(limitsOf(noisy, { step: 0.1 }).min, 0.3)
-  })
-
-  it("moves the exclusive maximum of a decimal one step down", () => {
-    const below = metaOf(Schema.Finite.check(Schema.isLessThan(1)))
-    assert.strictEqual(limitsOf(below, { step: 0.1 }).max, 0.9)
-  })
-
-  it("keeps the schema's own bounds when the moved ones leave the minimum above the maximum", () => {
-    const between = { minimum: 0, maximum: 1, exclusiveMinimum: true, exclusiveMaximum: true }
-    const narrow = limitsOf(metaOf(Schema.Finite.check(Schema.isBetween(between))), {})
-    assert.deepStrictEqual(narrow, { ...unlimited, min: 0, max: 1 })
-    assert.strictEqual(stepNumber(undefined, 1, narrow), 1)
-  })
-
-  it("keeps the options when an exclusive limit crosses them", () => {
-    const below = metaOf(Schema.Finite.check(Schema.isLessThan(1)))
-    assert.deepStrictEqual(limitsOf(below, { min: 0.5 }), { ...unlimited, min: 0.5, max: 1 })
+    const decimal = metaOf(Schema.Finite.check(Schema.isBetween(between)))
+    assert.deepStrictEqual(limitsOf(decimal, {}), { ...unlimited, min: 0, max: 10 })
   })
 
   it("keeps the strongest of an inclusive and an exclusive limit", () => {
@@ -95,33 +80,13 @@ describe("limitsOf", () => {
   })
 })
 
-describe("takesNegatives", () => {
-  it("follows the lower bound of the schema, before any step", () => {
-    const cases: ReadonlyArray<readonly [string, Schema.Top, boolean]> = [
-      ["minimum 0", Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)), false],
-      ["minimum -5", Schema.Finite.check(Schema.isGreaterThanOrEqualTo(-5)), true],
-      ["above 0", Schema.Finite.check(Schema.isGreaterThan(0)), false],
-      ["above -1", Schema.Finite.check(Schema.isGreaterThan(-1)), true],
-      ["an integer above -1", Schema.Int.check(Schema.isGreaterThan(-1)), false]
-    ]
-    assert.isTrue(takesNegatives(undefined, undefined))
-    for (const [title, schema, expected] of cases) {
-      assert.strictEqual(takesNegatives(metaOf(schema), undefined), expected, title)
-    }
-  })
-
-  it("lets the option replace the bound of the schema", () => {
-    const at = (minimum: number) => metaOf(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(minimum)))
-    assert.isFalse(takesNegatives(at(-5), 0))
-    assert.isTrue(takesNegatives(at(0), -5))
-  })
-})
-
 describe("stepNumber", () => {
-  const limits = (options: { readonly min?: number; readonly max?: number } = {}) => limitsOf(undefined, options)
+  const limits = (options: { readonly min?: number; readonly max?: number } = {}) => limitsOf(anyNumber, options)
 
   it("adds without float noise", () => {
     assert.strictEqual(stepNumber(0.1, 0.2, limits()), 0.3)
+    assert.strictEqual(stepNumber(undefined, 1e-21, limits()), 1e-21)
+    assert.strictEqual(stepNumber(Number.MIN_VALUE, 1, limits()), 1)
   })
 
   it("steps an empty field from 0, then into the limits", () => {

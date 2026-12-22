@@ -76,13 +76,10 @@ export interface NumberOptions {
   readonly max?: number | undefined
   /** What an arrow key or a button adds: 1 unless given. */
   readonly step?: number | undefined
-  /** What Page Up and Page Down add: ten steps unless given. Unused by a `range`: the browser decides. */
-  readonly largeStep?: number | undefined
 }
 
 export interface Numeric extends Limits {
   readonly integer: boolean
-  readonly negative: boolean
   readonly decimalSeparator: string
   readonly increase: string
   readonly decrease: string
@@ -178,8 +175,8 @@ export type Usable<E, P extends string, Reg, T> = P extends unknown
 type NoNumberOptions = { readonly [K in keyof NumberOptions]?: never }
 
 // Through `Usable`: reading `At<E, P>` here stops TypeScript on a 1000-field schema (TS2589).
-export type NumberOptionsAt<E, P extends string> = [Usable<E, P, Builtins, "number">] extends [never] ? NoNumberOptions
-  : NumberOptions
+export type NumberOptionsAt<E, P extends string> = [P] extends [Usable<E, P, Builtins, "number">] ? NumberOptions
+  : NoNumberOptions
 
 export interface WrapperField {
   readonly id: string

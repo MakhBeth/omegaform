@@ -2,8 +2,8 @@
 
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plan 4.1 is done on `main` and plan 4.2, `number` and `range`, on `feat/numbers` (2026-12-22). Phase 4 stays open.
-**Next step:** write plan 4.3 (choices). Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
+**Now:** plans 4.1 and 4.2, `number` and `range`, are done on `main` (2026-12-22). Phase 4 stays open.
+**Next step:** the −/+ buttons of `number` (see plan 4.2), then write plan 4.3 (choices). Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
 
 ## Where to pick up
 
@@ -228,6 +228,7 @@ Known limits:
 
 - [x] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
 - [x] `number` keys and −/+ buttons as in decision 2. A value changed by the buttons is announced
+- [ ] −/+ buttons: a `data-*` attribute, so that CSS can find and hide them, and one joined control in the stories, with − and + on the right
 - [x] Opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
 - [x] What depends on another field, such as a minimum, reaches the renderer through `Input`'s options (decision 4)
 

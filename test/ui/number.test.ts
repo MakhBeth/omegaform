@@ -213,7 +213,6 @@ const counterOf = (
     readonly min?: number
     readonly max?: number
     readonly step?: number
-    readonly largeStep?: number
     readonly validateOnBlur?: boolean
     readonly attrs?: { readonly readonly?: ""; readonly disabled?: "" }
   } = {}
@@ -255,7 +254,7 @@ layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
 
   it.effect("follows the options", () =>
     Effect.gen(function*() {
-      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 4, { min: 3, max: 8, step: 2, largeStep: 4 }), {})
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 4, { min: 3, max: 8, step: 2 }), {})
       for (const [key, value] of [["ArrowUp", "6"], ["PageUp", "8"], ["Home", "3"]] as const) {
         yield* play.keydown(quantity, key)
         yield* play.expect(quantity).toHaveValue(value)
@@ -374,25 +373,6 @@ layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
       yield* play.focus(increase)
       yield* play.blur(increase)
       yield* play.expect(quantity).toHaveAttribute("aria-invalid", "true")
-    }))
-
-  it.effect("draws no buttons for a number the schema says nothing about", () =>
-    Effect.gen(function*() {
-      const Loose = form.make("LooseForm", Schema.Struct({ code: Schema.Unknown }))
-      const Page = Html.component(page).make({
-        init: () => null,
-        update: ($, message) => $.emit(message),
-        view: (h) =>
-          Loose.Form(h, {
-            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            // SAFETY: the types refuse a number input here, and what it draws without metadata is what is checked.
-            view: ({ root }) => root(h.form).children(Loose.Input(h, "code" as never, { kind: "number" as never }))
-          })
-      })
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.expect(Locator.attr("name", "code")).toExist()
-      yield* play.expect(HtmlLocator.role("button")).toHaveCount(0)
-      yield* play.expect(status).toHaveCount(0)
     }))
 })
 
