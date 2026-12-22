@@ -25,7 +25,7 @@ const Form = omega.make("UserForm", User)
 const stored = { trans: () => "", inputs: { rating } }
 const wrong = { inputs: { email: rating } }
 
-declare const maybeRating: { readonly type?: "rating" }
+declare const maybeRating: { readonly kind?: "rating" }
 declare const maybeInputs: boolean
 declare const nameOrBio: "name" | "bio"
 declare const nameOrScore: "name" | "score"
@@ -37,40 +37,40 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
   update: ($) => $.model,
   view: (h) =>
     h.div(
-      Form.Input(h, "score", { type: "rating" }),
-      Form.Input(h, "maybe", { type: "rating" }),
+      Form.Input(h, "score", { kind: "rating" }),
+      Form.Input(h, "maybe", { kind: "rating" }),
       Form.Input(h, "secret"),
-      Form.Input(h, "name", { type: "text" }),
-      Form.Input(h, nameOrBio, { type: "email" }),
-      Form.Input(h, "bio", { type: "text", attrs: { rows: "4", wrap: "soft" } }),
+      Form.Input(h, "name", { kind: "text" }),
+      Form.Input(h, nameOrBio, { kind: "email" }),
+      Form.Input(h, "bio", { kind: "text", attrs: { rows: "4", wrap: "soft" } }),
       // @ts-expect-error only on a textarea
       Form.Input(h, "bio", { attrs: { rows: "4" } }),
       // @ts-expect-error only on a textarea
-      Form.Input(h, "bio", { type: "email", attrs: { rows: "4" } }),
+      Form.Input(h, "bio", { kind: "email", attrs: { rows: "4" } }),
       // @ts-expect-error only on a textarea, which an email is not
-      Form.Input(h, "bio", { type: textOrEmail, attrs: { rows: "4" } }),
+      Form.Input(h, "bio", { kind: textOrEmail, attrs: { rows: "4" } }),
       // @ts-expect-error rating writes numbers and name is a string
-      Form.Input(h, "name", { type: "rating" }),
+      Form.Input(h, "name", { kind: "rating" }),
       // @ts-expect-error a renderer of any fits no field
-      Form.Input(h, "score", { type: "untyped" }),
+      Form.Input(h, "score", { kind: "untyped" }),
       // @ts-expect-error a path that may be a string
-      Form.Input(h, nameOrScore, { type: "rating" }),
-      // @ts-expect-error neither type alone fits a string or a number
-      Form.Input(h, "either", { type: textOrRating }),
+      Form.Input(h, nameOrScore, { kind: "rating" }),
+      // @ts-expect-error neither kind alone fits a string or a number
+      Form.Input(h, "either", { kind: textOrRating }),
       // @ts-expect-error the registry does not contain stars
-      Form.Input(h, "score", { type: "stars" }),
+      Form.Input(h, "score", { kind: "stars" }),
       // @ts-expect-error a renderer that writes any number on 1 | 2 | 3
-      Form.Input(h, "small", { type: "rating" }),
+      Form.Input(h, "small", { kind: "rating" }),
       // @ts-expect-error no built-in for numbers yet: plan 4.2
       Form.Input(h, "score"),
-      // @ts-expect-error a type that may be missing at runtime
+      // @ts-expect-error a kind that may be missing at runtime
       Form.Input(h, "score", maybeRating),
       // @ts-expect-error a struct, whose draft may lack fields
-      Form.Input(h, "box", { type: "boxed" }),
+      Form.Input(h, "box", { kind: "boxed" }),
       // @ts-expect-error without inputs, only the built-ins
-      OmegaForm.init().make("Bare", User).Input(h, "score", { type: "rating" }),
+      OmegaForm.init().make("Bare", User).Input(h, "score", { kind: "rating" }),
       // Options kept in a variable still carry their registry.
-      OmegaForm.init(stored).make("Stored", User).Input(h, "score", { type: "rating" })
+      OmegaForm.init(stored).make("Stored", User).Input(h, "score", { kind: "rating" })
     )
 })
 

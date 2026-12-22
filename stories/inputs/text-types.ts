@@ -32,15 +32,15 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
           ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } }),
           ProfileForm.Input(h, "email"),
           ProfileForm.Input(h, "password", {
-            type: "password",
+            kind: "password",
             hint: "At least 8 characters",
             attrs: { autocomplete: "new-password" }
           }),
-          ProfileForm.Input(h, "bio", { type: "text" }),
-          ProfileForm.Input(h, "phone", { type: "tel" }),
-          ProfileForm.Input(h, "website", { type: "url" }),
-          ProfileForm.Input(h, "search", { type: "search" }),
-          ProfileForm.Input(h, "color", { type: "color" }),
+          ProfileForm.Input(h, "bio", { kind: "text" }),
+          ProfileForm.Input(h, "phone", { kind: "tel" }),
+          ProfileForm.Input(h, "website", { kind: "url" }),
+          ProfileForm.Input(h, "search", { kind: "search" }),
+          ProfileForm.Input(h, "color", { kind: "color" }),
           ProfileForm.Errors(h),
           form.submit(h.button).children("Save"),
           saved === "" ? null : h.p(`Saved: ${saved}`)

@@ -74,7 +74,7 @@ export const ReviewPage = Html.component({ name: "ReviewPage", model: Schema.Fin
       view: (form) =>
         form.root(h.form).children(
           ReviewForm.Input(h, "name"),
-          ReviewForm.Input(h, "score", { type: "rating", hint: "5 stars is the best" }),
+          ReviewForm.Input(h, "score", { kind: "rating", hint: "5 stars is the best" }),
           ReviewForm.Errors(h),
           form.submit(h.button).children("Send"),
           sent === 0 ? null : h.p(`Sent: ${sent}`)

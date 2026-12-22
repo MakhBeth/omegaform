@@ -76,7 +76,7 @@ UserForm.Form(h, {
   onEmit: { Submitted: ({ value }) => Msg.SavedUser({ value }) },
   view: (form) => form.root(h.form).children(
     UserForm.Input(h, "name"),
-    UserForm.Input(h, "score", { label: "Rating", type: "rating" }),
+    UserForm.Input(h, "score", { label: "Rating", kind: "rating" }),
     UserForm.Errors(h),
     form.submit(h.button).children("Save"),
     UserForm.Status(h))
@@ -132,13 +132,13 @@ To validate, the core prepares an `unknown` candidate from the draft and passes 
 
 Today: detection in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue) and [`meta/checks.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/checks.ts), defaults in [`OmegaInputVuetify.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInputVuetify.vue), registry in [`createUseFormWithCustomInput.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/createUseFormWithCustomInput.ts) (example: [`InputRegistry.vue`](../../../../effect-app/libs/packages/vue-components/stories/OmegaForm/InputRegistry.vue)), type list in [`types.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/types.ts).
 
-1. **Type:** explicit `type`, otherwise detected from the Schema.
-2. **Registry:** if `inputs` contains that type, it wins, even over a built-in type.
-3. **Default:** a record of the built-in renderers, typed by `Builtins`. Adding a type without its renderer fails to compile.
+1. **Kind:** explicit `kind`, otherwise detected from the Schema.
+2. **Registry:** if `inputs` contains that kind, it wins, even over a built-in kind.
+3. **Default:** a record of the built-in renderers, typed by `Builtins`. Adding a kind without its renderer fails to compile.
 
-A type with no renderer at runtime falls back to a text input with a console warning, as today.
+A kind with no renderer at runtime falls back to a text input with a console warning, as today.
 
-| Type | Source | Default |
+| Kind | Source | Default |
 |---|---|---|
 | `string`, `email` | detected | `<input>` |
 | `date` | detected | 3 separate inputs (Day, Month, Year) |
@@ -146,13 +146,13 @@ A type with no renderer at runtime falls back to a text input with a console war
 | `boolean` | detected | native checkbox |
 | `select` | detected (`Literals`, `_tag`) | `<select>` |
 | `multiple` | detected (array of values) | kit `Select` with `multiple` |
-| `password` | explicit `type` only | `<input type="password">` |
+| `password` | explicit `kind` only | `<input type="password">` |
 | `unknown` | detected | text `<input>` |
-| `text` | `type` | `<textarea>` |
-| `time` | `type` | 3 separate inputs or flexible text input (avoid native `type="time"`) |
-| `radio`, `tel`, `url`, `color`, `search` | `type` | native element |
-| `range` | `type` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
-| `autocomplete`, `autocompletemultiple` | `type` | kit `Combobox` |
+| `text` | `kind` | `<textarea>` |
+| `time` | `kind` | 3 separate inputs or flexible text input (avoid native `type="time"`) |
+| `radio`, `tel`, `url`, `color`, `search` | `kind` | native element |
+| `range` | `kind` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
+| `autocomplete`, `autocompletemultiple` | `kind` | kit `Combobox` |
 
 Rules:
 
@@ -179,7 +179,7 @@ interface Field<V> {
   readonly wrap: (control: View) => View
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   readonly attrs: Attrs
-  // Also id, labelId, hintId, errorId, path, label, type, required, hint, errors, options, and meta
+  // Also id, labelId, hintId, errorId, path, label, kind, required, hint, errors, options, and meta
 }
 ```
 
@@ -188,11 +188,11 @@ The numeric control sends incomplete text via `pendingNumber(text)`. The form ha
 For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls derive their value type from the allowed alternatives. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 
 ```ts
-UserForm.Input(h, "score", { type: "rating" })
+UserForm.Input(h, "score", { kind: "rating" })
 // @ts-expect-error rating writes numbers and name is a string
-UserForm.Input(h, "name", { type: "rating" })
+UserForm.Input(h, "name", { kind: "rating" })
 // @ts-expect-error the registry does not contain stars
-UserForm.Input(h, "score", { type: "stars" })
+UserForm.Input(h, "score", { kind: "stars" })
 ```
 
 ### Wrapper and CSS

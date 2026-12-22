@@ -22,8 +22,8 @@ const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false"
 const noTyping = { autocapitalize: false, autocorrect: false, spellcheck: false } as const
 
 type Options =
-  | { readonly type?: undefined; readonly attrs?: ControlAttributes }
-  | { readonly type: keyof Builtins; readonly attrs?: ControlAttributes }
+  | { readonly kind?: undefined; readonly attrs?: ControlAttributes }
+  | { readonly kind: keyof Builtins; readonly attrs?: ControlAttributes }
 
 const pageOf = (
   form: typeof NameForm,
@@ -38,7 +38,7 @@ const pageOf = (
         props: initial === undefined ? {} : { initial },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
         view: (made) => made.root(h.form).children(
-          options.type === undefined ? form.Input(h, "name", options) : form.Input(h, "name", options)
+          options.kind === undefined ? form.Input(h, "name", options) : form.Input(h, "name", options)
         )
       })
   })
@@ -69,18 +69,18 @@ const rows: ReadonlyArray<Row> = [
   },
   {
     title: "password",
-    options: { type: "password" },
+    options: { kind: "password" },
     tag: "input",
     attributes: { type: "password", autocomplete: false, ...typing }
   },
-  { title: "text", options: { type: "text" }, tag: "textarea", attributes: { type: false, ...typing } },
-  { title: "tel", options: { type: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel", ...typing } },
-  { title: "url", options: { type: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url", ...typing } },
-  { title: "search", options: { type: "search" }, tag: "input", attributes: { type: "search", ...typing } },
-  { title: "color", options: { type: "color" }, tag: "input", attributes: { type: "color", ...noTyping } },
+  { title: "text", options: { kind: "text" }, tag: "textarea", attributes: { type: false, ...typing } },
+  { title: "tel", options: { kind: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel", ...typing } },
+  { title: "url", options: { kind: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url", ...typing } },
+  { title: "search", options: { kind: "search" }, tag: "input", attributes: { type: "search", ...typing } },
+  { title: "color", options: { kind: "color" }, tag: "input", attributes: { type: "color", ...noTyping } },
   {
     title: "text with attrs",
-    options: { type: "text", attrs: { spellcheck: "true" } },
+    options: { kind: "text", attrs: { spellcheck: "true" } },
     tag: "textarea",
     attributes: { spellcheck: "true" }
   }
@@ -104,14 +104,14 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
       yield* play.expect(HtmlLocator.role("textbox", { name: "Name" })).toHaveValue("")
     }))
 
-  it.effect("warns once for a type it doesn't know", () =>
+  it.effect("warns once for a kind it doesn't know", () =>
     Effect.gen(function*() {
       const warn = yield* Effect.acquireRelease(
         Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
         (spy) => Effect.sync(() => spy.mockRestore())
       )
-      // SAFETY: the compiler refuses the type, which can still arrive at runtime.
-      const play = yield* HtmlPlay.make(pageOf(NameForm, { type: "nope" as never }), {})
+      // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
+      const play = yield* HtmlPlay.make(pageOf(NameForm, { kind: "nope" as never }), {})
       yield* play.type(control, "a")
       yield* play.type(control, "ab")
       yield* play.expect(control).toHaveAttribute("type", "text")
@@ -119,20 +119,20 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
       assert.include(String(warn.mock.calls[0]), "\"nope\"")
     }))
 
-  it.effect("doesn't take a property of every object for a type", () =>
+  it.effect("doesn't take a property of every object for a kind", () =>
     Effect.gen(function*() {
       const warn = yield* Effect.acquireRelease(
         Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
         (spy) => Effect.sync(() => spy.mockRestore())
       )
       const Fresh = make("NameForm", Schema.Struct({ name: Schema.String }))
-      // SAFETY: the compiler refuses the type, which can still arrive at runtime.
-      const play = yield* HtmlPlay.make(pageOf(Fresh, { type: "toString" as never }), {})
+      // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
+      const play = yield* HtmlPlay.make(pageOf(Fresh, { kind: "toString" as never }), {})
       yield* play.expect(control).toHaveAttribute("type", "text")
       assert.strictEqual(warn.mock.calls.length, 1)
     }))
 
-  it.effect("edits and submits through every text type", () =>
+  it.effect("edits and submits through every text kind", () =>
     Effect.gen(function*() {
       const typed = {
         string: " Ada ",
@@ -160,7 +160,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
         })
       )
       // SAFETY: the keys of `typed` are the ones of the object.
-      const types = Object.keys(typed) as Array<keyof typeof typed>
+      const kinds = Object.keys(typed) as Array<keyof typeof typed>
       const Page = Html.component(page).make({
         init: () => null,
         update: ($, message) => $.emit(message),
@@ -169,13 +169,13 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: (form) =>
               form.root(h.form).children(
-                ...types.map((type) => EveryForm.Input(h, type, { type })),
+                ...kinds.map((kind) => EveryForm.Input(h, kind, { kind })),
                 form.submit(h.button).children("Save")
               )
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
-      for (const type of types) yield* play.type(Locator.attr("name", type), typed[type])
+      for (const kind of kinds) yield* play.type(Locator.attr("name", kind), typed[kind])
       yield* play.click(HtmlLocator.role("button", { name: "Save" }))
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: typed })])
     }))

@@ -21,7 +21,7 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
         form.root(h.form).children(
           UserForm.Errors(h),
           UserForm.Input(h, "name", { attrs: clashing }),
-          UserForm.Input(h, "score", { type: "rating" }),
+          UserForm.Input(h, "score", { kind: "rating" }),
           form.submit(h.button).children("Save")
         )
     })
@@ -45,7 +45,7 @@ const TermsPage = Html.component({ name: "TermsPage", model: Schema.Null, messag
       view: (form) =>
         form.root(h.form).children(
           TermsForm.Errors(h),
-          TermsForm.Input(h, "terms", { type: "checkbox" }),
+          TermsForm.Input(h, "terms", { kind: "checkbox" }),
           form.submit(h.button).children("Save")
         )
     })

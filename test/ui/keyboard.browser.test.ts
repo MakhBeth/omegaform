@@ -27,13 +27,13 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
         form.root(h.form).children(
           ProfileForm.Input(h, "name"),
           ProfileForm.Input(h, "email"),
-          ProfileForm.Input(h, "password", { type: "password" }),
-          ProfileForm.Input(h, "bio", { type: "text" }),
-          ProfileForm.Input(h, "phone", { type: "tel" }),
-          ProfileForm.Input(h, "website", { type: "url" }),
-          ProfileForm.Input(h, "search", { type: "search" }),
-          ProfileForm.Input(h, "color", { type: "color" }),
-          ProfileForm.Input(h, "score", { type: "rating" }),
+          ProfileForm.Input(h, "password", { kind: "password" }),
+          ProfileForm.Input(h, "bio", { kind: "text" }),
+          ProfileForm.Input(h, "phone", { kind: "tel" }),
+          ProfileForm.Input(h, "website", { kind: "url" }),
+          ProfileForm.Input(h, "search", { kind: "search" }),
+          ProfileForm.Input(h, "color", { kind: "color" }),
+          ProfileForm.Input(h, "score", { kind: "rating" }),
           ProfileForm.Errors(h),
           form.submit(h.button).children("Save")
         )

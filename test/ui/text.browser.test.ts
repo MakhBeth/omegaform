@@ -20,7 +20,7 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
       view: (form) =>
         form.root(h.form).children(
           NoteForm.Input(h, "title"),
-          NoteForm.Input(h, "body", { type: "text" }),
+          NoteForm.Input(h, "body", { kind: "text" }),
           form.submit(h.button).children("Save")
         )
     })

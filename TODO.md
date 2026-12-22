@@ -208,7 +208,7 @@ Four plans, each ending in working, tested software:
 - [x] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4). Checked when compiling: a closed list of names (`aria-*` included, `data-*` free), the platform's values (`autocomplete` tokens, `inputmode`…), `id`, `name` and `value` refused. What else OmegaForm sets can be overridden, with an oxlint warning (phase 8); `aria-describedby` joins OmegaForm's ids
 - [x] Never emit HTML `maxlength` from `StringMeta.maxLength` (validate on submit or show a character count instead)
 - [x] `clear` part on the form (decision 4): restarts from the Schema's defaults, ignoring `initial`, like a new form. The baseline moves too, so a later `reset` stays on the defaults; errors and submit attempts go
-- [x] Unknown type: text input and console warning
+- [x] Unknown kind: text input and console warning
 - [x] Replaceable `wrapper`: label, hint and error around the control. The stylesheet comes in phase 5
 - [x] `aria-invalid` and `aria-describedby` on the text inputs and on a custom renderer
 - [x] Keyboard only: the text inputs, a radio group from a custom renderer, the summary links and submit ([`keyboard.browser.test.ts`](test/ui/keyboard.browser.test.ts))

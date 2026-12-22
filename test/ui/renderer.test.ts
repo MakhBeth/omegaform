@@ -28,7 +28,7 @@ const ScorePage = Html.component(page).make({
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
       view: (form) =>
         form.root(h.form).children(
-          ScoreForm.Input(h, "score", { type: "rating" }),
+          ScoreForm.Input(h, "score", { kind: "rating" }),
           form.submit(h.button).children("Save")
         )
     })
@@ -99,7 +99,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: (form) =>
               form.root(h.form).children(
-                TermsForm.Input(h, "terms", { type: "checkbox", hint: "Read them first" }),
+                TermsForm.Input(h, "terms", { kind: "checkbox", hint: "Read them first" }),
                 form.submit(h.button).children("Save")
               )
           })
@@ -200,8 +200,8 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           LooseForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            // SAFETY: the compiler refuses the type, which can still arrive at runtime.
-            view: (form) => form.root(h.form).children(LooseForm.Input(h, "name", { type: "nope" as "unknown" }))
+            // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
+            view: (form) => form.root(h.form).children(LooseForm.Input(h, "name", { kind: "nope" as "unknown" }))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -243,9 +243,9 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: (form) =>
               form.root(h.form).children(
-                ProbeForm.Input(h, "needed", { type: "probe" }),
-                ProbeForm.Input(h, "forced", { type: "probe", label: "My label", required: true }),
-                ProbeForm.Input(h, "free", { type: "probe" }),
+                ProbeForm.Input(h, "needed", { kind: "probe" }),
+                ProbeForm.Input(h, "forced", { kind: "probe", label: "My label", required: true }),
+                ProbeForm.Input(h, "free", { kind: "probe" }),
                 form.submit(h.button).children("Save")
               )
           })
@@ -280,8 +280,8 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: (form) =>
               form.root(h.form).children(
-                BlurForm.Input(h, "checked", { type: "blurring", validateOnBlur: true }),
-                BlurForm.Input(h, "plain", { type: "blurring" })
+                BlurForm.Input(h, "checked", { kind: "blurring", validateOnBlur: true }),
+                BlurForm.Input(h, "plain", { kind: "blurring" })
               )
           })
       })
@@ -309,7 +309,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
             view: (form) =>
               form.root(h.form).children(
                 BioForm.Input(h, "bio", {
-                  type: "text",
+                  kind: "text",
                   label: "About you",
                   hint: "A few lines",
                   validateOnBlur: true,
@@ -321,7 +321,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       const play = yield* HtmlPlay.make(Page, {})
       const attributes = play.root.query(Locator.tag("textarea"))?.attrs ?? assert.fail("no textarea")
       assert.strictEqual(attributes["rows"], "4")
-      for (const option of ["label", "hint", "type", "attrs", "validateOnBlur", "validateonblur"]) {
+      for (const option of ["label", "hint", "kind", "type", "attrs", "validateOnBlur", "validateonblur"]) {
         assert.notProperty(attributes, option)
       }
       assert.notInclude(Object.values(attributes).map(String), "[object Object]")
@@ -353,7 +353,7 @@ layer(Layer.mergeAll(TestHost.layer(), SaveScore.layer), { buildPerTest: true })
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: (form) =>
               form.root(h.form).children(
-                SavedForm.Input(h, "score", { type: "rating" }),
+                SavedForm.Input(h, "score", { kind: "rating" }),
                 form.submit(h.button).children("Save")
               )
           })

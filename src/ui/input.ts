@@ -31,12 +31,12 @@ export interface InputOptions {
 
 /** `attrs` are extra attributes for the control. `undefined` removes one. */
 export interface Untyped extends InputOptions {
-  readonly type?: undefined
+  readonly kind?: undefined
   readonly attrs?: ControlAttributes
 }
 
 export interface Typed<T> extends InputOptions {
-  readonly type: T
+  readonly kind: T
   readonly attrs?: AttributesOf<T>
 }
 
@@ -47,24 +47,24 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   wrapper: Wrapper
 ) => {
   const warned = new Set<string>()
-  const registered = (type: string): AnyRenderer => {
-    const found = Object.hasOwn(registry, type) ? registry[type] : undefined
+  const registered = (kind: string): AnyRenderer => {
+    const found = Object.hasOwn(registry, kind) ? registry[kind] : undefined
     if (found !== undefined) return found
-    if (!warned.has(type)) {
-      warned.add(type)
-      console.warn(`OmegaForm ${name}: no renderer for the type "${type}", drawing a text input`)
+    if (!warned.has(kind)) {
+      warned.add(kind)
+      console.warn(`OmegaForm ${name}: no renderer for the kind "${kind}", drawing a text input`)
     }
     return registry.unknown
   }
   // SAFETY: the compiler matched the renderer with the path, and `Field` says the draft may hold another type.
-  const rendererFor = (type: string) => registered(type) as Renderer<unknown>
+  const rendererFor = (kind: string) => registered(kind) as Renderer<unknown>
 
   // Every edit renders every reader of the form: the field gets plain props, so only a changed one draws again.
   const Control = Html.component({
     name: `${name}Control`,
     props: Schema.Struct({
       path: Schema.String,
-      type: Schema.String,
+      kind: Schema.String,
       id: Schema.String,
       errorId: Schema.String,
       hintId: Schema.String,
@@ -98,7 +98,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         path
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
-      return rendererFor(field.type).render(h, {
+      return rendererFor(field.kind).render(h, {
         ...field,
         labelId,
         value,
@@ -117,7 +117,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     name: `${name}Input`,
     props: Schema.Struct({
       path: Schema.String,
-      type: Schema.optional(Schema.String),
+      kind: Schema.optional(Schema.String),
       label: Schema.optional(Schema.String),
       required: Schema.optional(Schema.Boolean),
       validateOnBlur: Schema.optional(Schema.Boolean),
@@ -136,13 +136,13 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, path, type, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, path, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       return Control(h, {
         props: {
           path,
-          type: type ?? detect(field.node),
+          kind: kind ?? detect(field.node),
           id: h.id("control"),
           errorId: h.id("error"),
           hintId: h.id("hint"),
@@ -165,8 +165,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
     Input(h, { key: path, props: { path, ...options, attrs: attrs && { ...attrs } } })
 
-  // Two overloads, so a `type` the compiler checked is always there at runtime.
-  // The one without `type` is last: TypeScript reports the last one, and most calls pass no `type`.
+  // Two overloads, so a `kind` the compiler checked is always there at runtime.
+  // The one without `kind` is last: TypeScript reports the last one, and most calls pass no `kind`.
   function typedInput<M, const P extends Path<E>, const T extends keyof Reg & string>(
     h: Html.H<M>,
     path: P & Usable<E, P, Reg, T>,

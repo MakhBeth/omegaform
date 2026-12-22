@@ -71,7 +71,7 @@ export type AttributesOf<T> = [T] extends ["text"] ? TextareaAttributes : Contro
 
 export interface Field<V> {
   readonly path: string
-  readonly type: string
+  readonly kind: string
   readonly id: string
   /** The wrapper's label: names a control that isn't labelable, such as a group, through `aria-labelledby`. */
   readonly labelId: string
@@ -122,7 +122,7 @@ export type Overrides<I> = { readonly [K in keyof I & keyof Builtins]: Builtins[
 /** The text of a secret, which is what a control edits. */
 type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
 
-// One by one, so a `type` that may be one of several needs each of them to fit.
+// One by one, so a `kind` that may be one of several needs each of them to fit.
 type Misfits<V, Reg, T> = T extends keyof Reg
   ? Reg[T] extends Renderer<infer W> ? Same<V, W> extends true ? never : T : T
   : T
