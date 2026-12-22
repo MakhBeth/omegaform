@@ -1,6 +1,6 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { candidate } from "./draft.ts"
-import { describe, filterMeta, isDeclared, lookup, type Node } from "./meta.ts"
+import { describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
 import { child, contains, get } from "./path.ts"
 import { type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
 
@@ -239,8 +239,8 @@ const collect = (
         if (anyOf.issues.length > 0) return anyOf.issues.flatMap((inner) => collect(inner, path, undefined, context))
         const node = context.nodeAt(join(path))
         if (node?.type !== "number") return [{ path: join(path), ...say("validation.not_a_valid") }]
-        // A nullable `RedactedFromValue` fails here with no issue inside, so only the node says it is secret.
-        const secret = context.secret || node.secret !== undefined
+        // A union with a `RedactedFromValue` fails here with no issue inside, so only its schema says it is secret.
+        const secret = context.secret || holdsSecret(node.ast)
         const actualValue = shown(anyOf.input, { ...context, secret })
         return [{ path: join(path), ...say("validation.number.expected", { actualValue }) }]
       }

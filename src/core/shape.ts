@@ -9,7 +9,7 @@ export type Initial<E> = E extends Redacted.Redacted<unknown> ? E
 
 /** What the form holds while people type: half a number, the text of a secret, an emptied row. */
 export type Draft<E> = E extends number ? E | PendingNumber
-  : E extends Redacted.Redacted<infer A> ? A
+  : E extends Redacted.Redacted<infer A> ? A extends number ? A | PendingNumber : A
   : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Draft<E[K]> | undefined }
   : [Path<E, 1>] extends [never] ? E
   : { readonly [K in keyof E]?: Draft<E[K]> }

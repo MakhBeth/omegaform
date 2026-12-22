@@ -179,6 +179,15 @@ describe("fields", () => {
     assert.isUndefined(at(schema, "plain")?.title)
   })
 
+  it("describes a union by the member that takes any value, not by a literal before it", () => {
+    const schema = Schema.Struct({
+      count: Schema.Union([Schema.Literal(0), Schema.Int.check(Schema.isGreaterThan(5))]),
+      choice: Schema.Union([Schema.Literal(0), Schema.Literal(1)])
+    })
+    expectAt(schema, "count", { type: "number", integer: true, exclusiveMinimum: 5 })
+    expectAt(schema, "choice", { type: "select", options: [0, 1] })
+  })
+
   it("does not require optional keys", () => {
     const schema = Schema.Struct({
       number: Schema.optionalKey(Schema.Int),

@@ -12,6 +12,7 @@ interface User {
   readonly age: number
   readonly country: "IT" | "DE"
   readonly password: Redacted.Redacted<string>
+  readonly pin: Redacted.Redacted<number>
   readonly address: { readonly city: string } | null
   readonly rows: ReadonlyArray<{ readonly text: string; readonly count: number }>
   readonly tags: ReadonlyArray<string>
@@ -42,7 +43,8 @@ export const cases = () => {
 
   // A draft holds numbers being typed, and the plain text of a secret.
   const typing = { _tag: "PendingNumber", text: "-" } as const
-  draft({ age: typing, rows: [{ count: typing }], password: "x" })
+  draft({ age: typing, rows: [{ count: typing }], password: "x", pin: 1 })
+  draft({ pin: typing })
   same<Draft<User>["tags"], ReadonlyArray<string | undefined> | undefined>(true)
 
   // A struct is there from the start. Another root may have no value yet.

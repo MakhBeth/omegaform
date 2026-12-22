@@ -360,7 +360,7 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
 
   const structs = members.flatMap((member) => structIn(member) ?? [])
   if (structs.length === 0 || members.length === 1) {
-    return describeSource(members.find(arrayIn) ?? first, base)
+    return describeSource(members.find(arrayIn) ?? members.find(({ ast }) => !AST.isLiteral(ast)) ?? first, base)
   }
 
   const branches = structs.map((struct): Branch => ({ tags: tagsOf(struct), node: describeStruct(struct, base) }))
@@ -405,6 +405,12 @@ export const acceptsNullish = (ast: AST.AST, value: null | undefined): boolean =
   if (source.sealed) return false
   const members = AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]
   return members.some(({ ast }) => value === null ? AST.isNull(ast) : AST.isUndefined(ast))
+}
+
+/** Whether the field, or a member of its union, is a secret. */
+export const holdsSecret = (ast: AST.AST): boolean => {
+  const source = sourceOf(ast)
+  return source.redacted || (AST.isUnion(source.ast) && membersOf(source.ast, source).some(({ redacted }) => redacted))
 }
 
 const merge = (found: ReadonlyArray<Node>): Node | undefined => {

@@ -428,6 +428,11 @@ describe("secrets", () => {
     const errors = errorsOf(schema, typed(schema, { pin: 123.4, keys: { privateKey: 123.4 }, code: 123.4 }))
     assert.deepStrictEqual([...new Set(errors.map((error) => error.path))], ["pin", "keys", "code"])
     for (const error of errors) assert.notInclude(error.message, "123.4")
+    const redacted = "validation.number.expected {\"actualValue\":\"<redacted>\"}"
+    assert.deepStrictEqual(
+      errorsOf(schema, typed(schema, { pin: pendingNumber("12-"), keys: { a: 1 }, code: pendingNumber("12-") })),
+      [{ path: "pin", message: redacted }, { path: "code", message: redacted }]
+    )
   })
 
   it("never show a secret through a member that holds the same field as plain text", () => {
