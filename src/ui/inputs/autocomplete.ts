@@ -118,7 +118,11 @@ const AutocompleteControl = Html.component({
         RequestedOpen: () => Edit.Opened(),
         RequestedClose: ({ reason }) =>
           reason === "none" ? Edit.Entered() : Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
-        Picked: ({ value }) => Edit.Chose({ keys: value === null ? [] : Predicate.isString(value) ? [value] : value }),
+        // One Escape too many would take out every chip.
+        Picked: ({ reason, value }) =>
+          multiple && reason === "escape-key"
+            ? undefined
+            : Edit.Chose({ keys: value === null ? [] : Predicate.isString(value) ? [value] : value }),
         RequestedInputValue: ({ inputValue, reason }) =>
           reason === "input-change"
             ? Edit.Typed({ text: inputValue })

@@ -303,6 +303,18 @@ it("× and Escape empty an autocomplete", async () => {
   await expect.poll(() => values.second).toBe(null)
 })
 
+it("Escape closes a multiple autocomplete, and never takes out its chips", async () => {
+  await mount((h) => Input(h, "visited", { kind: "autocompletemultiple", options: countries }))
+  const input = combobox("Visited")
+  await input.click()
+  await expect.element(input).toHaveAttribute("aria-expanded", "true")
+  await userEvent.keyboard("{Escape}")
+  await expect.element(input).toHaveAttribute("aria-expanded", "false")
+  await userEvent.keyboard("{Escape}")
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(values.visited).toEqual(["IT"])
+})
+
 it("a reset replaces what an autocomplete shows", async () => {
   await mount(country)
   const input = combobox("Country")
