@@ -1,14 +1,16 @@
 import type { Schema } from "effect"
 import type { TransInput } from "./core/trans.ts"
-import { errorsFor } from "./ui/errors.ts"
+import { defaultSummary, errorsFor, type SummaryView } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
 import { formFor, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { textInputs } from "./ui/inputs/text.ts"
-import type { AnyRenderer, Builtins, Inputs, Overrides, Registry } from "./ui/renderer.ts"
+import type { AnyRenderer, Builtins, Inputs, Overrides, Registry, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
+import { defaultWrapper } from "./ui/wrapper.ts"
 
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
+export type { Summary, SummaryView } from "./ui/errors.ts"
 export { Rejected } from "./ui/form.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
@@ -22,17 +24,23 @@ export type {
   WrapperField
 } from "./ui/renderer.ts"
 
+interface Parts {
+  readonly wrapper: Wrapper
+  readonly errors: SummaryView
+}
+
 const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   name: Name,
   schema: Schema.Codec<T, E>,
   registry: Reg & Inputs,
+  parts: Parts,
   options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
 ) => {
   const made = formFor(name, schema, options)
   return {
     Form: made.Form,
-    Input: inputFor(name, made, registry),
-    Errors: errorsFor(name, made),
+    Input: inputFor(name, made, registry, parts.wrapper),
+    Errors: errorsFor(name, made, parts.errors),
     Status: statusFor(name, made)
   }
 }
@@ -55,20 +63,35 @@ export interface Make<Reg> {
 
 /** Two overloads, so the registry the compiler sees is the one passed. */
 export interface Init {
-  (options?: { readonly trans?: TransInput; readonly inputs?: never }): { readonly make: Make<Builtins> }
+  (options?: {
+    readonly trans?: TransInput
+    readonly wrapper?: Wrapper
+    readonly errors?: SummaryView
+    readonly inputs?: never
+  }): { readonly make: Make<Builtins> }
   <const I extends Readonly<Record<string, AnyRenderer>>>(options: {
     readonly trans?: TransInput
+    readonly wrapper?: Wrapper
+    readonly errors?: SummaryView
     readonly inputs: I & Overrides<I>
   }): { readonly make: Make<Registry<I>> }
 }
 
-const makeWith = <Reg>(registry: Reg & Inputs, trans: TransInput | undefined): Make<Reg> =>
+const makeWith = <Reg>(registry: Reg & Inputs, parts: Parts, trans: TransInput | undefined): Make<Reg> =>
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
     options?: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> | undefined }
-  ) => componentsFor(name, schema, registry, { trans, i18nNamespace: options?.i18nNamespace, save: options?.save })
+  ) =>
+    componentsFor(name, schema, registry, parts, {
+      trans,
+      i18nNamespace: options?.i18nNamespace,
+      save: options?.save
+    })
 
 export const init: Init = (
-  { inputs, trans }: { readonly trans?: TransInput; readonly inputs?: Readonly<Record<string, AnyRenderer>> } = {}
-) => ({ make: makeWith({ ...textInputs, ...inputs }, trans) })
+  { errors = defaultSummary, inputs, trans, wrapper = defaultWrapper }: Partial<Parts> & {
+    readonly trans?: TransInput
+    readonly inputs?: Readonly<Record<string, AnyRenderer>>
+  } = {}
+) => ({ make: makeWith({ ...textInputs, ...inputs }, { wrapper, errors }, trans) })

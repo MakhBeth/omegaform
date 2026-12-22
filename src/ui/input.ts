@@ -12,9 +12,9 @@ import {
   InputMessage,
   type Inputs,
   type Renderer,
-  type Usable
+  type Usable,
+  type Wrapper
 } from "./renderer.ts"
-import { defaultWrapper } from "./wrapper.ts"
 
 const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 
@@ -43,7 +43,8 @@ interface Typed<T> extends InputOptions {
 export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>,
-  registry: Reg & Inputs
+  registry: Reg & Inputs,
+  wrapper: Wrapper
 ) => {
   const warned = new Set<string>()
   const registered = (type: string): AnyRenderer => {
@@ -107,7 +108,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         control: (builder) => builder.attrs(attrs),
         attrs,
         wrap: (control) =>
-          defaultWrapper(h, { id, labelId, label, optional, hint, hintId, error: errors[0], errorId }, control)
+          wrapper(h, { id, labelId, label, optional, hint, hintId, error: errors[0], errorId }, control)
       })
     }
   })

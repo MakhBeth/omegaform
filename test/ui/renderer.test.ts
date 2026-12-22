@@ -6,6 +6,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { vi } from "vitest"
 import { OmegaForm } from "../../src/index.ts"
+import { Accepted, checkbox } from "./checkbox.ts"
 import { rating } from "./stars.ts"
 
 const { make } = OmegaForm.init({ inputs: { rating } })
@@ -45,7 +46,79 @@ const marked = (mark: string) =>
     )
   )
 
+const errorFirst: OmegaForm.Wrapper = (h, f, control) =>
+  h.section.attr("class", "field").children(
+    h.label.attrs({ id: f.labelId, for: f.id }).children(f.label),
+    f.error === undefined ? null : h.p.attr("id", f.errorId).children(f.error),
+    h.div.key("control").children(control)
+  )
+
 layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) => {
+  it.effect("draws every field in the wrapper from init", () =>
+    Effect.gen(function*() {
+      const WrappedForm = OmegaForm.init({ wrapper: errorFirst })
+        .make("WrappedForm", Schema.Struct({ first: Text, last: Text }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          WrappedForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                WrappedForm.Input(h, "first"),
+                WrappedForm.Input(h, "last"),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(Locator.className("field")).toHaveCount(2)
+      yield* play.click(save)
+      const form = play.root.query(Locator.tag("form")) ?? assert.fail("no form")
+      assert.deepStrictEqual(
+        Locator.elements(form).flatMap(({ tag }) => tag === "section" || tag === "p" || tag === "input" ? [tag] : []),
+        ["section", "p", "input", "section", "p", "input"]
+      )
+      for (const name of ["first", "last"]) {
+        const describedBy = play.root.query(Locator.attr("name", name))?.attrs?.["aria-describedby"]
+          ?? assert.fail("no description")
+        yield* play.expect(Locator.attr("id", describedBy)).toHaveText(tooShort)
+      }
+    }))
+
+  it.effect("lets a renderer skip the wrapper", () =>
+    Effect.gen(function*() {
+      const TermsForm = OmegaForm.init({ inputs: { checkbox } }).make("TermsForm", Schema.Struct({ terms: Accepted }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          TermsForm.Form(h, {
+            props: { initial: { terms: false } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                TermsForm.Input(h, "terms", { type: "checkbox", hint: "Read them first" }),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      const box = HtmlLocator.role("checkbox", { name: "Terms" })
+      const describedBy = () => play.root.query(box)?.attrs?.["aria-describedby"]?.split(" ") ?? []
+
+      yield* play.click(save)
+      const [hintId = "", errorId = "", ...rest] = describedBy()
+      assert.deepStrictEqual(rest, [])
+      yield* play.expect(Locator.attr("id", hintId)).toHaveText("Read them first")
+      yield* play.expect(Locator.attr("id", errorId)).toHaveText("Accept the terms")
+
+      yield* play.click(box)
+      assert.deepStrictEqual(describedBy(), [hintId])
+      yield* play.expect(Locator.attr("id", errorId)).toBeAbsent()
+    }))
+
   it.effect("draws a registered type", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(ScorePage, {})

@@ -1,4 +1,4 @@
-import { layer } from "@effect/vitest"
+import { assert, layer } from "@effect/vitest"
 import { Deferred, Effect, Layer, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -114,6 +114,46 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
         yield* play.expect(link("Text")).toBeAbsent()
       }))
   }
+
+  it.effect("draws the summary from init", () =>
+    Effect.gen(function*() {
+      const PairForm = OmegaForm.init({
+        errors: (h, { entries, focus, title }) => h.div(
+          h.h2(title),
+          h.ul(entries.map(({ id, label, message, path }) => {
+            const text = `${message}: ${label}`
+            return h.li.key(path).children(
+              id === undefined
+                ? text
+                : h.a.attr("href", `#${id}`).on("click", focus(id), { preventDefault: true }).children(text)
+            )
+          }))
+        )
+      }).make("PairForm", Pair)
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          PairForm.Form(h, {
+            onEmit: { Submitted: () => Message.Sent() },
+            props: { initial: { a: "x", b: "y" } },
+            view: (form) =>
+              form.root(h.form).children(
+                PairForm.Input(h, "a"),
+                PairForm.Errors(h),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(summary).toHaveText("")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveAttributes({ id: /./, tabindex: "-1", "aria-live": "polite" })
+      yield* play.expect(summary).toHaveText(`The form includes errors${tooShort}: A${tooShort}: B`)
+      const id = play.root.query(textbox("A"))?.attrs?.["id"] ?? assert.fail("no id")
+      yield* play.expect(link(`${tooShort}: A`)).toHaveAttribute("href", `#${id}`)
+      yield* play.expect(link(`${tooShort}: B`)).toBeAbsent()
+    }))
 
   it.effect("translates its title and labels", () =>
     Effect.gen(function*() {
