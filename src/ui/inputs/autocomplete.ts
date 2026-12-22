@@ -95,6 +95,7 @@ const AutocompleteControl = Html.component({
     const labels = new Map(options.map(({ key, label }) => [key, label]))
     const names = new Map(options.map(({ key, remove }) => [key, remove]))
     const [only] = selected
+    const searching = text !== undefined && text.trim() !== ""
     return Combobox(h, {
       props: {
         open: open && !locked,
@@ -110,7 +111,11 @@ const AutocompleteControl = Html.component({
       },
       onEmit: {
         RequestedOpen: () => Edit.Opened(),
-        RequestedClose: ({ reason }) => Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
+        // "none" is Enter with nothing highlighted: closing would put the old value in place of the text.
+        RequestedClose: ({ reason }) =>
+          reason === "none" && searching
+            ? undefined
+            : Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
         Picked: ({ value }) => Edit.Chose({ keys: value === null ? [] : Predicate.isString(value) ? [value] : value }),
         RequestedInputValue: ({ inputValue, reason }) =>
           reason === "input-change"
@@ -120,7 +125,7 @@ const AutocompleteControl = Html.component({
         Settled: () => undefined
       },
       view: (combobox) => {
-        const unmatched = text !== undefined && text.trim() !== "" && combobox.highlighted === null
+        const unmatched = searching && combobox.highlighted === null
         // OmegaForm's attributes come last: the part would take out `aria-required`.
         const input = combobox.input(
           h.input

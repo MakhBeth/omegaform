@@ -250,8 +250,12 @@ it("Enter on text that matches nothing doesn't submit", async () => {
   const input = combobox("Country")
   await input.fill("xyz")
   await expect.element(page.getByText("No option matches")).toBeVisible()
-  await userEvent.keyboard("{Enter}{Enter}")
+  await userEvent.keyboard("{Enter}")
+  // The kit closes the list on keyup, and settles its text once it is closed.
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await userEvent.keyboard("{Enter}")
   await expect.element(input).toHaveValue("xyz")
+  await expect.element(page.getByText("No option matches")).toBeVisible()
   expect(sent).toEqual([])
   expect(page.getByRole("alert").element().textContent).toBe("")
 })
