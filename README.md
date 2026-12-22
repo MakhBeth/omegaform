@@ -49,7 +49,7 @@ These principles guide both built-in controls and custom renderers. The Effect U
 ### Make every control understandable
 
 - Give every field a visible, descriptive label in sentence case. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled. Mark optional fields with `(optional)` (translated via `trans`) rather than marking required fields with `*`.
-- Use persistent hint text below the label instead of `placeholder` attributes.
+- Use persistent text instead of `placeholder` attributes: a `hint` above the control for what people must know before they fill it in ("At least 14 characters"), a `tip` below it for advice they can ignore ("Three random words are easy to remember").
 - Make the **default**, **hover**, **focus**, **filled** and **error** states distinguishable. A focused field with an error should still look focused.
 - Explain each error in text and say how to fix it when possible. Colour alone is insufficient. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
 - Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit. Link each entry to its control with `<a href="#id">`.

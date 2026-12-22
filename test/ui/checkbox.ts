@@ -3,7 +3,7 @@ import { OmegaForm } from "../../src/index.ts"
 
 export const Accepted = Schema.Boolean.check(Schema.makeFilter((accepted) => accepted || "Accept the terms"))
 
-/** Draws its own label, hint and error, without the wrapper. */
+/** Draws its own label, hint and error, without the wrapper or a tip. */
 export const checkbox = OmegaForm.renderer<boolean>((h, f) =>
   h.div(
     f.control(h.input.attr("type", "checkbox"))

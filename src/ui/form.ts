@@ -236,7 +236,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           const { errors, label, required, value: held } = readField(form, path)
           const value = Predicate.isString(held) ? held : ""
           const ids = { id: p.id("field", path), errorId: p.id("error", path) }
-          const state = { invalid: errors.length > 0, required, hint: false }
+          const state = { invalid: errors.length > 0, required, hint: false, tip: false }
           return {
             value,
             label,
@@ -245,7 +245,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             ...ids,
             input: p.part("input", (b) => {
               const control = b
-                .attrs(controlAttrs(state, { ...ids, hintId: p.id("hint", path) }, path))
+                .attrs(controlAttrs(state, { ...ids, hintId: p.id("hint", path), tipId: p.id("tip", path) }, path))
                 .attr("type", "text")
                 .disabled(saving)
                 .value(value)

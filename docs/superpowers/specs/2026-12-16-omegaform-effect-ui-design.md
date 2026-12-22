@@ -52,7 +52,7 @@ We are rewriting it as a standalone project whose only runtime dependency is `ef
 // once per application
 export const form = OmegaForm.init({
   trans,   // optional: translator function or typed Messages dictionary
-  wrapper, // optional: label, hint and error around the control
+  wrapper, // optional: label, hint, error and tip around the control
   errors,  // optional: how to render the summary
   inputs: {
     rating: OmegaForm.renderer<number>((h, f) =>
@@ -88,7 +88,7 @@ UserForm.Form(h, {
 | Member | What it does |
 |---|---|
 | `Form` | headless component: state, validation, submit |
-| `Input(h, path, { label?, hint?, type?, options?, required?, validateOnBlur?, attrs? })` | one field, picked from the registry |
+| `Input(h, path, { label?, hint?, tip?, kind?, options?, required?, validateOnBlur?, attrs? })` | one field, picked from the registry |
 | `Errors(h)` | error summary |
 | `Status(h)` | `role="status"` with "Saving…" while saving |
 | `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | all fields from the Schema |
@@ -179,7 +179,7 @@ interface Field<V> {
   readonly wrap: (control: View) => View
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   readonly attrs: Attrs
-  // Also id, labelId, hintId, errorId, path, label, kind, required, hint, errors, options, and meta
+  // Also id, labelId, hintId, tipId, errorId, path, label, kind, required, hint, tip, errors, options, and meta
 }
 ```
 
@@ -197,7 +197,7 @@ UserForm.Input(h, "score", { kind: "stars" })
 
 ### Wrapper and CSS
 
-`wrap` draws the label, hint and error around the control; you replace it once in `init` with `wrapper`. A custom wrapper keeps the control under a keyed parent or in a fixed position, or the control loses the focus when the hint or error comes and goes. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
+`wrap` draws the label and `hint` (what people must know first) above the control, the error and `tip` (advice they can ignore) below it; you replace it once in `init` with `wrapper`. A custom wrapper keeps the control under a keyed parent or in a fixed position, or the control loses the focus when the hint or error comes and goes. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 

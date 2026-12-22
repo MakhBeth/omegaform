@@ -26,7 +26,10 @@ export interface InputOptions {
   /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
   readonly validateOnBlur?: boolean
+  /** What people need to know before they fill in the field, such as "At least 14 characters". */
   readonly hint?: string
+  /** Advice they can ignore, such as "Three random words are easy to remember". */
+  readonly tip?: string
 }
 
 /** `attrs` are extra attributes for the control. `undefined` removes one. */
@@ -68,11 +71,13 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       id: Schema.String,
       errorId: Schema.String,
       hintId: Schema.String,
+      tipId: Schema.String,
       value: Schema.Unknown,
       label: Schema.String,
       required: Schema.Boolean,
       optional: Schema.UndefinedOr(Schema.String),
       hint: Schema.UndefinedOr(Schema.String),
+      tip: Schema.UndefinedOr(Schema.String),
       errors: Schema.Array(Schema.String),
       saving: Schema.Boolean,
       guides: Schema.Boolean,
@@ -90,11 +95,11 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     },
     view: (h) => {
       const { attrs: extra, guides: _, optional, value, ...field } = h.props
-      const { errorId, errors, hint, hintId, id, label, path, required, saving } = field
+      const { errorId, errors, hint, hintId, id, label, path, required, saving, tip, tipId } = field
       const labelId = h.id("label")
       const own = controlAttrs(
-        { invalid: errors.length > 0, required, hint: hint !== undefined },
-        { id, errorId, hintId },
+        { invalid: errors.length > 0, required, hint: hint !== undefined, tip: tip !== undefined },
+        { id, errorId, hintId, tipId },
         path
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
@@ -108,7 +113,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         control: (builder) => builder.attrs(attrs),
         attrs,
         wrap: (control) =>
-          wrapper(h, { id, labelId, label, optional, hint, hintId, error: errors[0], errorId }, control)
+          wrapper(h, { id, labelId, label, optional, hint, hintId, tip, tipId, error: errors[0], errorId }, control)
       })
     }
   })
@@ -122,6 +127,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       required: Schema.optional(Schema.Boolean),
       validateOnBlur: Schema.optional(Schema.Boolean),
       hint: Schema.optional(Schema.String),
+      tip: Schema.optional(Schema.String),
       attrs: Schema.optional(Extra)
     }),
     model: Schema.Null,
@@ -136,7 +142,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, kind, path, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, path, tip, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       return Control(h, {
@@ -146,11 +152,13 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           id: h.id("control"),
           errorId: h.id("error"),
           hintId: h.id("hint"),
+          tipId: h.id("tip"),
           value: field.value,
           label: field.label,
           required: field.required,
           optional: field.required ? undefined : form.trans?.("form.optional") ?? "optional",
           hint,
+          tip,
           errors: field.errors,
           saving: form.saving,
           guides: guides(path, validateOnBlur),

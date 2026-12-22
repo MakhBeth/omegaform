@@ -21,7 +21,9 @@ const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitt
 const idOf = (root: Pick<TestHost.TestRoot<unknown, never, unknown>, "query">, text: string) =>
   root.query(Locator.text(text, { exact: true }))?.attrs?.["id"] ?? assert.fail(`no id on ${text}`)
 
-const pageOf = (options: { readonly hint?: string; readonly attrs?: OmegaForm.ControlAttributes }) =>
+const pageOf = (
+  options: { readonly hint?: string; readonly tip?: string; readonly attrs?: OmegaForm.ControlAttributes }
+) =>
   Html.component(page).make({
     init: () => null,
     update: ($, message) => $.emit(message),
@@ -285,6 +287,17 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.click(save)
       yield* play.expect(Locator.text("Enter at least 2 characters")).toExist()
       yield* play.expect(named).toHaveAttribute("aria-invalid", "false")
+    }))
+
+  it.effect("shows a tip after the control and links it last", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(pageOf({ hint: "At least 2 characters", tip: "Use your full name" }), {})
+      const hintId = idOf(play.root, "At least 2 characters")
+      const tipId = idOf(play.root, "Use your full name")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", `${hintId} ${tipId}`)
+      yield* play.click(save)
+      const errorId = idOf(play.root, "Enter at least 2 characters")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", `${hintId} ${errorId} ${tipId}`)
     }))
 
   it.effect("joins aria-describedby", () =>

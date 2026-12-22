@@ -64,15 +64,20 @@ const joinIds = (...ids: ReadonlyArray<string | false | undefined>): string | un
 
 // `required` makes some screen readers call an empty field invalid before any submit.
 export const controlAttrs = (
-  { hint, invalid, required }: { readonly invalid: boolean; readonly required: boolean; readonly hint: boolean },
-  ids: { readonly id: string; readonly errorId: string; readonly hintId: string },
+  { hint, invalid, required, tip }: {
+    readonly invalid: boolean
+    readonly required: boolean
+    readonly hint: boolean
+    readonly tip: boolean
+  },
+  ids: { readonly id: string; readonly errorId: string; readonly hintId: string; readonly tipId: string },
   path: string
 ): Attrs => ({
   id: ids.id,
   name: path,
   "aria-required": required ? "true" : undefined,
   "aria-invalid": invalid ? "true" : undefined,
-  "aria-describedby": joinIds(hint && ids.hintId, invalid && ids.errorId)
+  "aria-describedby": joinIds(hint && ids.hintId, invalid && ids.errorId, tip && ids.tipId)
 })
 
 const reserved = new Set(["id", "name", "value"])

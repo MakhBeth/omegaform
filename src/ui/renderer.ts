@@ -75,12 +75,14 @@ export interface Field<V> {
   readonly id: string
   /** The wrapper's label: names a control that isn't labelable, such as a group, through `aria-labelledby`. */
   readonly labelId: string
-  /** For a renderer that draws its own hint and error: `control` points `aria-describedby` at them. */
+  /** For a renderer that draws its own hint, error and tip: `control` points `aria-describedby` at them. */
   readonly hintId: string
+  readonly tipId: string
   readonly errorId: string
   readonly label: string
   readonly required: boolean
   readonly hint: string | undefined
+  readonly tip: string | undefined
   readonly errors: ReadonlyArray<string>
   readonly meta: FieldMeta | undefined
   readonly saving: boolean
@@ -148,6 +150,8 @@ export interface WrapperField {
   readonly optional: string | undefined
   readonly hint: string | undefined
   readonly hintId: string
+  readonly tip: string | undefined
+  readonly tipId: string
   readonly error: string | undefined
   readonly errorId: string
 }

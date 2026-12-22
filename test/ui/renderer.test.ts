@@ -312,6 +312,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
                   kind: "text",
                   label: "About you",
                   hint: "A few lines",
+                  tip: "Say what you like",
                   validateOnBlur: true,
                   attrs: { rows: "4" }
                 })
@@ -321,7 +322,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       const play = yield* HtmlPlay.make(Page, {})
       const attributes = play.root.query(Locator.tag("textarea"))?.attrs ?? assert.fail("no textarea")
       assert.strictEqual(attributes["rows"], "4")
-      for (const option of ["label", "hint", "kind", "type", "attrs", "validateOnBlur", "validateonblur"]) {
+      for (const option of ["label", "hint", "tip", "kind", "type", "attrs", "validateOnBlur", "validateonblur"]) {
         assert.notProperty(attributes, option)
       }
       assert.notInclude(Object.values(attributes).map(String), "[object Object]")

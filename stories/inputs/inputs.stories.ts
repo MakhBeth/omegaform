@@ -3,6 +3,7 @@ import { Case } from "effect/ui/testing"
 import "../form/form.css"
 import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
+import * as hintsAndTips from "./hints-and-tips.ts"
 import * as textTypes from "./text-types.ts"
 
 const meta: Meta = { title: "OmegaForm/Inputs" }
@@ -32,6 +33,11 @@ const withCode = (story: StoryObj, file: string, ...imported: ReadonlyArray<stri
 export const TextTypes = withCode(
   caseStory(Case.make(textTypes.ProfilePage, { story: {} }).story),
   "./text-types.ts"
+)
+
+export const HintsAndTips = withCode(
+  caseStory(Case.make(hintsAndTips.AccountPage, { story: {} }).story),
+  "./hints-and-tips.ts"
 )
 
 export const CustomRenderer = withCode(
