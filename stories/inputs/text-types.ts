@@ -31,7 +31,11 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
         form.root(h.form).children(
           ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } }),
           ProfileForm.Input(h, "email"),
-          ProfileForm.Input(h, "password", { type: "password", hint: "At least 8 characters" }),
+          ProfileForm.Input(h, "password", {
+            type: "password",
+            hint: "At least 8 characters",
+            attrs: { autocomplete: "new-password" }
+          }),
           ProfileForm.Input(h, "bio", { type: "text" }),
           ProfileForm.Input(h, "phone", { type: "tel" }),
           ProfileForm.Input(h, "website", { type: "url" }),

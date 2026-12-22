@@ -49,9 +49,9 @@ const { make } = OmegaForm.init({
   wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional }, control) =>
     h.section(
       h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`),
-      // Always second, so the hint and the error come and go without drawing the control again.
-      h.div(control),
       hint === undefined ? null : h.p.attr("id", hintId).children(hint),
+      // Without the key, the control loses the focus when the hint or the error comes and goes.
+      h.div.key("control").children(control),
       error === undefined ? null : h.p.attrs({ id: errorId, class: "error" }).children(error)
     )
 })

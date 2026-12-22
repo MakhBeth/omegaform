@@ -31,10 +31,14 @@ form > section {
 form fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem 0.5rem;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+form input[type="radio"] {
+  margin: 0 0.25rem 0 0;
 }
 
 form input:where(:not([type="radio"])),
