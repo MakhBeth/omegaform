@@ -24,6 +24,6 @@ export const builtins: Builtins = {
 export const detect = (node: Node | undefined): string => {
   if (node?.type === "string") return node.format === "email" ? "email" : "string"
   if (node?.type === "number" || node?.type === "boolean" || node?.type === "select") return node.type
-  if (node?.type === "array" && node.rest?.type === "select") return "multiple"
+  if (node?.type === "array" && (node.rest?.type === "select" || node.rest?.type === "boolean")) return "multiple"
   return node?.type === "date" && node.encoded === "string" ? "string" : "unknown"
 }

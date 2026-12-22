@@ -36,6 +36,8 @@ const english = {
     isExclusive === true ? "Enter a number greater than 0" : "Enter 0 or more",
   "validation.string.minLength": ({ minLength }) => `Enter at least ${String(minLength)} characters`,
   "validation.string.maxLength": ({ maxLength }) => `Enter ${String(maxLength)} characters or fewer`,
+  "validation.array.minLength": ({ minLength }) => `Choose at least ${String(minLength)}`,
+  "validation.array.maxLength": ({ maxLength }) => `Choose ${String(maxLength)} or fewer`,
   "validation.email.invalid": () => "Enter an email address like name@example.com"
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
@@ -99,9 +101,13 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
 const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | undefined => {
   const { id, payload } = filterMeta(issue.filter)
   const input = issue.input
+  const list = Array.isArray(input)
   const minLength = (minLength: unknown) =>
-    minLength === 1 ? say("validation.empty") : say("validation.string.minLength", { minLength })
-  const maxLength = (maxLength: unknown) => say("validation.string.maxLength", { maxLength })
+    minLength === 1
+      ? say("validation.empty")
+      : say(list ? "validation.array.minLength" : "validation.string.minLength", { minLength })
+  const maxLength = (maxLength: unknown) =>
+    say(list ? "validation.array.maxLength" : "validation.string.maxLength", { maxLength })
   const min = (minimum: unknown, isExclusive: boolean) =>
     say(minimum === 0 ? "validation.number.positive" : "validation.number.min", { minimum, isExclusive })
   const max = (maximum: unknown, isExclusive: boolean) => say("validation.number.max", { maximum, isExclusive })

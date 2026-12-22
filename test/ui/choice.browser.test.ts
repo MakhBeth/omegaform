@@ -19,10 +19,15 @@ const Trip = Schema.Struct({
   second: Schema.NullOr(Country),
   days: Schema.Array(Schema.Literals(["mon", "tue", "wed"])),
   visited: Schema.NonEmptyArray(Country),
-  city: Schema.String
+  city: Schema.String,
+  mixed: Schema.Literals([1, "1"]),
+  wish: Schema.Literals(["", "Sea"]),
+  flags: Schema.Array(Schema.Boolean),
+  pair: Schema.Array(Schema.Literals(["a", "b", "c"])).check(Schema.isMinLength(2))
 })
 
 const { Errors, Form, Input } = OmegaForm.init().make("TripForm", Trip)
+const elsewhere = page.getByRole("button", { name: "Reset" })
 
 type Trip = typeof Trip.Encoded
 type Draw = (h: Html.H<unknown>) => ReturnType<typeof Input<unknown, "news">>
@@ -44,7 +49,11 @@ const valid: Trip = {
   second: null,
   days: [],
   visited: ["IT"],
-  city: "Rome"
+  city: "Rome",
+  mixed: 1,
+  wish: "Sea",
+  flags: [],
+  pair: ["a", "b"]
 }
 
 const formOf = (draw: Draw, initial: unknown) =>
@@ -208,6 +217,8 @@ it("an error on one item belongs to the field", async () => {
   await expect.element(combobox("Days (optional)")).toHaveFocus()
 })
 
+const none: ReadonlyArray<{ readonly value: string; readonly label: string }> = []
+
 const country: Draw = (h) => Input(h, "country", { kind: "autocomplete", options: countries })
 
 it("Enter picks a suggestion, and only the next one submits", async () => {
@@ -327,4 +338,130 @@ it("options for a field of any text", async () => {
   await expect.element(combobox("City (optional)")).toHaveDisplayValue("Rome")
   await userEvent.selectOptions(combobox("City (optional)"), "Torino")
   await expect.poll(() => values.city).toBe("Turin")
+})
+
+it("tells 1 from the text 1", async () => {
+  await mount((h) => Input(h, "mixed", { options: [{ value: 1, label: "Number" }, { value: "1", label: "Text" }] }))
+  await userEvent.selectOptions(combobox("Mixed"), "Text")
+  await expect.poll(() => values.mixed).toBe("1")
+  await expect.element(combobox("Mixed")).toHaveDisplayValue("Text")
+})
+
+it("Enter submits after picking an option typed in full", async () => {
+  await mount(country, without("country"))
+  await combobox("Country").click()
+  await userEvent.keyboard("Germany{Enter}")
+  await expect.poll(() => values.country).toBe("DE")
+  await expect.element(option("Germany")).not.toBeInTheDocument()
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(() => sent.length).toBe(1)
+})
+
+const visited: Draw = (h) => Input(h, "visited", { kind: "autocompletemultiple", options: countries })
+
+it("a click elsewhere picks an option typed in full, after the ones picked before", async () => {
+  await mount(visited, { ...valid, visited: ["GR", "IT"] })
+  await combobox("Visited").click()
+  // On one line, as with any styles: a chip on a new line would move the button from under the pointer.
+  const style = document.createElement("style")
+  style.textContent = "[data-combobox-chips] > * { display: inline-block }"
+  document.head.append(style)
+  await userEvent.keyboard("Germany")
+  await save.click()
+  style.remove()
+  await expect.poll(() => values.visited).toEqual(["GR", "IT", "DE"])
+  await expect.poll(() => sent).toEqual([{ ...valid, visited: ["GR", "IT", "DE"] }])
+})
+
+it("Escape drops an option typed in full", async () => {
+  await mount(visited)
+  await combobox("Visited").click()
+  await userEvent.keyboard("Germany{Escape}")
+  await userEvent.tab()
+  await expect.element(elsewhere).toBeVisible()
+  expect(values.visited).toEqual(["IT"])
+})
+
+it("the error on an item stays when the item moves", async () => {
+  await mount((h) => Input(h, "days"), { ...valid, days: ["mon", "sun"] })
+  const days = combobox("Days (optional)")
+  await save.click()
+  await expect.element(days).toHaveAttribute("aria-invalid", "true")
+  await days.click()
+  await option("mon").click()
+  await expect.poll(() => values.days).toEqual(["sun"])
+  await expect.element(days).toHaveAttribute("aria-invalid", "true")
+  await option("sun").click()
+  await expect.element(days).not.toHaveAttribute("aria-invalid")
+})
+
+it("validates several values on leaving the field, not on opening it", async () => {
+  await mount((h) => Input(h, "pair", { validateOnBlur: true }))
+  const pair = combobox("Pair")
+  await pair.click()
+  await option("a").click()
+  await expect.poll(() => values.pair).toEqual(["b"])
+  await expect.element(pair).not.toHaveAttribute("aria-invalid")
+  await userEvent.tab()
+  await expect.element(pair).toHaveAttribute("aria-invalid", "true")
+  expect(described(pair.element())).toEqual(["Choose at least 2"])
+})
+
+it("a list of booleans offers yes and no", async () => {
+  await mount((h) => Input(h, "flags"), { ...valid, flags: [true] })
+  await expect.element(combobox("Flags (optional)")).toHaveTextContent("Yes▾")
+})
+
+it("options still to come leave the value on show", async () => {
+  await mount((h) => Input(h, "city", { kind: "select", options: none }))
+  await expect.element(combobox("City (optional)")).toHaveDisplayValue("Rome")
+})
+
+it("readonly chips can't be removed", async () => {
+  await mount((h) => Input(h, "visited", { kind: "autocompletemultiple", options: countries, attrs: { readonly: "" } }))
+  await expect.element(page.getByRole("button", { name: "Remove Italy" })).toBeDisabled()
+})
+
+it("Shift+Tab from the list goes back to the field without validating it", async () => {
+  await mount((h) => Input(h, "pair", { validateOnBlur: true }))
+  const pair = combobox("Pair")
+  await pair.click()
+  await option("a").click()
+  await expect.poll(() => values.pair).toEqual(["b"])
+  await userEvent.tab({ shift: true })
+  await expect.element(pair).toHaveFocus()
+  await expect.element(pair).not.toHaveAttribute("aria-invalid")
+  await userEvent.tab()
+  await expect.element(pair).toHaveAttribute("aria-invalid", "true")
+})
+
+it("× forgets an option typed in full", async () => {
+  await mount(country)
+  const input = combobox("Country")
+  await input.fill("Germany")
+  await page.getByRole("button", { name: "Clear Country" }).click()
+  await expect.element(input).toHaveValue("")
+  await expect.element(option("Italy")).toBeVisible()
+  // The kit hears a press outside from the pointer event, before the blur.
+  document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", isPrimary: true }))
+  await expect.element(option("Italy")).not.toBeInTheDocument()
+  expect(values.country).toBe(undefined)
+})
+
+it("an empty text can be an answer", async () => {
+  await mount(
+    (h) => Input(h, "wish", { options: [{ value: "", label: "No preference" }, { value: "Sea", label: "Sea" }] }),
+    without("wish")
+  )
+  const wish = combobox("Wish")
+  await userEvent.selectOptions(wish, "No preference")
+  await expect.poll(() => values.wish).toBe("")
+  await expect.element(wish).toHaveDisplayValue("No preference")
+  await page.getByRole("button", { name: "Clear Wish" }).click()
+  await expect.poll(() => values.wish).toBe(undefined)
+})
+
+it("an empty text chosen before stays on show without its option", async () => {
+  await mount((h) => Input(h, "wish", { options: [{ value: "Sea", label: "Sea" }] }), { ...valid, wish: "" })
+  await expect.element(page.getByRole("button", { name: "Clear Wish" })).toBeVisible()
 })

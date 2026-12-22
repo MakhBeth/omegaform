@@ -2,15 +2,16 @@ import { Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Combobox } from "effect/ui/kit"
-import type { Choice } from "../../core/options.ts"
+import type { Choice, FieldOption } from "../../core/options.ts"
 import { isLocked } from "../field.ts"
 import { ChoiceTextsProps, OptionProps } from "../options.ts"
-import { type Field, renderer } from "../renderer.ts"
+import { type Attrs, type Field, renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({
   Opened: {},
-  Closed: {},
-  Typed: { text: Schema.UndefinedOr(Schema.String) },
+  Closed: { left: Schema.Boolean },
+  Typed: { text: Schema.String },
+  Dropped: { closing: Schema.Boolean },
   Chose: { keys: Schema.Array(Schema.String) },
   Unmatched: {},
   Blurred: {}
@@ -24,6 +25,26 @@ const Emitted = UiSchema.TaggedEnum({
 
 const folded = (text: string) => text.trim().toLowerCase()
 
+type NonEmpty<A> = readonly [A, ...ReadonlyArray<A>]
+
+/** The value with the option typed in full: whoever typed it and moved on chose it. */
+const typedIn = (
+  { attrs, multiple, options, selected }: {
+    readonly attrs: Attrs
+    readonly multiple: boolean
+    readonly options: ReadonlyArray<FieldOption>
+    readonly selected: ReadonlyArray<string>
+  },
+  typed: string | undefined
+): NonEmpty<Choice> | undefined => {
+  const text = folded(typed ?? "")
+  const option = text === "" || isLocked(attrs) ? undefined : options.find(({ label }) => folded(label) === text)
+  if (option === undefined || selected.includes(option.key)) return undefined
+  const before = multiple ? selected.flatMap((key) => options.find((option) => option.key === key)?.value ?? []) : []
+  const [first = option.value, ...rest] = [...before, option.value]
+  return [first, ...rest]
+}
+
 const AutocompleteControl = Html.component({
   name: "OmegaFormAutocomplete",
   props: Schema.Struct({
@@ -35,34 +56,37 @@ const AutocompleteControl = Html.component({
     attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   // `text` only while someone edits it: otherwise the input shows the value, whoever changed it.
-  model: Schema.Struct({ open: Schema.Boolean, text: Schema.UndefinedOr(Schema.String) }),
+  // The kit drops the text of a multiple one before it says that it closed: `dropped` keeps it until then.
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    text: Schema.UndefinedOr(Schema.String),
+    dropped: Schema.UndefinedOr(Schema.String)
+  }),
   message: Edit,
   events: Emitted
 }).make({
-  init: () => ({ open: false, text: undefined }),
+  init: () => ({ open: false, text: undefined, dropped: undefined }),
   update: {
     Opened: ($) => $.evolve({ open: true }),
-    Closed: ($) => $.evolve({ open: false }),
-    Typed: ($, { text }) => $.evolve({ text }),
+    Closed: ($, { left }) => {
+      const value = left ? typedIn($.props, $.model.text ?? $.model.dropped) : undefined
+      if (value === undefined) return $.evolve({ open: false, dropped: undefined })
+      return $.evolve({ open: false, text: undefined, dropped: undefined }).emit(Emitted.Changed({ value }))
+    },
+    Typed: ($, { text }) => $.evolve({ text, dropped: undefined }),
+    Dropped: ($, { closing }) => $.evolve({ text: undefined, dropped: closing ? $.model.text : undefined }),
     Chose: ($, { keys }) => {
       const [first, ...rest] = keys.flatMap((key) => $.props.options.find((option) => option.key === key) ?? [])
-      return $.emit(
-        first === undefined
-          ? Emitted.Cleared()
-          : Emitted.Changed({ value: [first.value, ...rest.map(({ value }) => value)] })
-      )
+      if (first === undefined) return $.emit(Emitted.Cleared())
+      const chosen = Emitted.Changed({ value: [first.value, ...rest.map(({ value }) => value)] })
+      // The kit leaves a text alone when it is already the label.
+      return $.props.multiple ? $.emit(chosen) : $.evolve({ text: undefined }).emit(chosen)
     },
     Unmatched: ($) => $.model,
     Blurred: ($) => {
-      const { multiple, options, selected } = $.props
-      const text = folded($.model.text ?? "")
-      const left = $.evolve({ text: undefined })
-      // Someone who typed a whole option and moved on chose it.
-      const typed = text === "" ? undefined : options.find(({ label }) => folded(label) === text)
-      if (typed === undefined || selected.includes(typed.key)) return left.emit(Emitted.Left())
-      const before = multiple ? options.filter(({ key }) => selected.includes(key)).map(({ value }) => value) : []
-      const [first = typed.value, ...rest] = [...before, typed.value]
-      return left.emit(Emitted.Changed({ value: [first, ...rest] })).emit(Emitted.Left())
+      const value = typedIn($.props, $.model.text)
+      const left = $.evolve({ text: undefined, dropped: undefined })
+      return (value === undefined ? left : left.emit(Emitted.Changed({ value }))).emit(Emitted.Left())
     }
   },
   view: (h, { open, text }) => {
@@ -86,10 +110,12 @@ const AutocompleteControl = Html.component({
       },
       onEmit: {
         RequestedOpen: () => Edit.Opened(),
-        RequestedClose: () => Edit.Closed(),
+        RequestedClose: ({ reason }) => Edit.Closed({ left: reason === "focus-out" || reason === "outside-press" }),
         Picked: ({ value }) => Edit.Chose({ keys: value === null ? [] : Predicate.isString(value) ? [value] : value }),
         RequestedInputValue: ({ inputValue, reason }) =>
-          Edit.Typed({ text: reason === "input-change" ? inputValue : undefined }),
+          reason === "input-change"
+            ? Edit.Typed({ text: inputValue })
+            : Edit.Dropped({ closing: multiple && reason === "input-clear" }),
         Highlighted: () => undefined,
         Settled: () => undefined
       },
@@ -111,7 +137,9 @@ const AutocompleteControl = Html.component({
                 combobox.selectedItems.map(({ label, value }) =>
                   combobox.chip({ element: h.div, value }).children(
                     label,
-                    combobox.chipRemove({ element: h.button.attr("aria-label", names.get(value)), value }).children("×")
+                    combobox.chipRemove({ element: h.button.attr("aria-label", names.get(value)), value })
+                      .disabled(locked)
+                      .children("×")
                   )
                 ),
                 input

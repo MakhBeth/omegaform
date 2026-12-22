@@ -256,6 +256,9 @@ Known limits:
 - An error that lists the choices ("Choose from IT, DE") uses the values, not the labels passed in `options`. It takes a value from outside the form to see it.
 - A field of any text with `options` accepts a value that isn't among them, if `initial` has one: the schema decides what is valid.
 - Text in an autocomplete that matches no option goes when people leave the field.
+- Clicking a button below right after typing a whole option in `autocompletemultiple` picks it, but if the new chip takes another line the button moves and the click is lost: people click again.
+- An option whose value is `""` gives `null` on a text field that accepts it, as typing nothing does. In a list of literals `""` is kept.
+- `Input` refuses tuples: their length is fixed, and choosing from a list doesn't keep it.
 - `options` with a wrong value is reported on the path of the field, not on the option: checking it there stops TypeScript on a 1000-field schema.
 - `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: in `stories/form/form.css` until phase 5.
 
@@ -284,6 +287,7 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 ## Phase 6. Arrays and unions
 
 - [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
+- [ ] Wording of `validation.array.minLength` for rows: "Choose at least 2" is about options
 - [ ] Removing a row does not shift a renderer's local state onto the neighboring row
 - [ ] `tag(path)` and branch switching, preserving values from the previous branch
 - [ ] Root, nested, and nullable unions

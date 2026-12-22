@@ -54,15 +54,26 @@ export const optionsFor = (
     if (value === false) return trans?.("form.no") ?? "No"
     return String(value)
   }
-  const offered = given ?? listed(node)?.map((value) => ({ value, label: labelOf(value) }))
+  const declared = listed(node)
+  const offered = given ?? declared?.map((value) => ({ value, label: labelOf(value) }))
   if (offered === undefined) return undefined
   const known = new Set(offered.map(({ value }) => value))
   // Drawn too, so that nothing people can't see gets submitted.
-  const others = (Array.isArray(held) ? held : [held]).filter((value) => value !== "" && !known.has(value))
+  const others = (Array.isArray(held) ? held : [held]).filter((value) =>
+    !known.has(value) && (value !== "" || declared?.includes(""))
+  )
+  // The empty key is no choice, and two values may read the same, such as 1 and "1".
+  const keys = new Set([""])
+  const keyOf = (value: ChoiceValue) => {
+    let key = String(value)
+    while (keys.has(key)) key += "'"
+    keys.add(key)
+    return key
+  }
   return [...offered, ...others.map((value: unknown) => ({ value, label: labelOf(value) }))].flatMap(
     ({ label, value }) =>
       isValue(value)
-        ? [{ value, key: String(value), label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
+        ? [{ value, key: keyOf(value), label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
         : []
   )
 }

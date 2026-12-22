@@ -15,13 +15,18 @@ const Trip = Schema.Struct({
   rows: Schema.Array(Schema.Struct({ text: Schema.String })),
   any: Schema.Any,
   code: Schema.TemplateLiteral(["a", Schema.String]),
-  box: Schema.Struct({ size: Schema.Literals(["s"]) })
+  box: Schema.Struct({ size: Schema.Literals(["s"]) }),
+  flags: Schema.Array(Schema.Boolean),
+  pair: Schema.Tuple([Schema.Literals(["a", "b"]), Schema.Literals(["a", "b"])])
 })
 
 const { Input } = OmegaForm.init().make("TripForm", Trip)
 
 declare const h: Html.H<never>
 declare const fetched: ReadonlyArray<{ readonly value: string; readonly label: string }>
+
+declare const loading: { readonly options: typeof fetched } | {}
+declare const maybe: typeof fetched | undefined
 
 const x = [{ value: "x", label: "X" }] as const
 
@@ -41,6 +46,13 @@ export const cases = () => {
   Input(h, "name", { kind: "select", options: fetched })
   Input(h, "age", { kind: "select", options: [{ value: 3, label: "Three" }] })
   Input(h, "tags", { kind: "multiple", options: fetched })
+  Input(h, "flags")
+  // @ts-expect-error a tuple has a length of its own
+  Input(h, "pair")
+  // @ts-expect-error options that may be missing
+  Input(h, "name", { kind: "select", options: maybe })
+  // @ts-expect-error options that may be missing
+  Input(h, "name", { kind: "select", ...loading })
   // @ts-expect-error not in the list
   Input(h, "country", { options: [{ value: "FR", label: "France" }] })
   // @ts-expect-error any text, for a closed list

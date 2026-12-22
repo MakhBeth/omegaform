@@ -28,6 +28,8 @@ export interface MessageParams {
   readonly "validation.number.positive": { readonly minimum: number; readonly isExclusive: boolean }
   readonly "validation.string.minLength": { readonly minLength: number }
   readonly "validation.string.maxLength": { readonly maxLength: number }
+  readonly "validation.array.minLength": { readonly minLength: number }
+  readonly "validation.array.maxLength": { readonly maxLength: number }
   readonly "validation.email.invalid": Record<never, never>
 }
 

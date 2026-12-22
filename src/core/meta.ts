@@ -259,7 +259,8 @@ const secretOf = (source: Source): Secret | undefined =>
 const describeLeaf = (source: Source, base: Base): FieldMeta => {
   const { ast } = source
   const leaf: Leaf = { ...base, secret: secretOf(source) }
-  if (AST.isLiteral(ast)) return { ...leaf, type: "select", options: [ast.literal] }
+  const options = valuesIn(ast)
+  if (options !== undefined) return { ...leaf, type: "select", options }
   if (source.date && (AST.isString(ast) || AST.isDeclaration(ast))) {
     return { ...leaf, type: "date", encoded: AST.isString(ast) ? "string" : "Date" }
   }
@@ -316,8 +317,11 @@ const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode =
   }
 }
 
+const valuesIn = (ast: AST.AST): ReadonlyArray<AST.LiteralValue> | undefined =>
+  AST.isLiteral(ast) ? [ast.literal] : AST.isEnum(ast) ? ast.enums.map(([, value]) => value) : undefined
+
 const literalsOf = (members: ReadonlyArray<Source>): ReadonlyArray<AST.LiteralValue> =>
-  members.flatMap(({ ast }) => AST.isLiteral(ast) ? [ast.literal] : [])
+  members.flatMap(({ ast }) => valuesIn(ast) ?? [])
 
 const tagsOf = (struct: AST.Objects): ReadonlyArray<AST.LiteralValue> => {
   const tag = struct.propertySignatures.find((property) => property.name === "_tag")
@@ -357,7 +361,7 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
   if (first === undefined) return { ...base, type: "unknown", secret: secretOf(source) }
 
   const options = literalsOf(members)
-  if (options.length === members.length) return { ...base, type: "select", options, secret: secretOf(first) }
+  if (members.every(({ ast }) => valuesIn(ast) !== undefined)) return { ...base, type: "select", options, secret: secretOf(first) }
 
   const structs = members.flatMap((member) => structIn(member) ?? [])
   if (structs.length === 0 || members.length === 1) {

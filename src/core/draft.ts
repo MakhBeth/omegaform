@@ -254,12 +254,13 @@ export const clear = (root: Node, draft: unknown, path: string): unknown => {
 }
 
 /**
- * Writes a value at `path`. `""`, `null` and `undefined` empty the field as `clear` does. A struct, a row or a
- * list written whole gets its missing fields, as `initDraft` gives them.
+ * Writes a value at `path`. `""`, `null` and `undefined` empty the field as `clear` does, unless `""` is a choice.
+ * A struct, a row or a list written whole gets its missing fields, as `initDraft` gives them.
  */
 export const write = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
-  if (value === "" || value === null || value === undefined) return clear(root, draft, path)
   const node = lookup(root, path, draft)
+  const chosen = node?.type === "select" && node.options.some((option) => option === value)
+  if (!chosen && (value === "" || value === null || value === undefined)) return clear(root, draft, path)
   return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
 }
 

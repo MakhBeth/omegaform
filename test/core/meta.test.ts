@@ -533,3 +533,13 @@ describe("lookup", () => {
     else assert.fail("expected a number")
   })
 })
+
+describe("enums", () => {
+  it("lists the values of an enum", () => {
+    const Size = Schema.Enum({ Small: "s", Medium: "m" } as const)
+    const schema = Schema.Struct({ size: Size, maybe: Schema.NullOr(Size), sizes: Schema.Array(Size) })
+    expectAt(schema, "size", { type: "select", options: ["s", "m"], required: true })
+    expectAt(schema, "maybe", { type: "select", options: ["s", "m"], nullable: "null" })
+    expectAt(schema, "sizes.0", { type: "select", options: ["s", "m"] })
+  })
+})

@@ -192,9 +192,12 @@ type FitsText<V, O> = [O] extends [never] ? Same<V, string> extends true ? true 
 type FitsClosed<V, O> = Closed<Item<V>> extends true ? Offers<Item<V>, O> : false
 
 // Leaves and lists of leaves only: the draft of a struct may lack its fields.
-type IsLeaf<V> = [Item<V>] extends [ChoiceValue] ? true : [Path<Item<V>, 1>] extends [never] ? true : false
+// A tuple has a length of its own, which choosing from a list doesn't keep.
+type IsLeaf<V> = V extends ReadonlyArray<unknown> ? number extends V["length"] ? IsItem<Item<V>> : false : IsItem<V>
+type IsItem<V> = [V] extends [ChoiceValue] ? true : [Path<V, 1>] extends [never] ? true : false
 
-type Fits<V, Reg, T, O> = IsLeaf<V> extends true
+type Fits<V, Reg, T, O> = false extends IsLeaf<V> ? false
+  : IsLeaf<V> extends true
   ? [T] extends [never] ? FitsText<V, O> extends true ? true : FitsClosed<V, O>
   : T extends keyof Reg ? Reg[T] extends Renderer<infer W> ? FitsKind<V, W, O> : false
   : false
@@ -211,10 +214,13 @@ export type Usable<E, P extends string, Reg, T, O = never> = P extends unknown
   ? Takes<NonNullable<At<E, P>>, Reg, T, O> extends true ? P : never
   : never
 
-export interface ChoiceOptions<O> {
+export type AnyOptions = ReadonlyArray<ChoiceOption<ChoiceValue>>
+
+// The whole array is inferred: from its values alone, 1 next to "1" would not compile.
+export type ChoiceOptions<O extends AnyOptions> = {
   /** What people choose from. Without them, the values the schema lists. */
-  readonly options?: ReadonlyArray<ChoiceOption<O>> | undefined
-}
+  readonly options?: O
+} & ([O] extends [never] ? unknown : { readonly options: O })
 
 type NoNumberOptions = { readonly [K in keyof NumberOptions]?: never }
 

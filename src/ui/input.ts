@@ -3,7 +3,7 @@ import { Html } from "effect/ui/html"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
-import { type ChoiceValue, type FieldOption, optionsFor, textsFor } from "../core/options.ts"
+import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
@@ -11,6 +11,7 @@ import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
 import { ChoiceTextsProps, OptionProps } from "./options.ts"
 import {
+  type AnyOptions,
   type AnyRenderer,
   type AttributesOf,
   type ChoiceOptions,
@@ -212,7 +213,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     }
   })
 
-  type Options = (Untyped | Typed<string>) & NumberOptions & ChoiceOptions<ChoiceValue>
+  type Options = (Untyped | Typed<string>) & NumberOptions & { readonly options?: AnyOptions }
 
   const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Options = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
@@ -224,15 +225,15 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     M,
     const P extends Path<E>,
     const T extends keyof Reg & string,
-    const O extends ChoiceValue = never
+    const O extends AnyOptions = never
   >(
     h: Html.H<M>,
-    path: P & Usable<E, P, Reg, T, O>,
+    path: P & Usable<E, P, Reg, T, O[number]["value"]>,
     options: Typed<T> & NumberOptionsAt<E, P> & ChoiceOptions<O>
   ): ReturnType<typeof draw<M>>
-  function typedInput<M, const P extends Path<E>, const O extends ChoiceValue = never>(
+  function typedInput<M, const P extends Path<E>, const O extends AnyOptions = never>(
     h: Html.H<M>,
-    path: P & Usable<E, P, Reg, never, O>,
+    path: P & Usable<E, P, Reg, never, O[number]["value"]>,
     options?: Untyped & NumberOptionsAt<E, P> & ChoiceOptions<O>
   ): ReturnType<typeof draw<M>>
   function typedInput<M>(h: Html.H<M>, path: string, options?: Options) {

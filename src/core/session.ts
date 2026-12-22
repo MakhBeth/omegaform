@@ -63,12 +63,20 @@ const shownPaths = <E extends { readonly path: string }>({ shown }: Session<E>):
 const recheck = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
-  paths: ReadonlySet<string>
-): Session<E> =>
-  Result.match(decoder.check(session.state.draft), {
+  paths: ReadonlySet<string>,
+  /** The field edited or left. One that holds a list has the errors on its items, wherever they moved. */
+  field: string
+): Session<E> => {
+  const own = [...paths].some((path) => contains(field, path))
+  return Result.match(decoder.check(session.state.draft), {
     onSuccess: () => ({ ...session, shown: [], isValid: true }),
-    onFailure: (errors) => ({ ...session, shown: errors.filter(({ path }) => paths.has(path)), isValid: false })
+    onFailure: (errors) => ({
+      ...session,
+      shown: errors.filter(({ path }) => paths.has(path) || (own && contains(field, path))),
+      isValid: false
+    })
   })
+}
 
 // One of the errors on show may depend on another field. New ones wait for a submit.
 export const changeField = <E extends { readonly path: string }>(
@@ -81,7 +89,7 @@ export const changeField = <E extends { readonly path: string }>(
   const state = change(root, session.state, path, value)
   if (state === session.state) return session
   const next: Session<E> = { ...session, state, isValid: undefined }
-  return session.shown.length === 0 ? next : recheck(decoder, next, shownPaths(session))
+  return session.shown.length === 0 ? next : recheck(decoder, next, shownPaths(session), path)
 }
 
 export const leaveField = <E extends { readonly path: string }>(
@@ -90,7 +98,7 @@ export const leaveField = <E extends { readonly path: string }>(
   path: string
 ): Session<E> =>
   session.state.edited.some((edited) => contains(edited, path))
-    ? recheck(decoder, session, new Set([...shownPaths(session), path]))
+    ? recheck(decoder, session, new Set([...shownPaths(session), path]), path)
     : session
 
 // A submit the schema stops keeps `edited`: the server's errors on those fields are still out of date.
