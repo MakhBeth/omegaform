@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect, Schema } from "effect"
-import { UiSchema } from "effect/ui"
+import { Effect, Layer, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -173,5 +173,223 @@ layer(TestHost.layer(), { buildPerTest: true })("the number input", (it) => {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(HtmlLocator.role("button", { name: "3 undefined" }))
       yield* play.expect(HtmlLocator.role("button", { name: "undefined -" })).toExist()
+    }))
+})
+
+const Quantities = Schema.Struct({
+  quantity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))
+})
+const QuantityForm = form.make("QuantityForm", Quantities)
+
+class SaveForever extends Command.Service<SaveForever>()("SaveForever", {
+  args: {},
+  success: Schema.Number,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = this.toLayer(() => Effect.never)
+}
+const SavingForm = form.make("SavingForm", Quantities, { save: () => SaveForever.make() })
+const SavingPage = Html.component(page).make({
+  init: () => null,
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    SavingForm.Form(h, {
+      props: { initial: { quantity: 5 } },
+      onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+      view: ({ root, submit }) =>
+        root(h.form).children(SavingForm.Input(h, "quantity"), submit(h.button).children("Save"))
+    })
+})
+
+const quantity = Locator.attr("name", "quantity")
+const increase = HtmlLocator.role("button", { name: "Increase Quantity" })
+const decrease = HtmlLocator.role("button", { name: "Decrease Quantity" })
+const status = HtmlLocator.role("status")
+
+const counterOf = (
+  form: typeof QuantityForm,
+  initial?: number,
+  options: {
+    readonly min?: number
+    readonly max?: number
+    readonly step?: number
+    readonly largeStep?: number
+    readonly validateOnBlur?: boolean
+    readonly attrs?: { readonly readonly?: ""; readonly disabled?: "" }
+  } = {}
+) =>
+  Html.component(page).make({
+    init: () => null,
+    update: ($, message) => $.emit(message),
+    view: (h) =>
+      form.Form(h, {
+        props: initial === undefined ? {} : { initial: { quantity: initial } },
+        onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+        view: ({ root, submit }) =>
+          root(h.form).children(form.Input(h, "quantity", options), submit(h.button).children("Save"))
+      })
+  })
+
+layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
+  it.effect("steps with the keys", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      const steps = [
+        ["ArrowUp", "6"],
+        ["ArrowDown", "5"],
+        ["PageUp", "15"],
+        ["PageUp", "20"],
+        ["PageDown", "10"],
+        ["Home", "1"],
+        ["End", "20"]
+      ] as const
+      for (const [key, value] of steps) {
+        yield* play.keydown(quantity, key)
+        yield* play.expect(quantity).toHaveValue(value)
+      }
+    }))
+
+  it.effect("follows the options", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 4, { min: 3, max: 8, step: 2, largeStep: 4 }), {})
+      for (const [key, value] of [["ArrowUp", "6"], ["PageUp", "8"], ["Home", "3"]] as const) {
+        yield* play.keydown(quantity, key)
+        yield* play.expect(quantity).toHaveValue(value)
+      }
+    }))
+
+  it.effect("leaves Home and End to the caret without limits", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(pageOf(AmountForm, { amount: 5 }), {})
+      for (const key of ["Home", "End"]) {
+        yield* play.keydown(amount, key)
+        yield* play.expectIgnored()
+        yield* play.expect(amount).toHaveValue("5")
+      }
+    }))
+
+  it.effect("leaves keys with a modifier alone", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      for (const modifier of ["shift", "ctrl", "alt", "meta"]) {
+        for (const key of ["ArrowUp", "Home"]) {
+          yield* play.keydown(quantity, key, { [modifier]: true })
+          yield* play.expectIgnored()
+          yield* play.expect(quantity).toHaveValue("5")
+        }
+      }
+    }))
+
+  it.effect("buttons step, say it and stay out of the tab order", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      for (const button of [increase, decrease]) {
+        yield* play.expect(button).toHaveAttributes({ type: "button", tabindex: "-1", "aria-controls": /control/ })
+      }
+      yield* play.expect(status).toHaveText("")
+      yield* play.click(increase)
+      yield* play.expect(quantity).toHaveValue("6")
+      yield* play.expect(status).toHaveText("6")
+      yield* play.type(quantity, "7")
+      yield* play.expect(status).toHaveText("")
+      yield* play.click(decrease)
+      yield* play.expect(status).toHaveText("6")
+      yield* play.keydown(quantity, "ArrowUp")
+      yield* play.expect(quantity).toHaveValue("7")
+      yield* play.expect(status).toHaveText("")
+    }))
+
+  it.effect("says nothing new at a limit", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 19), {})
+      yield* play.click(increase)
+      yield* play.click(increase)
+      yield* play.expect(quantity).toHaveValue("20")
+      yield* play.expect(status).toHaveText("20")
+    }))
+
+  it.effect("the buttons speak the language of the page", () =>
+    Effect.gen(function*() {
+      const Italian = OmegaForm.init({ trans: { "form.increase": ({ label }) => `Aumenta ${label}` } })
+        .make("QuantityForm", Quantities)
+      const play = yield* HtmlPlay.make(counterOf(Italian, 5), {})
+      yield* play.expect(HtmlLocator.role("button", { name: "Aumenta Quantity" })).toExist()
+    }))
+
+  it.effect("leaves unfinished text alone", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
+      yield* play.type(quantity, "-")
+      for (const key of ["ArrowUp", "PageDown", "Home", "End"]) {
+        yield* play.keydown(quantity, key)
+        yield* play.expectIgnored()
+        yield* play.expect(quantity).toHaveValue("-")
+      }
+      yield* play.click(increase)
+      yield* play.expect(quantity).toHaveValue("-")
+      yield* play.expect(status).toHaveText("")
+    }))
+
+  for (const attribute of ["readonly", "disabled"] as const) {
+    it.effect(`a field with ${attribute} doesn't step`, () =>
+      Effect.gen(function*() {
+        const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5, { attrs: { [attribute]: "" } }), {})
+        yield* play.expect(increase).toBeDisabled()
+        yield* play.expect(decrease).toBeDisabled()
+        yield* play.keydown(quantity, "ArrowUp")
+        yield* play.expectIgnored()
+        yield* play.expect(quantity).toHaveValue("5")
+      }))
+  }
+
+  it.effect("a step rechecks an error on show", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 25), {})
+      yield* play.click(save)
+      yield* play.expect(quantity).toHaveAttribute("aria-invalid", "true")
+      yield* play.click(decrease)
+      yield* play.expect(quantity).toHaveValue("20")
+      yield* play.expect(quantity).toHaveAttribute("aria-invalid", false)
+    }))
+
+  it.effect("leaving a button validates a field that asks for it", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5, { validateOnBlur: true }), {})
+      yield* play.type(quantity, "25")
+      yield* play.focus(increase)
+      yield* play.blur(increase)
+      yield* play.expect(quantity).toHaveAttribute("aria-invalid", "true")
+    }))
+
+  it.effect("draws no buttons for a number the schema says nothing about", () =>
+    Effect.gen(function*() {
+      const Loose = form.make("LooseForm", Schema.Struct({ code: Schema.Unknown }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          Loose.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            // SAFETY: the types refuse a number input here, and what it draws without metadata is what is checked.
+            view: ({ root }) => root(h.form).children(Loose.Input(h, "code" as never, { kind: "number" as never }))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(Locator.attr("name", "code")).toExist()
+      yield* play.expect(HtmlLocator.role("button")).toHaveCount(0)
+      yield* play.expect(status).toHaveCount(0)
+    }))
+})
+
+layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true })("stepping while it saves", (it) => {
+  it.effect("doesn't step while the form saves", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(SavingPage, {})
+      yield* play.click(save)
+      yield* play.expect(increase).toBeDisabled()
+      yield* play.expect(decrease).toBeDisabled()
+      yield* play.keydown(quantity, "ArrowUp")
+      yield* play.expectIgnored()
+      yield* play.expect(quantity).toHaveValue("5")
     }))
 })
