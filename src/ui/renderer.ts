@@ -67,7 +67,7 @@ export type TextareaAttributes = ControlAttributes & {
   readonly wrap?: "soft" | "hard" | "off" | undefined
 }
 
-export type AttributesOf<T> = T extends "text" ? TextareaAttributes : ControlAttributes
+export type AttributesOf<T> = [T] extends ["text"] ? TextareaAttributes : ControlAttributes
 
 export interface Field<V> {
   readonly path: string
@@ -120,8 +120,6 @@ export type Overrides<I> = { readonly [K in keyof I & keyof Builtins]: Builtins[
 
 /** The text of a secret, which is what a control edits. */
 type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
-
-export type ValueAt<E, P extends string> = Editable<NonNullable<At<E, P>>>
 
 // One by one, so a `type` that may be one of several needs each of them to fit.
 type Misfits<V, Reg, T> = T extends keyof Reg

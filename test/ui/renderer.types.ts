@@ -17,7 +17,9 @@ const User = Schema.Struct({
 
 const { renderer } = OmegaForm
 const boxed = renderer<{ readonly score: number }>((h, f) => f.wrap(h.span(String(f.value?.score))))
-const omega = OmegaForm.init({ inputs: { rating, boxed } })
+// oxlint-disable-next-line typescript/no-explicit-any
+const untyped = renderer<any>((h) => h.span(""))
+const omega = OmegaForm.init({ inputs: { rating, boxed, untyped } })
 const Form = omega.make("UserForm", User)
 
 const stored = { trans: () => "", inputs: { rating } }
@@ -28,6 +30,7 @@ declare const maybeInputs: boolean
 declare const nameOrBio: "name" | "bio"
 declare const nameOrScore: "name" | "score"
 declare const textOrRating: "text" | "rating"
+declare const textOrEmail: "text" | "email"
 
 export const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,
@@ -44,8 +47,12 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "bio", { attrs: { rows: "4" } }),
       // @ts-expect-error only on a textarea
       Form.Input(h, "bio", { type: "email", attrs: { rows: "4" } }),
+      // @ts-expect-error only on a textarea, which an email is not
+      Form.Input(h, "bio", { type: textOrEmail, attrs: { rows: "4" } }),
       // @ts-expect-error rating writes numbers and name is a string
       Form.Input(h, "name", { type: "rating" }),
+      // @ts-expect-error a renderer of any fits no field
+      Form.Input(h, "score", { type: "untyped" }),
       // @ts-expect-error a path that may be a string
       Form.Input(h, nameOrScore, { type: "rating" }),
       // @ts-expect-error neither type alone fits a string or a number
