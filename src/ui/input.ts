@@ -30,12 +30,12 @@ export interface InputOptions {
 }
 
 /** `attrs` are extra attributes for the control. `undefined` removes one. */
-interface Untyped extends InputOptions {
+export interface Untyped extends InputOptions {
   readonly type?: undefined
   readonly attrs?: ControlAttributes
 }
 
-interface Typed<T> extends InputOptions {
+export interface Typed<T> extends InputOptions {
   readonly type: T
   readonly attrs?: AttributesOf<T>
 }
@@ -166,15 +166,16 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     Input(h, { key: path, props: { path, ...options, attrs: attrs && { ...attrs } } })
 
   // Two overloads, so a `type` the compiler checked is always there at runtime.
-  function typedInput<M, const P extends Path<E>>(
-    h: Html.H<M>,
-    path: P & Usable<E, P, Reg, never>,
-    options?: Untyped
-  ): ReturnType<typeof draw<M>>
+  // The one without `type` is last: TypeScript reports the last one, and most calls pass no `type`.
   function typedInput<M, const P extends Path<E>, const T extends keyof Reg & string>(
     h: Html.H<M>,
     path: P & Usable<E, P, Reg, T>,
     options: Typed<T>
+  ): ReturnType<typeof draw<M>>
+  function typedInput<M, const P extends Path<E>>(
+    h: Html.H<M>,
+    path: P & Usable<E, P, Reg, never>,
+    options?: Untyped
   ): ReturnType<typeof draw<M>>
   function typedInput<M>(h: Html.H<M>, path: string, options?: Untyped | Typed<string>) {
     return draw(h, path, options)

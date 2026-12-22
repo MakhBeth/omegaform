@@ -88,6 +88,7 @@ export interface Field<V> {
   readonly value: V | null | undefined
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
+  /** A control that never sends it makes `validateOnBlur` do nothing. */
   readonly blur: () => InputMessage
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   /** What `control` applies, for a control inside a component: passed as a prop, applied to its focusable element. */
