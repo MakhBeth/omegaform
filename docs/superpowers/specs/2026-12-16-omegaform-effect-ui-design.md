@@ -157,6 +157,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 Rules:
 
 - **Options:** explicit if passed, otherwise derived from `Schema.Literals`. Today they always have to be passed manually.
+- **Several values:** an array of values is drawn as `multiple`, the kit `Select`. For options people already know, such as days of the week, states or cities, pass `kind: "autocompletemultiple"`: they type instead of looking through a list. The Schema can't tell the two apart, so whoever writes the form chooses. Decided by Davide on 2026-12-22.
 - The numeric control accepts both `.` and `,` and preserves typed text on blur too. Converting for the Schema must not rewrite visible text. Limits are checked during validation.
 - The renderer applies [the typing and autofill preferences](../../../README.md#respect-what-people-type). The HTML `autocomplete` token describes the field's purpose and is independent of the `Combobox` renderer.
 
