@@ -1,0 +1,29 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/With errors" />
+
+# With errors
+
+The form after pressing **Sign up** without an email.
+
+<Canvas of={FormStories.WithErrors} sourceState="none" />
+
+## When errors appear
+
+The form validates on submit, not while people type for the first time. After that, correcting a field updates its message and removes it as soon as the value is right.
+
+## The summary
+
+`Errors` lists what is wrong and links each entry to its field. It takes the focus after a failed submit. Put it right before the buttons, where people have just pressed.
+
+```ts
+SignupForm.Errors(h),
+submit(h.button).children("Sign up")
+```
+
+Without `Errors` on the page, the focus goes to the first invalid field.
+
+## Full code
+
+<Source of={FormStories.WithErrors} />

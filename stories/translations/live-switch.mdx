@@ -1,0 +1,27 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as TranslationsStories from "./translations.stories.ts"
+
+<Meta title="OmegaForm/Translations/Live switch" />
+
+# Live switch
+
+Change language while the form is open. Write something, then press **Switch to English**: the labels and the errors change, what you wrote stays.
+
+<Canvas of={TranslationsStories.LiveSwitch} sourceState="none" />
+
+## Pass the language as a prop
+
+`init` fixes the messages once. For a language that changes, pass `trans` in the props of the form.
+
+```ts
+SignupForm.Form(h, {
+  props: { trans: locale === "it" ? italian : undefined }
+  // …
+})
+```
+
+With `undefined`, the form goes back to the messages of `init`: here the default English.
+
+## Full code
+
+<Source of={TranslationsStories.LiveSwitch} />

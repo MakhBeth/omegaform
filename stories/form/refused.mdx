@@ -1,0 +1,29 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Refused" />
+
+# Refused
+
+The server refused the values. The save takes a second, then its errors appear.
+
+<Canvas of={FormStories.Refused} sourceState="none" />
+
+## Errors from the server
+
+The command fails with `OmegaForm.Rejected`. Each error has the path of its field. An empty path is about the whole form, and shows only in the summary.
+
+```ts
+new OmegaForm.Rejected({
+  errors: [
+    { path: "", message: "Your account was not created" },
+    { path: "email", message: `${signup.email} already has an account` }
+  ]
+})
+```
+
+They show like the errors of the schema. The one on a field goes away when its value changes.
+
+## Full code
+
+<Source of={FormStories.Refused} />

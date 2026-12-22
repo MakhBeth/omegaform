@@ -1,0 +1,39 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as TranslationsStories from "./translations.stories.ts"
+
+<Meta title="OmegaForm/Translations/External i18n" />
+
+# External i18n
+
+Messages that come from an i18n library, such as i18next, Paraglide or FormatJS.
+
+<Canvas of={TranslationsStories.ExternalI18n} sourceState="none" />
+
+## Connect the library
+
+`trans` can also be a function: it receives the key and the parameters, and returns the text. Return `undefined` for a key you don't have, and the form uses the default English.
+
+```ts
+const t: OmegaForm.Trans = (key, params) => {
+  // Ask your library here.
+}
+
+const form = OmegaForm.init({ trans: t })
+```
+
+In this story a `Map` stands in for the library.
+
+## Change one form only
+
+`trans` in the props goes on top of the one in `init`, one message at a time.
+
+```ts
+SignupForm.Form(h, {
+  props: { trans: { "form.saving": "Creazione account…" } }
+  // …
+})
+```
+
+## Full code
+
+<Source of={TranslationsStories.ExternalI18n} />

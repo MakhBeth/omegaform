@@ -1,0 +1,30 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Ready" />
+
+# Ready
+
+A form that saves by itself. Fill in the email and press **Sign up**: the save takes a second, then the page shows the result.
+
+<Canvas of={FormStories.Ready} sourceState="none" />
+
+## Saving
+
+Pass `save` to `make`: a function from the decoded value to a command.
+
+```ts
+const SignupForm = form.make("SignupForm", Signup, {
+  save: (signup) => SaveSignup.make({ signup })
+})
+```
+
+`Submitted` arrives when the save succeeds, and its `value` is what the command returned. Without `save`, `Submitted` arrives right after validation, with the decoded value.
+
+## Optional fields
+
+`nickname` is `Schema.NullOr(Schema.String)`, so its label says "(optional)". Required fields have no mark.
+
+## Full code
+
+<Source of={FormStories.Ready} />

@@ -1,0 +1,38 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Text types" />
+
+# Text types
+
+The text inputs that OmegaForm includes. The tip below each one says what it changes.
+
+<Canvas of={InputsStories.TextTypes} sourceState="none" />
+
+## Choose the input
+
+The schema picks it when it can: a string with the `email` format gets the email input. Otherwise pass `kind`: `password`, `textarea`, `tel`, `url`, `search` or `color`.
+
+```ts
+ProfileForm.Input(h, "bio", { kind: "textarea" })
+```
+
+A `kind` changes the keyboard, the autofill and the look. Only the schema validates.
+
+## Autofill
+
+When a field asks for something the browser may know, name it with `autocomplete`.
+
+```ts
+ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } })
+```
+
+`email`, `tel` and `url` set it by themselves.
+
+## Passwords
+
+`kind: "password"` hides the text on the screen. `Schema.Redacted` keeps the decoded value out of logs. Use both.
+
+## Full code
+
+<Source of={InputsStories.TextTypes} />

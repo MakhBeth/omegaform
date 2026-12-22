@@ -1,0 +1,44 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Custom renderer" />
+
+# Custom renderer
+
+A score given with stars, drawn by a renderer of this app.
+
+<Canvas of={InputsStories.CustomRenderer} sourceState="none" />
+
+## Add a renderer
+
+Give it a name in `init`, then ask for it with `kind`. TypeScript accepts it only on fields of its type, here a number.
+
+```ts
+const form = OmegaForm.init({ inputs: { rating } })
+
+ReviewForm.Input(h, "score", { kind: "rating" })
+```
+
+A name that is already there, such as `email`, replaces the built-in input.
+
+## Write a renderer
+
+```ts
+export const rating = OmegaForm.renderer<number>((h, f) =>
+  f.wrap(
+    Stars(h, {
+      props: { value: f.value ?? 0, attrs: f.attrs, labelId: f.labelId },
+      onEmit: { Rated: ({ value }) => f.change(value) }
+    })
+  )
+)
+```
+
+- `f.wrap` adds the label, the hint, the error and the tip
+- `f.attrs` goes on the element that takes the focus: it has the id, the ARIA attributes and the disabled state
+- `f.labelId` names a group, which a `<label>` can't
+- `f.change` writes the value in the form
+
+## Full code
+
+<Source of={InputsStories.CustomRenderer} />

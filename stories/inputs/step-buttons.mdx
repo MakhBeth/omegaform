@@ -1,0 +1,37 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Step buttons" />
+
+# Step buttons
+
+A number input has a − and a + button. The CSS property `--omega-step` chooses where they go.
+
+<Canvas of={InputsStories.StepButtons} sourceState="none" />
+
+- `near`: together, after the number. The default
+- `split`: − before the number, + after it
+- `stacked`: + above −, after the number
+- `none`: hidden, also from screen readers. The arrow keys still work
+
+## Where to set it
+
+The property is inherited: it applies to every number input inside the element that sets it.
+
+```css
+/* The whole app */
+:root {
+  --omega-step: split;
+}
+
+/* One part of the page */
+.filters {
+  --omega-step: none;
+}
+```
+
+For now the rules that read it are in the CSS of these stories (`stories/form/form.css`): OmegaForm has no stylesheet yet.
+
+## Full code
+
+<Source of={InputsStories.StepButtons} />

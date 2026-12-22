@@ -1,0 +1,38 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Saving" />
+
+# Saving
+
+The form while it saves. This save never ends, so the state stays on the page.
+
+<Canvas of={FormStories.Saving} sourceState="none" />
+
+## What happens
+
+- The fields are disabled.
+- The submit button has `aria-disabled` and `data-loading`, not `disabled`: it keeps the focus, and further presses do nothing.
+- `Status` says "Saving…", also to screen readers. Its place in the form is yours to choose.
+
+```ts
+submit(h.button).children("Sign up"),
+SignupForm.Status(h)
+```
+
+## Style the button
+
+OmegaForm sets the attribute, your CSS draws the spinner.
+
+```css
+button[data-loading]::after {
+  content: "";
+  /* … */
+}
+```
+
+The save has to end, in a success or a `Rejected`, also after a timeout: until then the form is busy.
+
+## Full code
+
+<Source of={FormStories.Saving} />

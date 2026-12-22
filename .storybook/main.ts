@@ -6,6 +6,20 @@ export default defineMain({
   features: { controls: false, actions: false },
   framework: { name: "@makhbeth/storybook-effect-ui", options: {} },
   staticDirs: [{ from: "../assets", to: "/assets" }],
+  storySorts: [{
+    order: [
+      "OmegaForm",
+      [
+        "README",
+        "Form",
+        ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary"],
+        "Inputs",
+        ["Text types", "Numbers", "Step buttons", "Hints and tips", "Custom renderer", "Custom wrapper"],
+        "Translations",
+        ["Custom copy", "Translated", "Live switch", "External i18n"]
+      ]
+    ]
+  }],
   stories: [
     "../stories/**/*.mdx",
     "../stories/**/*.stories.ts",

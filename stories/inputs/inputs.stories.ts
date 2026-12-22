@@ -8,7 +8,8 @@ import * as numbers from "./numbers.ts"
 import * as stepButtons from "./step-buttons.ts"
 import * as textTypes from "./text-types.ts"
 
-const meta: Meta = { title: "OmegaForm/Inputs" }
+// The sidebar lists the MDX pages: a story opens from its own link.
+const meta: Meta = { title: "OmegaForm/Inputs", tags: ["!dev"] }
 
 export default meta
 

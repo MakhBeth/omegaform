@@ -1,0 +1,44 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Numbers" />
+
+# Numbers
+
+A number in the schema becomes a number input. Its limits come from the schema's checks.
+
+<Canvas of={InputsStories.Numbers} sourceState="none" />
+
+## A limit that depends on another field
+
+The buttons keep children from going past guests. Change **Guests**, then press + on **Children**: it stops at the new number.
+
+```ts
+BookingForm.Input(h, "children", {
+  max: isFiniteNumber(values.guests) ? values.guests : undefined
+})
+```
+
+`values` holds what the form contains now, so the view computes `max` again when guests changes. While guests is empty there is no maximum.
+
+This `max` only guides the keys and the buttons. A larger number can still be typed, and the form accepts it: to refuse it, add a check to the schema.
+
+## Keys
+
+- Up and down arrows: one `step`, which is 1 unless you pass another
+- Page Up and Page Down: ten steps
+- Home and End: the minimum and the maximum, when there is one
+
+```ts
+BookingForm.Input(h, "price", { step: 0.5 })
+```
+
+## Slider
+
+`kind: "range"` draws a slider. Prefer the number input: a slider is hard to set to an exact value.
+
+To move or hide the buttons, see **Step buttons**.
+
+## Full code
+
+<Source of={InputsStories.Numbers} />

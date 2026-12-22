@@ -9,7 +9,8 @@ import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
 import * as withErrors from "./with-errors.ts"
 
-const meta: Meta = { title: "OmegaForm/Form" }
+// The sidebar lists the MDX pages: a story opens from its own link.
+const meta: Meta = { title: "OmegaForm/Form", tags: ["!dev"] }
 
 export default meta
 
@@ -20,7 +21,10 @@ const withCode = (story: StoryObj, file: string, press?: string): StoryObj => ({
   ...story,
   parameters: {
     ...story.parameters,
-    docs: { source: { code: files[file]?.replace("../../src/index.ts", "omegaform"), language: "ts" } }
+    docs: {
+      source: { code: files[file]?.replace("../../src/index.ts", "omegaform"), language: "ts" },
+      story: { autoplay: press !== undefined }
+    }
   },
   play: async ({ canvasElement }) => {
     if (press !== undefined) await userEvent.click(within(canvasElement).getByRole("button", { name: press }))

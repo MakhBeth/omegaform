@@ -1,0 +1,35 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Custom wrapper" />
+
+# Custom wrapper
+
+Every field in a box. The wrapper draws what is around the control: the label, the hint, the error and the tip.
+
+<Canvas of={InputsStories.CustomWrapper} sourceState="none" />
+
+## Replace the wrapper
+
+Pass `wrapper` to `init`: it applies to every field of every form made there.
+
+```ts
+const form = OmegaForm.init({
+  wrapper: (h, { id, label, labelId /* … */ }, control) =>
+    h.section(
+      h.label.attrs({ id: labelId, for: id }).children(label),
+      control
+      // …
+    )
+})
+```
+
+## What to keep
+
+- Put each id on its element (`labelId`, `hintId`, `errorId`, `tipId`): the control refers to them.
+- Show the error in text. The box alone can't say what is wrong.
+- Keep the control under the same parent, with or without an error: moving it loses the focus.
+
+## Full code
+
+<Source of={InputsStories.CustomWrapper} />

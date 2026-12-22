@@ -1,0 +1,32 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as TranslationsStories from "./translations.stories.ts"
+
+<Meta title="OmegaForm/Translations/Translated" />
+
+# Translated
+
+The whole form in Italian: labels, errors and "(optional)".
+
+<Canvas of={TranslationsStories.Translated} sourceState="none" />
+
+## Translate the labels
+
+Give the form an `i18nNamespace`. The label of a field is then the message `<namespace>.fields.<path>`.
+
+```ts
+const italian: OmegaForm.Messages = {
+  "signup.fields.name": "Nome",
+  "form.optional": "opzionale"
+  // …
+}
+
+const form = OmegaForm.init({ trans: italian })
+
+const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
+```
+
+For a label shared by several forms use `general.fields.<path>`. Without a translation, the label comes from the schema's `title`, or from the name of the field.
+
+## Full code
+
+<Source of={TranslationsStories.Translated} />

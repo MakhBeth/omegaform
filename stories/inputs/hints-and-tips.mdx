@@ -1,0 +1,29 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Hints and tips" />
+
+# Hints and tips
+
+Two kinds of help: the hint above the control, the tip below it.
+
+<Canvas of={InputsStories.HintsAndTips} sourceState="none" />
+
+## Which one to use
+
+- `hint`: what people must know before they fill in the field, such as what the schema asks for
+- `tip`: advice they can ignore
+
+```ts
+AccountForm.Input(h, "password", {
+  kind: "password",
+  hint: "At least 14 characters",
+  tip: "Three random words are strong and easy to remember."
+})
+```
+
+Both stay visible while people type, which a placeholder doesn't, and screen readers read them with the control.
+
+## Full code
+
+<Source of={InputsStories.HintsAndTips} />

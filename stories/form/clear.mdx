@@ -1,0 +1,39 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Clear" />
+
+# Clear
+
+A form that starts as a copy of another ticket, with a button to start from nothing.
+
+<Canvas of={FormStories.Clear} sourceState="none" />
+
+## Clear or reset
+
+Both are parts of the form, like `submit`, and both remove the errors.
+
+- `clear` goes to the defaults of the schema: here title becomes empty and priority becomes Medium.
+- `reset` goes back to `initial`: here it would bring back the copied title and High.
+
+```ts
+view: ({ clear, root, submit }) =>
+  root(h.form).children(
+    // …
+    clear(h.button).children("Start a new ticket")
+  )
+```
+
+The default comes from the schema:
+
+```ts
+priority: Schema.NonEmptyString.pipe(
+  Schema.withConstructorDefault(Effect.succeed("Medium"))
+)
+```
+
+Most forms need neither: people can press them by mistake and lose what they wrote.
+
+## Full code
+
+<Source of={FormStories.Clear} />

@@ -1,0 +1,29 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as TranslationsStories from "./translations.stories.ts"
+
+<Meta title="OmegaForm/Translations/Custom copy" />
+
+# Custom copy
+
+The default English with a few messages of your own. The form was submitted, to show them.
+
+<Canvas of={TranslationsStories.CustomCopy} sourceState="none" />
+
+## Change the wording
+
+Pass `trans` to `init` with the messages to change. The others keep their default.
+
+```ts
+const form = OmegaForm.init({
+  trans: {
+    "form.includes_error": "There is a problem",
+    "validation.string.minLength": ({ minLength }) => `Use at least ${minLength} characters`
+  }
+})
+```
+
+A message with parameters can be a function. TypeScript knows the keys and the parameters of each.
+
+## Full code
+
+<Source of={TranslationsStories.CustomCopy} />
