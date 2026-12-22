@@ -34,17 +34,17 @@ const PairPage = Html.component({
     PairForm.Form(h, {
       props: { initial: h.props.initial },
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-      view: (form) => {
-        const first = form.field("a", { validateOnBlur: h.props.guide })
-        const second = form.field("b")
-        return form.root(h.form).children(
+      view: ({ field, isDirty, isValid, reset, root, submit, submitted }) => {
+        const first = field("a", { validateOnBlur: h.props.guide })
+        const second = field("b")
+        return root(h.form).children(
           first.input(h.input.attr("aria-label", "a")),
           h.p.attrs({ id: first.errorId, "data-testid": "error" }).children(first.errors.join(" ")),
           h.span.attr("data-testid", "value").children(first.value),
           second.input(h.input.attr("aria-label", "b")),
-          h.output(`${form.isValid} ${form.isDirty} ${form.submitted}`),
-          form.reset(h.button).children("Reset"),
-          form.submit(h.button).children("Save")
+          h.output(`${isValid} ${isDirty} ${submitted}`),
+          reset(h.button).children("Reset"),
+          submit(h.button).children("Save")
         )
       }
     })
@@ -65,17 +65,17 @@ const TodoPage = Html.component(quiet).make({
     TodoForm.Form(h, {
       props: { initial: { title: "Old", priority: "High" } },
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-      view: (form) => {
-        const first = form.field("title")
-        return form.root(h.form).children(
+      view: ({ clear, field, isDirty, reset, root, submit, submitted }) => {
+        const first = field("title")
+        return root(h.form).children(
           first.input(h.input.attr("aria-label", "title")),
           h.p.attr("data-testid", "error").children(first.errors.join(" ")),
-          form.field("priority").input(h.input.attr("aria-label", "priority")),
+          field("priority").input(h.input.attr("aria-label", "priority")),
           TodoForm.Errors(h),
-          h.output(`${form.isDirty} ${form.submitted}`),
-          form.clear(h.button).children("Clear"),
-          form.reset(h.button).children("Reset"),
-          form.submit(h.button).children("Save")
+          h.output(`${isDirty} ${submitted}`),
+          clear(h.button).children("Clear"),
+          reset(h.button).children("Reset"),
+          submit(h.button).children("Save")
         )
       }
     })
@@ -101,7 +101,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
           Count.Form(h, {
             props: { initial: { n: "42" } },
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) => form.root(h.form).children(form.submit(h.button).children("Save"))
+            view: ({ root, submit }) => root(h.form).children(submit(h.button).children("Save"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -140,12 +140,12 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
         view: (h) =>
           CountedForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
-                form.field("a").input(h.input.attr("aria-label", "a")),
-                form.field("b").input(h.input.attr("aria-label", "b")),
-                h.output(`${form.isValid} ${form.values.a ?? ""}`),
-                form.submit(h.button).children("Save")
+            view: ({ field, isValid, root, submit, values }) =>
+              root(h.form).children(
+                field("a").input(h.input.attr("aria-label", "a")),
+                field("b").input(h.input.attr("aria-label", "b")),
+                h.output(`${isValid} ${values.a ?? ""}`),
+                submit(h.button).children("Save")
               )
           })
       })
@@ -260,7 +260,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
               key: String(model.key),
               props: { initial: { a: model.initial } },
               onEmit: { Submitted: () => Message.Sent() },
-              view: (form) => form.root(h.form).children(form.field("a").input(h.input.attr("aria-label", "a")))
+              view: ({ field, root }) => root(h.form).children(field("a").input(h.input.attr("aria-label", "a")))
             })
           )
       })
@@ -306,16 +306,16 @@ const SavedPage = Html.component(quiet).make({
     SavedForm.Form(h, {
       props: { initial: { a: "first", b: "ok" } },
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-      view: (form) => {
-        const first = form.field("a")
-        return form.root(h.form).children(
+      view: ({ clear, field, reset, root, saving, submit }) => {
+        const first = field("a")
+        return root(h.form).children(
           first.input(h.input.attr("aria-label", "a")),
           h.p.attr("data-testid", "error").children(first.errors.join(" ")),
-          form.field("b").input(h.input.attr("aria-label", "b")),
-          h.output(String(form.saving)),
-          form.clear(h.button).children("Clear"),
-          form.reset(h.button).children("Reset"),
-          form.submit(h.button).children("Save")
+          field("b").input(h.input.attr("aria-label", "b")),
+          h.output(String(saving)),
+          clear(h.button).children("Clear"),
+          reset(h.button).children("Reset"),
+          submit(h.button).children("Save")
         )
       }
     })

@@ -61,13 +61,13 @@ export const SignupPage = Html.component({ name: "SignupPage", model: Schema.Str
         trans: { "form.saving": "Creazione account…" }
       },
       onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           SignupForm.Input(h, "name"),
           SignupForm.Input(h, "email"),
           SignupForm.Input(h, "nickname"),
           SignupForm.Errors(h),
-          form.submit(h.button).children("Iscriviti"),
+          submit(h.button).children("Iscriviti"),
           SignupForm.Status(h),
           signedUp === "" ? null : h.p(`Iscrizione di ${signedUp}`)
         )

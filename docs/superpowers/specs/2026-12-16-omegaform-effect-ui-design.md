@@ -74,11 +74,11 @@ const UserForm = form.make("UserForm", User, {
 UserForm.Form(h, {
   props: { initial: { name: "Ada" } },
   onEmit: { Submitted: ({ value }) => Msg.SavedUser({ value }) },
-  view: (form) => form.root(h.form).children(
+  view: ({ root, submit }) => root(h.form).children(
     UserForm.Input(h, "name"),
     UserForm.Input(h, "score", { label: "Rating", kind: "rating" }),
     UserForm.Errors(h),
-    form.submit(h.button).children("Save"),
+    submit(h.button).children("Save"),
     UserForm.Status(h))
 })
 ```
@@ -217,7 +217,7 @@ In order:
 
 Row indices are stripped from translation keys: `users.0.name` uses `users.name`.
 
-`Input`, `AutoGen`, `Errors`, and `form.field` all share the same function. This fixes three current flaws:
+`Input`, `AutoGen`, `Errors`, and the `field` part all share the same function. This fixes three current flaws:
 
 | Case | Today | New |
 |---|---|---|
@@ -233,7 +233,7 @@ Today: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-comp
 - After a failed submit, every value change revalidates the Schema as long as errors remain to be fixed. Only messages on paths already in error are updated, both on the field and in the summary. An error may depend on another field. New errors wait for the next submit or an applicable blur.
 - On blur, only an edited field that drives the UI is validated, such as a filter or branch selector. Only that field's errors are shown and rechecked on subsequent edits until fixed. A field drives the UI when `validateOnBlur: true` is set on `Input` or `field`; a `_tag` always does. Decided by Davide on 2026-12-18.
 - The field displays the first error in text. The control gets `aria-invalid` and references the message via `aria-describedby` while it is visible.
-- **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a link (`<a href="#id">`) that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with `form.field` (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
+- **Summary (`Errors`):** always sits at the end of the form, right before the buttons (Davide, 2026-12-18). It holds one entry per field, with the first error and a link (`<a href="#id">`) that moves focus to the control via its `id`. It is not a second `<label for>`, as today: two labels on the same input double its accessible name ("Name Name"), and a label is not keyboard-focusable. Errors on unrendered fields, and on fields drawn with the `field` part (which does not register), still appear as text with the automatic label. Errors without a path appear as general errors. The summary registers with `Form` and has `tabindex="-1"` so it can receive focus.
 - **Union with no branch:** when `_tag` is missing or unknown and no branch applies, the error is reported on `X._tag`, where the select lives, not on the union.
 - **Messages:** validation produces language-independent issues (`ValidationIssue`), formatted on read through `trans` (either a translator function or a typed `Messages` dictionary covering all `form.*`, `validation.*`, and `<namespace>.fields.*` keys) with plain-English actionable defaults. Formatting on read keeps the decoder's `WeakMap` cache valid across runtime locale switches.
 - Focus keeps errors visible and does not trigger validation. After an invalid submit the form moves focus to the summary if one is rendered, otherwise to the first invalid control (Davide, 2026-12-21).

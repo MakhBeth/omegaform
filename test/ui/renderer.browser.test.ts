@@ -17,12 +17,12 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
   update: ($) => $.model,
   view: (h) =>
     UserForm.Form(h, {
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           UserForm.Errors(h),
           UserForm.Input(h, "name", { attrs: clashing }),
           UserForm.Input(h, "score", { kind: "rating" }),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })
@@ -42,11 +42,11 @@ const TermsPage = Html.component({ name: "TermsPage", model: Schema.Null, messag
   update: ($) => $.model,
   view: (h) =>
     TermsForm.Form(h, {
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           TermsForm.Errors(h),
           TermsForm.Input(h, "terms", { kind: "checkbox" }),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })

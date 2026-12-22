@@ -32,11 +32,11 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
           PairForm.Form(h, {
             props: { initial: { a: "ok" } },
             onEmit: { Submitted: () => Message.Sent() },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 PairForm.Input(h, "a"),
                 PairForm.Errors(h),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -61,12 +61,12 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
           PasswordsForm.Form(h, {
             props: { initial: { password: "secret", confirmation: "secre" } },
             onEmit: { Submitted: () => Message.Sent() },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 PasswordsForm.Input(h, "password"),
                 PasswordsForm.Input(h, "confirmation"),
                 PasswordsForm.Errors(h),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -91,12 +91,12 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
                 initial: { rows: Array.from({ length: index + 1 }, (_, row) => ({ text: row === index ? "" : "ok" })) }
               },
               onEmit: { Submitted: () => RowsMessage.Sent() },
-              view: (form) =>
-                form.root(h.form).children(
+              view: ({ root, submit }) =>
+                root(h.form).children(
                   drawn ? RowsForm.Input(h, `rows.${index}.text`, { label: "Row text" }) : null,
                   RowsForm.Errors(h),
                   h.button.attr("type", "button").on("click", RowsMessage.ClickedHide()).children("Hide"),
-                  form.submit(h.button).children("Save")
+                  submit(h.button).children("Save")
                 )
             })
         })
@@ -137,11 +137,11 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
           PairForm.Form(h, {
             onEmit: { Submitted: () => Message.Sent() },
             props: { initial: { a: "x", b: "y" } },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 PairForm.Input(h, "a"),
                 PairForm.Errors(h),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -166,8 +166,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
           PairForm.Form(h, {
             props: { initial: { a: "ok" } },
             onEmit: { Submitted: () => Message.Sent() },
-            view: (form) =>
-              form.root(h.form).children(PairForm.Errors(h), form.submit(h.button).children("Save"))
+            view: ({ root, submit }) =>
+              root(h.form).children(PairForm.Errors(h), submit(h.button).children("Save"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -202,12 +202,12 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
             LiveForm.Form(h, {
               props: { trans: locale === "it" ? italian : undefined },
               onEmit: { Submitted: () => SwitchMessage.Sent() },
-              view: (form) =>
-                form.root(h.form).children(
+              view: ({ root, submit }) =>
+                root(h.form).children(
                   LiveForm.Input(h, "a"),
                   LiveForm.Input(h, "note"),
                   LiveForm.Errors(h),
-                  form.submit(h.button).children("Save")
+                  submit(h.button).children("Save")
                 )
             })
           )
@@ -263,13 +263,13 @@ const savedPage = (trans?: (key: string) => string | undefined) => {
       SavedForm.Form(h, {
         props: { initial: { a: "ok", b: "no" } },
         onEmit: { Submitted: () => Message.Sent() },
-        view: (form) =>
-          form.root(h.form).children(
+        view: ({ root, submit }) =>
+          root(h.form).children(
             SavedForm.Input(h, "a"),
             SavedForm.Input(h, "b"),
             SavedForm.Errors(h),
             SavedForm.Status(h),
-            form.submit(h.button).children("Save")
+            submit(h.button).children("Save")
           )
       })
   })

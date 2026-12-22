@@ -27,8 +27,8 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
     ProfileForm.Form(h, {
       props: { initial: { color: "#2f6fed" } },
       onEmit: { Submitted: ({ value }) => Message.Saved({ postcode: value.postcode }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           ProfileForm.Input(h, "postcode", {
             hint: "attrs: { autocomplete: \"postal-code\" }. The browser offers the postcode it knows.",
             attrs: { autocomplete: "postal-code" }
@@ -57,7 +57,7 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
           }),
           ProfileForm.Input(h, "color", { kind: "color", hint: "The color picker of the browser." }),
           ProfileForm.Errors(h),
-          form.submit(h.button).children("Save"),
+          submit(h.button).children("Save"),
           saved === "" ? null : h.p(`Saved: ${saved}`)
         )
     })

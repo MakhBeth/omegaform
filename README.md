@@ -29,13 +29,13 @@ const SignupForm = form.make("SignupForm", Signup)
 SignupForm.Form(h, {
   props: { initial: { name: "Ada" } },
   onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
-  view: (form) =>
-    form.root(h.form).children(
+  view: ({ root, submit }) =>
+    root(h.form).children(
       SignupForm.Input(h, "name"),
       SignupForm.Input(h, "email"),
       SignupForm.Input(h, "nickname"),
       SignupForm.Errors(h),
-      form.submit(h.button).children("Sign up")
+      submit(h.button).children("Sign up")
     )
 })
 ```

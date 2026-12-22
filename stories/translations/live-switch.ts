@@ -51,13 +51,13 @@ export const SignupPage = Html.component({ name: "SignupPage", model: Model, mes
       SignupForm.Form(h, {
         props: { initial: { name: "A" }, trans: locale === "it" ? italian : undefined },
         onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
-        view: (form) =>
-          form.root(h.form).children(
+        view: ({ root, submit }) =>
+          root(h.form).children(
             SignupForm.Input(h, "name"),
             SignupForm.Input(h, "email"),
             SignupForm.Input(h, "nickname"),
             SignupForm.Errors(h),
-            form.submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
+            submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
             signedUp === "" ? null : h.p(locale === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
           )
       })

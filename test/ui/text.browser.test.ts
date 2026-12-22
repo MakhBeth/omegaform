@@ -17,11 +17,11 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
   view: (h) =>
     NoteForm.Form(h, {
       onEmit: { Submitted: ({ value }) => value },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           NoteForm.Input(h, "title"),
           NoteForm.Input(h, "body", { kind: "text" }),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })

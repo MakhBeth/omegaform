@@ -26,10 +26,10 @@ const ScorePage = Html.component(page).make({
   view: (h) =>
     ScoreForm.Form(h, {
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           ScoreForm.Input(h, "score", { kind: "rating" }),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })
@@ -64,11 +64,11 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           WrappedForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 WrappedForm.Input(h, "first"),
                 WrappedForm.Input(h, "last"),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -97,10 +97,10 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
           TermsForm.Form(h, {
             props: { initial: { terms: false } },
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 TermsForm.Input(h, "terms", { kind: "checkbox", hint: "Read them first" }),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -149,11 +149,11 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           NamesForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 NamesForm.Input(h, "first"),
                 NamesForm.Input(h, "last"),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -176,8 +176,8 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           MixedForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(MixedForm.Input(h, "birthday"), MixedForm.Input(h, "opaque"))
+            view: ({ root }) =>
+              root(h.form).children(MixedForm.Input(h, "birthday"), MixedForm.Input(h, "opaque"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -201,7 +201,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
           LooseForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             // SAFETY: the compiler refuses the kind, which can still arrive at runtime.
-            view: (form) => form.root(h.form).children(LooseForm.Input(h, "name", { kind: "nope" as "unknown" }))
+            view: ({ root }) => root(h.form).children(LooseForm.Input(h, "name", { kind: "nope" as "unknown" }))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -218,7 +218,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           NameForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) => form.root(h.form).children(NameForm.Input(h, "name"))
+            view: ({ root }) => root(h.form).children(NameForm.Input(h, "name"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -241,12 +241,12 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           ProbeForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 ProbeForm.Input(h, "needed", { kind: "probe" }),
                 ProbeForm.Input(h, "forced", { kind: "probe", label: "My label", required: true }),
                 ProbeForm.Input(h, "free", { kind: "probe" }),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -278,8 +278,8 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           BlurForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root }) =>
+              root(h.form).children(
                 BlurForm.Input(h, "checked", { kind: "blurring", validateOnBlur: true }),
                 BlurForm.Input(h, "plain", { kind: "blurring" })
               )
@@ -306,8 +306,8 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
         view: (h) =>
           BioForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root }) =>
+              root(h.form).children(
                 BioForm.Input(h, "bio", {
                   kind: "text",
                   label: "About you",
@@ -351,10 +351,10 @@ layer(Layer.mergeAll(TestHost.layer(), SaveScore.layer), { buildPerTest: true })
           SavedForm.Form(h, {
             props: { initial: { score: 2 } },
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 SavedForm.Input(h, "score", { kind: "rating" }),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })

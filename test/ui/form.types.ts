@@ -51,14 +51,14 @@ export const Page = Html.component(page).make({
             return undefined
           }
         },
-        view: (form) =>
+        view: ({ field }) =>
           h.div(
-            form.field("name").label,
-            form.field(texts).label,
+            field("name").label,
+            field(texts).label,
             // @ts-expect-error a number is not a text field
-            form.field("age").label,
+            field("age").label,
             // @ts-expect-error nor is a path that may be a select
-            form.field(mixed).label
+            field(mixed).label
           )
       }),
       // @ts-expect-error the wrong type for a field

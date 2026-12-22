@@ -23,8 +23,8 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
   update: ($) => $.model,
   view: (h) =>
     ProfileForm.Form(h, {
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           ProfileForm.Input(h, "name"),
           ProfileForm.Input(h, "email"),
           ProfileForm.Input(h, "password", { kind: "password" }),
@@ -35,7 +35,7 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
           ProfileForm.Input(h, "color", { kind: "color" }),
           ProfileForm.Input(h, "score", { kind: "rating" }),
           ProfileForm.Errors(h),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })

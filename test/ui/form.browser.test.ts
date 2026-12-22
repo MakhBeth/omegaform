@@ -42,16 +42,16 @@ const PlainPage = Html.component(base).make({
     Plain.Form(h, {
       props: { initial: { a: "ok" } },
       onEmit: { Submitted: ({ value }) => Message.Sent({ text: `${value.a} ${value.b} ${value.c}` }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ field, root, submit }) =>
+        root(h.form).children(
           (["a", "b", "c"] as const).map((name) => {
-            const field = form.field(name)
+            const own = field(name)
             return h.div.key(name).children(
-              field.input(h.input.attr("aria-label", name)),
-              h.p.attr("id", field.errorId).children(field.errors.join(" "))
+              own.input(h.input.attr("aria-label", name)),
+              h.p.attr("id", own.errorId).children(own.errors.join(" "))
             )
           }),
-          form.submit(h.button).children("Save"),
+          submit(h.button).children("Save"),
           h.output(sent)
         )
     })
@@ -66,12 +66,12 @@ const SavingPage = Html.component(base).make({
       Saving.Form(h, {
         props: { initial: { a: "ok", b: "ok", c: "ok" } },
         onEmit: { Submitted: () => Message.Sent({ text: "saved" }) },
-        view: (form) =>
-          form.root(h.form).children(
-            form.field("a").input(h.input.attr("aria-label", "a")),
-            form.field("b").input(h.input.attr("aria-label", "b")),
-            form.submit(h.button).children("Save"),
-            form.reset(h.button).children("Reset")
+        view: ({ field, reset, root, submit }) =>
+          root(h.form).children(
+            field("a").input(h.input.attr("aria-label", "a")),
+            field("b").input(h.input.attr("aria-label", "b")),
+            submit(h.button).children("Save"),
+            reset(h.button).children("Reset")
           )
       })
     )
@@ -179,12 +179,12 @@ const SummaryPage = Html.component(base).make({
   view: (h) =>
     Plain.Form(h, {
       onEmit: { Submitted: () => Message.Sent({ text: "sent" }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           Plain.Input(h, "a"),
           Plain.Input(h, "b"),
           Plain.Errors(h),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })
@@ -209,11 +209,11 @@ const SavingSummaryPage = Html.component(base).make({
     Saving.Form(h, {
       props: { initial: { a: "ok", b: "ok", c: "ok" } },
       onEmit: { Submitted: () => Message.Sent({ text: "saved" }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           Saving.Input(h, "a"),
           Saving.Errors(h),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })

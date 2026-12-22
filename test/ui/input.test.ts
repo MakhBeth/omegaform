@@ -29,8 +29,8 @@ const pageOf = (options: { readonly hint?: string; readonly attrs?: OmegaForm.Co
       NameForm.Form(h, {
         props: { initial: { name: "a" } },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: (form) =>
-          form.root(h.form).children(NameForm.Input(h, "name", options), form.submit(h.button).children("Save"))
+        view: ({ root, submit }) =>
+          root(h.form).children(NameForm.Input(h, "name", options), submit(h.button).children("Save"))
       })
   })
 
@@ -49,8 +49,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           User.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root }) =>
+              root(h.form).children(
                 User.Input(h, "name"),
                 User.Input(h, "birthday", { label: "Born" }),
                 User.Input(h, "nick"),
@@ -77,7 +77,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           Italian.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) => form.root(h.form).children(Italian.Input(h, "nick"))
+            view: ({ root }) => root(h.form).children(Italian.Input(h, "nick"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -97,8 +97,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           CodeForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(CodeForm.Input(h, "code"), form.submit(h.button).children("Save"))
+            view: ({ root, submit }) =>
+              root(h.form).children(CodeForm.Input(h, "code"), submit(h.button).children("Save"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -118,8 +118,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           NickForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(NickForm.Input(h, "nick"), form.submit(h.button).children("Save"))
+            view: ({ root, submit }) =>
+              root(h.form).children(NickForm.Input(h, "nick"), submit(h.button).children("Save"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -139,7 +139,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
           RowsForm.Form(h, {
             props: { initial: { rows: [{ text: "existing" }] } },
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) => form.root(h.form).children(RowsForm.Input(h, "rows.0.text"))
+            view: ({ root }) => root(h.form).children(RowsForm.Input(h, "rows.0.text"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -167,12 +167,12 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
                 return Emitted.Sent({ value: null })
               }
             },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 SecretsForm.Input(h, "password"),
                 SecretsForm.Input(h, "card.pin"),
                 SecretsForm.Input(h, "emptyOr"),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })
@@ -198,8 +198,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           PairForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(PairForm.Input(h, "a", { validateOnBlur: true }), PairForm.Input(h, "b"))
+            view: ({ root }) =>
+              root(h.form).children(PairForm.Input(h, "a", { validateOnBlur: true }), PairForm.Input(h, "b"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
@@ -223,11 +223,11 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
           h.main(
             Left.Form(h, {
               onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-              view: (form) => form.root(h.form).children(Left.Input(h, "name", { label: "Left" }))
+              view: ({ root }) => root(h.form).children(Left.Input(h, "name", { label: "Left" }))
             }),
             Right.Form(h, {
               onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-              view: (form) => form.root(h.form).children(Right.Input(h, "name", { label: "Right" }))
+              view: ({ root }) => root(h.form).children(Right.Input(h, "name", { label: "Right" }))
             })
           )
       })
@@ -305,10 +305,10 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
         view: (h) =>
           NameForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
-                NameForm.Input(h, "name", form.field("name").errors.length > 0 ? {} : { hint: "h" }),
-                form.submit(h.button).children("Save")
+            view: ({ field, root, submit }) =>
+              root(h.form).children(
+                NameForm.Input(h, "name", field("name").errors.length > 0 ? {} : { hint: "h" }),
+                submit(h.button).children("Save")
               )
           })
       })
@@ -344,8 +344,8 @@ layer(Layer.mergeAll(TestHost.layer(), SaveName.layer), { buildPerTest: true })(
         view: (h) =>
           SavedForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(SavedForm.Input(h, "name"), form.submit(h.button).children("Save"))
+            view: ({ root, submit }) =>
+              root(h.form).children(SavedForm.Input(h, "name"), submit(h.button).children("Save"))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})

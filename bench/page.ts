@@ -62,13 +62,13 @@ const Page = Html.component({ name: "BenchPage", model: Schema.Null, message: Sc
   update: ($) => $.model,
   view: (h) =>
     Bench.Form(h, {
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ isValid, root, submit, values }) =>
+        root(h.form).children(
           // SAFETY: every name is a string field like `f0`. Checking the union of 1000 is too deep for TypeScript.
           names.map((name) => Bench.Input(h, name as "f0")),
           Bench.Errors(h),
-          h.output.attr("id", "probe").children(`${form.values.f0 ?? ""}|${String(form.isValid)}`),
-          form.submit(h.button).children("Save")
+          h.output.attr("id", "probe").children(`${values.f0 ?? ""}|${String(isValid)}`),
+          submit(h.button).children("Save")
         )
     })
 })

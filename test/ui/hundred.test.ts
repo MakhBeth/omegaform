@@ -53,8 +53,8 @@ const Page = Html.component({ name: "Page", model: Schema.Number, message: Messa
     HundredForm.Form(h, {
       props: { initial },
       onEmit: { Submitted: () => Message.Sent() },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           names.map((name) =>
             name === "f1"
               ? HundredForm.Input(h, name, { hint: "h", attrs: { autocomplete: "off" } })
@@ -64,7 +64,7 @@ const Page = Html.component({ name: "Page", model: Schema.Number, message: Messa
           HundredForm.Input(h, "confirmation"),
           HundredForm.Errors(h),
           h.output(`sent ${sent}`),
-          form.submit(h.button).children("Save")
+          submit(h.button).children("Save")
         )
     })
 })
@@ -76,10 +76,10 @@ const RangePage = Html.component({ name: "RangePage", model: Schema.Null, messag
   update: ($) => $.model,
   view: (h) =>
     RangeForm.Form(h, {
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, values }) =>
+        root(h.form).children(
           RangeForm.Input(h, "start"),
-          RangeForm.Input(h, "end", { label: `End after ${form.values.start ?? ""}` }),
+          RangeForm.Input(h, "end", { label: `End after ${values.start ?? ""}` }),
           RangeForm.Input(h, "note")
         )
     })

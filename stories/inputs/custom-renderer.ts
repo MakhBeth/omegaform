@@ -21,12 +21,12 @@ export const ReviewPage = Html.component({ name: "ReviewPage", model: Schema.Fin
   view: (h, sent) =>
     ReviewForm.Form(h, {
       onEmit: { Submitted: ({ value }) => Message.Sent({ score: value.score }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           ReviewForm.Input(h, "name"),
           ReviewForm.Input(h, "score", { kind: "rating", hint: "5 stars is the best" }),
           ReviewForm.Errors(h),
-          form.submit(h.button).children("Send"),
+          submit(h.button).children("Send"),
           sent === 0 ? null : h.p(`Sent: ${sent}`)
         )
     })

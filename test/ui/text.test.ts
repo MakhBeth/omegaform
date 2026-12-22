@@ -37,7 +37,7 @@ const pageOf = (
       form.Form(h, {
         props: initial === undefined ? {} : { initial },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: (made) => made.root(h.form).children(
+        view: ({ root }) => root(h.form).children(
           options.kind === undefined ? form.Input(h, "name", options) : form.Input(h, "name", options)
         )
       })
@@ -167,10 +167,10 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
         view: (h) =>
           EveryForm.Form(h, {
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-            view: (form) =>
-              form.root(h.form).children(
+            view: ({ root, submit }) =>
+              root(h.form).children(
                 ...kinds.map((kind) => EveryForm.Input(h, kind, { kind })),
-                form.submit(h.button).children("Save")
+                submit(h.button).children("Save")
               )
           })
       })

@@ -30,12 +30,12 @@ export const AddressPage = Html.component({ name: "AddressPage", model: Schema.S
   view: (h, saved) =>
     AddressForm.Form(h, {
       onEmit: { Submitted: ({ value }) => Message.Saved({ city: value.city }) },
-      view: (form) =>
-        form.root(h.form).children(
+      view: ({ root, submit }) =>
+        root(h.form).children(
           AddressForm.Input(h, "street", { hint: "With the house number" }),
           AddressForm.Input(h, "city"),
           AddressForm.Errors(h),
-          form.submit(h.button).children("Save"),
+          submit(h.button).children("Save"),
           saved === "" ? null : h.p(`Saved: ${saved}`)
         )
     })
