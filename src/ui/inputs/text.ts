@@ -1,6 +1,6 @@
 import { Predicate } from "effect"
 import type { Node } from "../../core/meta.ts"
-import { type Attrs, type Field, renderer } from "../renderer.ts"
+import { type Attrs, type Builtins, type Field, renderer } from "../renderer.ts"
 
 const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 
@@ -27,7 +27,7 @@ const textarea = renderer<string>((h, field) =>
   )
 )
 
-export const textInputs = {
+export const textInputs: Builtins = {
   string: stringInput,
   email: inputOf("email", { ...typing, autocomplete: "email" }),
   password: inputOf("password", typing),

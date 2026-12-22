@@ -1,0 +1,84 @@
+// Compile-time checks, run by `pnpm check`. Nothing here executes.
+import { Schema } from "effect"
+import { Html } from "effect/ui/html"
+import { OmegaForm } from "../../src/index.ts"
+import { rating } from "./stars.ts"
+
+const User = Schema.Struct({
+  name: Schema.String,
+  bio: Schema.String,
+  score: Schema.Number,
+  maybe: Schema.optional(Schema.NullOr(Schema.Number)),
+  small: Schema.Literals([1, 2, 3]),
+  secret: Schema.Redacted(Schema.String),
+  either: Schema.Union([Schema.String, Schema.Number]),
+  box: Schema.Struct({ score: Schema.Number })
+})
+
+const { renderer } = OmegaForm
+const boxed = renderer<{ readonly score: number }>((h, f) => f.wrap(h.span(String(f.value?.score))))
+const omega = OmegaForm.init({ inputs: { rating, boxed } })
+const Form = omega.make("UserForm", User)
+
+const stored = { trans: () => "", inputs: { rating } }
+const wrong = { inputs: { email: rating } }
+
+declare const maybeRating: { readonly type?: "rating" }
+declare const maybeInputs: boolean
+declare const nameOrBio: "name" | "bio"
+declare const nameOrScore: "name" | "score"
+declare const textOrRating: "text" | "rating"
+
+export const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    h.div(
+      Form.Input(h, "score", { type: "rating" }),
+      Form.Input(h, "maybe", { type: "rating" }),
+      Form.Input(h, "secret"),
+      Form.Input(h, "name", { type: "text" }),
+      Form.Input(h, nameOrBio, { type: "email" }),
+      Form.Input(h, "bio", { type: "text", attrs: { rows: "4", wrap: "soft" } }),
+      // @ts-expect-error only on a textarea
+      Form.Input(h, "bio", { attrs: { rows: "4" } }),
+      // @ts-expect-error only on a textarea
+      Form.Input(h, "bio", { type: "email", attrs: { rows: "4" } }),
+      // @ts-expect-error rating writes numbers and name is a string
+      Form.Input(h, "name", { type: "rating" }),
+      // @ts-expect-error a path that may be a string
+      Form.Input(h, nameOrScore, { type: "rating" }),
+      // @ts-expect-error neither type alone fits a string or a number
+      Form.Input(h, "either", { type: textOrRating }),
+      // @ts-expect-error the registry does not contain stars
+      Form.Input(h, "score", { type: "stars" }),
+      // @ts-expect-error a renderer that writes any number on 1 | 2 | 3
+      Form.Input(h, "small", { type: "rating" }),
+      // @ts-expect-error no built-in for numbers yet: plan 4.2
+      Form.Input(h, "score"),
+      // @ts-expect-error a type that may be missing at runtime
+      Form.Input(h, "score", maybeRating),
+      // @ts-expect-error a struct, whose draft may lack fields
+      Form.Input(h, "box", { type: "boxed" }),
+      // @ts-expect-error without inputs, only the built-ins
+      OmegaForm.init().make("Bare", User).Input(h, "score", { type: "rating" }),
+      // Options kept in a variable still carry their registry.
+      OmegaForm.init(stored).make("Stored", User).Input(h, "score", { type: "rating" })
+    )
+})
+
+export const cases = () => {
+  // @ts-expect-error rating writes numbers
+  renderer<number>((_h, f) => f.wrap(f.control(_h.input).on("input", () => f.change("3"))))
+  // @ts-expect-error an override keeps the value of the built-in
+  OmegaForm.init({ inputs: { email: renderer<number>((h) => h.span("")) } })
+  // @ts-expect-error unknown is a built-in too
+  OmegaForm.init({ inputs: { unknown: renderer<number>((h) => h.span("")) } })
+  // @ts-expect-error a registry named but not passed
+  OmegaForm.init<{ readonly rating: typeof rating }>()
+  // @ts-expect-error a registry that may be missing at runtime
+  OmegaForm.init({ inputs: maybeInputs ? { rating } : undefined })
+  // Options kept in a variable still check their overrides.
+  // @ts-expect-error an override keeps the value of the built-in
+  OmegaForm.init(wrong)
+}

@@ -21,7 +21,7 @@ const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitt
 const idOf = (root: Pick<TestHost.TestRoot<unknown, never, unknown>, "query">, text: string) =>
   root.query(Locator.text(text, { exact: true }))?.attrs?.["id"] ?? assert.fail(`no id on ${text}`)
 
-const pageOf = (options: Parameters<typeof NameForm.Input>[2]) =>
+const pageOf = (options: { readonly hint?: string; readonly attrs?: OmegaForm.ControlAttributes }) =>
   Html.component(page).make({
     init: () => null,
     update: ($, message) => $.emit(message),

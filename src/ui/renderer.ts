@@ -1,7 +1,9 @@
-import { Schema } from "effect"
+import { type Redacted, Schema } from "effect"
 import { UiSchema, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { FieldMeta } from "../core/meta.ts"
+import type { At, Path } from "../core/path.ts"
+import type { Same } from "../core/shape.ts"
 
 export const InputMessage = UiSchema.TaggedEnum({
   Changed: { value: Schema.Unknown },
@@ -98,6 +100,46 @@ export interface Renderer<V> {
 }
 
 export const renderer = <V>(render: Renderer<V>["render"]): Renderer<V> => ({ render })
+
+export type Builtins = Readonly<
+  Record<"string" | "email" | "password" | "text" | "tel" | "url" | "search" | "color" | "unknown", Renderer<string>>
+>
+
+/** Any renderer: a field typed `never` takes every `Field<V>`. */
+export interface AnyRenderer {
+  readonly render: (h: Html.H<InputMessage>, field: never) => Drawn
+}
+
+/** The registry at runtime. */
+export type Inputs = Readonly<Record<string, AnyRenderer> & Record<keyof Builtins, AnyRenderer>>
+
+export type Registry<I> = Omit<Builtins, keyof I> & I
+
+/** An override keeps the value of the built-in it replaces. */
+export type Overrides<I> = { readonly [K in keyof I & keyof Builtins]: Builtins[K] }
+
+/** The text of a secret, which is what a control edits. */
+type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
+
+export type ValueAt<E, P extends string> = Editable<NonNullable<At<E, P>>>
+
+// One by one, so a `type` that may be one of several needs each of them to fit.
+type Misfits<V, Reg, T> = T extends keyof Reg
+  ? Reg[T] extends Renderer<infer W> ? Same<V, W> extends true ? never : T : T
+  : T
+
+// Leaves only: the draft of a struct may lack its fields.
+type Fits<V, Reg, T> = [Path<V, 1>] extends [never]
+  ? [T] extends [never] ? Same<V, string> : [Misfits<V, Reg, T>] extends [never] ? true : false
+  : false
+
+// Asking for `any` before opening a `Redacted` keeps TypeScript from trying every path of a 1000-field schema (TS2589).
+type Takes<A, Reg, T> = 0 extends 1 & A ? false : Fits<Editable<A>, Reg, T>
+
+/** The paths of `P` that the renderer of `T` can edit, or a text input when `T` is `never`. */
+export type Usable<E, P extends string, Reg, T> = P extends unknown
+  ? Takes<NonNullable<At<E, P>>, Reg, T> extends true ? P : never
+  : never
 
 export interface WrapperField {
   readonly id: string

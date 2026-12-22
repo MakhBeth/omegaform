@@ -2,11 +2,18 @@ import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import type { Path } from "../core/path.ts"
-import type { Holds } from "../core/shape.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
-import { detect, textInputs } from "./inputs/text.ts"
-import { type ControlAttributes, InputMessage } from "./renderer.ts"
+import { detect } from "./inputs/text.ts"
+import {
+  type AnyRenderer,
+  type AttributesOf,
+  type ControlAttributes,
+  InputMessage,
+  type Inputs,
+  type Renderer,
+  type Usable
+} from "./renderer.ts"
 import { defaultWrapper } from "./wrapper.ts"
 
 const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
@@ -14,32 +21,42 @@ const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 const isMeta = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
-const isTextInput = (type: string): type is keyof typeof textInputs => Object.hasOwn(textInputs, type)
-
 export interface InputOptions {
-  readonly type?: keyof typeof textInputs
   readonly label?: string
   /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
   readonly validateOnBlur?: boolean
   readonly hint?: string
-  /** Extra attributes for the control. `undefined` removes one. */
+}
+
+/** `attrs` are extra attributes for the control. `undefined` removes one. */
+interface Untyped extends InputOptions {
+  readonly type?: undefined
   readonly attrs?: ControlAttributes
 }
 
-export const inputFor = <const Name extends string, T, E, A, R>(
+interface Typed<T> extends InputOptions {
+  readonly type: T
+  readonly attrs?: AttributesOf<T>
+}
+
+export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   name: Name,
-  { Form, readField }: Made<Name, T, E, A, R>
+  { Form, readField }: Made<Name, T, E, A, R>,
+  registry: Reg & Inputs
 ) => {
   const warned = new Set<string>()
-  const rendererFor = (type: string) => {
-    if (isTextInput(type)) return textInputs[type]
+  const registered = (type: string): AnyRenderer => {
+    const found = Object.hasOwn(registry, type) ? registry[type] : undefined
+    if (found !== undefined) return found
     if (!warned.has(type)) {
       warned.add(type)
       console.warn(`OmegaForm ${name}: no renderer for the type "${type}", drawing a text input`)
     }
-    return textInputs.unknown
+    return registry.unknown
   }
+  // SAFETY: the compiler matched the renderer with the path, and `Field` says the draft may hold another type.
+  const rendererFor = (type: string) => registered(type) as Renderer<unknown>
 
   // Every edit renders every reader of the form: the field gets plain props, so only a changed one draws again.
   const Control = Html.component({
@@ -83,8 +100,7 @@ export const inputFor = <const Name extends string, T, E, A, R>(
       return rendererFor(field.type).render(h, {
         ...field,
         labelId,
-        // SAFETY: `Field` tells renderers that the draft may hold a value of another type.
-        value: value as string | null | undefined,
+        value,
         change: (value) => InputMessage.Changed({ value }),
         clear: () => InputMessage.Cleared(),
         blur: () => InputMessage.Left(),
@@ -144,11 +160,23 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     }
   })
 
-  return <M, const P extends Path<E>>(
-    h: Html.H<M>,
-    path: P & Holds<E, P, string>,
-    { attrs, ...options }: InputOptions = {}
-  ) =>
+  const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Untyped | Typed<string> = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
     Input(h, { key: path, props: { path, ...options, attrs: attrs && { ...attrs } } })
+
+  // Two overloads, so a `type` the compiler checked is always there at runtime.
+  function typedInput<M, const P extends Path<E>>(
+    h: Html.H<M>,
+    path: P & Usable<E, P, Reg, never>,
+    options?: Untyped
+  ): ReturnType<typeof draw<M>>
+  function typedInput<M, const P extends Path<E>, const T extends keyof Reg & string>(
+    h: Html.H<M>,
+    path: P & Usable<E, P, Reg, T>,
+    options: Typed<T>
+  ): ReturnType<typeof draw<M>>
+  function typedInput<M>(h: Html.H<M>, path: string, options?: Untyped | Typed<string>) {
+    return draw(h, path, options)
+  }
+  return typedInput
 }

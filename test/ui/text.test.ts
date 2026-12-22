@@ -6,6 +6,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { vi } from "vitest"
 import { OmegaForm } from "../../src/index.ts"
+import type { Builtins, ControlAttributes } from "../../src/ui/renderer.ts"
 
 const { make } = OmegaForm.init()
 
@@ -20,9 +21,13 @@ const control = Locator.attr("name", "name")
 const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 const noTyping = { autocapitalize: false, autocorrect: false, spellcheck: false } as const
 
+type Options =
+  | { readonly type?: undefined; readonly attrs?: ControlAttributes }
+  | { readonly type: keyof Builtins; readonly attrs?: ControlAttributes }
+
 const pageOf = (
   form: typeof NameForm,
-  options: Parameters<typeof NameForm.Input>[2],
+  options: Options,
   initial?: { readonly name: string }
 ) =>
   Html.component(page).make({
@@ -32,13 +37,15 @@ const pageOf = (
       form.Form(h, {
         props: initial === undefined ? {} : { initial },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: (made) => made.root(h.form).children(form.Input(h, "name", options))
+        view: (made) => made.root(h.form).children(
+          options.type === undefined ? form.Input(h, "name", options) : form.Input(h, "name", options)
+        )
       })
   })
 
 interface Row {
   readonly title: string
-  readonly options: Parameters<typeof NameForm.Input>[2]
+  readonly options: Options
   readonly email?: true
   readonly tag: "input" | "textarea"
   readonly attributes: Readonly<Record<string, string | false>>
@@ -51,7 +58,7 @@ const rows: ReadonlyArray<Row> = [
     options: {},
     email: true,
     tag: "input",
-    attributes: { type: "email", autocomplete: "email" }
+    attributes: { type: "email", autocomplete: "email", ...typing }
   },
   {
     title: "an email format without autocomplete",
@@ -64,12 +71,12 @@ const rows: ReadonlyArray<Row> = [
     title: "password",
     options: { type: "password" },
     tag: "input",
-    attributes: { type: "password", autocomplete: false }
+    attributes: { type: "password", autocomplete: false, ...typing }
   },
   { title: "text", options: { type: "text" }, tag: "textarea", attributes: { type: false, ...typing } },
-  { title: "tel", options: { type: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel" } },
-  { title: "url", options: { type: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url" } },
-  { title: "search", options: { type: "search" }, tag: "input", attributes: { type: "search" } },
+  { title: "tel", options: { type: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel", ...typing } },
+  { title: "url", options: { type: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url", ...typing } },
+  { title: "search", options: { type: "search" }, tag: "input", attributes: { type: "search", ...typing } },
   { title: "color", options: { type: "color" }, tag: "input", attributes: { type: "color", ...noTyping } },
   {
     title: "text with attrs",

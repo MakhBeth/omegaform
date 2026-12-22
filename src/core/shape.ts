@@ -21,7 +21,8 @@ export type RootDraft<T, E> = [Extract<T, Redacted.Redacted<unknown>>] extends [
   : Draft<E>
   : Draft<E> | undefined
 
-type Same<A, V> = 0 extends 1 & A ? false
+/** Whether both types are the same. `any` and `never` match nothing. */
+export type Same<A, V> = 0 extends 1 & A ? false
   : [A] extends [never] ? false
   : [A] extends [V] ? [V] extends [A] ? true : false
   : false
