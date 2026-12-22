@@ -31,7 +31,7 @@ export const textInputs: Builtins = {
   string: stringInput,
   email: inputOf("email", { ...typing, autocomplete: "email" }),
   password: inputOf("password", typing),
-  text: textarea,
+  textarea,
   tel: inputOf("tel", { ...typing, autocomplete: "tel" }),
   url: inputOf("url", { ...typing, autocomplete: "url" }),
   search: inputOf("search", typing),

@@ -28,7 +28,7 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
           ProfileForm.Input(h, "name"),
           ProfileForm.Input(h, "email"),
           ProfileForm.Input(h, "password", { kind: "password" }),
-          ProfileForm.Input(h, "bio", { kind: "text" }),
+          ProfileForm.Input(h, "bio", { kind: "textarea" }),
           ProfileForm.Input(h, "phone", { kind: "tel" }),
           ProfileForm.Input(h, "website", { kind: "url" }),
           ProfileForm.Input(h, "search", { kind: "search" }),

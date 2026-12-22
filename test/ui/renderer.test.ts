@@ -50,7 +50,7 @@ const errorFirst: OmegaForm.Wrapper = (h, f, control) =>
   h.section.attr("class", "field").children(
     h.label.attrs({ id: f.labelId, for: f.id }).children(f.label),
     f.error === undefined ? null : h.p.attr("id", f.errorId).children(f.error),
-    h.div.key("control").children(control)
+    control
   )
 
 layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) => {
@@ -85,6 +85,37 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
           ?? assert.fail("no description")
         yield* play.expect(Locator.attr("id", describedBy)).toHaveText(tooShort)
       }
+    }))
+
+  it.effect("keeps the focus in a wrapper that swaps the hint and the error", () =>
+    Effect.gen(function*() {
+      const SwapForm = OmegaForm.init({
+        wrapper: (h, f, control) =>
+          h.section(
+            h.label.attrs({ id: f.labelId, for: f.id }).children(f.label),
+            f.error === undefined ? h.p.children("No error") : null,
+            control,
+            f.error === undefined ? null : h.p.attr("id", f.errorId).children(f.error)
+          )
+      }).make("SwapForm", Schema.Struct({ first: Text }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          SwapForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root, submit }) =>
+              root(h.form).children(SwapForm.Input(h, "first"), submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      const first = Locator.attr("name", "first")
+      yield* play.click(save)
+      yield* play.expect(Locator.text("No error")).toBeAbsent()
+      yield* play.focus(first)
+      yield* play.type(first, "Ada")
+      yield* play.expect(Locator.text("No error")).toExist()
+      yield* play.expect(first).toBeFocused()
     }))
 
   it.effect("lets a renderer skip the wrapper", () =>
@@ -309,7 +340,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
             view: ({ root }) =>
               root(h.form).children(
                 BioForm.Input(h, "bio", {
-                  kind: "text",
+                  kind: "textarea",
                   label: "About you",
                   hint: "A few lines",
                   tip: "Say what you like",

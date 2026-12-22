@@ -67,7 +67,7 @@ export type TextareaAttributes = ControlAttributes & {
   readonly wrap?: "soft" | "hard" | "off" | undefined
 }
 
-export type AttributesOf<T> = [T] extends ["text"] ? TextareaAttributes : ControlAttributes
+export type AttributesOf<T> = [T] extends ["textarea"] ? TextareaAttributes : ControlAttributes
 
 export interface Field<V> {
   readonly path: string
@@ -105,7 +105,7 @@ export interface Renderer<V> {
 export const renderer = <V>(render: Renderer<V>["render"]): Renderer<V> => ({ render })
 
 export type Builtins = Readonly<
-  Record<"string" | "email" | "password" | "text" | "tel" | "url" | "search" | "color" | "unknown", Renderer<string>>
+  Record<"string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown", Renderer<string>>
 >
 
 /** Any renderer: a field typed `never` takes every `Field<V>`. */
@@ -156,5 +156,5 @@ export interface WrapperField {
   readonly errorId: string
 }
 
-/** Give `control` a keyed parent or a fixed position, or it loses the focus when the hint or error comes and goes. */
+/** `control` can stand anywhere, but always under the same parent: moving it to another one loses the focus. */
 export type Wrapper = (h: Html.H<InputMessage>, field: WrapperField, control: Drawn) => Drawn

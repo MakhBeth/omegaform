@@ -9,8 +9,7 @@ const form = OmegaForm.init({
     h.section(
       h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`),
       hint === undefined ? null : h.p.attr("id", hintId).children(hint),
-      // Without the key, the control loses the focus when the hint or the error comes and goes.
-      h.div.key("control").children(control),
+      control,
       error === undefined ? null : h.p.attrs({ id: errorId, class: "error" }).children(error),
       tip === undefined ? null : h.p.attrs({ id: tipId, class: "tip" }).children(tip)
     )

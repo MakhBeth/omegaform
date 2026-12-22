@@ -148,7 +148,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 | `multiple` | detected (array of values) | kit `Select` with `multiple` |
 | `password` | explicit `kind` only | `<input type="password">` |
 | `unknown` | detected | text `<input>` |
-| `text` | `kind` | `<textarea>` |
+| `textarea` | `kind` | `<textarea>` |
 | `time` | `kind` | 3 separate inputs or flexible text input (avoid native `type="time"`) |
 | `radio`, `tel`, `url`, `color`, `search` | `kind` | native element |
 | `range` | `kind` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
@@ -197,7 +197,7 @@ UserForm.Input(h, "score", { kind: "stars" })
 
 ### Wrapper and CSS
 
-`wrap` draws the label and `hint` (what people must know first) above the control, the error and `tip` (advice they can ignore) below it; you replace it once in `init` with `wrapper`. A custom wrapper keeps the control under a keyed parent or in a fixed position, or the control loses the focus when the hint or error comes and goes. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
+`wrap` draws the label and `hint` (what people must know first) above the control, the error and `tip` (advice they can ignore) below it; you replace it once in `init` with `wrapper`. The control comes in a keyed `div`, so it keeps the focus when the hint or error around it comes and goes, as long as the wrapper leaves it under the same parent. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 

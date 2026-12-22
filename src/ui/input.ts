@@ -113,7 +113,12 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         control: (builder) => builder.attrs(attrs),
         attrs,
         wrap: (control) =>
-          wrapper(h, { id, labelId, label, optional, hint, hintId, tip, tipId, error: errors[0], errorId }, control)
+          wrapper(
+            h,
+            { id, labelId, label, optional, hint, hintId, tip, tipId, error: errors[0], errorId },
+            // Without a key, a hint that takes the place of the error draws the control again, without the focus.
+            h.div.key("control").children(control)
+          )
       })
     }
   })

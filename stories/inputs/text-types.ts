@@ -42,7 +42,7 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
             tip: "The kind hides them, Redacted in the schema keeps the sent value out of logs.",
             attrs: { autocomplete: "new-password" }
           }),
-          ProfileForm.Input(h, "bio", { kind: "text", tip: "A textarea: Enter starts a new line." }),
+          ProfileForm.Input(h, "bio", { kind: "textarea", tip: "Several lines: Enter starts a new one." }),
           // The next four are built in, and shorthand for `attrs`. `inputs` in `init` replaces them.
           ProfileForm.Input(h, "phone", {
             kind: "tel",

@@ -73,14 +73,14 @@ const rows: ReadonlyArray<Row> = [
     tag: "input",
     attributes: { type: "password", autocomplete: false, ...typing }
   },
-  { title: "text", options: { kind: "text" }, tag: "textarea", attributes: { type: false, ...typing } },
+  { title: "textarea", options: { kind: "textarea" }, tag: "textarea", attributes: { type: false, ...typing } },
   { title: "tel", options: { kind: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel", ...typing } },
   { title: "url", options: { kind: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url", ...typing } },
   { title: "search", options: { kind: "search" }, tag: "input", attributes: { type: "search", ...typing } },
   { title: "color", options: { kind: "color" }, tag: "input", attributes: { type: "color", ...noTyping } },
   {
-    title: "text with attrs",
-    options: { kind: "text", attrs: { spellcheck: "true" } },
+    title: "textarea with attrs",
+    options: { kind: "textarea", attrs: { spellcheck: "true" } },
     tag: "textarea",
     attributes: { spellcheck: "true" }
   }
@@ -138,7 +138,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
         string: " Ada ",
         email: "Ada@Example.IT",
         password: "Hunter 2",
-        text: "two\nlines",
+        textarea: "two\nlines",
         tel: "+39 02 1234",
         url: "example.org",
         search: "effect",
@@ -151,7 +151,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
           string: Schema.String,
           email: Schema.String,
           password: Schema.String,
-          text: Schema.String,
+          textarea: Schema.String,
           tel: Schema.String,
           url: Schema.String,
           search: Schema.String,

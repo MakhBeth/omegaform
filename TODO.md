@@ -202,7 +202,7 @@ Four plans, each ending in working, tested software:
 - [x] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `wrapper`, and `errors`
 - [x] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit
 - [x] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
-- [x] `string`, `email`, `password`, `text`, `unknown`
+- [x] `string`, `email`, `password`, `textarea`, `unknown`
 - [x] `tel`, `url`, `color`, `search`
 - [x] Persistent text on `Input` in place of `placeholder`, linked via `aria-describedby` with any error between them: `hint` above the control for requirements, `tip` below it for advice (Davide, 2026-12-22)
 - [x] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4). Checked when compiling: a closed list of names (`aria-*` included, `data-*` free), the platform's values (`autocomplete` tokens, `inputmode`…), `id`, `name` and `value` refused. What else OmegaForm sets can be overridden, with an oxlint warning (phase 8); `aria-describedby` joins OmegaForm's ids
@@ -221,7 +221,7 @@ Known limits:
 
 - An empty `color` shows black, since the native control can't be empty, so it looks filled.
 - `Input` refuses `Redacted(NullOr(String))`, while `NullOr(Redacted(String))` works.
-- A custom `wrapper` must give the control a keyed parent or a fixed position, or it loses the focus when the hint or error comes and goes.
+- A custom `wrapper` must leave the control under the same parent, or it loses the focus. OmegaForm gives it the key that keeps it when the hint or error comes and goes.
 - `Input` accepts leaves only, so a custom renderer for an array, such as `ReadonlyArray<string>`, is refused. `multiple` needs it (plan 4.3).
 
 ### Plan 4.2: `number` and `range`
@@ -290,7 +290,7 @@ Test to translate: `OmegaAutoGen`.
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
-  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on the `submit` part), `require-root-part` (the `root` part required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, the tip with `tipId`, and the control under a keyed parent or in a fixed position, so nothing gets lost, focus included), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId`, error with `f.errorId` and tip with `f.tipId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
+  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on the `submit` part), `require-root-part` (the `root` part required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, the tip with `tipId`, and the control, so nothing gets lost), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId`, error with `f.errorId` and tip with `f.tipId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`

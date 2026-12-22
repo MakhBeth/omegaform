@@ -29,8 +29,8 @@ declare const maybeRating: { readonly kind?: "rating" }
 declare const maybeInputs: boolean
 declare const nameOrBio: "name" | "bio"
 declare const nameOrScore: "name" | "score"
-declare const textOrRating: "text" | "rating"
-declare const textOrEmail: "text" | "email"
+declare const textOrRating: "textarea" | "rating"
+declare const textOrEmail: "textarea" | "email"
 
 export const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,
@@ -40,9 +40,9 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "score", { kind: "rating" }),
       Form.Input(h, "maybe", { kind: "rating" }),
       Form.Input(h, "secret"),
-      Form.Input(h, "name", { kind: "text" }),
+      Form.Input(h, "name", { kind: "textarea" }),
       Form.Input(h, nameOrBio, { kind: "email" }),
-      Form.Input(h, "bio", { kind: "text", attrs: { rows: "4", wrap: "soft" } }),
+      Form.Input(h, "bio", { kind: "textarea", attrs: { rows: "4", wrap: "soft" } }),
       // @ts-expect-error only on a textarea
       Form.Input(h, "bio", { attrs: { rows: "4" } }),
       // @ts-expect-error only on a textarea
