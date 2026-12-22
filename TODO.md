@@ -269,7 +269,7 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 - [ ] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
 - [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
 - [ ] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
-- [ ] `number` −/+ buttons visible by default: `display: none` hides them, also from screen readers, and the keys keep working (decision 2)
+- [ ] `number` −/+ buttons placed by `--omega-step`: `near` by default, `spaced`, `compact` or `none`, read with style queries. Tried in the story *Step Buttons* (`stories/form/form.css`), to move into `omega.css`. `none` hides them, also from screen readers, and the keys keep working (decision 2)
 
 ## Phase 6. Arrays and unions
 

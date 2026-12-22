@@ -5,6 +5,7 @@ import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
 import * as hintsAndTips from "./hints-and-tips.ts"
 import * as numbers from "./numbers.ts"
+import * as stepButtons from "./step-buttons.ts"
 import * as textTypes from "./text-types.ts"
 
 const meta: Meta = { title: "OmegaForm/Inputs" }
@@ -39,6 +40,11 @@ export const TextTypes = withCode(
 export const Numbers = withCode(
   caseStory(Case.make(numbers.NumbersPage, { story: {} }).story),
   "./numbers.ts"
+)
+
+export const StepButtons = withCode(
+  caseStory(Case.make(stepButtons.StepsPage, { story: {} }).story),
+  "./step-buttons.ts"
 )
 
 export const HintsAndTips = withCode(
