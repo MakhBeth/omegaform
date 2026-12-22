@@ -309,7 +309,8 @@ it("Escape closes a multiple autocomplete, and never takes out its chips", async
   await input.click()
   await expect.element(input).toHaveAttribute("aria-expanded", "true")
   await userEvent.keyboard("{Escape}")
-  await expect.element(input).toHaveAttribute("aria-expanded", "false")
+  // The kit ignores Escape until the list is gone.
+  await expect.element(option("Italy")).not.toBeInTheDocument()
   await userEvent.keyboard("{Escape}")
   await new Promise((resolve) => setTimeout(resolve, 300))
   expect(values.visited).toEqual(["IT"])
