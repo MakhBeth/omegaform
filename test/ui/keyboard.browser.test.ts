@@ -17,6 +17,8 @@ const Profile = Schema.Struct({
   guests: Schema.Int,
   volume: Schema.Finite,
   news: Schema.Boolean,
+  meals: Schema.Literals(["Lunch", "Dinner"]),
+  extras: Schema.Array(Schema.Literals(["Wifi", "Parking"])),
   room: Schema.Literals(["Single", "Double"]),
   days: Schema.Array(Schema.Literals(["Monday", "Tuesday"])),
   country: Schema.Literals(["Italy", "Germany"]),
@@ -43,8 +45,10 @@ const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.
           ProfileForm.Input(h, "guests"),
           ProfileForm.Input(h, "volume", { kind: "range" }),
           ProfileForm.Input(h, "news"),
-          ProfileForm.Input(h, "room"),
-          ProfileForm.Input(h, "days"),
+          ProfileForm.Input(h, "meals"),
+          ProfileForm.Input(h, "extras"),
+          ProfileForm.Input(h, "room", { kind: "select" }),
+          ProfileForm.Input(h, "days", { kind: "multiple" }),
           ProfileForm.Input(h, "country", { kind: "autocomplete" }),
           ProfileForm.Input(h, "visited", { kind: "autocompletemultiple" }),
           ProfileForm.Input(h, "score", { kind: "rating" }),
@@ -84,7 +88,7 @@ it("reaches everything with the keyboard", async () => {
     [page.getByLabelText("Website (optional)"), "https://example.com"],
     [page.getByLabelText("Search (optional)"), "forms"]
   ] as const
-  const star = (label: string) => page.getByRole("radio", { name: label })
+  const radio = (label: string) => page.getByRole("radio", { name: label })
   const save = page.getByRole("button", { name: "Save" })
   const summary = page.getByRole("alert")
   const link = (label: string) => page.getByRole("link", { name: label })
@@ -113,6 +117,13 @@ it("reaches everything with the keyboard", async () => {
   await tabTo(news)
   await userEvent.keyboard(" ")
   await expect.element(news).toBeChecked()
+  await tabTo(radio("Lunch"))
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.element(radio("Dinner")).toBeChecked()
+  await tabTo(page.getByRole("checkbox", { name: "Wifi" }))
+  await tabTo(page.getByRole("checkbox", { name: "Parking" }))
+  await userEvent.keyboard(" ")
+  await expect.element(page.getByRole("checkbox", { name: "Parking" })).toBeChecked()
   const room = page.getByRole("combobox", { name: "Room" })
   await tabTo(room)
   await userEvent.keyboard("D")
@@ -132,12 +143,12 @@ it("reaches everything with the keyboard", async () => {
   await tabTo(visited)
   await userEvent.keyboard("ger{Enter}")
   await expect.element(page.getByRole("button", { name: "Remove Germany" })).toBeVisible()
-  await tabTo(star("1 star"))
+  await tabTo(radio("1 star"))
   await userEvent.keyboard(" ")
-  await expect.element(star("1 star")).toBeChecked()
+  await expect.element(radio("1 star")).toBeChecked()
   await userEvent.keyboard("{ArrowRight}")
-  await expect.element(star("2 stars")).toHaveFocus()
-  await expect.element(star("2 stars")).toBeChecked()
+  await expect.element(radio("2 stars")).toHaveFocus()
+  await expect.element(radio("2 stars")).toBeChecked()
   await tabTo(save)
 
   await userEvent.keyboard("{Enter}")

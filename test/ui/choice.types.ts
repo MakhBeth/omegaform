@@ -45,6 +45,9 @@ export const cases = () => {
   Input(h, "days", { kind: "autocompletemultiple" })
   Input(h, "name", { kind: "select", options: fetched })
   Input(h, "age", { kind: "select", options: [{ value: 3, label: "Three" }] })
+  Input(h, "days", { kind: "multiple" })
+  Input(h, "days", { kind: "checkboxes" })
+  Input(h, "tags", { kind: "checkboxes", options: fetched })
   Input(h, "tags", { kind: "multiple", options: fetched })
   Input(h, "flags")
   // @ts-expect-error a tuple has a length of its own
@@ -65,6 +68,8 @@ export const cases = () => {
   Input(h, "tags")
   // @ts-expect-error the field holds one value
   Input(h, "country", { kind: "multiple" })
+  // @ts-expect-error the field holds one value
+  Input(h, "country", { kind: "checkboxes" })
   // @ts-expect-error the field holds several
   Input(h, "days", { kind: "select" })
   // @ts-expect-error rows of structs

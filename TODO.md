@@ -3,6 +3,7 @@
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** plans 4.1, 4.2 and 4.3, the choices, are done on `main` (2026-12-22). Phase 4 stays open.
+The defaults of decision 8 are on the branch `feat/radio-default`, not merged yet.
 **Next step:** write plan 4.4 (`date` and `time`). CSS has its own phase after the inputs.
 
 ## Where to pick up
@@ -41,6 +42,7 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
   - [x] custom label on a single `Input`: done in phase 2 (`Input(h, path, { label })`)
   - [x] returning to "no selection" in a nullable tagged union, which today sets the value to `null`: v1 (phase 6). The core already supports this: emptying `_tag` empties the whole union
   - [x] error summary without details (`hideErrorDetails`): never. Davide added it on 2025-11-07 in "beutify error (#553)": the summary shows only the labels. No story, test, or app uses it, and for a field not drawn on the page the summary is the only place showing its error
+- [x] **8. A select is not the default.** On 2026-12-22 Davide decided that a closed list is drawn as radio buttons and a list of values as checkboxes, following Adam Silver ([select boxes are a last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/)). No threshold on the number of options: for a long list, whoever writes the form asks for an autocomplete. Optional radio buttons get a × too, which extends decision 4. `date` keeps three inputs, `time` is [one text input](https://adamsilver.io/blog/designing-a-time-input/).
 - [ ] **5. Field with the same name in two branches.** When switching `_tag`, existing values are kept, as required by the design. If the same name has different types in the two branches, for example a struct in one and a string in the other, the old value remains and decoding fails until it is changed. Proposal: on branch switch, give initial values to fields whose node changes type.
 - [x] **7. Latency threshold.** On 2026-12-21 Davide approved: at 100 fields, on the reference machine (M4 Pro, headless Chromium, `pnpm bench`), p95 from event to DOM within 2 ms while typing and with errors on show. That is about two and a half times the worst p95 measured (0.75 ms), and a device eight times slower would still stay within one frame (16 ms). The 1000-field numbers are a reference, with no threshold. Decodes keep their own rule, checked by tests: none while no error is on show, one per edit while one is.
 - [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
@@ -243,7 +245,7 @@ Known limits:
 ### Plan 4.3: choices
 
 - [x] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
-- [x] `radio`
+- [x] `radio`, the default for a closed list, with a × when the field is optional, and `checkboxes`, the default for a list of values (decision 8)
 - [x] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
 - [x] `Input` accepts an array of values, such as `ReadonlyArray<string>`, for `multiple` and for custom renderers
 - [x] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
@@ -251,7 +253,6 @@ Known limits:
 
 Known limits:
 
-- An optional `radio` can't go back to no answer. A `select` can.
 - `Schema.Boolean` starts at `false`, so its radio buttons start on "No". `Schema.Literals([true, false])` starts without an answer.
 - An error that lists the choices ("Choose from IT, DE") uses the values, not the labels passed in `options`. It takes a value from outside the form to see it.
 - A field of any text with `options` accepts a value that isn't among them, if `initial` has one: the schema decides what is valid.
@@ -264,7 +265,8 @@ Known limits:
 
 ### Plan 4.4: `date` and `time`
 
-- [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
+- [ ] `date`: 3 separate inputs (Day / Month / Year), not the native `type="date"`
+- [ ] `time`: one text input that accepts many formats, not the native `type="time"` (decision 8)
 
 ### In each of 4.2–4.4
 
@@ -291,14 +293,14 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 - [ ] Removing a row does not shift a renderer's local state onto the neighboring row
 - [ ] `tag(path)` and branch switching, preserving values from the previous branch
 - [ ] Root, nested, and nullable unions
-- [ ] In a nullable union, the tag select has an empty option that returns to `null` (decision 4)
+- [ ] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
 
 Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
 ## Phase 7. AutoGen
 
 - [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
-- [ ] Arrays with add/remove, unions with a tag select
+- [ ] Arrays with add/remove, unions with radio buttons for the tag
 - [ ] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
 - [ ] Same label rules as `Input`
 - [ ] Custom rendering of a single field (decision 4)

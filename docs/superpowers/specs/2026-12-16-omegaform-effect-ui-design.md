@@ -144,20 +144,22 @@ A kind with no renderer at runtime falls back to a text input with a console war
 | `date` | detected | 3 separate inputs (Day, Month, Year) |
 | `number` | detected | control that preserves typed text |
 | `boolean` | detected | native checkbox |
-| `select` | detected (`Literals`, `_tag`) | `<select>` |
-| `multiple` | detected (array of values) | kit `Select` with `multiple` |
+| `radio` | detected (`Literals`, `_tag`) | native radio buttons, with × when the field is optional |
+| `checkboxes` | detected (array of values) | group of native checkboxes |
+| `select` | `kind`, the last resort | `<select>` |
+| `multiple` | `kind`, the last resort | kit `Select` with `multiple` |
 | `password` | explicit `kind` only | `<input type="password">` |
 | `unknown` | detected | text `<input>` |
 | `textarea` | `kind` | `<textarea>` |
-| `time` | `kind` | 3 separate inputs or flexible text input (avoid native `type="time"`) |
-| `radio`, `tel`, `url`, `color`, `search` | `kind` | native element |
+| `time` | `kind` | one text input that accepts many formats (avoid native `type="time"`) |
+| `tel`, `url`, `color`, `search` | `kind` | native element |
 | `range` | `kind` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
 | `autocomplete`, `autocompletemultiple` | `kind` | kit `Combobox` |
 
 Rules:
 
 - **Options:** explicit if passed, as `{ value, label }`, otherwise derived from `Schema.Literals`. Today they always have to be passed manually. A field of any text or number needs them to be drawn as a choice. A value the draft holds that is not among them is drawn too.
-- **Several values:** an array of values is drawn as `multiple`, the kit `Select`. For options people already know, such as days of the week, states or cities, pass `kind: "autocompletemultiple"`: they type instead of looking through a list. The Schema can't tell the two apart, so whoever writes the form chooses. Decided by Davide on 2026-12-22.
+- **A select is never the default.** One value from a list is drawn as `radio`, several as `checkboxes`, however many the options are. For a long list of options people already know, such as countries or cities, pass `kind: "autocomplete"` or `"autocompletemultiple"`: they type instead of looking through it. The Schema can't tell the two apart, so whoever writes the form chooses. Decided by Davide on 2026-12-22, following Adam Silver, for whom a select is the last resort. It replaces the choice of `multiple` made earlier that day.
 - The numeric control accepts both `.` and `,` and preserves typed text on blur too. Converting for the Schema must not rewrite visible text. Limits are checked during validation.
 - The renderer applies [the typing and autofill preferences](../../../README.md#respect-what-people-type). The HTML `autocomplete` token describes the field's purpose and is independent of the `Combobox` renderer.
 
@@ -358,7 +360,7 @@ The [35 existing test files](../../../../effect-app/libs/packages/vue-components
 
 - Package name and build setup.
 - Exact CSS class and variable names.
-- How `AutoGen` renders arrays and unions: proposal is rows with add/remove ("Add another" above submit) and a tag select followed by the branch's fields, using sibling sections rather than nested `<fieldset>` elements.
+- How `AutoGen` renders arrays and unions: proposal is rows with add/remove ("Add another" above submit) and radio buttons for the tag followed by the branch's fields, using sibling sections rather than nested `<fieldset>` elements.
 
 ## To remember for later
 

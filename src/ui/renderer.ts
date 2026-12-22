@@ -138,7 +138,7 @@ export type Builtins = Readonly<
   & Record<"number" | "range", Renderer<number>>
   & Record<"boolean", Renderer<boolean>>
   & Record<"select" | "radio" | "autocomplete", Renderer<Choice>>
-  & Record<"multiple" | "autocompletemultiple", Renderer<ReadonlyArray<Choice>>>
+  & Record<"checkboxes" | "multiple" | "autocompletemultiple", Renderer<ReadonlyArray<Choice>>>
 >
 
 /** Any renderer: a field typed `never` takes every `Field<V>`. */

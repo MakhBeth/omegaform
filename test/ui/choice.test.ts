@@ -60,7 +60,7 @@ layer(TestHost.layer(), { buildPerTest: true })("choices", (it) => {
           Form(h, {
             props: { initial: { size: "m" } },
             onEmit: { Submitted: () => undefined },
-            view: ({ root }) => root(h.form).children(Input(h, "answer", { kind: "radio" }), Input(h, "size"))
+            view: ({ root }) => root(h.form).children(Input(h, "answer"), Input(h, "size", { kind: "select" }))
           })
       })
       const play = yield* HtmlPlay.make(Page, {})

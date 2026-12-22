@@ -57,6 +57,7 @@ These principles guide both built-in controls and custom renderers. The Effect U
 - Avoid reset buttons on regular forms: people rarely need them and can click them by mistake.
 - While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable with `aria-disabled="true"` instead of `disabled`, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
 - Avoid toggle switches. Use a checkbox for an opt-in preference that takes effect after saving, radio buttons for an explicit yes/no choice, or a toggle button with a clear verb for an immediate in-page action.
+- Show the options. Use radio buttons for one choice and checkboxes for several, even when the list is long. For lists too long for the page, use an autocomplete. A [select is the last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/). OmegaForm draws one only when asked.
 
 ### Support keyboard use throughout
 

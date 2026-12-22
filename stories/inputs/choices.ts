@@ -35,8 +35,8 @@ export const ChoicesPage = Html.component({ name: "ChoicesPage", model: Schema.S
       onEmit: { Submitted: ({ value }) => Message.Saved({ country: value.country }) },
       view: ({ root, submit }) =>
         root(h.form).children(
-          TripForm.Input(h, "visa", { kind: "radio", label: "Do you need a visa?" }),
-          TripForm.Input(h, "room", { kind: "radio" }),
+          TripForm.Input(h, "visa", { label: "Do you need a visa?" }),
+          TripForm.Input(h, "room"),
           TripForm.Input(h, "meals"),
           TripForm.Input(h, "days", { hint: "The days you can leave" }),
           TripForm.Input(h, "country", { kind: "autocomplete", options: countries }),

@@ -5,16 +5,17 @@ import * as InputsStories from "./inputs.stories.ts"
 
 # Choices
 
-A list of literals in the schema becomes a select, an array of them a select for several values, and a boolean a checkbox.
+A list of literals in the schema becomes radio buttons, an array of them a group of checkboxes, and a boolean a single checkbox.
 
 <Canvas of={InputsStories.Choices} sourceState="none" />
 
 ## Which one to use
 
-- `kind: "radio"`: a few options, all in view
-- `select`, the default: a list to look through
-- `kind: "autocomplete"`: a long list of options people already know, such as countries. They type instead of looking
-- `multiple`, the default for an array, and `kind: "autocompletemultiple"`: the same two for several values
+- `radio`, the default, and `checkboxes`, the default for an array: every option is in view, and choosing takes one click. A long list on the page is fine
+- `kind: "autocomplete"` and `kind: "autocompletemultiple"`: too many options for the page, that people already know, such as countries. They type instead of looking
+- `kind: "select"` and `kind: "multiple"`: the last resort. They hide the options and are harder to use
+
+Radio buttons people can leave unanswered have a × that takes the choice back.
 
 ## Labels
 
@@ -31,7 +32,7 @@ A value that isn't in the schema's list doesn't compile.
 
 ## Yes or no
 
-A `Schema.Boolean` starts at `false`: right for a checkbox, but its radio buttons would start on "No". When people have to answer, list the two values, and the question starts without an answer:
+A `Schema.Boolean` starts at `false`: right for a checkbox, but with `kind: "radio"` it would start on "No". When people have to answer, list the two values, and the question starts without an answer:
 
 ```ts
 visa: Schema.Literals([true, false])

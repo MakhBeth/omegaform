@@ -19,6 +19,7 @@ const Trip = Schema.Struct({
   second: Schema.NullOr(Country),
   days: Schema.Array(Schema.Literals(["mon", "tue", "wed"])),
   visited: Schema.NonEmptyArray(Country),
+  even: Schema.Literals([2, 3, 4]).check(Schema.makeFilter((n) => n % 2 === 0 || "Choose an even number")),
   city: Schema.String,
   mixed: Schema.Literals([1, "1"]),
   wish: Schema.Literals(["", "Sea"]),
@@ -50,6 +51,7 @@ const valid: Trip = {
   second: null,
   days: [],
   visited: ["IT"],
+  even: 4,
   city: "Rome",
   mixed: 1,
   wish: "Sea",
@@ -119,8 +121,8 @@ it("a checkbox keeps true and false, and isn't called required", async () => {
   await expect.poll(() => values.news).toBe(false)
 })
 
-it("radio buttons write the value, not its text", async () => {
-  await mount((h) => Input(h, "size", { kind: "radio" }))
+it("radio buttons, the default for a list, write the value, not its text", async () => {
+  await mount((h) => Input(h, "size"))
   const group = page.getByRole("radiogroup", { name: "Size" })
   await expect.element(group).toBeVisible()
   await group.getByRole("radio", { name: "3" }).click()
@@ -150,13 +152,13 @@ it("two forms with the same radio buttons don't share the choice", async () => {
 })
 
 it("a select writes the value, not its text", async () => {
-  await mount((h) => Input(h, "size"))
+  await mount((h) => Input(h, "size", { kind: "select" }))
   await userEvent.selectOptions(combobox("Size"), "2")
   await expect.poll(() => values.size).toBe(2)
 })
 
 it("the blank option and × empty a select, and × leaves the focus on it", async () => {
-  await mount((h) => Input(h, "second", { options: countries }), { ...valid, second: "DE" })
+  await mount((h) => Input(h, "second", { kind: "select", options: countries }), { ...valid, second: "DE" })
   const select = combobox("Second (optional)")
   await expect.element(select).toHaveDisplayValue("Germany")
   await userEvent.selectOptions(select, "")
@@ -169,20 +171,20 @@ it("the blank option and × empty a select, and × leaves the focus on it", asyn
 })
 
 it("shows a value that isn't among the options", async () => {
-  await mount((h) => Input(h, "country", { options: countries }), { ...valid, country: "FR" })
+  await mount((h) => Input(h, "country", { kind: "select", options: countries }), { ...valid, country: "FR" })
   await expect.element(combobox("Country")).toHaveDisplayValue("FR")
   await save.click()
   await expect.element(page.getByRole("alert")).toHaveTextContent("The form includes errorsCountry Choose from IT, DE, GR")
 })
 
 it("a readonly select can't be changed", async () => {
-  await mount((h) => Input(h, "country", { attrs: { readonly: "" } }))
+  await mount((h) => Input(h, "country", { kind: "select", attrs: { readonly: "" } }))
   await expect.element(combobox("Country")).toBeDisabled()
   await expect.element(page.getByRole("button", { name: "Clear Country" })).toBeDisabled()
 })
 
 it("several values, in the order of the options", async () => {
-  await mount((h) => Input(h, "days"))
+  await mount((h) => Input(h, "days", { kind: "multiple" }))
   const days = combobox("Days (optional)")
   await expect.element(days).toBeVisible()
   // SAFETY: the kit draws the trigger as a button.
@@ -202,7 +204,7 @@ it("several values, in the order of the options", async () => {
 })
 
 it("links a multiple select with its hint and its error", async () => {
-  await mount((h) => Input(h, "visited", { hint: "At least one" }), without("visited"))
+  await mount((h) => Input(h, "visited", { kind: "multiple", hint: "At least one" }), without("visited"))
   const visited = combobox("Visited")
   await expect.element(visited).toHaveAttribute("aria-required", "true")
   await save.click()
@@ -211,7 +213,7 @@ it("links a multiple select with its hint and its error", async () => {
 })
 
 it("an error on one item belongs to the field", async () => {
-  await mount((h) => Input(h, "days"), { ...valid, days: ["mon", "sun"] })
+  await mount((h) => Input(h, "days", { kind: "multiple" }), { ...valid, days: ["mon", "sun"] })
   await expect.element(combobox("Days (optional)")).toHaveTextContent("mon, sun▾")
   await save.click()
   await expect.element(combobox("Days (optional)")).toHaveAttribute("aria-invalid", "true")
@@ -343,7 +345,7 @@ it("options for a field of any text", async () => {
 })
 
 it("tells 1 from the text 1", async () => {
-  await mount((h) => Input(h, "mixed", { options: [{ value: 1, label: "Number" }, { value: "1", label: "Text" }] }))
+  await mount((h) => Input(h, "mixed", { kind: "select", options: [{ value: 1, label: "Number" }, { value: "1", label: "Text" }] }))
   await userEvent.selectOptions(combobox("Mixed"), "Text")
   await expect.poll(() => values.mixed).toBe("1")
   await expect.element(combobox("Mixed")).toHaveDisplayValue("Text")
@@ -385,7 +387,7 @@ it("Escape drops an option typed in full", async () => {
 })
 
 it("the error on an item stays when the item moves", async () => {
-  await mount((h) => Input(h, "days"), { ...valid, days: ["mon", "sun"] })
+  await mount((h) => Input(h, "days", { kind: "multiple" }), { ...valid, days: ["mon", "sun"] })
   const days = combobox("Days (optional)")
   await save.click()
   await expect.element(days).toHaveAttribute("aria-invalid", "true")
@@ -398,7 +400,7 @@ it("the error on an item stays when the item moves", async () => {
 })
 
 it("validates several values on leaving the field, not on opening it", async () => {
-  await mount((h) => Input(h, "pair", { validateOnBlur: true }))
+  await mount((h) => Input(h, "pair", { kind: "multiple", validateOnBlur: true }))
   const pair = combobox("Pair")
   await pair.click()
   await option("a").click()
@@ -410,7 +412,7 @@ it("validates several values on leaving the field, not on opening it", async () 
 })
 
 it("a list of booleans offers yes and no", async () => {
-  await mount((h) => Input(h, "flags"), { ...valid, flags: [true] })
+  await mount((h) => Input(h, "flags", { kind: "multiple" }), { ...valid, flags: [true] })
   await expect.element(combobox("Flags (optional)")).toHaveTextContent("Yes▾")
 })
 
@@ -425,7 +427,7 @@ it("readonly chips can't be removed", async () => {
 })
 
 it("Shift+Tab from the list goes back to the field without validating it", async () => {
-  await mount((h) => Input(h, "pair", { validateOnBlur: true }))
+  await mount((h) => Input(h, "pair", { kind: "multiple", validateOnBlur: true }))
   const pair = combobox("Pair")
   await pair.click()
   await option("a").click()
@@ -452,7 +454,7 @@ it("× forgets an option typed in full", async () => {
 
 it("an empty text can be an answer", async () => {
   await mount(
-    (h) => Input(h, "wish", { options: [{ value: "", label: "No preference" }, { value: "Sea", label: "Sea" }] }),
+    (h) => Input(h, "wish", { kind: "select", options: [{ value: "", label: "No preference" }, { value: "Sea", label: "Sea" }] }),
     without("wish")
   )
   const wish = combobox("Wish")
@@ -464,15 +466,102 @@ it("an empty text can be an answer", async () => {
 })
 
 it("an empty text chosen before stays on show without its option", async () => {
-  await mount((h) => Input(h, "wish", { options: [{ value: "Sea", label: "Sea" }] }), { ...valid, wish: "" })
+  await mount((h) => Input(h, "wish", { kind: "select", options: [{ value: "Sea", label: "Sea" }] }), { ...valid, wish: "" })
   await expect.element(combobox("Wish")).toHaveDisplayValue("Empty")
 })
 
 it("an empty text in a list stays on show without its option", async () => {
   const options = [{ value: "Sea", label: "Sea" }] as const
-  await mount((h) => Input(h, "wishes", { options }), { ...valid, wishes: [""] })
+  await mount((h) => Input(h, "wishes", { kind: "multiple", options }), { ...valid, wishes: [""] })
   await expect.element(combobox("Wishes (optional)")).toHaveTextContent("Empty▾")
   await close()
   await mount((h) => Input(h, "wishes", { kind: "autocompletemultiple", options }), { ...valid, wishes: [""] })
   await expect.element(page.getByRole("button", { name: "Remove Empty" })).toBeVisible()
+})
+
+const radio = (name: string) => page.getByRole("radio", { name })
+const box = (name: string) => page.getByRole("checkbox", { name })
+
+it("optional radio buttons go back to no answer, from the keyboard too", async () => {
+  await mount((h) => Input(h, "second", { options: countries }))
+  const clear = page.getByRole("button", { name: "Clear Second" })
+  await radio("Germany").click()
+  await expect.poll(() => values.second).toBe("DE")
+  await userEvent.tab()
+  await expect.element(clear).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(() => values.second).toBe(null)
+  await expect.element(radio("Germany")).not.toBeChecked()
+  await expect.element(clear).not.toBeInTheDocument()
+  await expect.element(page.getByRole("radiogroup", { name: "Second (optional)" })).toHaveFocus()
+  expect(sent).toEqual([])
+})
+
+it("required radio buttons have no ×", async () => {
+  await mount((h) => Input(h, "country"))
+  await expect.element(radio("IT")).toBeChecked()
+  expect(page.getByRole("button", { name: "Clear Country" }).query()).toBe(null)
+})
+
+it("readonly radio buttons and checkboxes can't be changed", async () => {
+  await mount((h) => Input(h, "second", { attrs: { readonly: "" } }), { ...valid, second: "IT" })
+  await expect.element(radio("IT")).toBeDisabled()
+  await expect.element(page.getByRole("button", { name: "Clear Second" })).toBeDisabled()
+  await mount((h) => Input(h, "days", { attrs: { readonly: "" } }))
+  await expect.element(box("mon")).toBeDisabled()
+})
+
+it("radio buttons validate on leaving the group, not on moving inside it", async () => {
+  await mount((h) => Input(h, "even", { validateOnBlur: true }))
+  const group = page.getByRole("radiogroup", { name: "Even" })
+  await radio("2").click()
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(() => values.even).toBe(3)
+  await expect.element(group).not.toHaveAttribute("aria-invalid")
+  await userEvent.tab()
+  await expect.element(group).toHaveAttribute("aria-invalid", "true")
+})
+
+it("checkboxes, the default for a list of values, write them in the order of the options", async () => {
+  await mount((h) => Input(h, "days"))
+  await expect.element(page.getByRole("group", { name: "Days (optional)" })).toBeVisible()
+  await box("tue").click()
+  await expect.poll(() => values.days).toEqual(["tue"])
+  await box("mon").click()
+  await expect.poll(() => values.days).toEqual(["mon", "tue"])
+  await box("mon").click()
+  await box("tue").click()
+  await expect.poll(() => values.days).toEqual([])
+})
+
+it("checkboxes show their hint and error, and the summary leads to them", async () => {
+  await mount((h) => Input(h, "visited", { hint: "At least one" }), without("visited"))
+  const group = page.getByRole("group", { name: "Visited" })
+  await expect.element(group).toBeVisible()
+  expect(group.element().hasAttribute("aria-required")).toBe(false)
+  await save.click()
+  await expect.element(group).toHaveAttribute("aria-invalid", "true")
+  expect(described(group.element())).toEqual(["At least one", "Enter a value"])
+  await page.getByRole("link", { name: "Visited" }).click()
+  await expect.element(group).toHaveFocus()
+})
+
+it("checkboxes validate on leaving the group, not on moving inside it", async () => {
+  await mount((h) => Input(h, "pair", { validateOnBlur: true }))
+  const group = page.getByRole("group", { name: "Pair" })
+  await box("a").click()
+  await expect.poll(() => values.pair).toEqual(["b"])
+  await userEvent.tab()
+  await expect.element(box("b")).toHaveFocus()
+  await expect.element(group).not.toHaveAttribute("aria-invalid")
+  await userEvent.tab()
+  await userEvent.tab()
+  await expect.element(group).toHaveAttribute("aria-invalid", "true")
+})
+
+it("checkboxes show a value that isn't among the options", async () => {
+  await mount((h) => Input(h, "days"), { ...valid, days: ["sun"] })
+  await expect.element(box("sun")).toBeChecked()
+  await box("sun").click()
+  await expect.poll(() => values.days).toEqual([])
 })
