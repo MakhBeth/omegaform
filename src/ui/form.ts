@@ -34,6 +34,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   LeftField: { path: Schema.String },
   SubmittedForm: {},
   ClickedReset: {},
+  ClickedClear: {},
   ShownSaving: { value: Schema.Unknown },
   Saved: { result: Schema.Unknown },
   Refused: { errors: Errors }
@@ -42,7 +43,7 @@ export const FormMessage = UiSchema.TaggedEnum({
 const FormModel = Schema.Struct({
   session: sessionSchema<ValidationIssue>(),
   saving: Schema.Boolean,
-  /** Reset while it saved: a refusal is about a draft that is gone. */
+  /** Reset or cleared while it saved: a refusal is about a draft that is gone. */
   outdated: Schema.Boolean,
   rejected: Errors
 })
@@ -204,6 +205,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         })),
       ClickedReset: ($) =>
         $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
+      ClickedClear: ($) =>
+        $.evolve({ session: startSession<ValidationIssue>(root), outdated: $.model.saving, rejected: [] }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
       Refused: ($, { errors }) => {
         const rejected = $.model.outdated ? [] : errors
@@ -224,6 +227,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             "data-loading": saving ? "" : undefined
           })),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
+        clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),
         field: <const P extends Path<E>>(
           path: P & Holds<E, P, string>,
           { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}

@@ -16,6 +16,8 @@ const button = (name: string) => HtmlLocator.role("button", { name })
 const output = HtmlLocator.role("status")
 const error = Locator.testId("error")
 const [a, b, save, reset] = [textbox("a"), textbox("b"), button("Save"), button("Reset")] as const
+const [title, priority, clear] = [textbox("title"), textbox("priority"), button("Clear")] as const
+const summary = HtmlLocator.role("alert")
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const quiet = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
@@ -41,6 +43,37 @@ const PairPage = Html.component({
           h.span.attr("data-testid", "value").children(first.value),
           second.input(h.input.attr("aria-label", "b")),
           h.output(`${form.isValid} ${form.isDirty} ${form.submitted}`),
+          form.reset(h.button).children("Reset"),
+          form.submit(h.button).children("Save")
+        )
+      }
+    })
+})
+
+const TodoForm = make(
+  "TodoForm",
+  Schema.Struct({
+    title: Text,
+    priority: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("Medium")))
+  })
+)
+
+const TodoPage = Html.component(quiet).make({
+  init: () => null,
+  update: ($, message) => $.emit(message),
+  view: (h) =>
+    TodoForm.Form(h, {
+      props: { initial: { title: "Old", priority: "High" } },
+      onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+      view: (form) => {
+        const first = form.field("title")
+        return form.root(h.form).children(
+          first.input(h.input.attr("aria-label", "title")),
+          h.p.attr("data-testid", "error").children(first.errors.join(" ")),
+          form.field("priority").input(h.input.attr("aria-label", "priority")),
+          TodoForm.Errors(h),
+          h.output(`${form.isDirty} ${form.submitted}`),
+          form.clear(h.button).children("Clear"),
           form.reset(h.button).children("Reset"),
           form.submit(h.button).children("Save")
         )
@@ -178,6 +211,33 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
       yield* play.expect(output).toHaveText("undefined false false")
     }))
 
+  it.effect("clears back to the schema's defaults", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(TodoPage, {})
+      yield* play.type(title, "x")
+      yield* play.click(save)
+      yield* play.expect(title).toHaveAttribute("aria-invalid", "true")
+      yield* play.expect(summary).toHaveText(tooShort)
+      yield* play.click(clear)
+      yield* play.expect(title).toHaveValue("")
+      yield* play.expect(priority).toHaveValue("Medium")
+      yield* play.expect(title).toHaveAttribute("aria-invalid", false)
+      yield* play.expect(error).toHaveText("")
+      yield* play.expect(summary).toHaveText("")
+      yield* play.expect(output).toHaveText("false false")
+    }))
+
+  it.effect("a reset after clear stays on the defaults", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(TodoPage, {})
+      yield* play.click(clear)
+      yield* play.type(title, "typed")
+      yield* play.type(priority, "Low")
+      yield* play.click(reset)
+      yield* play.expect(title).toHaveValue("")
+      yield* play.expect(priority).toHaveValue("Medium")
+    }))
+
   it.effect("starts over with a new key, not with a new initial", () =>
     Effect.gen(function*() {
       const Message = UiSchema.TaggedEnum({ ClickedInitial: {}, ClickedKey: {}, Sent: {} })
@@ -253,6 +313,7 @@ const SavedPage = Html.component(quiet).make({
           h.p.attr("data-testid", "error").children(first.errors.join(" ")),
           form.field("b").input(h.input.attr("aria-label", "b")),
           h.output(String(form.saving)),
+          form.clear(h.button).children("Clear"),
           form.reset(h.button).children("Reset"),
           form.submit(h.button).children("Save")
         )
@@ -348,5 +409,24 @@ layer(Layer.mergeAll(TestHost.layer(), SavePair.layer), { buildPerTest: true })(
       yield* refuse("a", "taken")
       yield* play.expect(output).toHaveText("false")
       yield* play.expect(error).toHaveText("")
+    }))
+
+  it.effect("clear while saving ignores the refusal", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.click(save)
+      yield* play.click(clear)
+      yield* play.expect(a).toHaveValue("")
+      yield* refuse("a", "taken")
+      yield* play.expect(output).toHaveText("false")
+      yield* play.expect(error).toHaveText("")
+      yield* play.expect(a).toHaveAttribute("aria-invalid", false)
+
+      yield* play.type(a, "second")
+      yield* play.type(b, "ok")
+      yield* play.click(save)
+      yield* play.click(clear)
+      yield* accept(9)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: 9 })])
     }))
 })
