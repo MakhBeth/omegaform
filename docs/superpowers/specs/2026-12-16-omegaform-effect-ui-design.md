@@ -134,7 +134,7 @@ Today: detection in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packa
 
 1. **Type:** explicit `type`, otherwise detected from the Schema.
 2. **Registry:** if `inputs` contains that type, it wins, even over a built-in type.
-3. **Default:** an exhaustive `Match` over the built-in types. Adding a type without its case fails to compile.
+3. **Default:** a record of the built-in renderers, typed by `Builtins`. Adding a type without its renderer fails to compile.
 
 A type with no renderer at runtime falls back to a text input with a console warning, as today.
 
@@ -162,10 +162,12 @@ Rules:
 
 ### Renderer contract
 
-`OmegaForm.renderer<V>` declares the value the control knows how to read and write. For example, `rating` works with `number`. The excerpt shows how `V` determines the operations available on the field.
+`OmegaForm.renderer<V>(render)` builds a `Renderer<V>`, an object with `render`, and declares the value the control knows how to read and write. For example, `rating` works with `number`. The excerpt shows how `V` determines the operations available on the field.
 
 ```ts
-type Renderer<V> = (h: Html.H<InputMessage>, field: Field<V>) => View
+interface Renderer<V> {
+  readonly render: (h: Html.H<InputMessage>, field: Field<V>) => View
+}
 
 interface Field<V> {
   readonly value: V | null | undefined
@@ -195,7 +197,7 @@ UserForm.Input(h, "score", { type: "stars" })
 
 ### Wrapper and CSS
 
-`wrap` draws the label, hint and error around the control; you replace it once in `init` with `wrapper`. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
+`wrap` draws the label, hint and error around the control; you replace it once in `init` with `wrapper`. A custom wrapper keeps the control under a keyed parent or in a fixed position, or the control loses the focus when the hint or error comes and goes. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 
@@ -262,7 +264,7 @@ ui/
   Errors     reader: summary
   Status     reader: saving status live region
   AutoGen    reader: field list
-  inputs     default renderers and Match
+  inputs     default renderers, a record typed by Builtins
   omega.css
 init.ts      registry and make
 ```
@@ -315,7 +317,7 @@ The original spikes on `effect` 4.2.1 were discarded. At project startup, rebuil
 |---|---|---|
 | Core | Metadata, defaults, and validation with the small adaptation removing the effect-app dependency | Absent key vs explicit `undefined`, reset of nested values, date encoded as string and decoded as `Date` |
 | Types | Component generated from a generic Schema, valid nested paths, rejection of nonexistent paths and unregistered types | `rating` on optional/nullable numbers, rejection on strings and numeric literal unions, rejection of `change("3")` and incompatible overrides |
-| Rendering | `init`, registry, default `Match`, renderer with local state, and `Errors` summary | Replace `3` with `-`, attempt submit and verify `-` stays with no emissions. Complete with `-2` and submit again. Expect a single `Submitted` with `-2` |
+| Rendering | `init`, registry, built-in renderers, renderer with local state, and `Errors` summary | Replace `3` with `-`, attempt submit and verify `-` stays with no emissions. Complete with `-2` and submit again. Expect a single `Submitted` with `-2` |
 | Composition | Fixed-row struct array, tagged union branch switch, and two forms on the same page | Adding and removing rows with local state, distinguishing unions with identical tags at different paths, and verifying isolation between instances |
 
 Run type and behavior tests in CI on every change, including Effect upgrades. Keep the following benchmark scenario in the repository as well.

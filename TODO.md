@@ -222,6 +222,7 @@ Known limits:
 - An empty `color` shows black, since the native control can't be empty, so it looks filled.
 - `Input` refuses `Redacted(NullOr(String))`, while `NullOr(Redacted(String))` works.
 - A custom `wrapper` must give the control a keyed parent or a fixed position, or it loses the focus when the hint or error comes and goes.
+- `Input` accepts leaves only, so a custom renderer for an array, such as `ReadonlyArray<string>`, is refused. `multiple` needs it (plan 4.3).
 
 ### Plan 4.2: `number` and `range`
 
@@ -237,6 +238,7 @@ Test to translate: `DecimalSeparatorInput`.
 - [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
 - [ ] `radio`
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
+- [ ] `Input` accepts an array of values, such as `ReadonlyArray<string>`, for `multiple` and for custom renderers: today it accepts leaves only
 - [ ] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
 - [ ] Enter that confirms a suggestion does not submit the form
 
