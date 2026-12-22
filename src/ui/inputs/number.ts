@@ -134,7 +134,13 @@ const NumberText = Html.component({
     }
     const button = (sign: string, label: string, by: number) =>
       h.button
-        .attrs({ type: "button", tabindex: "-1", "aria-label": label, "aria-controls": attrs.id })
+        .attrs({
+          type: "button",
+          tabindex: "-1",
+          "aria-label": label,
+          "aria-controls": attrs.id,
+          "data-omega": "step"
+        })
         .disabled(isLocked(attrs))
         .on("click", Edit.Clicked({ by }))
         .on("blur", Edit.Blurred())

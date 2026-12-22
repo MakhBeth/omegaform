@@ -64,25 +64,68 @@ form button {
   font: inherit;
 }
 
-/* The number row holds buttons with aria-controls, the range row a slider. */
-form div:has(> button[aria-controls]),
+form div:has(> [data-omega="step"]),
 form div:has(> input[type="range"]) {
   display: flex;
-  gap: 0.5rem;
 }
 
 form div:has(> input[type="range"]) {
   align-items: center;
+  gap: 0.5rem;
 }
 
-form div:has(> button[aria-controls]) > button {
-  min-width: 2.75rem;
-}
-
-form div:has(> button[aria-controls]) > input,
+form div:has(> [data-omega="step"]) > input,
 form div:has(> input[type="range"]) > input {
   flex: 1;
   min-width: 0;
+}
+
+/* The number and its buttons look like one control. To hide the buttons: [data-omega="step"] { display: none } */
+form div:has(> [data-omega="step"]) {
+  border: 1px solid #767676;
+  border-radius: 0.375rem;
+}
+
+form div:has(> [data-omega="step"]) > input {
+  order: -1;
+  border: 0;
+  outline: 0;
+}
+
+form button[data-omega="step"] {
+  min-width: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid #d0d0d0;
+  border-radius: 0;
+  background: none;
+  color: #1f1f1f;
+}
+
+form button[data-omega="step"]:last-of-type {
+  border-start-end-radius: 0.3125rem;
+  border-end-end-radius: 0.3125rem;
+}
+
+form button[data-omega="step"]:hover:not(:disabled) {
+  background: #f1f1f1;
+}
+
+form button[data-omega="step"]:disabled {
+  color: #767676;
+}
+
+form div:has(> [data-omega="step"]):hover {
+  border-color: #1f1f1f;
+}
+
+form div:has(> [data-omega="step"]):has(> input[aria-invalid="true"]) {
+  border-color: #b3261e;
+}
+
+form div:has(> [data-omega="step"]):has(> input:focus-visible) {
+  outline: 3px solid #2f6fed;
+  outline-offset: 2px;
 }
 
 form div:has(> input[type="range"]) > span {
