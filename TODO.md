@@ -3,7 +3,7 @@
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 3 is on `main` (2026-12-21): benchmark, results, threshold, and only the changed field draws again.
-**Next step:** the plan of phase 4. Decisions 2 and 4 are closed (2026-12-22), and CSS has its own phase after the inputs.
+**Next step:** run plan 4.1 (`docs/superpowers/plans/2026-12-22-inputs-registry.md`, Codex approved it on 2026-12-22), then write plans 4.2–4.4. Decisions 2 and 4 are closed, and CSS has its own phase after the inputs.
 
 ## Where to pick up
 
@@ -19,7 +19,7 @@ Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the ch
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, frame | ⬜ |
+| 4. Input | All default renderers, registry, wrapper | ⬜ |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -36,7 +36,7 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
   - [x] extra HTML attributes on the input: v1 (phase 4). `placeholder` too, but the oxlint plugin warns about it (`no-placeholder`, phase 8): where it is needed, a disable comment says why
   - [x] button to clear a select (`clearable`): v1 (phase 4), on `select` and `autocomplete` as today. Davide keeps it: without it they would be inconsistent
   - [x] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`): after v1
-  - [x] `clear()`, which empties all fields, distinct from `reset`: v1 (phase 4). It serves, for example, to write another Jira ticket after saving one
+  - [x] `clear()`, which restarts the form from the Schema's defaults, ignoring `initial`, distinct from `reset`: v1 (phase 4). It serves, for example, to write another Jira ticket after saving one
   - [x] custom rendering of a single field inside `AutoGen`: v1 (phase 7)
   - [x] custom label on a single `Input`: done in phase 2 (`Input(h, path, { label })`)
   - [x] returning to "no selection" in a nullable tagged union, which today sets the value to `null`: v1 (phase 6). The core already supports this: emptying `_tag` empties the whole union
@@ -188,12 +188,12 @@ Known limits:
 
 ## Phase 4. Input
 
-- [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `frame`, and `errors`
+- [ ] Registry: `renderer<V>`, new types and overrides of built-ins. `init` accepts `inputs`, `wrapper`, and `errors`
 - [ ] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit. What depends on another field, such as a minimum, reaches it through `Input`'s options (decision 4)
 - [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
 - [ ] `string`, `email`, `password`, `text`, `unknown`
 - [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error), in place of `placeholder`
-- [ ] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4)
+- [ ] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4). Checked when compiling: a closed list of names (`aria-*` included, `data-*` free), the platform's values (`autocomplete` tokens, `inputmode`…), `id`, `name` and `value` refused. What else OmegaForm sets can be overridden, with an oxlint warning (phase 8); `aria-describedby` joins OmegaForm's ids
 - [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
 - [ ] `tel`, `url`, `color`, `search`, `radio`, and opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
 - [ ] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
@@ -202,9 +202,9 @@ Known limits:
 - [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
 - [ ] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
-- [ ] `clear()` on the form (decision 4): empties every field and, like `reset`, clears errors and submit attempts
+- [ ] `clear` part on the form (decision 4): restarts from the Schema's defaults, ignoring `initial`, like a new form. The baseline moves too, so a later `reset` stays on the defaults; errors and submit attempts go
 - [ ] Unknown type: text input and console warning
-- [ ] Replaceable `frame`. The stylesheet comes in phase 5
+- [ ] Replaceable `wrapper`: label, hint and error around the control. The stylesheet comes in phase 5
 - [ ] Verify `aria-invalid` and `aria-describedby` on every control, and reach every interactive element with the keyboard only
 - [ ] Enter inserts a newline in textareas and lets composition and suggestions confirm without submitting the form
 - [ ] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
@@ -248,11 +248,11 @@ Test to translate: `OmegaAutoGen`.
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
-  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4)
+  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, and the control, so nothing gets lost), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId` and error with `f.errorId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
-  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`frame`, `pendingNumber`)
+  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)
 - [ ] Package name, build, publishing
 
 ## After v1

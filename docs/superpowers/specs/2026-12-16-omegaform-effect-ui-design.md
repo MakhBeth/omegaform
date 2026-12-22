@@ -52,12 +52,12 @@ We are rewriting it as a standalone project whose only runtime dependency is `ef
 // once per application
 export const omega = OmegaForm.init({
   trans,   // optional: translator function or typed Messages dictionary
-  frame,   // optional: label + control + error wrapper
+  wrapper, // optional: label, hint and error around the control
   errors,  // optional: how to render the summary
   inputs: {
     rating: OmegaForm.renderer<number>((h, f) =>
-      f.frame(Stars(h, {
-        props: { value: f.value ?? 0 },
+      f.wrap(Stars(h, {
+        props: { value: f.value ?? 0, attrs: f.attrs, labelId: f.labelId },
         onEmit: { Rated: ({ value }) => f.change(value) }
       })))
   }
@@ -88,7 +88,7 @@ UserForm.Form(h, {
 | Member | What it does |
 |---|---|
 | `Form` | headless component: state, validation, submit |
-| `Input(h, path, { label?, hint?, type?, options?, required?, validateOnBlur? })` | one field, picked from the registry |
+| `Input(h, path, { label?, hint?, type?, options?, required?, validateOnBlur?, attrs? })` | one field, picked from the registry |
 | `Errors(h)` | error summary |
 | `Status(h)` | `role="status"` with "Saving…" while saving |
 | `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | all fields from the Schema |
@@ -102,6 +102,7 @@ Parts passed to `Form`'s `view`:
 | `array(path)` | `rows` (with `key`, `index`, `path`, and a `remove` part) and an `add` part |
 | `tag(path)` | current `_tag` of a tagged union, to choose which branch to render |
 | `reset` | part for the button that restores initial values |
+| `clear` | part for the button that restarts the form from the Schema's defaults, ignoring `initial`: baseline, draft, errors and submit attempts, so a later `reset` stays on the defaults |
 | `values` | current read-only draft (`Draft`) |
 | `isDirty`, `isValid`, `submitted` | edits relative to startup, result of full validation for this draft, and whether a submit has been attempted. `isValid` is `undefined` until the current draft has been validated, and reading it never triggers validation |
 | `submit` | part for the submit button: loading (`data-loading`) and `aria-disabled="true"` while saving, never `disabled` |
@@ -173,12 +174,14 @@ interface Field<V> {
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
   readonly blur: () => InputMessage
-  readonly frame: (control: View) => View
-  // Also id, path, label, type, required, errors, options, and meta
+  readonly wrap: (control: View) => View
+  readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
+  readonly attrs: Attrs
+  // Also id, labelId, hintId, errorId, path, label, type, required, hint, errors, options, and meta
 }
 ```
 
-The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
+The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
 For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls derive their value type from the allowed alternatives. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 
@@ -190,9 +193,9 @@ UserForm.Input(h, "name", { type: "rating" })
 UserForm.Input(h, "score", { type: "stars" })
 ```
 
-### Frame and CSS
+### Wrapper and CSS
 
-`frame` renders the label, control, and error; you replace it once in `init`. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
+`wrap` draws the label, hint and error around the control; you replace it once in `init` with `wrapper`. A renderer that skips calling it renders everything itself, which is useful for a checkbox with its label beside it.
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 
