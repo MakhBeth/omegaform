@@ -6,7 +6,7 @@ import { OmegaForm } from "../../src/index.ts"
 const Profile = Schema.Struct({
   postcode: Schema.NonEmptyString,
   email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
-  password: Schema.String.check(Schema.isMinLength(8)),
+  password: Schema.Redacted(Schema.String.check(Schema.isMinLength(8))),
   bio: Schema.String,
   phone: Schema.String,
   website: Schema.String,
@@ -31,12 +31,16 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
         form.root(h.form).children(
           ProfileForm.Input(h, "postcode", { attrs: { autocomplete: "postal-code" } }),
           ProfileForm.Input(h, "email"),
+          // `Redacted` keeps the submitted value out of logs, `kind` hides what people type: neither implies the other.
           ProfileForm.Input(h, "password", {
             kind: "password",
             hint: "At least 8 characters",
             attrs: { autocomplete: "new-password" }
           }),
+          // The only kind here that draws another element, a textarea.
           ProfileForm.Input(h, "bio", { kind: "text" }),
+          // Built in, and shorthand for attributes: `tel` is `attrs: { type: "tel", autocomplete: "tel" }`.
+          // They validate nothing, the schema does: `website` takes any string. `inputs` in `init` replaces them.
           ProfileForm.Input(h, "phone", { kind: "tel" }),
           ProfileForm.Input(h, "website", { kind: "url" }),
           ProfileForm.Input(h, "search", { kind: "search" }),

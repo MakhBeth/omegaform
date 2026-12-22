@@ -305,7 +305,7 @@ While saving, inputs are disabled and the submit button is in a loading state: i
 
 ### Secret fields
 
-What reaches the frontend is not secret: a `Redacted` field is shown as plain text, including in server-sent state. Masked characters only appear when choosing `type: "password"`. Decided by Davide on 2026-12-18.
+What reaches the frontend is not secret: a `Redacted` field is shown as plain text, including in server-sent state. Masked characters only appear when choosing `kind: "password"`. Decided by Davide on 2026-12-18.
 
 In the draft, and thus in the Model, a secret field holds the typed text in plain text. `Redacted` is created only during decoding, with the Schema's `label` (today [`meta/redacted.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/redacted.ts)). Decided by Davide on 2026-12-17, replacing the earlier rule that kept `Redacted` in the Model as well. Error messages never show a secret's value: `<redacted>` appears in its place, even when the error comes from another member of the same union. `Form` uses `restore: false`.
 
