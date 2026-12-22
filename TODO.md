@@ -1,9 +1,9 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 3 is on `main` (2026-12-21): benchmark, results, threshold, and only the changed field draws again.
-**Next step:** decisions 2 and 4, then phase 4.
+**Next step:** the plan of phase 4. Decisions 2 and 4 are closed (2026-12-22), and CSS has its own phase after the inputs.
 
 ## Where to pick up
 
@@ -11,7 +11,7 @@ Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- No open decision blocks the core. Decisions 2 and 4 are needed before phase 4, decision 5 before phase 5.
+- No open decision blocks the core or phase 4. Decision 5 is needed before phase 6.
 
 | Phase | Deliverables | Status |
 |---|---|---|
@@ -19,27 +19,28 @@ Updated on 2026-12-21. The [UX principles](README.md#ux-principles) guide the ch
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, frame, CSS | ⬜ |
-| 5. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
-| 6. AutoGen | Whole form generated from the Schema | ⬜ |
-| 7. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
+| 4. Input | All default renderers, registry, frame | ⬜ |
+| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
+| 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
+| 7. AutoGen | Whole form generated from the Schema | ⬜ |
+| 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
 
 ## Open decisions
 
 - [x] **1. Code to reuse.** On 2026-12-17 Davide approved adapting code from `@effect-app/vue-components`. This project is MIT. `vue-components` does not declare a license, while almost all other effect-app packages are MIT: to be confirmed with effect-app.
-- [ ] **2. Number field.** *Blocks `number` in phase 4.* The design requires `-` to remain visible after a failed submit. The kit's `NumberField` does not emit incomplete text and discards it on blur. Proposal: our own `<input inputmode="decimal">` with locale-aware number parsing.
+- [x] **2. Number field.** *Blocks `number` in phase 4.* The design requires `-` to remain visible after a failed submit. The kit's `NumberField` does not emit incomplete text and discards it on blur. Proposal: our own `<input inputmode="decimal">` with locale-aware number parsing. On 2026-12-22 Davide approved our own `<input type="text">` with the behavior of a spinbutton: ↑/↓ by `step`, Page Up/Page Down by a larger step, Home/End to the limits when there are any, and −/+ buttons that CSS can hide. Unlike the native field, the mouse wheel does not change the value: it would change it by mistake while scrolling the page. No `role="spinbutton"`, as in React Aria, whose code says VoiceOver cannot focus one: a textbox, with the limits in the `hint` linked by `aria-describedby`. The buttons stay out of the tab order, carry the field label in their name ("Increase Quantity") and `aria-controls`. Keyboard: `inputmode="numeric"` for integers, `decimal` for decimals, none where negatives are allowed, because on iPhone neither keyboard has the minus key.
 - [x] **3. Git remote.** The remote is [MakhBeth/omegaform](https://github.com/MakhBeth/omegaform), public. CI and Storybook publishing live in `.github/workflows/ci.yml`.
-- [ ] **4. Existing features not mentioned in the design.** For each: in v1, later, or never.
-  - [ ] extra HTML attributes on the input (no `placeholder` — discourage placeholders and use persistent `hint` text instead)
-  - [ ] button to clear a select (`clearable`)
-  - [ ] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`)
-  - [ ] `clear()`, which empties all fields, distinct from `reset`
-  - [ ] custom rendering of a single field inside `AutoGen`
-  - [ ] custom label on a single `Input`
-  - [ ] returning to "no selection" in a nullable tagged union, which today sets the value to `null`. The core already supports this: emptying `_tag` empties the whole union
-  - [ ] error summary without details (`hideErrorDetails`)
+- [x] **4. Existing features not mentioned in the design.** For each: in v1, later, or never.
+  - [x] extra HTML attributes on the input: v1 (phase 4). `placeholder` too, but the oxlint plugin warns about it (`no-placeholder`, phase 8): where it is needed, a disable comment says why
+  - [x] button to clear a select (`clearable`): v1 (phase 4), on `select` and `autocomplete` as today. Davide keeps it: without it they would be inconsistent
+  - [x] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`): after v1
+  - [x] `clear()`, which empties all fields, distinct from `reset`: v1 (phase 4). It serves, for example, to write another Jira ticket after saving one
+  - [x] custom rendering of a single field inside `AutoGen`: v1 (phase 7)
+  - [x] custom label on a single `Input`: done in phase 2 (`Input(h, path, { label })`)
+  - [x] returning to "no selection" in a nullable tagged union, which today sets the value to `null`: v1 (phase 6). The core already supports this: emptying `_tag` empties the whole union
+  - [x] error summary without details (`hideErrorDetails`): never. Davide added it on 2025-11-07 in "beutify error (#553)": the summary shows only the labels. No story, test, or app uses it, and for a field not drawn on the page the summary is the only place showing its error
 - [ ] **5. Field with the same name in two branches.** When switching `_tag`, existing values are kept, as required by the design. If the same name has different types in the two branches, for example a struct in one and a string in the other, the old value remains and decoding fails until it is changed. Proposal: on branch switch, give initial values to fields whose node changes type.
 - [x] **7. Latency threshold.** On 2026-12-21 Davide approved: at 100 fields, on the reference machine (M4 Pro, headless Chromium, `pnpm bench`), p95 from event to DOM within 2 ms while typing and with errors on show. That is about two and a half times the worst p95 measured (0.75 ms), and a device eight times slower would still stay within one frame (16 ms). The 1000-field numbers are a reference, with no threshold. Decodes keep their own rule, checked by tests: none while no error is on show, one per edit while one is.
 - [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
@@ -191,52 +192,67 @@ Known limits:
 - [ ] Renderers draw from their props only, as `Control` does since phase 3: one that read the form would draw again on every edit. What depends on another field, such as a minimum, reaches it through `Input`'s options (decision 4)
 - [ ] Field/renderer compatibility, with the `@ts-expect-error` cases from the design
 - [ ] `string`, `email`, `password`, `text`, `unknown`
-- [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error); discourage `placeholder`
+- [ ] Persistent `hint` text on `Input` (below the label, linked via `aria-describedby` alongside any error), in place of `placeholder`
+- [ ] Extra HTML attributes through `Input`'s options, `placeholder` included (decision 4)
 - [ ] `date` and `time`: render 3 separate inputs (Day / Month / Year for `date`; separate inputs or flexible text for `time`) rather than native `type="date"` / `type="time"`
 - [ ] `tel`, `url`, `color`, `search`, `radio`, and opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
 - [ ] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
+- [ ] `number` keys and −/+ buttons as in decision 2. A value changed by the buttons is announced
 - [ ] Never emit HTML `maxlength` from `StringMeta.maxLength` (validate on submit or show a character count instead)
 - [ ] Checkbox for `boolean` (no `switch` renderer; prefer Yes/No radio buttons when an explicit choice matters)
 - [ ] `select`, `multiple`, `autocomplete`, `autocompletemultiple`, with options derived from the Schema
+- [ ] × to clear `select` and `autocomplete` (decision 4): a `<button type="button">` whose name includes the field label, focus back to the control afterwards
+- [ ] `clear()` on the form (decision 4): empties every field and, like `reset`, clears errors and submit attempts
 - [ ] Unknown type: text input and console warning
-- [ ] Replaceable `frame` and optional `omega.css` (input height ≥ 44px; size input widths to expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`)
-- [ ] Distinguishable default, hover, focus, filled, and error states. Verify `aria-invalid`, `aria-describedby`, and visible focus on every interactive element using keyboard only
+- [ ] Replaceable `frame`. The stylesheet comes in phase 5
+- [ ] Verify `aria-invalid` and `aria-describedby` on every control, and reach every interactive element with the keyboard only
 - [ ] Enter inserts a newline in textareas and lets composition and suggestions confirm without submitting the form
 - [ ] HTML `autocomplete` tokens where applicable. Per-field configurable defaults with `autocapitalize="none"`, `autocorrect="off"`, and `spellcheck="false"`
 
 Tests to translate: `InputRegistry`, `InputAttributes`, `DecimalSeparatorInput`, `createUseFormWithCustomInput`.
 
-## Phase 5. Arrays and unions
+## Phase 5. CSS
+
+Right after the inputs, before arrays, unions and AutoGen: those phases style their new parts (rows, add and remove buttons, sections) with the tokens defined here.
+
+- [ ] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
+- [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
+- [ ] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
+- [ ] `number` −/+ buttons visible by default: `display: none` hides them, also from screen readers, and the keys keep working (decision 2)
+
+## Phase 6. Arrays and unions
 
 - [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
 - [ ] Removing a row does not shift a renderer's local state onto the neighboring row
 - [ ] `tag(path)` and branch switching, preserving values from the previous branch
 - [ ] Root, nested, and nullable unions
+- [ ] In a nullable union, the tag select has an empty option that returns to `null` (decision 4)
 
 Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
-## Phase 6. AutoGen
+## Phase 7. AutoGen
 
 - [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
 - [ ] Arrays with add/remove, unions with a tag select
 - [ ] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
 - [ ] Same label rules as `Input`
+- [ ] Custom rendering of a single field (decision 4)
 
 Test to translate: `OmegaAutoGen`.
 
-## Phase 7. Release
+## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), and translations (`stories/translations`: custom copy, translated, live switch, external i18n), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/7
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused), and translations (`stories/translations`: custom copy, translated, live switch, external i18n), one full file per story shown in the Code panel; plus `range` warning and file upload example in phase 4/8
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`omegaform/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
-  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI)
+  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on `form.submit`), `require-root-part` (`form.root` required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4)
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
-  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, persistent `hint` instead of `placeholder`, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`frame`, `pendingNumber`)
+  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`frame`, `pendingNumber`)
 - [ ] Package name, build, publishing
 
 ## After v1
@@ -244,5 +260,6 @@ Test to translate: `OmegaAutoGen`.
 - Persistence (local, session, querystring). Note: today `banKeys` appears inverted.
 - Navigation blocking with unsaved changes.
 - Asynchronous per-field checks.
+- Programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`), decision 4.
 
 Left out alongside them: the `WithDefaultConstructorPersistency` and `DialogBlockingI18n` tests.
