@@ -11,12 +11,21 @@ export default meta
 
 const files = import.meta.glob<string>("./*.ts", { query: "?raw", import: "default", eager: true })
 
-// The Code panel shows the whole file of the story.
-const withCode = (story: StoryObj, file: string): StoryObj => ({
+const sourceOf = (file: string) => files[file]?.replace("../../src/index.ts", "omegaform")
+
+// The Code panel shows the whole file of the story, then the ones it imports, each under its name.
+const withCode = (story: StoryObj, file: string, ...imported: ReadonlyArray<string>): StoryObj => ({
   ...story,
   parameters: {
     ...story.parameters,
-    docs: { source: { code: files[file]?.replace("../../src/index.ts", "omegaform"), language: "ts" } }
+    docs: {
+      source: {
+        code: imported.length === 0
+          ? sourceOf(file)
+          : [file, ...imported].map((name) => `// ${name.slice(2)}\n${sourceOf(name)}`).join("\n\n"),
+        language: "ts"
+      }
+    }
   }
 })
 
@@ -27,7 +36,8 @@ export const TextTypes = withCode(
 
 export const CustomRenderer = withCode(
   caseStory(Case.make(customRenderer.ReviewPage, { story: {} }).story),
-  "./custom-renderer.ts"
+  "./custom-renderer.ts",
+  "./rating.ts"
 )
 
 export const CustomWrapper = withCode(
