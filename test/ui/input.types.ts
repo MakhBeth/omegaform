@@ -25,6 +25,7 @@ const ignore = { Submitted: () => undefined }
 
 declare const index: number
 declare const mixed: "name" | "country"
+const stored = { id: "x" } as const
 
 const LeftInLeft = Html.component(page).make({
   init: () => null,
@@ -39,6 +40,45 @@ const LeftInLeft = Html.component(page).make({
           Left.Input(h, "address.city"),
           Left.Input(h, `rows.${index}.text`),
           Left.Input(h, "pair.1.n"),
+          Left.Input(h, "name", { attrs: { autocomplete: "postal-code", placeholder: "e.g. 20121", class: "short" } }),
+          Left.Input(h, "name", { attrs: { autocomplete: "shipping street-address", "data-test": "x", "aria-label": "Street" } }),
+          Left.Input(h, "name", { attrs: { autocomplete: undefined } }),
+          Left.Input(h, "name", {
+            attrs: {
+              type: "search",
+              required: "",
+              disabled: "",
+              form: "other",
+              "aria-describedby": "z",
+              "aria-invalid": "false"
+            }
+          }),
+          // @ts-expect-error no such token
+          Left.Input(h, "name", { attrs: { autocomplete: "emial" } }),
+          // @ts-expect-error no such keyboard
+          Left.Input(h, "name", { attrs: { inputmode: "number" } }),
+          // @ts-expect-error a misspelt name
+          Left.Input(h, "name", { attrs: { autocompelte: "email" } }),
+          // @ts-expect-error OmegaForm's own
+          Left.Input(h, "name", { attrs: { id: "x" } }),
+          // @ts-expect-error OmegaForm's own
+          Left.Input(h, "name", { attrs: { name: "y" } }),
+          // @ts-expect-error the draft is the value
+          Left.Input(h, "name", { attrs: { value: "v" } }),
+          // @ts-expect-error names are lowercase
+          Left.Input(h, "name", { attrs: { DISABLED: "" } }),
+          // @ts-expect-error the schema validates
+          Left.Input(h, "name", { attrs: { maxlength: "3" } }),
+          // @ts-expect-error no such type
+          Left.Input(h, "name", { attrs: { type: "numbr" } }),
+          // @ts-expect-error a misspelt ARIA name
+          Left.Input(h, "name", { attrs: { "aria-labeledby": "z" } }),
+          // @ts-expect-error not an ARIA value
+          Left.Input(h, "name", { attrs: { "aria-invalid": "yes" } }),
+          // @ts-expect-error only on a textarea
+          Left.Input(h, "name", { attrs: { rows: "4" } }),
+          // @ts-expect-error an id, from a variable too
+          Left.Input(h, "name", { attrs: stored }),
           // @ts-expect-error a number
           Left.Input(h, "age"),
           // @ts-expect-error a select

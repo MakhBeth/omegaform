@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
@@ -228,16 +228,22 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           path: P & Holds<E, P, string>,
           { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}
         ) => {
-          const field = readField(form, path)
+          const { errors, label, required, value: held } = readField(form, path)
+          const value = Predicate.isString(held) ? held : ""
           const ids = { id: p.id("field", path), errorId: p.id("error", path) }
+          const state = { invalid: errors.length > 0, required, hint: false }
           return {
-            ...field,
+            value,
+            label,
+            required,
+            errors,
             ...ids,
             input: p.part("input", (b) => {
               const control = b
-                .attrs(controlAttrs({ invalid: field.errors.length > 0, required: field.required }, ids, path))
+                .attrs(controlAttrs(state, { ...ids, hintId: p.id("hint", path) }, path))
+                .attr("type", "text")
                 .disabled(saving)
-                .value(field.value)
+                .value(value)
                 .on("input", ({ value }) => FormMessage.ChangedField({ path, value }))
               return guides(path, validateOnBlur) ? control.on("blur", FormMessage.LeftField({ path })) : control
             })

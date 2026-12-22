@@ -55,7 +55,11 @@ const Page = Html.component({ name: "Page", model: Schema.Number, message: Messa
       onEmit: { Submitted: () => Message.Sent() },
       view: (form) =>
         form.root(h.form).children(
-          names.map((name) => HundredForm.Input(h, name)),
+          names.map((name) =>
+            name === "f1"
+              ? HundredForm.Input(h, name, { hint: "h", attrs: { autocomplete: "off" } })
+              : HundredForm.Input(h, name)
+          ),
           HundredForm.Input(h, "password"),
           HundredForm.Input(h, "confirmation"),
           HundredForm.Errors(h),

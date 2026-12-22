@@ -12,8 +12,27 @@ const Text = Schema.String.check(Schema.isMinLength(2))
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const save = HtmlLocator.role("button", { name: "Save" })
 
+const NameForm = make("NameForm", Schema.Struct({ name: Text }))
+const named = Locator.attr("name", "name")
+
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
+
+const idOf = (root: Pick<TestHost.TestRoot<unknown, never, unknown>, "query">, text: string) =>
+  root.query(Locator.text(text, { exact: true }))?.attrs?.["id"] ?? assert.fail(`no id on ${text}`)
+
+const pageOf = (options: Parameters<typeof NameForm.Input>[2]) =>
+  Html.component(page).make({
+    init: () => null,
+    update: ($, message) => $.emit(message),
+    view: (h) =>
+      NameForm.Form(h, {
+        props: { initial: { name: "a" } },
+        onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+        view: (form) =>
+          form.root(h.form).children(NameForm.Input(h, "name", options), form.submit(h.button).children("Save"))
+      })
+  })
 
 layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
   it.effect("is named by its visible label", () =>
@@ -216,5 +235,89 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.type(textbox("Left (optional)"), "ada")
       yield* play.expect(textbox("Left (optional)")).toHaveValue("ada")
       yield* play.expect(textbox("Right (optional)")).toHaveValue("")
+    }))
+
+  it.effect("shows a hint and links it", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(pageOf({ hint: "As on your passport" }), {})
+      const hintId = idOf(play.root, "As on your passport")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", hintId)
+      yield* play.click(save)
+      const errorId = idOf(play.root, "Enter at least 2 characters")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", `${hintId} ${errorId}`)
+      yield* play.type(textbox("Name"), "ada")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", hintId)
+    }))
+
+  it.effect("passes attrs to the control", () =>
+    Effect.gen(function*() {
+      const attrs = { autocomplete: "postal-code", placeholder: "e.g. 20121", class: "short" } as const
+      const play = yield* HtmlPlay.make(pageOf({ attrs }), {})
+      yield* play.expect(textbox("Name")).toHaveAttributes(attrs)
+    }))
+
+  it.effect("sets the typing defaults, which attrs replaces or removes", () =>
+    Effect.gen(function*() {
+      const attrs = { spellcheck: "true", autocorrect: undefined } as const
+      const play = yield* HtmlPlay.make(pageOf({ attrs }), {})
+      yield* play.expect(textbox("Name")).toHaveAttributes({
+        type: "text",
+        autocapitalize: "none",
+        autocorrect: false,
+        spellcheck: "true"
+      })
+    }))
+
+  it.effect("keeps id, name and value", () =>
+    Effect.gen(function*() {
+      const attrs = Object.fromEntries([["ID", "x"], ["Name", "y"], ["VALUE", "v"]])
+      const play = yield* HtmlPlay.make(pageOf({ attrs }), {})
+      yield* play.expect(textbox("Name")).toHaveAttributes({ name: "name", value: false })
+      yield* play.expect(textbox("Name")).toHaveValue("a")
+    }))
+
+  it.effect("lets attrs override what OmegaForm sets", () =>
+    Effect.gen(function*() {
+      const attrs = { type: "search", required: "", disabled: "", "aria-invalid": "false" } as const
+      const play = yield* HtmlPlay.make(pageOf({ attrs }), {})
+      yield* play.expect(named).toHaveAttributes({ type: "search", required: "" })
+      yield* play.expect(named).toBeDisabled()
+      yield* play.click(save)
+      yield* play.expect(Locator.text("Enter at least 2 characters")).toExist()
+      yield* play.expect(named).toHaveAttribute("aria-invalid", "false")
+    }))
+
+  it.effect("joins aria-describedby", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(pageOf({ hint: "h", attrs: { "aria-describedby": "z" } }), {})
+      const hintId = idOf(play.root, "h")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", `${hintId} z`)
+      yield* play.click(save)
+      const errorId = idOf(play.root, "Enter at least 2 characters")
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", `${hintId} ${errorId} z`)
+    }))
+
+  it.effect("keeps the focus when the hint takes the place of the error", () =>
+    Effect.gen(function*() {
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          NameForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                NameForm.Input(h, "name", form.field("name").errors.length > 0 ? {} : { hint: "h" }),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(Locator.text("h", { exact: true })).toBeAbsent()
+      yield* play.focus(textbox("Name"))
+      yield* play.type(textbox("Name"), "ada")
+      yield* play.expect(Locator.text("h", { exact: true })).toExist()
+      yield* play.expect(textbox("Name")).toBeFocused()
     }))
 })

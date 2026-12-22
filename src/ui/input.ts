@@ -1,21 +1,27 @@
 import { Schema } from "effect"
-import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import type { FieldMeta, Node } from "../core/meta.ts"
 import type { Path } from "../core/path.ts"
 import type { Holds } from "../core/shape.ts"
-import { controlAttrs, guides } from "./field.ts"
+import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
+import { stringInput } from "./inputs/text.ts"
+import { type ControlAttributes, InputMessage } from "./renderer.ts"
+import { defaultWrapper } from "./wrapper.ts"
 
-const ControlMessage = UiSchema.TaggedEnum({
-  Typed: { value: Schema.String },
-  Left: {}
-})
+const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+
+const isMeta = (node: Node | undefined): node is FieldMeta =>
+  node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
 export interface InputOptions {
   readonly label?: string
   /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
   readonly validateOnBlur?: boolean
+  readonly hint?: string
+  /** Extra attributes for the control. `undefined` removes one. */
+  readonly attrs?: ControlAttributes
 }
 
 export const inputFor = <const Name extends string, T, E, A, R>(
@@ -27,36 +33,53 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     name: `${name}Control`,
     props: Schema.Struct({
       path: Schema.String,
+      type: Schema.String,
       id: Schema.String,
       errorId: Schema.String,
-      value: Schema.String,
+      hintId: Schema.String,
+      value: Schema.Unknown,
       label: Schema.String,
       required: Schema.Boolean,
       optional: Schema.UndefinedOr(Schema.String),
-      error: Schema.UndefinedOr(Schema.String),
+      hint: Schema.UndefinedOr(Schema.String),
+      errors: Schema.Array(Schema.String),
       saving: Schema.Boolean,
-      guides: Schema.Boolean
+      guides: Schema.Boolean,
+      attrs: Schema.UndefinedOr(Extra),
+      meta: Schema.UndefinedOr(Schema.declare((_): _ is FieldMeta => true))
     }),
     model: Schema.Null,
-    message: ControlMessage
+    message: InputMessage
   }).make({
     init: () => null,
     update: {
-      Typed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.path, value })),
-      Left: ($) => $.send(Form, FormMessage.LeftField({ path: $.props.path }))
+      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.path, value })),
+      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.path, value: undefined })),
+      Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.path })) : $.model
     },
     view: (h) => {
-      const { error, errorId, id, label, optional, path, required, saving, value } = h.props
-      const control = h.input
-        .attrs(controlAttrs({ invalid: error !== undefined, required }, { id, errorId }, path))
-        .disabled(saving)
-        .value(value)
-        .on("input", ({ value }) => ControlMessage.Typed({ value }))
-      return h.div(
-        h.label.attr("for", id).children(label, optional === undefined ? null : ` (${optional})`),
-        h.props.guides ? control.on("blur", ControlMessage.Left()) : control,
-        error === undefined ? null : h.p.attr("id", errorId).children(error)
+      const { attrs: extra, guides: _, optional, value, ...field } = h.props
+      const { errorId, errors, hint, hintId, id, label, path, required, saving } = field
+      const labelId = h.id("label")
+      const own = controlAttrs(
+        { invalid: errors.length > 0, required, hint: hint !== undefined },
+        { id, errorId, hintId },
+        path
       )
+      const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
+      return stringInput.render(h, {
+        ...field,
+        labelId,
+        // SAFETY: `Field` tells renderers that the draft may hold a value of another type.
+        value: value as string | null | undefined,
+        change: (value) => InputMessage.Changed({ value }),
+        clear: () => InputMessage.Cleared(),
+        blur: () => InputMessage.Left(),
+        control: (builder) => builder.attrs(attrs),
+        attrs,
+        wrap: (control) =>
+          defaultWrapper(h, { id, labelId, label, optional, hint, hintId, error: errors[0], errorId }, control)
+      })
     }
   })
 
@@ -66,7 +89,9 @@ export const inputFor = <const Name extends string, T, E, A, R>(
       path: Schema.String,
       label: Schema.optional(Schema.String),
       required: Schema.optional(Schema.Boolean),
-      validateOnBlur: Schema.optional(Schema.Boolean)
+      validateOnBlur: Schema.optional(Schema.Boolean),
+      hint: Schema.optional(Schema.String),
+      attrs: Schema.optional(Extra)
     }),
     model: Schema.Null,
     message: Schema.Never,
@@ -80,26 +105,36 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { path, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, path, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       return Control(h, {
         props: {
           path,
+          type: "string",
           id: h.id("control"),
           errorId: h.id("error"),
+          hintId: h.id("hint"),
           value: field.value,
           label: field.label,
           required: field.required,
           optional: field.required ? undefined : form.trans?.("form.optional") ?? "optional",
-          error: field.errors[0],
+          hint,
+          errors: field.errors,
           saving: form.saving,
-          guides: guides(path, validateOnBlur)
+          guides: guides(path, validateOnBlur),
+          attrs,
+          meta: isMeta(field.node) ? field.node : undefined
         }
       })
     }
   })
 
-  return <M, const P extends Path<E>>(h: Html.H<M>, path: P & Holds<E, P, string>, options: InputOptions = {}) =>
-    Input(h, { key: path, props: { path, ...options } })
+  return <M, const P extends Path<E>>(
+    h: Html.H<M>,
+    path: P & Holds<E, P, string>,
+    { attrs, ...options }: InputOptions = {}
+  ) =>
+    // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
+    Input(h, { key: path, props: { path, ...options, attrs: attrs && { ...attrs } } })
 }

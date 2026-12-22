@@ -1,10 +1,10 @@
-import { Predicate } from "effect"
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
 import type { FormState } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
 import type { FieldError } from "../core/validate.ts"
+import type { Attrs } from "./renderer.ts"
 
 export interface Texts {
   readonly trans?: TransInput | undefined
@@ -22,7 +22,8 @@ export interface Shared {
 }
 
 export interface FieldView {
-  readonly value: string
+  readonly node: Node | undefined
+  readonly value: unknown
   readonly label: string
   readonly required: boolean
   readonly errors: ReadonlyArray<string>
@@ -49,28 +50,43 @@ export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nN
   (form, path, overrides) => {
     const { draft } = form.state
     const node = lookup(root, path, draft)
-    const value = get(draft, path)
     return {
-      value: Predicate.isString(value) ? value : "",
+      node,
+      value: get(draft, path),
       label: fieldLabel({ path, node, label: overrides?.label, trans: form.trans, i18nNamespace }),
       required: overrides?.required ?? node?.required === true,
       errors: form.messages.get(path) ?? []
     }
   }
 
+const joinIds = (...ids: ReadonlyArray<string | false | undefined>): string | undefined =>
+  ids.filter(Boolean).join(" ") || undefined
+
 // `required` makes some screen readers call an empty field invalid before any submit.
 export const controlAttrs = (
-  { invalid, required }: { readonly invalid: boolean; readonly required: boolean },
-  ids: { readonly id: string; readonly errorId: string },
+  { hint, invalid, required }: { readonly invalid: boolean; readonly required: boolean; readonly hint: boolean },
+  ids: { readonly id: string; readonly errorId: string; readonly hintId: string },
   path: string
-) => ({
+): Attrs => ({
   id: ids.id,
   name: path,
-  type: "text",
   "aria-required": required ? "true" : undefined,
   "aria-invalid": invalid ? "true" : undefined,
-  "aria-describedby": invalid ? ids.errorId : undefined
-} as const)
+  "aria-describedby": joinIds(hint && ids.hintId, invalid && ids.errorId)
+})
+
+const reserved = new Set(["id", "name", "value"])
+
+/** `own` with the `attrs` of an `Input` over it, except the ones that would cut the control off its field. */
+export const withAttrs = (own: Attrs, attrs: Attrs): Attrs => {
+  // HTML ignores the case of a name, so `ID` would replace `id`.
+  const extra: Attrs = Object.fromEntries(
+    Object.entries(attrs)
+      .map(([name, value]) => [name.toLowerCase(), value] as const)
+      .filter(([name]) => !reserved.has(name))
+  )
+  return { ...own, ...extra, "aria-describedby": joinIds(own["aria-describedby"], extra["aria-describedby"]) }
+}
 
 export const guides = (path: string, validateOnBlur: boolean | undefined): boolean =>
   validateOnBlur === true || segments(path).at(-1) === "_tag"
