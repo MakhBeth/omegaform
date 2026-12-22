@@ -176,7 +176,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
 
   const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Untyped | Typed<string> = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
-    Input(h, { key: path, props: { path, ...options, attrs: attrs && { ...attrs } } })
+    Input(h, { key: path, props: { ...options, path, attrs: attrs && { ...attrs } } })
 
   // Two overloads, so a `kind` the compiler checked is always there at runtime.
   // The one without `kind` is last: TypeScript reports the last one, and most calls pass no `kind`.

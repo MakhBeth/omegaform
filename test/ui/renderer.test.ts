@@ -54,6 +54,27 @@ const errorFirst: OmegaForm.Wrapper = (h, f, control) =>
   )
 
 layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) => {
+  it.effect("edits the field of the path, whatever the options carry", () =>
+    Effect.gen(function*() {
+      const stored = { path: "name", kind: "rating" } as const
+      const PathForm = form.make("PathForm", Schema.Struct({ name: Schema.String, score: Schema.Number }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          PathForm.Form(h, {
+            props: { initial: { name: "Ada" } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root, submit }) =>
+              root(h.form).children(PathForm.Input(h, "score", stored), submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(star("3 stars"))
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { name: "Ada", score: 3 } })])
+    }))
+
   it.effect("draws every field in the wrapper from init", () =>
     Effect.gen(function*() {
       const WrappedForm = OmegaForm.init({ wrapper: errorFirst })

@@ -23,10 +23,14 @@ const form = OmegaForm.init({ inputs: { rating, boxed, untyped } })
 const Form = form.make("UserForm", User)
 
 const stored = { trans: () => "", inputs: { rating } }
+const text = renderer<string>((h) => h.span(""))
+const keeping = { string: text }
+const overriding = { string: rating }
 const wrong = { inputs: { email: rating } }
 
 declare const maybeRating: { readonly kind?: "rating" }
 declare const maybeInputs: boolean
+declare const maybeOverride: { readonly string?: typeof text }
 declare const nameOrBio: "name" | "bio"
 declare const nameOrScore: "name" | "score"
 declare const textOrRating: "textarea" | "rating"
@@ -85,6 +89,15 @@ export const cases = () => {
   OmegaForm.init<{ readonly rating: typeof rating }>()
   // @ts-expect-error a registry that may be missing at runtime
   OmegaForm.init({ inputs: maybeInputs ? { rating } : undefined })
+  // @ts-expect-error a renderer of any keeps no value
+  OmegaForm.init({ inputs: { string: untyped } })
+  // @ts-expect-error one of the two registries has a wrong override
+  OmegaForm.init({ inputs: maybeInputs ? overriding : stored.inputs })
+  // @ts-expect-error one of the two overrides is of any
+  OmegaForm.init({ inputs: maybeInputs ? { string: untyped } : { string: text } })
+  // @ts-expect-error an override that may be missing at runtime
+  OmegaForm.init({ inputs: maybeOverride })
+  OmegaForm.init({ inputs: maybeInputs ? keeping : stored.inputs })
   // Options kept in a variable still check their overrides.
   // @ts-expect-error an override keeps the value of the built-in
   OmegaForm.init(wrong)

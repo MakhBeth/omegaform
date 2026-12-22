@@ -118,8 +118,16 @@ export type Inputs = Readonly<Record<string, AnyRenderer> & Record<keyof Builtin
 
 export type Registry<I> = Omit<Builtins, keyof I> & I
 
-/** An override keeps the value of the built-in it replaces. */
-export type Overrides<I> = { readonly [K in keyof I & keyof Builtins]: Builtins[K] }
+type KeysOf<I> = I extends unknown ? keyof I : never
+type ValueAt<I, K> = I extends unknown ? K extends keyof I ? I[K] : never : never
+
+// `any` would pass as the built-in, so it asks for `never`.
+type Override<R, B> = [R] extends [Renderer<infer W>] ? unknown extends W ? never : B : B
+
+/** An override keeps the value of the built-in it replaces, in every registry of a union. */
+export type Overrides<I> =
+  & { readonly [K in keyof I & keyof Builtins]: Override<I[K], Builtins[K]> }
+  & { readonly [K in KeysOf<I> & keyof Builtins]?: Override<ValueAt<I, K>, Builtins[K]> }
 
 /** The text of a secret, which is what a control edits. */
 type Editable<V> = V extends Redacted.Redacted<infer A> ? A : V
