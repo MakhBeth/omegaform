@@ -64,6 +64,33 @@ form button {
   font: inherit;
 }
 
+/* The number row holds buttons with aria-controls, the range row a slider. */
+form div:has(> button[aria-controls]),
+form div:has(> input[type="range"]) {
+  display: flex;
+  gap: 0.5rem;
+}
+
+form div:has(> input[type="range"]) {
+  align-items: center;
+}
+
+form div:has(> button[aria-controls]) > button {
+  min-width: 2.75rem;
+}
+
+form div:has(> button[aria-controls]) > input,
+form div:has(> input[type="range"]) > input {
+  flex: 1;
+  min-width: 0;
+}
+
+form div:has(> input[type="range"]) > span {
+  min-width: 3ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
 form input[type="color"] {
   width: 4rem;
   padding: 0.25rem;
