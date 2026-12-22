@@ -3,7 +3,7 @@
 Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** plans 4.1, 4.2 and 4.3, the choices, are done on `main` (2026-12-22). Phase 4 stays open.
-The defaults of decision 8 are on the branch `feat/radio-default`, not merged yet.
+Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
 **Next step:** write plan 4.4 (`date` and `time`). CSS has its own phase after the inputs.
 
 ## Where to pick up
