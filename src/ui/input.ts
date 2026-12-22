@@ -5,7 +5,7 @@ import type { Path } from "../core/path.ts"
 import type { Holds } from "../core/shape.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
-import { stringInput } from "./inputs/text.ts"
+import { detect, textInputs } from "./inputs/text.ts"
 import { type ControlAttributes, InputMessage } from "./renderer.ts"
 import { defaultWrapper } from "./wrapper.ts"
 
@@ -14,7 +14,10 @@ const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 const isMeta = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
+const isTextInput = (type: string): type is keyof typeof textInputs => Object.hasOwn(textInputs, type)
+
 export interface InputOptions {
+  readonly type?: keyof typeof textInputs
   readonly label?: string
   /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
@@ -28,6 +31,16 @@ export const inputFor = <const Name extends string, T, E, A, R>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>
 ) => {
+  const warned = new Set<string>()
+  const rendererFor = (type: string) => {
+    if (isTextInput(type)) return textInputs[type]
+    if (!warned.has(type)) {
+      warned.add(type)
+      console.warn(`OmegaForm ${name}: no renderer for the type "${type}", drawing a text input`)
+    }
+    return textInputs.unknown
+  }
+
   // Every edit renders every reader of the form: the field gets plain props, so only a changed one draws again.
   const Control = Html.component({
     name: `${name}Control`,
@@ -67,7 +80,7 @@ export const inputFor = <const Name extends string, T, E, A, R>(
         path
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
-      return stringInput.render(h, {
+      return rendererFor(field.type).render(h, {
         ...field,
         labelId,
         // SAFETY: `Field` tells renderers that the draft may hold a value of another type.
@@ -87,6 +100,7 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     name: `${name}Input`,
     props: Schema.Struct({
       path: Schema.String,
+      type: Schema.optional(Schema.String),
       label: Schema.optional(Schema.String),
       required: Schema.optional(Schema.Boolean),
       validateOnBlur: Schema.optional(Schema.Boolean),
@@ -105,13 +119,13 @@ export const inputFor = <const Name extends string, T, E, A, R>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, path, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, path, type, validateOnBlur, ...overrides } = h.props
       const { form } = h.reads
       const field = readField(form, path, overrides)
       return Control(h, {
         props: {
           path,
-          type: "string",
+          type: type ?? detect(field.node),
           id: h.id("control"),
           errorId: h.id("error"),
           hintId: h.id("hint"),

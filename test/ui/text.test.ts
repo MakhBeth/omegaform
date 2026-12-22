@@ -1,0 +1,175 @@
+import { assert, layer } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { vi } from "vitest"
+import { OmegaForm } from "../../src/index.ts"
+
+const { make } = OmegaForm.init()
+
+const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
+const page = { name: "Page", model: Schema.Null, message: Emitted, events: Emitted } as const
+
+const NameForm = make("NameForm", Schema.Struct({ name: Schema.NonEmptyString }))
+// Named like `NameForm` so that both have one type.
+const EmailForm = make("NameForm", Schema.Struct({ name: Schema.String.annotate({ format: "email" }) }))
+
+const control = Locator.attr("name", "name")
+const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
+const noTyping = { autocapitalize: false, autocorrect: false, spellcheck: false } as const
+
+const pageOf = (
+  form: typeof NameForm,
+  options: Parameters<typeof NameForm.Input>[2],
+  initial?: { readonly name: string }
+) =>
+  Html.component(page).make({
+    init: () => null,
+    update: ($, message) => $.emit(message),
+    view: (h) =>
+      form.Form(h, {
+        props: initial === undefined ? {} : { initial },
+        onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+        view: (made) => made.root(h.form).children(form.Input(h, "name", options))
+      })
+  })
+
+interface Row {
+  readonly title: string
+  readonly options: Parameters<typeof NameForm.Input>[2]
+  readonly email?: true
+  readonly tag: "input" | "textarea"
+  readonly attributes: Readonly<Record<string, string | false>>
+}
+
+const rows: ReadonlyArray<Row> = [
+  { title: "a plain string", options: {}, tag: "input", attributes: { type: "text", ...typing } },
+  {
+    title: "an email format",
+    options: {},
+    email: true,
+    tag: "input",
+    attributes: { type: "email", autocomplete: "email" }
+  },
+  {
+    title: "an email format without autocomplete",
+    options: { attrs: { autocomplete: undefined } },
+    email: true,
+    tag: "input",
+    attributes: { type: "email", autocomplete: false }
+  },
+  {
+    title: "password",
+    options: { type: "password" },
+    tag: "input",
+    attributes: { type: "password", autocomplete: false }
+  },
+  { title: "text", options: { type: "text" }, tag: "textarea", attributes: { type: false, ...typing } },
+  { title: "tel", options: { type: "tel" }, tag: "input", attributes: { type: "tel", autocomplete: "tel" } },
+  { title: "url", options: { type: "url" }, tag: "input", attributes: { type: "url", autocomplete: "url" } },
+  { title: "search", options: { type: "search" }, tag: "input", attributes: { type: "search" } },
+  { title: "color", options: { type: "color" }, tag: "input", attributes: { type: "color", ...noTyping } },
+  {
+    title: "text with attrs",
+    options: { type: "text", attrs: { spellcheck: "true" } },
+    tag: "textarea",
+    attributes: { spellcheck: "true" }
+  }
+]
+
+layer(TestHost.layer(), { buildPerTest: true })("the text inputs", (it) => {
+  for (const { attributes, email, options, tag, title } of rows) {
+    it.effect(`draws ${title}`, () =>
+      Effect.gen(function*() {
+        const play = yield* HtmlPlay.make(pageOf(email ? EmailForm : NameForm, options), {})
+        assert.strictEqual(play.root.query(control)?.tag, tag)
+        yield* play.expect(control).toHaveAttributes(attributes)
+      }))
+  }
+
+  it.effect("draws a value of another type as empty", () =>
+    Effect.gen(function*() {
+      // SAFETY: data from outside the form may not match its type, which is what is checked here.
+      const initial = { name: 123 as never }
+      const play = yield* HtmlPlay.make(pageOf(NameForm, {}, initial), {})
+      yield* play.expect(HtmlLocator.role("textbox", { name: "Name" })).toHaveValue("")
+    }))
+
+  it.effect("warns once for a type it doesn't know", () =>
+    Effect.gen(function*() {
+      const warn = yield* Effect.acquireRelease(
+        Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
+        (spy) => Effect.sync(() => spy.mockRestore())
+      )
+      // SAFETY: the compiler refuses the type, which can still arrive at runtime.
+      const play = yield* HtmlPlay.make(pageOf(NameForm, { type: "nope" as never }), {})
+      yield* play.type(control, "a")
+      yield* play.type(control, "ab")
+      yield* play.expect(control).toHaveAttribute("type", "text")
+      assert.strictEqual(warn.mock.calls.length, 1)
+      assert.include(String(warn.mock.calls[0]), "\"nope\"")
+    }))
+
+  it.effect("doesn't take a property of every object for a type", () =>
+    Effect.gen(function*() {
+      const warn = yield* Effect.acquireRelease(
+        Effect.sync(() => vi.spyOn(console, "warn").mockImplementation(() => {})),
+        (spy) => Effect.sync(() => spy.mockRestore())
+      )
+      const Fresh = make("NameForm", Schema.Struct({ name: Schema.String }))
+      // SAFETY: the compiler refuses the type, which can still arrive at runtime.
+      const play = yield* HtmlPlay.make(pageOf(Fresh, { type: "toString" as never }), {})
+      yield* play.expect(control).toHaveAttribute("type", "text")
+      assert.strictEqual(warn.mock.calls.length, 1)
+    }))
+
+  it.effect("edits and submits through every text type", () =>
+    Effect.gen(function*() {
+      const typed = {
+        string: " Ada ",
+        email: "Ada@Example.IT",
+        password: "Hunter 2",
+        text: "two\nlines",
+        tel: "+39 02 1234",
+        url: "example.org",
+        search: "effect",
+        color: "#ff0000",
+        unknown: "?"
+      } as const
+      const EveryForm = make(
+        "EveryForm",
+        Schema.Struct({
+          string: Schema.String,
+          email: Schema.String,
+          password: Schema.String,
+          text: Schema.String,
+          tel: Schema.String,
+          url: Schema.String,
+          search: Schema.String,
+          color: Schema.String,
+          unknown: Schema.String
+        })
+      )
+      // SAFETY: the keys of `typed` are the ones of the object.
+      const types = Object.keys(typed) as Array<keyof typeof typed>
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          EveryForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(
+                ...types.map((type) => EveryForm.Input(h, type, { type })),
+                form.submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      for (const type of types) yield* play.type(Locator.attr("name", type), typed[type])
+      yield* play.click(HtmlLocator.role("button", { name: "Save" }))
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: typed })])
+    }))
+})

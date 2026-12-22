@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect, Redacted, Schema } from "effect"
-import { UiSchema } from "effect/ui"
+import { Deferred, Effect, Layer, Redacted, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -319,5 +319,39 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.type(textbox("Name"), "ada")
       yield* play.expect(Locator.text("h", { exact: true })).toExist()
       yield* play.expect(textbox("Name")).toBeFocused()
+    }))
+})
+
+let answer = Deferred.makeUnsafe<null, OmegaForm.Rejected>()
+
+class SaveName extends Command.Service<SaveName>()("SaveName", {
+  args: {},
+  success: Schema.Null,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = Layer.fresh(this.toLayer(() => Effect.suspend(() => Deferred.await(answer))))
+}
+
+const SavedForm = make("SavedForm", Schema.Struct({ name: Schema.String }), { save: () => SaveName.make({}) })
+
+layer(Layer.mergeAll(TestHost.layer(), SaveName.layer), { buildPerTest: true })("Input of a saving form", (it) => {
+  it.effect("is disabled until the save ends", () =>
+    Effect.gen(function*() {
+      answer = Deferred.makeUnsafe()
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          SavedForm.Form(h, {
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: (form) =>
+              form.root(h.form).children(SavedForm.Input(h, "name"), form.submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(named).toBeDisabled()
+      yield* Deferred.succeed(answer, null)
+      yield* play.expect(named).toHaveAttribute("disabled", false)
     }))
 })

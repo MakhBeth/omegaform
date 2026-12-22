@@ -41,7 +41,9 @@ const LeftInLeft = Html.component(page).make({
           Left.Input(h, `rows.${index}.text`),
           Left.Input(h, "pair.1.n"),
           Left.Input(h, "name", { attrs: { autocomplete: "postal-code", placeholder: "e.g. 20121", class: "short" } }),
-          Left.Input(h, "name", { attrs: { autocomplete: "shipping street-address", "data-test": "x", "aria-label": "Street" } }),
+          Left.Input(h, "name", {
+            attrs: { autocomplete: "shipping street-address", "data-test": "x", "aria-label": "Street" }
+          }),
           Left.Input(h, "name", { attrs: { autocomplete: undefined } }),
           Left.Input(h, "name", {
             attrs: {
