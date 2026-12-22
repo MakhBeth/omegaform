@@ -71,11 +71,12 @@ export type TextareaAttributes = ControlAttributes & {
 export type AttributesOf<T> = [T] extends ["textarea"] ? TextareaAttributes : ControlAttributes
 
 export interface NumberOptions {
+  /** A limit that doesn't apply is left out or `undefined`, not `Infinity`. */
   readonly min?: number | undefined
   readonly max?: number | undefined
   /** What an arrow key or a button adds: 1 unless given. */
   readonly step?: number | undefined
-  /** What Page Up and Page Down add: ten steps unless given. */
+  /** What Page Up and Page Down add: ten steps unless given. Unused by a `range`: the browser decides. */
   readonly largeStep?: number | undefined
 }
 

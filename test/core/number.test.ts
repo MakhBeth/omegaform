@@ -72,7 +72,7 @@ describe("limitsOf", () => {
     assert.strictEqual(limitsOf(below, { step: 0.1 }).max, 0.9)
   })
 
-  it("keeps the schema's own bounds when the exclusive ones are closer than a step", () => {
+  it("keeps the schema's own bounds when the moved ones leave the minimum above the maximum", () => {
     const between = { minimum: 0, maximum: 1, exclusiveMinimum: true, exclusiveMaximum: true }
     const narrow = limitsOf(metaOf(Schema.Finite.check(Schema.isBetween(between))), {})
     assert.deepStrictEqual(narrow, { ...unlimited, min: 0, max: 1 })

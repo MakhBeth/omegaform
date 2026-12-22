@@ -46,7 +46,7 @@ export const limitsOf = (
   )
   const crossed = inside.min !== undefined && inside.max !== undefined && inside.min > inside.max
   return {
-    // Exclusive limits closer than a step leave no room inside, so the schema's own bounds guide instead.
+    // Moving inside can put the minimum above the maximum: the schema's own bounds guide then.
     ...(crossed ? bounds(above, below) : inside),
     step,
     largeStep: options.largeStep ?? Number((step * 10).toFixed(decimals(step)))
