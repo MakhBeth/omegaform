@@ -412,3 +412,103 @@ it("no kind leaves a narrow page", async () => {
     expect(form.scrollWidth, `field ${index}`).toBeLessThanOrEqual(form.clientWidth)
   }
 })
+
+const failed = async (style?: string) => {
+  const form = await mount([text], style)
+  await save.click()
+  await expect.element(page.getByRole("alert")).not.toBeEmptyDOMElement()
+  return form
+}
+
+const sides = ["block-start", "inline-end", "block-end", "inline-start"] as const
+const borderOf = (element: Element, side: typeof sides[number]) => {
+  const style = look(element)
+  return ["width", "style", "color"].map((part) => style.getPropertyValue(`border-${side}-${part}`)).join(" ")
+}
+
+it("each side of the border", async () => {
+  styles({ after: ":root { --omega-danger: rgb(9, 0, 0) }" })
+  for (const side of sides) {
+    const own = `--omega-errors-border-${side}: 4px solid rgb(0, 0, 9)`
+    const one = mark(await failed(own), "errors")
+    for (const each of sides) {
+      expect(borderOf(one, each), `${side}: ${each}`).toBe(each === side ? "4px solid rgb(0, 0, 9)" : "1px solid rgb(9, 0, 0)")
+    }
+    await cleanups.pop()?.()
+    const only = mark(await failed(`--omega-errors-border: 0 none; ${own}`), "errors")
+    expect(sides.filter((each) => !borderOf(only, each).startsWith("0px none"))).toEqual([side])
+    await cleanups.pop()?.()
+  }
+})
+
+it("one danger colour for all", async () => {
+  styles()
+  const form = await failed("--omega-danger: rgb(9, 0, 0)")
+  for (const side of sides) expect(borderOf(mark(form, "errors"), side)).toBe("1px solid rgb(9, 0, 0)")
+  expect(look(mark(form, "errors-title")).color).toBe("rgb(9, 0, 0)")
+})
+
+it("surface, text, title, link, radius, padding, shadow", async () => {
+  styles()
+  const form = await failed(`
+    --omega-errors-surface: rgb(1, 1, 1);
+    --omega-errors-text: rgb(2, 2, 2);
+    --omega-errors-title: rgb(3, 3, 3);
+    --omega-errors-link: rgb(4, 4, 4);
+    --omega-errors-radius: 5px;
+    --omega-errors-padding: 6px;
+    --omega-errors-shadow: rgb(7, 7, 7) 0px 0px 7px 0px;
+  `)
+  const errors = look(mark(form, "errors"))
+  expect(errors.backgroundColor).toBe("rgb(1, 1, 1)")
+  expect(errors.color).toBe("rgb(2, 2, 2)")
+  expect(look(mark(form, "errors-title")).color).toBe("rgb(3, 3, 3)")
+  expect(look(mark(form, "errors-link")).color).toBe("rgb(4, 4, 4)")
+  expect(errors.borderStartStartRadius).toBe("5px")
+  expect(errors.paddingInlineStart).toBe("6px")
+  expect(errors.boxShadow).toBe("rgb(7, 7, 7) 0px 0px 7px 0px")
+})
+
+it("a custom summary", async () => {
+  styles()
+  for (const marked of [false, true]) {
+    const Own = OmegaForm.init({
+      errors: (h, { title }) => h.div.attrs({ class: "own", "data-omega": marked ? "errors" : undefined }).children(title)
+    }).make("OwnForm", Schema.Struct({ text: Schema.NonEmptyString }))
+    const { close, element } = await mountForm((h) =>
+      Own.Form(h, { view: ({ root, submit }) => root(h.form).children(Own.Errors(h), submit(h.button).children("Save")) })
+    )
+    cleanups.push(close)
+    await save.click()
+    await expect.element(page.getByRole("alert")).not.toBeEmptyDOMElement()
+    for (const part of marked ? [mark(element, "summary")] : [mark(element, "summary"), find(element, ".own")]) {
+      const { backgroundColor, borderBlockStartWidth, padding } = look(part)
+      expect([borderBlockStartWidth, padding, backgroundColor]).toEqual(["0px", "0px", "rgba(0, 0, 0, 0)"])
+    }
+    if (marked) expect(look(find(element, ".own")).borderBlockStartWidth).toBe("1px")
+    await cleanups.pop()?.()
+  }
+})
+
+it("the ring of the summary", async () => {
+  styles()
+  expectRing(mark(await failed(), "summary"))
+  await cleanups.pop()?.()
+  const form = await mount([text])
+  find(form, "input").focus()
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(() => document.activeElement).toBe(mark(form, "summary"))
+  expectRing(mark(form, "summary"))
+})
+
+for (const scheme of ["light", "dark"]) {
+  it(`contrast of the summary in ${scheme}`, async () => {
+    styles()
+    const form = await failed(`color-scheme: ${scheme}; background: Canvas`)
+    const { backgroundColor } = look(mark(form, "errors"))
+    expect(backgroundColor).not.toBe("rgba(0, 0, 0, 0)")
+    for (const part of ["errors", "errors-title", "errors-link"]) {
+      expect(contrast(look(mark(form, part)).color, backgroundColor), part).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+}

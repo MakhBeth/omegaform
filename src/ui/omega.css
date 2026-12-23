@@ -45,7 +45,8 @@
   :where([data-omega="field"], [data-omega="label"], [data-omega="hint"], [data-omega="error"], [data-omega="tip"],
     [data-omega="input"], [data-omega="number"], [data-omega="range"], [data-omega="checkbox"], [data-omega="choices"],
     [data-omega="choices"] > label, [data-omega="date"], [data-omega="date"] > div, [data-omega="chips"],
-    [data-omega="chip"], [data-omega="popup"], [data-omega="submit"], [data-omega="summary"], [data-omega="status"]) {
+    [data-omega="chip"], [data-omega="popup"], [data-omega="submit"], [data-omega="summary"], [data-omega="errors"],
+    [data-omega="status"]) {
     box-sizing: border-box;
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -396,6 +397,54 @@
     margin-block: var(--omega-space-4);
   }
 
+  /* The summary. Its tokens have no value on :root: each falls back to a general one. */
+
+  :where([data-omega="errors"]) {
+    padding: var(--omega-errors-padding, var(--omega-space-3));
+    border-block-start: var(
+      --omega-errors-border-block-start,
+      var(--omega-errors-border, var(--omega-border-width) solid var(--omega-danger))
+    );
+    border-inline-end: var(
+      --omega-errors-border-inline-end,
+      var(--omega-errors-border, var(--omega-border-width) solid var(--omega-danger))
+    );
+    border-block-end: var(
+      --omega-errors-border-block-end,
+      var(--omega-errors-border, var(--omega-border-width) solid var(--omega-danger))
+    );
+    border-inline-start: var(
+      --omega-errors-border-inline-start,
+      var(--omega-errors-border, var(--omega-border-width) solid var(--omega-danger))
+    );
+    border-radius: var(--omega-errors-radius, var(--omega-radius));
+    background-color: var(--omega-errors-surface, color-mix(in oklab, var(--omega-danger) 8%, var(--omega-surface)));
+    color: var(--omega-errors-text, var(--omega-text));
+    box-shadow: var(--omega-errors-shadow, none);
+  }
+
+  :where([data-omega="errors-title"], [data-omega="errors-message"], [data-omega="errors-list"]) {
+    margin: 0;
+  }
+
+  :where([data-omega="errors-title"]) {
+    color: var(--omega-errors-title, var(--omega-danger));
+    font-weight: 600;
+  }
+
+  :where([data-omega="errors-message"], [data-omega="errors-list"]) {
+    margin-block-start: var(--omega-space-1);
+  }
+
+  :where([data-omega="errors-list"]) {
+    padding-inline-start: 20px;
+  }
+
+  :where([data-omega="errors-link"]) {
+    color: var(--omega-errors-link, var(--omega-errors-text, var(--omega-text)));
+    text-decoration: underline;
+  }
+
   /* Hover: not on a touch screen, where it would stick after a tap. */
 
   @media (hover: hover) {
@@ -453,8 +502,8 @@
   /* Focus */
 
   :where([data-omega="input"], [data-omega="submit"], [data-omega="clear"], [data-omega="chip"] > button,
-    [data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input
-  ):where(:focus-visible),
+    [data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input,
+    [data-omega="errors-link"]):where(:focus-visible),
   :where([data-omega="number"]:has(> input:focus-visible)),
   :where([data-omega="summary"]:focus, [data-omega="choices"]:focus) {
     outline: 3px solid var(--omega-focus, var(--omega-accent));
