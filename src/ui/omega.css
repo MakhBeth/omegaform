@@ -7,7 +7,7 @@
     --omega-font-size-small: 0.875em;
     --omega-size-control: max(44px, 2.75rem);
     --omega-width-field: 24rem;
-    --omega-width-number: 10rem;
+    --omega-width-number: 12rem;
     --omega-width-color: 4rem;
     --omega-space-1: 0.25rem;
     --omega-space-2: 0.5rem;
@@ -43,7 +43,9 @@
   /* Base */
 
   :where([data-omega="field"], [data-omega="label"], [data-omega="hint"], [data-omega="error"], [data-omega="tip"],
-    [data-omega="input"], [data-omega="submit"], [data-omega="summary"], [data-omega="status"]) {
+    [data-omega="input"], [data-omega="number"], [data-omega="range"], [data-omega="checkbox"], [data-omega="choices"],
+    [data-omega="choices"] > label, [data-omega="date"], [data-omega="date"] > div, [data-omega="chips"],
+    [data-omega="chip"], [data-omega="popup"], [data-omega="submit"], [data-omega="summary"], [data-omega="status"]) {
     box-sizing: border-box;
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -101,6 +103,285 @@
     width: auto;
   }
 
+  /* A number: one control, with its buttons inside. */
+
+  :where([data-omega="number"]) {
+    display: flex;
+    width: var(--omega-width-number);
+    overflow: clip;
+    border: var(--omega-border-width) solid var(--omega-border);
+    border-radius: var(--omega-radius);
+    background-color: var(--omega-surface);
+    color: var(--omega-text);
+  }
+
+  :where([data-omega="number"] > input) {
+    flex: 1;
+    order: -1;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :where([data-omega="step"]) {
+    min-width: var(--omega-size-control);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-inline-start: var(--omega-border-width) solid var(--omega-border);
+    border-radius: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  /* --omega-step, set on anything around the field: near (the default), split, stacked or none. */
+
+  @container style(--omega-step: split) {
+    :where([data-omega="number"] > input) {
+      order: 0;
+    }
+
+    :where([data-omega="step"]:first-of-type) {
+      border-inline-start: 0;
+      border-inline-end: var(--omega-border-width) solid var(--omega-border);
+    }
+  }
+
+  @container style(--omega-step: stacked) {
+    :where([data-omega="number"]) {
+      display: grid;
+      grid-template: max(24px, 1.5rem) max(24px, 1.5rem) / 1fr var(--omega-size-control);
+    }
+
+    :where([data-omega="number"] > input) {
+      grid-area: 1 / 1 / 3 / 2;
+    }
+
+    :where([data-omega="step"]) {
+      grid-area: 2 / 2;
+      line-height: 1;
+    }
+
+    :where([data-omega="step"]:last-of-type) {
+      grid-area: 1 / 2;
+      box-shadow: 0 var(--omega-border-width) var(--omega-border);
+    }
+  }
+
+  @container style(--omega-step: none) {
+    :where([data-omega="step"]) {
+      display: none;
+    }
+  }
+
+  /* Choices stay native. The free room at their sides holds the line of an error. */
+
+  :where([data-omega="range"], [data-omega="checkbox"], [data-omega="choices"]) {
+    position: relative;
+    width: var(--omega-width-field);
+  }
+
+  :where([data-omega="range"], [data-omega="checkbox"], [data-omega="choices"] > label) {
+    display: flex;
+    align-items: center;
+    gap: var(--omega-space-2);
+    min-height: var(--omega-size-control);
+    padding-inline: var(--omega-space-2);
+    border-radius: var(--omega-radius);
+  }
+
+  :where([data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input) {
+    flex: none;
+    margin: 0;
+    accent-color: var(--omega-accent);
+  }
+
+  :where([data-omega="range"] > input) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  :where([data-omega="range"] > span) {
+    min-width: 3ch;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where([data-omega="checkbox"]) {
+    gap: 0;
+  }
+
+  :where([data-omega="checkbox"] > label) {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-height: var(--omega-size-control);
+    margin: 0;
+    padding-inline-start: var(--omega-space-2);
+  }
+
+  :where([data-omega="choices"], [data-omega="date"]) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Dates, times and colours */
+
+  :where([data-omega="date"]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--omega-space-2);
+  }
+
+  :where([data-omega="date"] > div) {
+    width: 4rem;
+  }
+
+  :where([data-omega="date"] > div:last-child) {
+    width: 6rem;
+  }
+
+  :where([data-omega="date"] > div > label) {
+    display: block;
+    margin-block-end: var(--omega-space-1);
+  }
+
+  :where([data-omega="date"] > div > input) {
+    width: 100%;
+  }
+
+  :where(div:has(> [data-omega="time"])) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omega-space-1) var(--omega-space-3);
+  }
+
+  :where(div:has(> [data-omega="time"]) > input) {
+    width: 8rem;
+  }
+
+  :where(input[type="color"][data-omega="input"]) {
+    width: var(--omega-width-color);
+    padding: var(--omega-space-1);
+  }
+
+  /* × over the end of the control it empties, whose width the box around them takes. */
+
+  :where(div:has(> [data-omega="clear"])) {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  :where([data-omega="clear"], [data-omega="chip"] > button) {
+    min-width: var(--omega-size-control);
+    min-height: var(--omega-size-control);
+    margin: 0;
+    padding: 0;
+    border: var(--omega-border-width) solid transparent;
+    border-radius: var(--omega-radius);
+    background: none padding-box;
+    color: var(--omega-text);
+    font: inherit;
+  }
+
+  :where([data-omega="clear"]) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+  }
+
+  :where(:has(+ [data-omega="clear"])) {
+    padding-inline-end: var(--omega-size-control);
+  }
+
+  /* Beside the arrow of the browser. */
+  :where(select + [data-omega="clear"]) {
+    inset-inline-end: 24px;
+  }
+
+  :where(select:has(+ [data-omega="clear"])) {
+    padding-inline-end: calc(var(--omega-size-control) + 24px);
+  }
+
+  :where(fieldset + [data-omega="clear"]) {
+    inset-block-end: auto;
+    color: inherit;
+  }
+
+  /* Lists that open */
+
+  :where(button[data-omega="input"]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--omega-space-2);
+    text-align: start;
+  }
+
+  :where([data-omega="chips"]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--omega-space-1);
+    width: var(--omega-width-field);
+  }
+
+  :where([data-omega="chip"]) {
+    display: flex;
+    align-items: center;
+    padding-inline-start: var(--omega-space-2);
+    border: var(--omega-border-width) solid var(--omega-border);
+    border-radius: var(--omega-radius);
+    background-color: var(--omega-surface);
+    color: var(--omega-text);
+  }
+
+  /* The browser gives a popover its own box. */
+  :where([data-omega="positioner"]) {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  :where([data-omega="popup"]) {
+    min-width: min(var(--anchor-width), var(--available-width));
+    max-width: var(--available-width);
+    max-height: min(20rem, var(--available-height) - 2 * var(--omega-space-1));
+    margin-block: var(--omega-space-1);
+    padding: var(--omega-space-1);
+    overflow-y: auto;
+    border: var(--omega-border-width) solid var(--omega-border);
+    border-radius: var(--omega-radius);
+    background-color: var(--omega-surface);
+    color: var(--omega-text);
+    box-shadow: var(--omega-shadow-popup);
+  }
+
+  :where([data-omega="popup"] [role="option"]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--omega-space-2);
+    min-height: var(--omega-size-control);
+    padding-inline: var(--omega-space-2);
+    border-radius: var(--omega-radius);
+  }
+
+  /* The outline is for the high contrast of Windows, which drops the background. */
+  :where([data-omega="popup"] [role="option"][data-highlighted]) {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    background-color: var(--omega-accent);
+    color: var(--omega-on-accent);
+  }
+
   :where([data-omega="submit"]) {
     border-color: var(--omega-accent);
     background-color: var(--omega-accent);
@@ -118,8 +399,14 @@
   /* Hover: not on a touch screen, where it would stick after a tap. */
 
   @media (hover: hover) {
-    :where([data-omega="input"]:enabled:hover) {
+    :where([data-omega="input"]:enabled:hover, [data-omega="number"]:has(> input:enabled):hover) {
       border-color: var(--omega-border-hover);
+    }
+
+    :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button):where(:enabled:hover),
+    :where([data-omega="choices"]:enabled > label:hover, [data-omega="checkbox"]:has(> input:enabled):hover) {
+      background-color: var(--omega-surface-hover);
+      color: var(--omega-text);
     }
 
     :where([data-omega="submit"]:enabled:not([aria-disabled="true"]):hover) {
@@ -136,17 +423,45 @@
     opacity: 1;
   }
 
+  :where([data-omega="number"]:has(> input:disabled)) {
+    background-color: var(--omega-surface-hover);
+  }
+
+  :where([data-omega="choices"]:disabled, [data-omega="checkbox"]:has(> input:disabled),
+    [data-omega="range"]:has(> input:disabled)),
+  :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button):where(:disabled) {
+    color: var(--omega-text-muted);
+  }
+
   /* Error */
 
-  :where([data-omega="input"][aria-invalid="true"]) {
+  :where([data-omega="input"][aria-invalid="true"], [data-omega="number"]:has(> [aria-invalid="true"])) {
     border-color: var(--omega-danger);
+  }
+
+  :where([data-omega="choices"][aria-invalid="true"],
+    [data-omega="checkbox"]:has(> [aria-invalid="true"]),
+    [data-omega="range"]:has(> [aria-invalid="true"]))::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background-color: var(--omega-danger);
   }
 
   /* Focus */
 
-  :where([data-omega="input"], [data-omega="submit"]):where(:focus-visible),
-  :where([data-omega="summary"]:focus) {
+  :where([data-omega="input"], [data-omega="submit"], [data-omega="clear"], [data-omega="chip"] > button,
+    [data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input
+  ):where(:focus-visible),
+  :where([data-omega="number"]:has(> input:focus-visible)),
+  :where([data-omega="summary"]:focus, [data-omega="choices"]:focus) {
     outline: 3px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
+  }
+
+  :where([data-omega="number"] > input:focus-visible) {
+    outline: none;
   }
 }

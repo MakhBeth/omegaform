@@ -16,7 +16,18 @@ const { Errors, Form, Input, Status } = OmegaForm.init().make("LookForm", Schema
   free: Schema.String,
   short: max(5),
   wide: max(255),
-  color: Color
+  color: Color,
+  maybe: Schema.NullOr(Color),
+  second: Schema.NullOr(Color),
+  colors: Schema.Array(Color),
+  terms: Schema.Boolean.check(Schema.makeFilter((ticked) => ticked || "Accept the terms")),
+  asked: Schema.NonEmptyArray(Color),
+  low: Schema.Finite.check(Schema.isGreaterThan(5)),
+  count: Schema.Finite,
+  born: Schema.String,
+  at: Schema.String,
+  city: Schema.String,
+  cities: Schema.Array(Schema.String)
 }))
 
 type Draw = (h: Html.H<unknown>) => ReturnType<typeof Input<unknown, "text">>
@@ -30,11 +41,13 @@ const styles = (options?: Parameters<typeof useStyles>[0]) => {
   cleanups.push(useStyles(options))
 }
 
+const initial = { long: "x", maybe: "red", second: "red", colors: ["red", "green"], low: 1, count: 1, cities: ["long"] } as const
+
 const mount = async (draws: ReadonlyArray<Draw>, style?: string) => {
   const mounted = await mountForm(
     (h) =>
       Form(h, {
-        props: { initial: { long: "x" } },
+        props: { initial },
         view: ({ root, submit }) =>
           root(h.form).children(
             ...draws.map((draw) => draw(h)),
@@ -60,6 +73,19 @@ const mark = (container: Element, value: string) => find(container, `[data-omega
 const height = (element: Element) => element.getBoundingClientRect().height
 const width = (element: Element) => element.getBoundingClientRect().width
 const save = page.getByRole("button", { name: "Save" })
+const box = (element: Element) => element.getBoundingClientRect()
+const look = (element: Element, pseudo?: string) => getComputedStyle(element, pseudo)
+const expectRing = (element: Element) => {
+  const { outlineStyle, outlineWidth } = look(element)
+  expect([outlineStyle, outlineWidth]).toEqual(["solid", "3px"])
+}
+const windowSize = async (wide: number, tall: number) => {
+  const { innerHeight, innerWidth } = window
+  await page.viewport(wide, tall)
+  cleanups.push(() => page.viewport(innerWidth, innerHeight))
+}
+const optionsOf = (labels: ReadonlyArray<string>) =>
+  labels.map((label, index) => ({ value: index === 0 ? "long" : `${index}`, label }))
 const text: Draw = (h) => Input(h, "text")
 
 it("an app wins", async () => {
@@ -136,8 +162,7 @@ it("states", async () => {
   await userEvent.hover(input)
   await border(input).toBe("rgb(9, 0, 0)")
   await userEvent.click(input)
-  expect(getComputedStyle(input).outlineWidth).toBe("3px")
-  expect(getComputedStyle(input).outlineStyle).toBe("solid")
+  expectRing(input)
   await border(input).toBe("rgb(9, 0, 0)")
 })
 
@@ -151,7 +176,6 @@ for (const scheme of ["light", "dark"]) {
       ],
       `color-scheme: ${scheme}; background: Canvas`
     )
-    const look = (element: Element) => getComputedStyle(element)
     const on = look(form).backgroundColor
     const input = look(find(form, "[name=text]"))
     const muted = look(find(form, "[name=free]"))
@@ -199,5 +223,192 @@ it("empty parts take no space", async () => {
     const element = mark(form, part)
     const { marginBlockEnd, marginBlockStart } = getComputedStyle(element)
     expect([height(element), marginBlockStart, marginBlockEnd], part).toEqual([0, "0px", "0px"])
+  }
+})
+
+it("every choice is at least 44px", async () => {
+  styles()
+  const form = await mount([
+    (h) => Input(h, "maybe", { kind: "radio" }),
+    (h) => Input(h, "colors", { kind: "checkboxes" }),
+    (h) => Input(h, "terms"),
+    (h) => Input(h, "second", { kind: "select" }),
+    (h) => Input(h, "cities", { kind: "autocompletemultiple", options: optionsOf(["Rome"]) }),
+    (h) => Input(h, "asked", { kind: "multiple" }),
+    (h) => Input(h, "color", { kind: "autocomplete" })
+  ])
+  const targets = (selector: string, count: number) => {
+    const found = [...form.querySelectorAll(selector)]
+    expect(found.length, selector).toBe(count)
+    for (const element of found) expect(height(element), selector).toBeGreaterThanOrEqual(44)
+  }
+  targets("fieldset label", 4)
+  targets("[data-omega=checkbox] label", 1)
+  targets("button[data-omega=clear]", 2)
+  targets("[data-omega=chip] button", 1)
+  expect(width(find(form, "[data-omega=chip] button"))).toBeGreaterThanOrEqual(44)
+  for (const name of ["Asked", "Color"]) {
+    await page.getByRole("combobox", { name }).click()
+    await expect.element(page.getByRole("listbox")).toBeVisible()
+    targets("[data-omega=positioner]:popover-open [role=option]", 2)
+    await userEvent.keyboard("{Escape}")
+    await expect.poll(() => page.getByRole("listbox").all().length).toBe(0)
+  }
+})
+
+it("--omega-step", async () => {
+  styles()
+  const parts = async (step: string) => {
+    const form = await mount([(h) => Input(h, "count")], `--omega-step: ${step}`)
+    const [less, more] = [...form.querySelectorAll("button[data-omega=step]")]
+    const whole = box(mark(form, "number"))
+    for (const part of form.querySelectorAll("[data-omega=number] > :is(input, button)")) {
+      if (step === "none" && part.matches("button")) continue
+      expect(box(part).left, step).toBeGreaterThanOrEqual(whole.left)
+      expect(box(part).right, step).toBeLessThanOrEqual(whole.right)
+    }
+    return { input: box(find(form, "input")), less: box(less!), more: box(more!) }
+  }
+  const near = await parts("near")
+  expect(near.less.left).toBeGreaterThanOrEqual(near.input.right)
+  expect(near.more.left).toBeGreaterThanOrEqual(near.less.right)
+  const split = await parts("split")
+  expect(split.less.right).toBeLessThanOrEqual(split.input.left)
+  expect(split.more.left).toBeGreaterThanOrEqual(split.input.right)
+  const stacked = await parts("stacked")
+  expect(stacked.more.bottom).toBeLessThanOrEqual(stacked.less.top)
+  expect(stacked.less.left).toBeGreaterThanOrEqual(stacked.input.right)
+  expect([stacked.more.height, stacked.less.height]).toEqual([24, 24])
+  const none = await parts("none")
+  expect([none.less.width, none.more.width]).toEqual([0, 0])
+})
+
+it("one ring for a number", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "count")])
+  find(form, "input").focus()
+  expectRing(mark(form, "number"))
+  expect(look(find(form, "input")).outlineStyle).toBe("none")
+})
+
+it("groups show the ring when code focuses them", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "maybe", { kind: "radio" })])
+  await page.getByRole("button", { name: "Clear Maybe" }).click()
+  await expect.poll(() => document.activeElement?.tagName).toBe("FIELDSET")
+  expectRing(find(form, "fieldset"))
+})
+
+for (const direction of ["ltr", "rtl"]) {
+  it(`an error on a group, ${direction}`, async () => {
+    styles({ after: ":root { --omega-danger: rgb(9, 0, 0) }" })
+    const form = await mount([
+      (h) => Input(h, "color", { kind: "radio" }),
+      (h) => Input(h, "asked", { kind: "checkboxes" }),
+      (h) => Input(h, "terms"),
+      (h) => Input(h, "low", { kind: "range" })
+    ], `direction: ${direction}`)
+    const groups = [...form.querySelectorAll("[data-omega=choices], [data-omega=checkbox], [data-omega=range]")]
+    expect(groups.length).toBe(4)
+    const firsts = () => groups.map((group) => box(find(group, "input")).left)
+    const before = firsts()
+    await save.click()
+    await expect.poll(() => form.querySelectorAll("[data-omega=error]").length).toBe(4)
+    expect(firsts()).toEqual(before)
+    for (const group of groups) {
+      const line = look(group, "::before")
+      expect(line.backgroundColor).toBe("rgb(9, 0, 0)")
+      expect(line.width).toBe("3px")
+      expect(line.height).toBe(`${height(group)}px`)
+      expect(direction === "ltr" ? line.left : line.right).toBe("0px")
+    }
+  })
+}
+
+it("a popup takes the tokens around it", async () => {
+  styles()
+  const form = await mount(
+    [(h) => Input(h, "asked", { kind: "multiple" })],
+    "color-scheme: dark; --omega-surface: rgb(1, 2, 3)"
+  )
+  await page.getByRole("combobox").click()
+  await expect.element(page.getByRole("listbox")).toBeVisible()
+  const popup = look(mark(form, "popup"))
+  expect(popup.backgroundColor).toBe("rgb(1, 2, 3)")
+  expect(popup.color).toBe("rgb(241, 243, 245)")
+})
+
+const expectInWindow = (element: Element) => {
+  const { bottom, left, right, top } = box(element)
+  expect(left).toBeGreaterThanOrEqual(0)
+  expect(right).toBeLessThanOrEqual(window.innerWidth)
+  expect(top).toBeGreaterThanOrEqual(0)
+  expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+}
+
+it("a popup fits a narrow window", async () => {
+  await windowSize(320, 600)
+  styles()
+  for (const kind of ["select", "autocomplete"] as const) {
+    const form = await mount([
+      kind === "select"
+        ? (h) => Input(h, "cities", { kind: "multiple", options: optionsOf(["Rome", word]) })
+        : (h) => Input(h, "city", { kind, options: optionsOf(["Rome", word]) })
+    ])
+    await page.getByRole("combobox").click()
+    await expect.element(page.getByRole("option").first()).toBeVisible()
+    expectInWindow(mark(form, "popup"))
+    await cleanups.pop()?.()
+  }
+})
+
+it("a long list scrolls", async () => {
+  await windowSize(400, 400)
+  styles()
+  const cities = optionsOf(Array.from({ length: 60 }, (_, index) => `City ${index}`))
+  const form = await mount([(h) => Input(h, "cities", { kind: "multiple", options: cities })])
+  await page.getByRole("combobox").click()
+  await expect.element(page.getByRole("option").first()).toBeVisible()
+  const popup = mark(form, "popup")
+  await expect.poll(() => box(popup).bottom).toBeLessThanOrEqual(400)
+  expectInWindow(popup)
+  expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight)
+})
+
+it("right-to-left", async () => {
+  styles()
+  const form = await mount([
+    (h) => Input(h, "maybe", { kind: "select" }),
+    (h) => Input(h, "count")
+  ], "direction: rtl")
+  const middle = (element: Element) => box(element).left + width(element) / 2
+  expect(middle(mark(form, "clear"))).toBeLessThan(middle(find(form, "select")))
+  for (const step of form.querySelectorAll("[data-omega=step]")) {
+    expect(box(step).right).toBeLessThanOrEqual(box(find(form, "[name=count]")).left)
+  }
+})
+
+it("no kind leaves a narrow page", async () => {
+  styles()
+  rootSize("32px")
+  const long = optionsOf([word, "Rome"])
+  const draws: ReadonlyArray<Draw> = [
+    (h) => Input(h, "text", { kind: "textarea" }),
+    (h) => Input(h, "text", { kind: "color" }),
+    (h) => Input(h, "city", { kind: "select", options: long }),
+    (h) => Input(h, "city", { kind: "radio", options: long }),
+    (h) => Input(h, "city", { kind: "autocomplete", options: long }),
+    (h) => Input(h, "cities", { kind: "checkboxes", options: long }),
+    (h) => Input(h, "cities", { kind: "multiple", options: long }),
+    (h) => Input(h, "cities", { kind: "autocompletemultiple", options: long }),
+    (h) => Input(h, "terms", { label: word }),
+    (h) => Input(h, "count"),
+    (h) => Input(h, "count", { kind: "range" }),
+    (h) => Input(h, "born", { kind: "date" }),
+    (h) => Input(h, "at", { kind: "time" })
+  ]
+  for (const [index, draw] of draws.entries()) {
+    const form = await mount([draw], "width: 320px")
+    expect(form.scrollWidth, `field ${index}`).toBeLessThanOrEqual(form.clientWidth)
   }
 })

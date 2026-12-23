@@ -79,7 +79,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-font-size-small` (hint, tip) | `0.875em` |
 | `--omega-size-control` | `max(44px, 2.75rem)`: it grows with the text, and stays 44px where the root text is smaller |
 | `--omega-width-field` | `24rem` |
-| `--omega-width-number` | `10rem` |
+| `--omega-width-number` | `12rem` |
 | `--omega-width-color` | `4rem` |
 | `--omega-space-1` … `-4` | `0.25rem`, `0.5rem`, `0.75rem`, `1rem` |
 | `--omega-padding-inline` | `12px` |
