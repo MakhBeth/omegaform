@@ -265,12 +265,6 @@ export const write = (root: Node, draft: unknown, path: string, value: unknown):
   return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
 }
 
-const isPlain = (value: unknown): value is Fields => {
-  if (!Predicate.isObject(value)) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
-
 /** The draft as people read it: a date or a time that isn't one yet counts as empty. */
 export const withoutPending = (draft: unknown): unknown => {
   const go = (value: unknown): unknown => {
@@ -282,7 +276,7 @@ export const withoutPending = (draft: unknown): unknown => {
       return sameRows(value, rows) ? value : rows
     }
     if (isPendingDate(value) || isPendingTime(value)) return absent
-    if (!isPlain(value)) return value
+    if (!Predicate.isObject(value)) return value
     const next = Record.map(value, go)
     return Record.every(next, (after, key) => Object.is(after, value[key]))
       ? value

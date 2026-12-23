@@ -347,11 +347,7 @@ describe("transformations", () => {
       maybeDefaultKey: maybe.pipe(Schema.withDecodingDefaultKey(text)),
       maybeDefaultType: maybe.pipe(Schema.withDecodingDefaultType(date)),
       maybeDefaultTypeKey: maybe.pipe(Schema.withDecodingDefaultTypeKey(date)),
-      maybeOmitDefaultKey: maybe.pipe(Schema.withDecodingDefaultKey(text, omit)),
-      afterDefault: Schema.String.pipe(
-        Schema.withDecodingDefaultKey(text),
-        Schema.decodeTo(DateFromString, { decode: SchemaGetter.passthrough(), encode: SchemaGetter.passthrough() })
-      )
+      maybeOmitDefaultKey: maybe.pipe(Schema.withDecodingDefaultKey(text, omit))
     })
     for (const key of Object.keys(schema.fields)) expectAt(schema, key, { type: "date", encoded: "iso" })
   })

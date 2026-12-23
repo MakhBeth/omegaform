@@ -166,14 +166,13 @@ const isIso = (ast: AST.AST): boolean => {
   return allIso(AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source])
 }
 
-/** `before` is what the steps outside this encoding said of the text. */
-const isIsoEncoding = (ast: AST.AST, links: AST.Encoding, before: boolean | undefined): boolean => {
+const isIsoEncoding = (ast: AST.AST, links: AST.Encoding): boolean => {
   const start = links.findLastIndex(({ transformation }) => transformation === SchemaTransformation.dateFromString)
   if (start >= 0) return links.slice(start + 1).every(passesTextOn)
   // A default around a union leaves its members on the decoded side.
-  const inside = AST.isUnion(ast) && ast.types.some(isIso)
+  return AST.isUnion(ast) && ast.types.some(isIso)
     && ast.types.every((type) => isNullish(sourceOf(type)) || isIso(type))
-  return (before === true || inside) && links.every(passesTextOn)
+    && links.every(passesTextOn)
 }
 
 /** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
@@ -195,7 +194,7 @@ const sourceOf = (declared: AST.AST): Source => {
     label ??= labelOf(ast)
     date ||= isDeclared(ast, "effect/schema/Date")
     if (ast.encoding !== undefined) {
-      iso = isIsoEncoding(ast, ast.encoding, iso)
+      iso = isIsoEncoding(ast, ast.encoding)
       date ||= iso
       ast = ast.encoding[ast.encoding.length - 1]!.to
       continue
