@@ -28,5 +28,5 @@ export const detect = (node: Node | undefined): string => {
   if (node?.type === "number" || node?.type === "boolean") return node.type
   if (node?.type === "select") return "radio"
   if (node?.type === "array" && (node.rest?.type === "select" || node.rest?.type === "boolean")) return "checkboxes"
-  return node?.type === "date" && node.encoded === "string" ? "string" : "unknown"
+  return node?.type === "date" && node.encoded !== "Date" ? "string" : "unknown"
 }

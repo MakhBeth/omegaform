@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
-import { candidate, clear, initDraft, pendingNumber, pendingText, write } from "../../src/core/draft.ts"
+import { pendingDate, pendingTime } from "../../src/core/date.ts"
+import { candidate, clear, initDraft, pendingNumber, pendingText, withoutPending, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import { get } from "../../src/core/path.ts"
 
@@ -721,5 +722,24 @@ describe("secrets", () => {
     assert.strictEqual(Redacted.value(value.raw), "abc")
     assert.strictEqual(Redacted.value(value.nested.pin), "1234")
     assert.strictEqual(Redacted.value(value.rows[0]!.token), "t0")
+  })
+})
+
+describe("withoutPending", () => {
+  const born = pendingDate({ day: "31", month: "2", year: "2026" })
+  const at = pendingTime("25:00")
+
+  it("leaves out unfinished dates and times at any depth", () => {
+    const score = pendingNumber("-")
+    assert.deepStrictEqual(
+      withoutPending({ name: "Ada", born, at, score, nested: { born, city: "Rome" }, rows: [{ at, id: 1 }], days: ["2026-01-01", born] }),
+      { name: "Ada", score, nested: { city: "Rome" }, rows: [{ id: 1 }], days: ["2026-01-01", undefined] }
+    )
+    assert.isUndefined(withoutPending(born))
+  })
+
+  it("gives back a draft without any as it is", () => {
+    const draft = { a: "x", score: pendingNumber("-"), at: new Date(0), nested: { rows: [{ b: null }] } }
+    assert.strictEqual(withoutPending(draft), draft)
   })
 })

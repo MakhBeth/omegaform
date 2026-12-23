@@ -4,6 +4,7 @@ import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
+import { pendingDate } from "../../src/core/date.ts"
 import { OmegaForm } from "../../src/index.ts"
 
 const form = OmegaForm.init()
@@ -124,6 +125,35 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
       yield* play.focus(a)
       yield* play.blur(a)
       yield* play.expect(error).toHaveText(tooShort)
+    }))
+
+  it.effect("leaves an unfinished date out of the values", () =>
+    Effect.gen(function*() {
+      const unfinished = pendingDate({ day: "3", month: "", year: "" })
+      const custom = OmegaForm.init({
+        inputs: {
+          half: OmegaForm.renderer<string>((h, field) =>
+            // Only the built-in renderer of dates writes one.
+            h.button.on("click", field.change(unfinished as never)).children("Half")
+          )
+        }
+      })
+      const Born = custom.make("BornForm", Schema.Struct({ name: Schema.String, born: Schema.String }))
+      const Page = Html.component(quiet).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          Born.Form(h, {
+            props: { initial: { name: "Ada", born: "2026-01-01" } },
+            onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+            view: ({ root, values }) =>
+              root(h.form).children(Born.Input(h, "born", { kind: "half" }), h.output(JSON.stringify(values)))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(output).toHaveText("{\"name\":\"Ada\",\"born\":\"2026-01-01\"}")
+      yield* play.click(button("Half"))
+      yield* play.expect(output).toHaveText("{\"name\":\"Ada\"}")
     }))
 
   it.effect("decodes once per draft, whoever reads it", () =>

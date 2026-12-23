@@ -2,6 +2,7 @@ import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
+import { withoutPending } from "../core/draft.ts"
 import { describe, lookup } from "../core/meta.ts"
 import { contains, type Path } from "../core/path.ts"
 import {
@@ -266,7 +267,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           }
         },
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
-        values: session.state.draft as RootDraft<T, E>,
+        values: withoutPending(session.state.draft) as RootDraft<T, E>,
         isDirty: isDirty(session.state),
         isValid: session.isValid,
         submitted: session.state.submitted,

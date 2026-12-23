@@ -1,4 +1,15 @@
-import { Array as Arr, Match, pipe, Predicate, Result, Schema, SchemaAST as AST } from "effect"
+import {
+  Array as Arr,
+  Exit,
+  Match,
+  pipe,
+  Predicate,
+  Result,
+  Schema,
+  SchemaAST as AST,
+  SchemaGetter,
+  SchemaTransformation
+} from "effect"
 import { get, isIndex, segments } from "./path.ts"
 
 interface Base {
@@ -45,8 +56,8 @@ export interface BooleanMeta extends Leaf {
 
 export interface DateMeta extends Leaf {
   readonly type: "date"
-  /** What the draft holds: the text of an encoded date, or a `Date` itself. */
-  readonly encoded: "string" | "Date"
+  /** What the draft holds: the text of `Schema.DateFromString`, text with a format of its own, or a `Date` itself. */
+  readonly encoded: "iso" | "string" | "Date"
 }
 
 export interface SelectMeta extends Leaf {
@@ -102,6 +113,8 @@ interface Source {
   readonly sealed: boolean
   readonly label: string | undefined
   readonly date: boolean
+  /** The text is the one of `Schema.DateFromString`. `undefined` while no encoding was followed. */
+  readonly iso: boolean | undefined
 }
 
 // SAFETY: Effect declares `representation`, on declarations and filters, as `{ id, payload }`: the generic map of
@@ -123,6 +136,46 @@ const labelOf = (ast: AST.AST): string | undefined => {
 const annotation = (key: string) => (ast: AST.AST): string | undefined =>
   (ast.context?.annotations as Readonly<Record<string, string>> | undefined)?.[key] ?? AST.resolveAt<string>(key)(ast)
 
+/** Whether the text of a date goes through a decoding step as it is. */
+const passesTextOn = ({ transformation }: AST.Link): boolean => {
+  if (!SchemaTransformation.isTransformation(transformation)) return false
+  return Match.value(transformation.decode).pipe(
+    Match.tags({
+      Passthrough: () => true,
+      // The one of Effect's defaults.
+      TransformOptionalEffect: (decode) => {
+        const sample = "2024-02-31"
+        const encode = SchemaGetter.passthrough()
+        const step = Schema.Unknown.pipe(Schema.decodeTo(Schema.Unknown, { decode, encode }))
+        const exit = Schema.decodeExit(Schema.make<Schema.Codec<unknown>>(step.ast))(sample)
+        return Exit.isSuccess(exit) && exit.value === sample
+      }
+    }),
+    Match.orElse(() => false)
+  )
+}
+
+const allIso = (members: ReadonlyArray<Source>): boolean =>
+  pipe(
+    Arr.filter(members, (member) => !isNullish(member)),
+    (present) => present.length > 0 && present.every(({ iso }) => iso === true)
+  )
+
+const isIso = (ast: AST.AST): boolean => {
+  const source = sourceOf(ast)
+  return allIso(AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source])
+}
+
+/** `before` is what the steps outside this encoding said of the text. */
+const isIsoEncoding = (ast: AST.AST, links: AST.Encoding, before: boolean | undefined): boolean => {
+  const start = links.findLastIndex(({ transformation }) => transformation === SchemaTransformation.dateFromString)
+  if (start >= 0) return links.slice(start + 1).every(passesTextOn)
+  // A default around a union leaves its members on the decoded side.
+  const inside = AST.isUnion(ast) && ast.types.some(isIso)
+    && ast.types.every((type) => isNullish(sourceOf(type)) || isIso(type))
+  return (before === true || inside) && links.every(passesTextOn)
+}
+
 /** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
 const sourceOf = (declared: AST.AST): Source => {
   let ast = declared
@@ -134,6 +187,7 @@ const sourceOf = (declared: AST.AST): Source => {
   let sealed = false
   let label: string | undefined
   let date = false
+  let iso: boolean | undefined
   while (true) {
     title ??= annotation("title")(ast)
     format ??= annotation("format")(ast)
@@ -141,6 +195,8 @@ const sourceOf = (declared: AST.AST): Source => {
     label ??= labelOf(ast)
     date ||= isDeclared(ast, "effect/schema/Date")
     if (ast.encoding !== undefined) {
+      iso = isIsoEncoding(ast, ast.encoding, iso)
+      date ||= iso
       ast = ast.encoding[ast.encoding.length - 1]!.to
       continue
     }
@@ -151,7 +207,7 @@ const sourceOf = (declared: AST.AST): Source => {
       ast = codec = ast.typeParameters[0]!
       sealed = true
     } else {
-      return { ast, codec, optionalKey, title, format, redacted, sealed, label, date }
+      return { ast, codec, optionalKey, title, format, redacted, sealed, label, date, iso }
     }
   }
 }
@@ -170,7 +226,8 @@ const membersOf = (union: AST.Union, around: Source): ReadonlyArray<Source> =>
       redacted: around.redacted || own.redacted,
       sealed: around.sealed || own.sealed,
       label: around.label ?? own.label,
-      date: around.date || own.date
+      date: around.date || own.date,
+      iso: own.iso ?? around.iso
     }
     return AST.isUnion(own.ast) && !own.sealed ? membersOf(own.ast, member) : [member]
   })
@@ -262,7 +319,7 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
   const options = valuesIn(ast)
   if (options !== undefined) return { ...leaf, type: "select", options }
   if (source.date && (AST.isString(ast) || AST.isDeclaration(ast))) {
-    return { ...leaf, type: "date", encoded: AST.isString(ast) ? "string" : "Date" }
+    return { ...leaf, type: "date", encoded: AST.isString(ast) ? source.iso === true ? "iso" : "string" : "Date" }
   }
   if (AST.isBoolean(ast)) return { ...leaf, type: "boolean" }
   if (AST.isString(ast)) {
@@ -365,7 +422,9 @@ const describeUnion = (union: AST.Union, source: Source, outer: Base): Node => {
 
   const structs = members.flatMap((member) => structIn(member) ?? [])
   if (structs.length === 0 || members.length === 1) {
-    return describeSource(members.find(arrayIn) ?? members.find(({ ast }) => !AST.isLiteral(ast)) ?? first, base)
+    const drawn = members.find(arrayIn) ?? members.find(({ ast }) => !AST.isLiteral(ast)) ?? first
+    // Other text next to a date is the schema's to judge.
+    return describeSource({ ...drawn, iso: allIso(members) }, base)
   }
 
   const branches = structs.map((struct): Branch => ({ tags: tagsOf(struct), node: describeStruct(struct, base) }))

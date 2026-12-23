@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Redacted, Result, Schema, SchemaGetter } from "effect"
+import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
+import { pendingDate, pendingTime } from "../../src/core/date.ts"
 import { initDraft, pendingNumber, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import { type FieldError, validatorFor, type Trans } from "../../src/core/validate.ts"
@@ -296,7 +297,10 @@ describe("decoding", () => {
     const value = valueOf(schema, typed(schema, { date: "2024-06-01" }))
     assert.instanceOf(value.date, Date)
     assert.include(value.date.toISOString(), "2024-06-01")
-    assert.strictEqual(messageAt(schema, { date: "nope" }, "date"), "validation.not_a_valid")
+    assert.strictEqual(
+      messageAt(schema, { date: "nope" }, "date"),
+      "validation.date.missing {\"day\":false,\"month\":true,\"year\":true}"
+    )
   })
 
   it("delivers what the schema's own transformation makes", () => {
@@ -486,5 +490,146 @@ describe("secrets", () => {
       { path: "value", message: "validation.empty" },
       { path: "inner.value", message: "validation.empty" }
     ])
+  })
+})
+
+describe("dates and times", () => {
+  const { DateFromString } = Schema
+  const first = Effect.succeed("2024-01-01")
+  const omit = { encodingStrategy: "omit" } as const
+  const noon = new Date("2027-01-01T12:00:00Z")
+  const midnight = new Date("2027-01-01T00:00:00Z")
+
+  it("stops a date that is incomplete or doesn't exist", () => {
+    const schema = Schema.Struct({
+      alone: DateFromString,
+      nullable: Schema.NullOr(DateFromString),
+      optional: Schema.optional(DateFromString),
+      default: DateFromString.pipe(Schema.withDecodingDefault(first)),
+      defaultKey: DateFromString.pipe(Schema.withDecodingDefaultKey(first)),
+      secret: Schema.RedactedFromValue(DateFromString),
+      wrapped: Schema.Redacted(Schema.String),
+      text: Schema.String.check(Schema.isPattern(/^\d{4}-\d\d-\d\d$/)),
+      days: Schema.Array(DateFromString)
+    })
+    const pending = pendingDate({ day: "31", month: "2", year: "2026" })
+    const single = Object.keys(schema.fields).filter((key) => key !== "days")
+    const draft = { ...Object.fromEntries(single.map((key) => [key, pending])), days: ["2026-01-01", pending] }
+    const message = "validation.date.day {\"last\":28}"
+    assert.deepStrictEqual(
+      errorsOf(schema, draft),
+      [...single, "days.1"].map((path) => ({ path, message }))
+    )
+  })
+
+  it("stops the text of a date that is incomplete or doesn't exist", () => {
+    const schemas = {
+      alone: DateFromString,
+      defaultKey: DateFromString.pipe(Schema.withDecodingDefaultKey(first)),
+      omitted: DateFromString.pipe(Schema.withDecodingDefaultKey(first, omit)),
+      maybe: Schema.NullOr(DateFromString).pipe(Schema.withDecodingDefaultKey(first))
+    }
+    for (const [name, born] of Object.entries(schemas)) {
+      const message = messageAt(Schema.Struct({ born }), { born: "2024-02-31" }, "born")
+      assert.strictEqual(message, "validation.date.day {\"last\":29}", name)
+    }
+    const schema = Schema.Struct({ born: DateFromString })
+    for (const text of ["2024-02-31T00:00:00Z", "2024-05", "12/25/2024"]) {
+      assert.match(messageAt(schema, { born: text }, "born") ?? "", /^validation\.date\./, text)
+    }
+  })
+
+  it("reads a date as the one on screen, and keeps the time it came with", () => {
+    const schema = Schema.Struct({ born: DateFromString })
+    const instant = (born: string) => valueOf(schema, { born }).born.toISOString()
+    assert.strictEqual(instant("2024-1-5"), "2024-01-05T00:00:00.000Z")
+    assert.strictEqual(instant("2024-01-01T10:30:00.000Z"), "2024-01-01T10:30:00.000Z")
+  })
+
+  it("leaves the text of a date with its own format to its schema", () => {
+    const own = (decode: (text: string) => string, encode: (text: string) => string) =>
+      Schema.Struct({
+        born: Schema.String.pipe(
+          Schema.decodeTo(DateFromString, {
+            decode: SchemaGetter.transform(decode),
+            encode: SchemaGetter.transform(encode)
+          })
+        )
+      })
+    const withDay = (text: string) => `${text}-01`
+    const month = own(withDay, (text) => text.slice(0, 7))
+    const oneWay = own(withDay, (text) => text)
+    const italian = own((text) => text.split("/").reverse().join("-"), (text) => text)
+    assert.strictEqual(valueOf(month, { born: "2024-05" }).born.toISOString(), "2024-05-01T00:00:00.000Z")
+    assert.strictEqual(valueOf(oneWay, { born: "2024-05" }).born.toISOString(), "2024-05-01T00:00:00.000Z")
+    assert.strictEqual(valueOf(italian, { born: "25/12/2024" }).born.toISOString(), "2024-12-25T00:00:00.000Z")
+  })
+
+  it("says how to write a time", () => {
+    const schema = Schema.Struct({ at: Schema.String, maybe: Schema.NullOr(Schema.String) })
+    const at = pendingTime("25:00")
+    assert.deepStrictEqual(errorsOf(schema, { at, maybe: at }, () => undefined), [
+      { path: "at", message: "Enter a time like 14:30" },
+      { path: "maybe", message: "Enter a time like 14:30" }
+    ])
+  })
+
+  it("says in English what is missing or wrong", () => {
+    const schema = Schema.Struct({ born: DateFromString })
+    const english = (day: string, month: string, year: string) =>
+      errorsOf(schema, { born: pendingDate({ day, month, year }) }, () => undefined)[0]?.message
+    assert.strictEqual(english("1", "1", ""), "Enter the year")
+    assert.strictEqual(english("", "1", ""), "Enter the day and the year")
+    assert.strictEqual(english("", "", ""), "Enter the day, the month and the year")
+    assert.strictEqual(english("1", "13", "2026"), "Enter the month as a number from 1 to 12")
+    assert.strictEqual(english("1", "1", "26"), "Enter the year with 4 digits")
+    assert.strictEqual(english("31", "2", "2026"), "Enter a day from 1 to 28")
+  })
+
+  it("lets a message written in the schema win over a pending date", () => {
+    const born = pendingDate({ day: "31", month: "2", year: "2026" })
+    const schema = Schema.Struct({ born: Schema.NullOr(Schema.String).annotate({ message: "When?" }) })
+    assert.deepStrictEqual(errorsOf(schema, { born }), [{ path: "born", message: "When?" }])
+  })
+
+  const limited = (check: Parameters<typeof DateFromString.check>[0]) =>
+    Schema.Struct({ day: DateFromString.check(check) })
+  const refusal = (check: Parameters<typeof limited>[0], day: string, trans?: Trans) =>
+    errorsOf(limited(check), { day }, trans)[0]?.message
+
+  it("names the limit a date broke", () => {
+    const between = { minimum: midnight, maximum: midnight }
+    const exclusive = { ...between, exclusiveMinimum: true, exclusiveMaximum: true }
+    const min = (isExclusive: boolean) => `validation.date.min {"minimum":"2027-01-01","isExclusive":${isExclusive}}`
+    const max = (isExclusive: boolean) => `validation.date.max {"maximum":"2027-01-01","isExclusive":${isExclusive}}`
+    const [before, same, after] = ["2026-12-31", "2027-01-01", "2027-01-02"] as const
+    assert.strictEqual(refusal(Schema.isGreaterThanDate(midnight), same), min(true))
+    assert.strictEqual(refusal(Schema.isGreaterThanOrEqualToDate(midnight), before), min(false))
+    assert.strictEqual(refusal(Schema.isLessThanDate(midnight), same), max(true))
+    assert.strictEqual(refusal(Schema.isLessThanOrEqualToDate(midnight), after), max(false))
+    assert.strictEqual(refusal(Schema.isBetweenDate(between), before), min(false))
+    assert.strictEqual(refusal(Schema.isBetweenDate(between), after), max(false))
+    assert.strictEqual(refusal(Schema.isBetweenDate(exclusive), same), min(true))
+    assert.strictEqual(refusal(Schema.isBetweenDate({ ...exclusive, minimum: new Date(0) }), same), max(true))
+  })
+
+  it("names a day that is accepted", () => {
+    const english: Trans = () => undefined
+    const [before, same, after] = ["2026-12-31", "2027-01-01", "2027-01-02"] as const
+    const above = Schema.isGreaterThanDate(midnight)
+    assert.strictEqual(refusal(above, same, english), "Enter a date after 1 January 2027")
+    const from = Schema.isGreaterThanOrEqualToDate(midnight)
+    assert.strictEqual(refusal(from, before, english), "Enter 1 January 2027 or later")
+    assert.strictEqual(refusal(Schema.isLessThanDate(midnight), same, english), "Enter a date before 1 January 2027")
+    const until = Schema.isLessThanOrEqualToDate(midnight)
+    assert.strictEqual(refusal(until, after, english), "Enter 1 January 2027 or earlier")
+    const between = Schema.isBetweenDate({ minimum: midnight, maximum: midnight })
+    assert.strictEqual(refusal(between, before, english), "Enter 1 January 2027 or later")
+    for (const check of [Schema.isGreaterThanDate(noon), Schema.isGreaterThanOrEqualToDate(noon)]) {
+      assert.strictEqual(refusal(check, same, english), "Enter a date after 1 January 2027")
+    }
+    for (const check of [Schema.isLessThanDate(noon), Schema.isLessThanOrEqualToDate(noon)]) {
+      assert.strictEqual(refusal(check, after, english), "Enter 1 January 2027 or earlier")
+    }
   })
 })

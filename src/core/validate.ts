@@ -1,4 +1,5 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
+import { dateProblem, isPendingDate, isPendingTime } from "./date.ts"
 import { candidate } from "./draft.ts"
 import { describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
 import { child, contains, get } from "./path.ts"
@@ -16,6 +17,13 @@ export interface FieldError {
 export type ValidationIssue =
   | { readonly path: string; readonly key: ValidationKey; readonly params?: Params }
   | { readonly path: string; readonly message: string }
+
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+
+const spoken = (day: unknown) => longDate.format(new Date(String(day)))
+
+const listed = (names: ReadonlyArray<string>) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 
 const english = {
   "validation.empty": () => "Enter a value",
@@ -38,6 +46,16 @@ const english = {
   "validation.string.maxLength": ({ maxLength }) => `Enter ${String(maxLength)} characters or fewer`,
   "validation.array.minLength": ({ minLength }) => `Choose at least ${String(minLength)}`,
   "validation.array.maxLength": ({ maxLength }) => `Choose ${String(maxLength)} or fewer`,
+  "validation.date.missing": (missing) =>
+    `Enter ${listed(["day", "month", "year"].flatMap((part) => missing[part] === true ? [`the ${part}`] : []))}`,
+  "validation.date.day": ({ last }) => `Enter a day from 1 to ${String(last)}`,
+  "validation.date.month": () => "Enter the month as a number from 1 to 12",
+  "validation.date.year": () => "Enter the year with 4 digits",
+  "validation.date.min": ({ minimum, isExclusive }) =>
+    isExclusive === true ? `Enter a date after ${spoken(minimum)}` : `Enter ${spoken(minimum)} or later`,
+  "validation.date.max": ({ maximum, isExclusive }) =>
+    isExclusive === true ? `Enter a date before ${spoken(maximum)}` : `Enter ${spoken(maximum)} or earlier`,
+  "validation.time.expected": () => "Enter a time like 14:30",
   "validation.email.invalid": () => "Enter an email address like name@example.com"
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
@@ -98,6 +116,24 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
   return Predicate.isString(message) ? message : undefined
 }
 
+// People type a day, which is its midnight in UTC: with a limit at noon, that day is too early for a minimum and
+// early enough for a maximum.
+const dateMin = (bound: unknown, isExclusive: boolean): IssueText => {
+  const [day, time] = String(bound).split("T")
+  return say("validation.date.min", { minimum: day, isExclusive: isExclusive || time !== "00:00:00.000Z" })
+}
+
+const dateMax = (bound: unknown, isExclusive: boolean): IssueText => {
+  const [day, time] = String(bound).split("T")
+  return say("validation.date.max", { maximum: day, isExclusive: isExclusive && time === "00:00:00.000Z" })
+}
+
+const pendingMessage = (input: unknown): IssueText | undefined => {
+  if (isPendingTime(input)) return say("validation.time.expected")
+  const problem = isPendingDate(input) ? dateProblem(input.parts) : undefined
+  return problem && say(problem.key, problem.params)
+}
+
 const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | undefined => {
   const { id, payload } = filterMeta(issue.filter)
   const input = issue.input
@@ -131,6 +167,18 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | 
         ? min(payload["minimum"], below)
         : max(payload["maximum"], above)
     }),
+    Match.when("effect/schema/isGreaterThanOrEqualToDate", () => dateMin(payload["minimum"], false)),
+    Match.when("effect/schema/isGreaterThanDate", () => dateMin(payload["exclusiveMinimum"], true)),
+    Match.when("effect/schema/isLessThanOrEqualToDate", () => dateMax(payload["maximum"], false)),
+    Match.when("effect/schema/isLessThanDate", () => dateMax(payload["exclusiveMaximum"], true)),
+    Match.when("effect/schema/isBetweenDate", () => {
+      const below = payload["exclusiveMinimum"] === true
+      const above = payload["exclusiveMaximum"] === true
+      const minimum = new Date(String(payload["minimum"]))
+      return Predicate.isDate(input) && (below ? input <= minimum : input < minimum)
+        ? dateMin(payload["minimum"], below)
+        : dateMax(payload["maximum"], above)
+    }),
     // Custom checks can supply a message on the inner issue.
     Match.orElse(() => undefined)
   )
@@ -142,6 +190,8 @@ const leafMessage = (issue: SchemaIssue.Leaf, path: string, context: Context): I
     Match.tags({
       MissingKey: () => say("validation.empty"),
       InvalidType: ({ ast, input }) => {
+        const pending = pendingMessage(input)
+        if (pending !== undefined) return pending
         if (input === undefined || AST.isString(ast)) return say("validation.empty")
         if (AST.isBoolean(ast)) return say("validation.not_a_valid", { type: "boolean" })
         if (AST.isNumber(ast)) return say("validation.number.expected", { actualValue: shown(input, context) })
@@ -238,6 +288,8 @@ const collect = (
         const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined
         if (tag !== undefined) return [{ path: tag.path, ...(text ?? tagMessage(tag)) }]
         if (text !== undefined) return [{ path: join(path), ...text }]
+        const pending = pendingMessage(anyOf.input)
+        if (pending !== undefined) return [{ path: join(path), ...pending }]
         const options = optionsOf(anyOf.ast)
         if (options !== undefined) {
           return [{ path: join(path), ...say("validation.not_a_valid", { type: "select", message: options.join(", ") }) }]

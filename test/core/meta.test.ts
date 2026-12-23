@@ -297,10 +297,10 @@ describe("transformations", () => {
       date: Schema.Date,
       count: Schema.NumberFromString
     })
-    expectAt(schema, "born", { type: "date", encoded: "string", required: true })
-    expectAt(schema, "maybeBorn", { type: "date", encoded: "string", required: false, nullable: "null" })
-    expectAt(schema, "defaulted", { type: "date", encoded: "string", required: false, optionalKey: true })
-    expectAt(schema, "maybeDefaulted", { type: "date", encoded: "string", required: false })
+    expectAt(schema, "born", { type: "date", encoded: "iso", required: true })
+    expectAt(schema, "maybeBorn", { type: "date", encoded: "iso", required: false, nullable: "null" })
+    expectAt(schema, "defaulted", { type: "date", encoded: "iso", required: false, optionalKey: true })
+    expectAt(schema, "maybeDefaulted", { type: "date", encoded: "iso", required: false })
     expectAt(schema, "date", { type: "date", encoded: "Date" })
     expectAt(schema, "count", { type: "string" })
   })
@@ -318,8 +318,77 @@ describe("transformations", () => {
         encode: SchemaGetter.transform((s: string) => Number(s))
       })
     )
-    expectAt(Schema.Struct({ day: dateFromBounded }), "day", { type: "date", encoded: "string" })
+    expectAt(Schema.Struct({ day: dateFromBounded }), "day", { type: "date", encoded: "iso" })
     expectAt(Schema.Struct({ n: numberFromDigits }), "n", { type: "number" })
+  })
+
+  it("tells the text of DateFromString however the field is written", () => {
+    const text = Effect.succeed("2024-01-01")
+    const date = Effect.succeed(new Date("2024-01-01"))
+    const omit = { encodingStrategy: "omit" } as const
+    const { DateFromString } = Schema
+    const maybe = Schema.NullOr(DateFromString)
+    const schema = Schema.Struct({
+      alone: DateFromString,
+      nullable: maybe,
+      optional: Schema.optional(DateFromString),
+      optionalKey: Schema.optionalKey(DateFromString),
+      checked: DateFromString.check(Schema.isGreaterThanDate(new Date(0))),
+      secret: Schema.RedactedFromValue(DateFromString),
+      default: DateFromString.pipe(Schema.withDecodingDefault(text)),
+      defaultKey: DateFromString.pipe(Schema.withDecodingDefaultKey(text)),
+      defaultType: DateFromString.pipe(Schema.withDecodingDefaultType(date)),
+      defaultTypeKey: DateFromString.pipe(Schema.withDecodingDefaultTypeKey(date)),
+      omitDefault: DateFromString.pipe(Schema.withDecodingDefault(text, omit)),
+      omitDefaultKey: DateFromString.pipe(Schema.withDecodingDefaultKey(text, omit)),
+      omitDefaultType: DateFromString.pipe(Schema.withDecodingDefaultType(date, omit)),
+      omitDefaultTypeKey: DateFromString.pipe(Schema.withDecodingDefaultTypeKey(date, omit)),
+      maybeDefault: maybe.pipe(Schema.withDecodingDefault(text)),
+      maybeDefaultKey: maybe.pipe(Schema.withDecodingDefaultKey(text)),
+      maybeDefaultType: maybe.pipe(Schema.withDecodingDefaultType(date)),
+      maybeDefaultTypeKey: maybe.pipe(Schema.withDecodingDefaultTypeKey(date)),
+      maybeOmitDefaultKey: maybe.pipe(Schema.withDecodingDefaultKey(text, omit)),
+      afterDefault: Schema.String.pipe(
+        Schema.withDecodingDefaultKey(text),
+        Schema.decodeTo(DateFromString, { decode: SchemaGetter.passthrough(), encode: SchemaGetter.passthrough() })
+      )
+    })
+    for (const key of Object.keys(schema.fields)) expectAt(schema, key, { type: "date", encoded: "iso" })
+  })
+
+  it("leaves alone a date with a text format of its own", () => {
+    const withDay = SchemaGetter.transform((text: string) => text.length === 7 ? `${text}-01` : text)
+    const month = Schema.String.pipe(
+      Schema.decodeTo(Schema.DateFromString, {
+        decode: withDay,
+        encode: SchemaGetter.transform((text: string) => text.slice(0, 7))
+      })
+    )
+    const oneWay = Schema.String.pipe(
+      Schema.decodeTo(Schema.DateFromString, { decode: withDay, encode: SchemaGetter.passthrough() })
+    )
+    const italian = Schema.String.pipe(
+      Schema.decodeTo(Schema.DateFromString, {
+        decode: SchemaGetter.transform((text: string) => text.replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3-$2-$1")),
+        encode: SchemaGetter.passthrough()
+      })
+    )
+    const fallback = Schema.withDecodingDefaultKey(Effect.succeed("2024-05"))
+    const schema = Schema.Struct({
+      month,
+      oneWay,
+      italian,
+      monthDefault: month.pipe(fallback),
+      oneWayDefault: oneWay.pipe(fallback)
+    })
+    for (const key of Object.keys(schema.fields)) expectAt(schema, key, { type: "date", encoded: "string" })
+  })
+
+  it("leaves alone a date that shares its field with another text", () => {
+    const or = Schema.Union([Schema.DateFromString, Schema.String])
+    const schema = Schema.Struct({ or, never: Schema.Union([Schema.DateFromString, Schema.Literal("never")]) })
+    expectAt(schema, "or", { type: "date", encoded: "string" })
+    expectAt(schema, "never", { type: "date", encoded: "string" })
   })
 
   it("reads the limits of the source, not of the decoded number", () => {

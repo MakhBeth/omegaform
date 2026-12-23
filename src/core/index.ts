@@ -1,4 +1,27 @@
-export { candidate, clear, initDraft, type PendingNumber, pendingNumber, pendingText, write } from "./draft.ts"
+export {
+  type DatePart,
+  DateParts,
+  type DateProblem,
+  dateProblem,
+  isPendingDate,
+  isPendingTime,
+  type PendingDate,
+  pendingDate,
+  type PendingTime,
+  pendingTime,
+  readDate,
+  writeDate
+} from "./date.ts"
+export {
+  candidate,
+  clear,
+  initDraft,
+  type PendingNumber,
+  pendingNumber,
+  pendingText,
+  withoutPending,
+  write
+} from "./draft.ts"
 export { fieldLabel } from "./label.ts"
 export {
   type ArrayNode,

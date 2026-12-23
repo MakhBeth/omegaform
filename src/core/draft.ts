@@ -12,6 +12,7 @@ import {
   Schema,
   type SchemaAST as AST
 } from "effect"
+import { dateProblem, hasTime, isPendingDate, isPendingTime, pendingDate, readDate, writeDate } from "./date.ts"
 import {
   acceptsNullish,
   type ArrayNode,
@@ -264,6 +265,33 @@ export const write = (root: Node, draft: unknown, path: string, value: unknown):
   return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
 }
 
+const isPlain = (value: unknown): value is Fields => {
+  if (!Predicate.isObject(value)) return false
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/** The draft as people read it: a date or a time that isn't one yet counts as empty. */
+export const withoutPending = (draft: unknown): unknown => {
+  const go = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const rows = Arr.map(value, (row: unknown) => {
+        const next = go(row)
+        return next === absent ? undefined : next
+      })
+      return sameRows(value, rows) ? value : rows
+    }
+    if (isPendingDate(value) || isPendingTime(value)) return absent
+    if (!isPlain(value)) return value
+    const next = Record.map(value, go)
+    return Record.every(next, (after, key) => Object.is(after, value[key]))
+      ? value
+      : Record.filter(next, (after) => after !== absent)
+  }
+  const values = go(draft)
+  return values === absent ? undefined : values
+}
+
 /** The text of a number still being typed at `path`, if there is one. */
 export const pendingText = (root: Node, draft: unknown, path: string): string | undefined => {
   const node = lookup(root, path, draft)
@@ -272,8 +300,18 @@ export const pendingText = (root: Node, draft: unknown, path: string): string | 
   return isPendingNumber(value) ? value.text : undefined
 }
 
+// Effect turns 31 February into 2 March, so the text of a date is read here first.
+const prepareDate = (text: string): unknown => {
+  const parts = readDate(text)
+  if (dateProblem(parts) !== undefined) return pendingDate(parts)
+  return hasTime(text) ? text : writeDate(parts)
+}
+
 const prepareLeaf = (meta: FieldMeta, value: unknown): unknown => {
-  const bare = (inner: unknown) => meta.type === "number" && isPendingNumber(inner) ? inner.text : inner
+  const bare = (inner: unknown) => {
+    if (meta.type === "number" && isPendingNumber(inner)) return inner.text
+    return meta.type === "date" && meta.encoded === "iso" && Predicate.isString(inner) ? prepareDate(inner) : inner
+  }
   if (meta.secret === undefined) return bare(value)
   // `null` or `undefined` the field itself takes stays out of the `Redacted`; one only the inside takes goes in.
   if ((value === null || value === undefined) && acceptsNullish(meta.ast, value)) return value
@@ -302,7 +340,8 @@ const prepare = (node: Node, value: unknown): unknown =>
   )
 
 /**
- * What the decoder receives for a draft: numbers still being typed as their text, so the schema reports
- * them, and secrets as the schema wants them, in a `Redacted` with its label or bare.
+ * What the decoder receives for a draft: numbers still being typed as their text and dates that don't exist as
+ * a `PendingDate`, so the schema reports them, and secrets as the schema wants them, in a `Redacted` with its
+ * label or bare.
  */
 export const candidate = (root: Node, draft: unknown): unknown => prepare(root, draft)

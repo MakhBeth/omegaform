@@ -31,6 +31,14 @@ export interface MessageParams {
   readonly "validation.string.maxLength": { readonly maxLength: number }
   readonly "validation.array.minLength": { readonly minLength: number }
   readonly "validation.array.maxLength": { readonly maxLength: number }
+  readonly "validation.date.missing": { readonly day: boolean; readonly month: boolean; readonly year: boolean }
+  readonly "validation.date.day": { readonly last: number }
+  readonly "validation.date.month": Record<never, never>
+  readonly "validation.date.year": Record<never, never>
+  /** `YYYY-MM-DD`. */
+  readonly "validation.date.min": { readonly minimum: string; readonly isExclusive: boolean }
+  readonly "validation.date.max": { readonly maximum: string; readonly isExclusive: boolean }
+  readonly "validation.time.expected": Record<never, never>
   readonly "validation.email.invalid": Record<never, never>
 }
 
