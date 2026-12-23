@@ -49,14 +49,15 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `form` | the `root` part |
 | `submit` | the `submit` part |
 | `field`, `label`, `hint`, `error`, `tip` | the default wrapper, and the checkbox, which draws its own |
-| `control` | the keyed `div` around the control |
+| `control` | the keyed `div` around the control, which OmegaForm always draws: it has no look of its own |
 | `input` | the text inputs, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
-| `summary` | the container of the errors |
+| `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
+| `errors` | the content of the default summary, with its border and colours |
 | `status` | the saving status |
 
 - Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega="input"` itself, which is public and documented.
-- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out.
+- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. `control` and `summary` are there in any case, so they never carry a look that someone would have to undo.
 - States come from what is already in the DOM: `aria-invalid`, `:disabled`, `aria-disabled`, `data-loading`, `:checked`, `data-highlighted`. No new state attributes.
 - Buttons other than submit, such as the app's own "Clear", are left alone.
 
@@ -83,7 +84,8 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-padding-inline` | `12px` |
 | `--omega-radius` | `6px` |
 | `--omega-border-width` | `1px` |
-| `--omega-text`, `--omega-text-muted` | the app's `currentcolor`; a softer grey |
+| `--omega-text` | text of controls and popups, paired with the surface. Labels, hints and legends inherit the app's |
+| `--omega-text-muted` | tips, disabled text |
 | `--omega-surface`, `--omega-surface-hover` | background of controls and popups |
 | `--omega-border`, `--omega-border-hover` | |
 | `--omega-accent`, `--omega-on-accent` | submit, checked, highlighted option |
@@ -103,16 +105,17 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 
 - Written in `oklch()`, in pairs with `light-dark()`.
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
+- A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - Where `light-dark()` is missing, `@supports` leaves the light values.
 - Contrast in both schemes: at least 4.5:1 for text, 3:1 for borders of controls and the focus ring.
 - One shadow, on the popups. In dark, a lighter surface and the border separate them from the page.
 
 ## Layout
 
-- Fields are stacked, with the space between them set by the form.
+- Fields are stacked by a bottom margin on `field`, not by `gap` or a `display` on the form: that would change the app's own elements inside it, miss the fields nested in a `<section>` of the app, and leave space around the empty summary and status. Those two get their margin only when they aren't `:empty`.
 - `min-height`, never `height`. Every control and every option is at least 44px tall on any device. The exception is `--omega-step: stacked`, with buttons of 24px each.
-- A control is as wide as its field, up to `--omega-width-field`, and never wider than its container.
-- **Width by content (call):** a one-line text input whose schema has a maximum length gets the HTML attribute `size` with that length, and CSS gives it `width: auto; max-width: 100%`. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
+- No control is wider than `min(100%, var(--omega-width-field))`. Without a width of its own, it fills it.
+- **Width by content (call):** a one-line text input whose schema has a maximum length gets the HTML attribute `size` with that length, and CSS gives it `width: auto` within the limit above. So a short maximum makes a narrow field, and one of 255 looks like a field without a maximum. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
 - Numbers, dates and times have their own width.
 - Logical properties throughout, so right-to-left works.
 - The popups and `--omega-step` rules move here from `stories/form/form.css`.
@@ -128,6 +131,11 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | Disabled | muted text and surface |
 | Saving | the submit button keeps its look and shows the spinner |
 | Highlighted option | accent surface, and a transparent outline that Windows high contrast makes visible **(call)** |
+
+Radio buttons, checkboxes and the range stay native, coloured with `accent-color`. Drawing them ourselves would mean every state again, in light, dark and high contrast. A native control takes no border colour, so:
+
+- hover colours the background of the whole row, which is the label people click;
+- an error draws a line in the danger colour at the start of the group, or of the single checkbox or range, without moving anything.
 
 ## Motion
 
@@ -146,7 +154,7 @@ Approved by Davide on 2026-12-23, except the closing of the popups.
 - No motion by default. What moves is added inside `@media (prefers-reduced-motion: no-preference)`. Today the spinner of the stories only slows down.
 - Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours: never a height.
 - The error uses a keyframe with only `from`. It fades in when it appears, not every time its text changes.
-- Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). To confirm with the autocompletes, whose popup is another component: if it doesn't hold there, they close at once.
+- Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). A browser test confirms it.
 
 ## Documentation
 
@@ -186,8 +194,10 @@ In Chromium, with the real file:
 - CSS outside a layer wins, and a reset in an earlier layer loses.
 - A field in a parent with text of 14px is 16px, in one of 20px it is 20px.
 - Controls are at least 44px tall; with the root text at 200% nothing overflows a container of 320px.
-- An input with a maximum length of 5 is narrower than one without, and one of 500 doesn't leave its container.
-- Contrast of the colour pairs, in light and dark.
+- An input with a maximum length of 5 is narrower than one without, and one of 255 is as wide as one without, also in a container wider than `--omega-width-field`.
+- A custom summary without hooks gets no border or colour from us, and still shows the focus ring.
+- An empty summary and an empty status take no space.
+- Contrast of the colour pairs, in light and dark, and of a control inside a dark page without `color-scheme`.
 - With reduced motion no `transform` changes and nothing spins.
 - A popup closes, and leaves the page, with and without the stylesheet, for `multiple` and both autocompletes.
 - `--omega-step` in its four values.
