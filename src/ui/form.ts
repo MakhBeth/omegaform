@@ -235,6 +235,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         /** Never `disabled`: it holds the focus while the form saves. */
         submit: p.part("button", (b) =>
           b.ref(SubmitButton).attrs({
+            "data-omega": "submit",
             type: "submit",
             "aria-disabled": saving ? "true" : undefined,
             "data-loading": saving ? "" : undefined

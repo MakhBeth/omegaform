@@ -46,7 +46,7 @@ const TimeText = Html.component({
     const understood = typed && left && text.trim() !== held ? held : ""
     return h.div(
       h.input
-        .attrs({ type: "text", ...typing, ...attrs })
+        .attrs({ "data-omega": "input", type: "text", ...typing, ...attrs })
         .value(pendingText ?? (typed ? text : held))
         .on("input", ({ value }) => Edit.Typed({ text: value }))
         .on("blur", Edit.Blurred()),

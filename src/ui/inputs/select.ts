@@ -40,6 +40,7 @@ const SelectControl = Html.component({
     return h.div(
       h.select
         .ref(Control)
+        .attr("data-omega", "input")
         .attrs(attrs)
         // HTML ignores `readonly` on a select.
         .disabled(locked)

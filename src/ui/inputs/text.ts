@@ -8,7 +8,7 @@ const textOf = ({ value }: Field<string>) => Predicate.isString(value) ? value :
 const inputOf = (type: string, attributes: Attrs) =>
   renderer<string>((h, field) =>
     field.wrap(
-      field.control(h.input.attrs({ type, ...attributes }))
+      field.control(h.input.attrs({ "data-omega": "input", type, ...attributes }))
         .value(textOf(field))
         .on("input", ({ value }) => field.change(value))
         .on("blur", field.blur())
@@ -19,7 +19,7 @@ const stringInput = inputOf("text", typing)
 
 const textarea = renderer<string>((h, field) =>
   field.wrap(
-    field.control(h.textarea.attrs(typing))
+    field.control(h.textarea.attrs({ "data-omega": "input", ...typing }))
       .value(textOf(field))
       .on("input", ({ value }) => field.change(value))
       .on("blur", field.blur())
