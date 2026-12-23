@@ -44,13 +44,11 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 
 | Value | Element |
 |---|---|
-| `form` | the `root` part |
 | `submit` | the `submit` part |
 | `field`, `label`, `hint`, `error`, `tip` | the default wrapper, and the checkbox, which draws its own |
-| `control` | the keyed `div` around the control: it has no look of its own |
 | `input` | the text inputs, `color` included, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
-| `checkbox` | the row of a single checkbox and its label, in place of `control` |
+| `checkbox` | the row of a single checkbox and its label |
 | `chips`, `chip` | the chips of `autocompletemultiple`, with its input, and each of them. The attributes of the kit are on every Combobox of the app too, so we never style by those alone |
 | `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
 | `errors` | the content of the default summary: see [The error summary](#the-error-summary) |
@@ -58,7 +56,8 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `status` | the saving status |
 
 - Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega="input"` itself, which is public and documented.
-- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. OmegaForm draws `summary` in any case, and `control` whenever the renderer calls `wrap`, so neither carries a look that someone would have to undo.
+- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. OmegaForm draws `summary` in any case, so it carries no look that someone would have to undo.
+- Only what a rule needs gets a mark: the `root` part and the `div` around a control have none (Davide, 2026-12-23).
 - States come from what is already in the DOM: `aria-invalid`, `:disabled`, `aria-disabled`, `data-loading`, `:checked`, `data-highlighted`. No new state attributes.
 - Buttons other than submit, such as the app's own "Clear", are left alone.
 
