@@ -4,7 +4,7 @@ Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the ch
 
 **Now:** plan 4.4, `date` and `time`, is done on `main` (2026-12-23), which closes phase 4. Reviews: Codex, 2 rounds, 4 findings, 2 fixed and 2 withdrawn; Poteto: PASS WITH FOLLOW UPS, the known limits below; chicazzotelhachiesto: 2 pieces removed.
 Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
-**Next step:** phase 5, the CSS, on the branch `feat/css`. The [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and its [design](docs/superpowers/specs/2026-12-23-omega-css-design.md) are approved, after chicazzotelhachiesto, Poteto and Codex (2 rounds, 7 findings: 6 fixed, 1 withdrawn). No code yet: start from Task 1.
+**Next step:** phase 5, the CSS. The [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and its [design](docs/superpowers/specs/2026-12-23-omega-css-design.md) are approved, after chicazzotelhachiesto, Poteto and Codex (2 rounds, 7 findings: 6 fixed, 1 withdrawn). No code yet: start from Task 1.
 
 ## Where to pick up
 
