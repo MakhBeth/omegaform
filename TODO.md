@@ -306,11 +306,11 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 For an app that styles with classes, as with Tailwind: set them once in the file that calls `OmegaForm.init`, and import `form` from there. `wrapper` and `errors` already take classes this way, and `inputs` does for a whole renderer. What is missing is a class on a built-in input without writing its renderer again (Davide, 2026-12-23).
 
 - [ ] Export the built-in renderers as `OmegaForm.builtins`, so that `inputs` can wrap one, add a class and keep its behavior. Tried on `string` and `number`: it compiles, not yet run in a browser
-- [ ] Document the pattern next to layers and Tailwind 4: one `form.ts` with `wrapper`, `errors` and the wrapped inputs. A class given to one `Input` through `attrs` replaces the shared one
+- [ ] **The documentation is the main deliverable here** (Davide, 2026-12-23): without it nobody finds the pattern. A page of its own, next to layers and Tailwind 4, with a complete `form.ts` to copy (`wrapper`, `errors` and the wrapped inputs), a form that imports it, and a live story. It says that a class given to one `Input` through `attrs` replaces the shared one
 - [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega` attributes of phase 5
 - [ ] The checkbox of `boolean` doesn't go through `wrapper`, so the wrapper's classes don't reach its label, hint, error and tip: say so, or fix it
 
-No `classes` option in `init`: wrapping a renderer and `data-omega` cover it.
+Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
 
 ## Phase 6. Arrays and unions
 
