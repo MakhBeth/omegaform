@@ -22,6 +22,7 @@ Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex rev
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
+| 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
@@ -299,6 +300,17 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 - [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
 - [ ] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
 - [ ] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. Tried in the story *Step Buttons* (`stories/form/form.css`), to move into `omega.css`. `none` hides them, also from screen readers, and the keys keep working (decision 2)
+
+## Phase 5.bis. Classes set once
+
+For an app that styles with classes, as with Tailwind: set them once in the file that calls `OmegaForm.init`, and import `form` from there. `wrapper` and `errors` already take classes this way, and `inputs` does for a whole renderer. What is missing is a class on a built-in input without writing its renderer again (Davide, 2026-12-23).
+
+- [ ] Export the built-in renderers as `OmegaForm.builtins`, so that `inputs` can wrap one, add a class and keep its behavior. Tried on `string` and `number`: it compiles, not yet run in a browser
+- [ ] Document the pattern next to layers and Tailwind 4: one `form.ts` with `wrapper`, `errors` and the wrapped inputs. A class given to one `Input` through `attrs` replaces the shared one
+- [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega` attributes of phase 5
+- [ ] The checkbox of `boolean` doesn't go through `wrapper`, so the wrapper's classes don't reach its label, hint, error and tip: say so, or fix it
+
+No `classes` option in `init`: wrapping a renderer and `data-omega` cover it.
 
 ## Phase 6. Arrays and unions
 
