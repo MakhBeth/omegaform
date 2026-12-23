@@ -73,8 +73,9 @@ const unpadded = (digits: string) => digits.replace(/^0(?=\d)/, "")
 
 /** Without leading zeros in day and month. Text that isn't a date goes whole in `day`. */
 export const readDate = (text: string): DateParts => {
-  const [, year, month, day = ""] = isoDate.exec(text) ?? []
-  return year === undefined || month === undefined
+  const [, year, month, day = "", time] = isoDate.exec(text) ?? []
+  const unreadable = time !== undefined && Number.isNaN(Date.parse(text))
+  return year === undefined || month === undefined || unreadable
     ? { day: text, month: "", year: "" }
     : { day: unpadded(day), month: unpadded(month), year }
 }

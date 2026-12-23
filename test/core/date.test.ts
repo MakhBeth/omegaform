@@ -77,7 +77,7 @@ describe("readDate", () => {
   })
 
   it("puts text that isn't a date whole in the day", () => {
-    for (const text of ["2024", "12/25/2024", "nope", "2024-01-05x"]) {
+    for (const text of ["2024", "12/25/2024", "nope", "2024-01-05x", "2026-03-05T10:", "2026-03-05T25:00:00Z"]) {
       assert.deepStrictEqual(readDate(text), { day: text, month: "", year: "" })
     }
   })
