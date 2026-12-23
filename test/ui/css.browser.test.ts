@@ -147,7 +147,7 @@ it("without the stylesheet, a long maximum stays on the page", async () => {
 })
 
 it("states", async () => {
-  styles({ after: ":root { --omega-danger: rgb(9, 0, 0); --omega-border: rgb(0, 9, 0); --omega-border-hover: rgb(0, 0, 9) }" })
+  styles({ after: ":root { --omega-danger: rgb(9, 0, 0); --omega-border: rgb(0, 9, 0); --omega-border-hover: rgb(0, 0, 9); --omega-speed: 0 }" })
   const form = await mount([text, (h) => Input(h, "free", { attrs: { disabled: "" } })])
   const input = find(form, "[name=text]")
   const disabled = find(form, "[name=free]")
@@ -642,3 +642,44 @@ for (const [name, reduced, style] of [
     expect(look(submit, "::after").content).toBe('""')
   })
 }
+
+it("nothing disabled reacts to the pointer", async () => {
+  // Without transitions, or a change would show only later.
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const attrs = { disabled: "" } as const
+  const submit = await mountSaving()
+  const form = await mount([
+    (h) => Input(h, "count", { attrs }),
+    (h) => Input(h, "maybe", { kind: "radio", attrs }),
+    (h) => Input(h, "terms", { attrs })
+  ])
+  const targets = [
+    mark(form, "number"),
+    mark(form, "step"),
+    find(form, "[data-omega=choices] > label"),
+    mark(form, "clear"),
+    mark(form, "checkbox"),
+    submit
+  ]
+  for (const target of targets) {
+    const colors = () => {
+      const { backgroundColor, borderBlockStartColor, color } = look(target)
+      return [backgroundColor, borderBlockStartColor, color]
+    }
+    const before = colors()
+    await userEvent.hover(target, { force: true })
+    expect(target.matches(":hover")).toBe(true)
+    expect.soft(colors(), target.dataset.omega).toEqual(before)
+  }
+})
+
+it("the whole row of a checkbox ticks it", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "terms")])
+  const row = mark(form, "checkbox")
+  const input = page.getByRole("checkbox")
+  await userEvent.click(row, { position: { x: 2, y: 2 } })
+  await expect.element(input).toBeChecked()
+  await userEvent.click(row, { position: { x: 14, y: 22 } })
+  await expect.element(input).not.toBeChecked()
+})

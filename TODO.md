@@ -306,7 +306,7 @@ Known limits:
 - An app that sets `--omega-speed` to something other than `0` outside `prefers-reduced-motion: no-preference` overrides reduced motion.
 - An app's reset outside a layer wins over the stylesheet.
 - In a dark app without `color-scheme`, the controls stay light, and tips and errors may lack contrast on the page.
-- Vite's build rewrites `light-dark()`: then a `color-scheme` on one container, or one set outside the app's CSS files, doesn't change our colours. `build.cssTarget` with browsers that have `light-dark()` avoids it.
+- Vite's build rewrites `light-dark()`: then a `color-scheme` on one container, in a layer before `omega-form`, or set outside the app's CSS files, doesn't change our colours. `build.cssTarget` with browsers that have `light-dark()` avoids it.
 - A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
 - The zoom of iOS isn't covered by a test: to try once on an iPhone.

@@ -229,6 +229,13 @@
     padding-inline-start: var(--omega-space-2);
   }
 
+  /* The label takes the clicks of the whole row. */
+  :where([data-omega="checkbox"] > label)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
   :where([data-omega="choices"], [data-omega="date"]) {
     min-width: 0;
     margin: 0;

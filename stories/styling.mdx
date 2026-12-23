@@ -149,7 +149,7 @@ One part of the page can have its own:
 
 A dark page without `color-scheme` gets light controls. They stay readable, but tips and errors may not: declare it.
 
-**With Vite's build**, a `color-scheme` on one part of the page isn't enough. For older browsers Vite rewrites `light-dark()`, and then only the one on `:root`, written in your CSS files, counts. To keep `light-dark()`, target the browsers that have it:
+**With Vite's build**, a `color-scheme` on one part of the page isn't enough. For older browsers Vite rewrites `light-dark()`, and then only the one on `:root` counts, written in your CSS files, outside a layer or in one after `omega-form`. In Tailwind's `base` layer it doesn't count. To keep `light-dark()`, target the browsers that have it:
 
 ```ts
 // vite.config.ts
