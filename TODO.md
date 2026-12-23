@@ -2,9 +2,8 @@
 
 Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plan 4.4, `date` and `time`, is done on `main` (2026-12-23), which closes phase 4. Reviews: Codex, 2 rounds, 4 findings, 2 fixed and 2 withdrawn; Poteto: PASS WITH FOLLOW UPS, the known limits below; chicazzotelhachiesto: 2 pieces removed.
-Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
-**Next step:** phase 5, the CSS. The [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and its [design](docs/superpowers/specs/2026-12-23-omega-css-design.md) are approved, after chicazzotelhachiesto, Poteto and Codex (2 rounds, 7 findings: 6 fixed, 1 withdrawn). No code yet: start from Task 1.
+**Now:** phase 5, the CSS, is done on the branch `feat/omega-css` (2026-12-23), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md). Not merged yet. The zoom of iOS is still to try on an iPhone.
+**Next step:** the reviews of the code of phase 5, then the merge. After that, phase 5.bis.
 
 ## Where to pick up
 
@@ -21,7 +20,7 @@ Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex rev
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
-| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
+| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ✅ done, on `feat/omega-css` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -262,7 +261,7 @@ Known limits:
 - An option whose value is `""` gives `null` on a text field that accepts it, as typing nothing does. In a list of literals `""` is kept.
 - `Input` refuses tuples: their length is fixed, and choosing from a list doesn't keep it.
 - `options` with a wrong value is reported on the path of the field, not on the option: checking it there stops TypeScript on a 1000-field schema.
-- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: in `stories/form/form.css` until phase 5.
+- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: it is in `omega.css`.
 
 ### Plan 4.4: `date` and `time`
 
@@ -296,10 +295,21 @@ Right after the inputs, before arrays, unions and AutoGen: those phases style th
 
 The default DOM has two extra divs: the wrapper puts the control in its own, and the summary's content sits in one inside the `role="alert"` container. CSS can't treat label, control and error as direct siblings, nor the summary's title as a direct child of the container.
 
-- [ ] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
-- [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
-- [ ] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
-- [ ] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. Tried in the story *Step Buttons* (`stories/form/form.css`), to move into `omega.css`. `none` hides them, also from screen readers, and the keys keep working (decision 2)
+- [x] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
+- [x] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
+- [x] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
+- [x] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. `none` hides them, also from screen readers, and the keys keep working (decision 2)
+- [x] The page [*Styling*](stories/styling.mdx): tokens, layers, Tailwind 4, dark mode, the error summary, motion and the hooks
+
+Known limits:
+
+- An app that sets `--omega-speed` to something other than `0` outside `prefers-reduced-motion: no-preference` overrides reduced motion.
+- An app's reset outside a layer wins over the stylesheet.
+- In a dark app without `color-scheme`, the controls stay light, and tips and errors may lack contrast on the page.
+- Vite's build rewrites `light-dark()`: then a `color-scheme` on one container, or one set outside the app's CSS files, doesn't change our colours. `build.cssTarget` with browsers that have `light-dark()` avoids it.
+- A click between the options of a group shows its focus ring.
+- Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
+- The zoom of iOS isn't covered by a test: to try once on an iPhone.
 
 ## Phase 5.bis. Classes set once
 

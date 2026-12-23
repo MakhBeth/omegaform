@@ -1,0 +1,240 @@
+import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form/form.stories.ts"
+
+<Meta title="OmegaForm/Styling" />
+
+# Styling
+
+`omega.css` gives every part of a form a neutral look, in light and dark. An app changes it with CSS custom properties, the tokens, and any rule of its own wins.
+
+The form *With errors*, with other tokens on its container:
+
+<div
+  style={{
+    "--omega-accent": "light-dark(#087f5b, #63e6be)",
+    "--omega-radius": "0",
+    "--omega-errors-border": "0 none",
+    "--omega-errors-border-inline-start": "4px solid var(--omega-danger)"
+  }}
+>
+  <Canvas of={FormStories.WithErrors} sourceState="none" />
+</div>
+
+## Import the file
+
+```ts
+import "omegaform/omega.css"
+```
+
+It is optional, and we recommend it. Without it a form works the same: labels, errors, focus and keyboard don't depend on it. It looks like plain HTML, and the lists that open have the box the browser gives them.
+
+It styles only what OmegaForm draws. Your page, your own elements inside the form and buttons other than submit stay as they are.
+
+## Tokens
+
+Set them on `:root` for the whole app, or on any element for the forms inside it.
+
+```css
+:root {
+  --omega-accent: light-dark(#087f5b, #63e6be);
+}
+
+.filters {
+  --omega-width-field: 12rem;
+  --omega-step: none;
+}
+```
+
+<Markdown>{`
+| Token | Default | What it changes |
+|---|---|---|
+| \`--omega-font-size\` | \`max(16px, 1em)\` | Text of the controls. Under 16px, iOS zooms the page when a field takes the focus |
+| \`--omega-font-size-small\` | \`0.875em\` | Hint, error and tip |
+| \`--omega-size-control\` | \`max(44px, 2.75rem)\` | Smallest height of controls, choices and options |
+| \`--omega-width-field\` | \`24rem\` | Width of a control without one of its own |
+| \`--omega-width-number\` | \`12rem\` | |
+| \`--omega-width-color\` | \`4rem\` | |
+| \`--omega-space-1\` … \`--omega-space-4\` | \`0.25rem\`, \`0.5rem\`, \`0.75rem\`, \`1rem\` | Space between and inside the parts |
+| \`--omega-padding-inline\` | \`12px\` | Space at the sides of the text in a control |
+| \`--omega-radius\` | \`6px\` | |
+| \`--omega-border-width\` | \`1px\` | |
+| \`--omega-text\` | \`light-dark(#212529, #f1f3f5)\` | Text of controls and popups. Labels and hints take the color of your page |
+| \`--omega-text-muted\` | \`light-dark(#495057, #adb5bd)\` | Tips and disabled text |
+| \`--omega-surface\` | \`light-dark(#ffffff, #212529)\` | Background of controls and popups |
+| \`--omega-surface-hover\` | \`light-dark(#f8f9fa, #343a40)\` | The same under the pointer, or disabled |
+| \`--omega-border\` | \`light-dark(#868e96, #868e96)\` | |
+| \`--omega-border-hover\` | \`light-dark(#495057, #ced4da)\` | |
+| \`--omega-accent\` | \`light-dark(#3b5bdb, #91a7ff)\` | Submit, checked choices, highlighted option, focus ring |
+| \`--omega-on-accent\` | \`light-dark(#ffffff, #212529)\` | Text over the accent |
+| \`--omega-danger\` | \`light-dark(#c92a2a, #ff8787)\` | Errors |
+| \`--omega-focus\` | not set: the accent | Focus ring |
+| \`--omega-shadow-popup\` | \`0 4px 16px rgb(0 0 0 / 0.16)\` | |
+| \`--omega-ease\`, \`--omega-ease-enter\` | two curves | How things move, and how popups and errors appear |
+| \`--omega-time-fast\`, \`--omega-time-enter\`, \`--omega-time-slow\` | \`125ms\`, \`150ms\`, \`300ms\` | |
+| \`--omega-speed\` | \`1\`, and \`0\` with reduced motion | See [Motion](#motion) |
+| \`--omega-step\` | not set: \`near\` | See [Step buttons](?path=/docs/omegaform-inputs-step-buttons--docs) |
+| \`--omega-errors-*\` | not set | See [The error summary](#the-error-summary) |
+`}</Markdown>
+
+Colors of your own need enough contrast: 4.5:1 for text, 3:1 for borders and the focus ring.
+
+A text input whose schema has a maximum length under 20 is as wide as that length. `attrs: { size: "12" }` changes it.
+
+## Layers
+
+Everything is in `@layer omega-form`, so CSS outside a layer always wins, whatever its selector:
+
+```css
+input {
+  border-radius: 0;
+}
+```
+
+A reset outside a layer wins too. This one would undo the 16px minimum of the controls:
+
+```css
+input {
+  font: inherit;
+}
+```
+
+Put the reset in an earlier layer. The first line sets the order, and later layers win:
+
+```css
+@layer reset, omega-form;
+
+@import "./reset.css" layer(reset);
+@import "omegaform/omega.css";
+```
+
+## Tailwind 4
+
+Declare the order before the imports:
+
+```css
+@layer theme, base, omega-form, components, utilities;
+
+@import "tailwindcss";
+@import "omegaform/omega.css";
+```
+
+Without that line, the imports decide:
+
+- `omega.css` after Tailwind: `omega-form` ends up after `utilities`, and a utility class can't change a control
+- `omega.css` before Tailwind: `omega-form` ends up before `base`, and Tailwind's reset takes away borders and padding
+
+With the order in place, utilities work on one field through `attrs`:
+
+```ts
+SignupForm.Input(h, "email", { attrs: { class: "rounded-full" } })
+```
+
+## Dark mode
+
+The colors follow the `color-scheme` of your page, not the system. Without one the form is light. An app that supports both says so:
+
+```css
+:root {
+  color-scheme: light dark;
+}
+```
+
+One part of the page can have its own:
+
+```css
+.sidebar {
+  color-scheme: dark;
+}
+```
+
+A dark page without `color-scheme` gets light controls. They stay readable, but tips and errors may not: declare it.
+
+**With Vite's build**, a `color-scheme` on one part of the page isn't enough. For older browsers Vite rewrites `light-dark()`, and then only the one on `:root`, written in your CSS files, counts. To keep `light-dark()`, target the browsers that have it:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  build: { cssTarget: ["chrome123", "firefox120", "safari17.5"] }
+})
+```
+
+## The error summary
+
+What `Errors` draws has tokens of its own. Each falls back to a general one, so `--omega-danger` alone changes the whole summary.
+
+<Markdown>{`
+| Token | Falls back to |
+|---|---|
+| \`--omega-errors-surface\` | a light tint of \`--omega-danger\` |
+| \`--omega-errors-text\` | \`--omega-text\` |
+| \`--omega-errors-title\` | \`--omega-danger\` |
+| \`--omega-errors-link\` | \`--omega-errors-text\` |
+| \`--omega-errors-border\` | \`--omega-border-width solid --omega-danger\` |
+| \`--omega-errors-border-block-start\`, \`-inline-end\`, \`-block-end\`, \`-inline-start\` | \`--omega-errors-border\` |
+| \`--omega-errors-radius\` | \`--omega-radius\` |
+| \`--omega-errors-padding\` | \`--omega-space-3\` |
+| \`--omega-errors-shadow\` | \`none\` |
+`}</Markdown>
+
+A border token holds the whole border, as the CSS property does. A summary with only a thick line at its start:
+
+```css
+[data-omega="errors"] {
+  --omega-errors-border: 0 none;
+  --omega-errors-border-inline-start: 4px solid var(--omega-danger);
+  --omega-errors-radius: 0;
+}
+```
+
+## Motion
+
+Every duration is multiplied by `--omega-speed`. With `0` nothing moves or fades, on the whole app or on one form:
+
+```css
+.quiet {
+  --omega-speed: 0;
+}
+```
+
+It multiplies a time: `0.5` is twice as fast, `2` twice as slow. For people who ask their system for less motion it is already `0`. A value of yours would win over that, so write it for the others only:
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --omega-speed: 0.5;
+  }
+}
+```
+
+## `data-omega`
+
+The stylesheet finds its elements by the attribute `data-omega`. In a custom [wrapper](?path=/docs/omegaform-inputs-custom-wrapper--docs), [summary](?path=/docs/omegaform-form-custom-summary--docs) or [renderer](?path=/docs/omegaform-inputs-custom-renderer--docs), write the same values to get the same look, or leave them out to start from nothing.
+
+```ts
+const code = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(
+    f.control(h.input.attr("data-omega", "input"))
+      .value(f.value ?? "")
+      .on("input", ({ value }) => f.change(value))
+  )
+)
+```
+
+<Markdown>{`
+| Value | Element |
+|---|---|
+| \`field\`, \`label\`, \`hint\`, \`error\`, \`tip\` | The default wrapper and its parts |
+| \`input\` | Text inputs, textarea, select, and the button or input of a list that opens |
+| \`number\`, \`step\` | A number input with its buttons, and each button |
+| \`range\` | A slider with its value |
+| \`checkbox\` | A single checkbox with its label |
+| \`choices\` | A group of radio buttons or checkboxes |
+| \`date\`, \`time\` | The group of the three inputs of a date, and the time understood |
+| \`clear\` | × |
+| \`chips\`, \`chip\` | The values picked in an \`autocompletemultiple\` with its input, and each value |
+| \`positioner\`, \`popup\` | A list that opens |
+| \`submit\` | The submit button |
+| \`summary\` | The container of the errors, always there: only a focus ring |
+| \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in it |
+| \`status\` | The saving status |
+`}</Markdown>

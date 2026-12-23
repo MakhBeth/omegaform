@@ -42,6 +42,28 @@ SignupForm.Form(h, {
 
 Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
 
+## Styling
+
+OmegaForm has an optional stylesheet, and we recommend it: a neutral look in light and dark, which an app changes with CSS custom properties. Without it, a form works the same and looks like plain HTML.
+
+```ts
+import "omegaform/omega.css"
+```
+
+It lives in the layer `omega-form`, so any CSS outside a layer wins over it. Put a reset in an earlier layer:
+
+```css
+@layer reset, omega-form;
+```
+
+With Tailwind 4, declare the order before the imports:
+
+```css
+@layer theme, base, omega-form, components, utilities;
+```
+
+Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling--docs).
+
 ## UX principles
 
 These principles guide both built-in controls and custom renderers. The Effect UI components are still in development. The [roadmap](TODO.md) tracks what’s implemented.

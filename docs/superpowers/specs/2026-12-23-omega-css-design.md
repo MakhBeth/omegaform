@@ -110,6 +110,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
 - A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - A browser without `light-dark()` (before mid-2024) loses our colours. The form still works.
+- Vite's build rewrites `light-dark()` for older browsers, with two variables of Lightning CSS that it sets only where it finds a `color-scheme`. Without one the colours would all disappear, so our layer sets them to light (Davide, 2026-12-23). A `color-scheme` on one container then doesn't count, unless the app raises `build.cssTarget`.
 - Contrast in both schemes: at least 4.5:1 for text, 3:1 for borders of controls and the focus ring.
 - One shadow, on the popups. In dark, a lighter surface and the border separate them from the page.
 

@@ -11,6 +11,7 @@ export default defineMain({
       "OmegaForm",
       [
         "README",
+        "Styling",
         "Form",
         ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary"],
         "Inputs",
