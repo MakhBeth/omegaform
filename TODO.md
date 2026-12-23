@@ -2,7 +2,7 @@
 
 Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plan 4.4, `date` and `time`, is done on the branch `feat/date-time` (2026-12-23), which closes phase 4. Plans 4.1, 4.2 and 4.3 are on `main`.
+**Now:** plan 4.4, `date` and `time`, is done on `main` (2026-12-23), which closes phase 4. Reviews: Codex, 2 rounds, 4 findings, 2 fixed and 2 withdrawn; Poteto: PASS WITH FOLLOW UPS, the known limits below; chicazzotelhachiesto: 2 pieces removed.
 Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
 **Next step:** phase 5, the CSS.
 
@@ -20,7 +20,7 @@ Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex rev
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, wrapper | ✅ done, 4.4 on `feat/date-time` |
+| 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
