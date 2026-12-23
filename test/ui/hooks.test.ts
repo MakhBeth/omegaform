@@ -36,6 +36,25 @@ const pageOf = (draw: Draw) =>
       })
   })
 
+const max = (length: number) => Schema.String.check(Schema.isMaxLength(length))
+const Short = OmegaForm.init().make("ShortForm", Schema.Struct({
+  five: max(5),
+  between: Schema.String.check(Schema.isBetweenLength(2, 5)),
+  nineteen: max(19),
+  twenty: max(20),
+  long: max(255),
+  free: Schema.String
+}))
+
+type DrawShort = (h: Html.H<typeof Message.Type>) => ReturnType<typeof Short.Input<typeof Message.Type, "five">>
+
+const shortPage = (draw: DrawShort) =>
+  Html.component(page).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => Short.Form(h, { view: ({ root }) => root(h.form).children(draw(h)) })
+  })
+
 class Refuse extends Command.Service<Refuse>()("Refuse", { success: Schema.Void, error: OmegaForm.Rejected }) {
   static readonly layer = this.toLayer(() =>
     Effect.fail(new OmegaForm.Rejected({ errors: [{ path: "", message: "Try later" }] }))
@@ -111,6 +130,25 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
         [(h) => Input(h, "count", { kind: "range" }), { input: 0, range: 1 }]
       ]
       for (const [draw, counts] of kinds) yield* expectMarks(yield* mount(draw), counts)
+    }))
+
+  it.effect("gives a short field its size", () =>
+    Effect.gen(function*() {
+      const cases: ReadonlyArray<readonly [DrawShort, string | false]> = [
+        [(h) => Short.Input(h, "five"), "5"],
+        [(h) => Short.Input(h, "between"), "5"],
+        [(h) => Short.Input(h, "nineteen"), "19"],
+        [(h) => Short.Input(h, "twenty"), false],
+        [(h) => Short.Input(h, "long"), false],
+        [(h) => Short.Input(h, "free"), false],
+        [(h) => Short.Input(h, "five", { attrs: { size: "12" } }), "12"],
+        [(h) => Short.Input(h, "five", { kind: "textarea" }), false],
+        [(h) => Short.Input(h, "five", { kind: "color" }), false]
+      ]
+      for (const [draw, size] of cases) {
+        const play = yield* HtmlPlay.make(shortPage(draw), {})
+        yield* play.expect(mark("input")).toHaveAttributes({ size, maxlength: false })
+      }
     }))
 
   it.effect("a class in attrs leaves the mark", () =>
