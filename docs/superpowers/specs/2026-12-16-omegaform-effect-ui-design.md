@@ -128,7 +128,7 @@ For fields whose encoded type is `number`, the draft may hold a `PendingNumber` 
 
 A date or a time that isn't one yet is held as a `PendingDate`, with the text of its three parts, or a `PendingTime`, with the text typed. Both are objects, which every text schema refuses, so the usual decode stops them and the error says what to fix. Only a schema that recovers from a failed decode, with `catchDecoding`, replaces them with its own value. `values` leaves them out, as if the field were empty. Once the text is a date or a time, the draft holds `2026-03-27` or `14:30`.
 
-Effect turns 31 February into 2 March, so the core reads the text of a `Schema.DateFromString` first, wherever it comes from: it needs a real year, month and day. A date with a text format of its own is left to its schema.
+Effect turns 31 February into 2 March, so the core reads the text of a `Schema.DateFromString` first, wherever it comes from: it needs a real year, month and day. A date with a text format of its own is left to its schema, and so is one inside a struct or a list with a decoding default or `encodeKeys`.
 
 To validate, the core prepares an `unknown` candidate from the draft and passes it to the Schema's decoder. For an unfinished number it passes the text in place of the `PendingNumber` object. That way the numeric Schema reports the error on the right path and the form avoids submitting the last valid number. No casting of the draft to `Encoded`. The result of that single decode feeds `isValid`, the errors, and, when requested, `Submitted`. A failed attempt leaves the draft untouched.
 

@@ -267,11 +267,16 @@ Known limits:
 
 - [x] `date`: 3 separate inputs (Day / Month / Year), not the native `type="date"`
 - [x] `time`: one text input that accepts many formats, not the native `type="time"` (decision 8). On leaving the field, the time understood shows next to it when the text says it another way (Davide, 2026-12-23)
-- [x] A date or a time that is incomplete or doesn't exist never leaves the form, also when it comes from `initial`
+- [x] A date or a time that is incomplete or doesn't exist never leaves the form, also when it comes from `initial`, except in the containers below
 
 Known limits:
 
 - Left out for now: month names (`march`), another order of the parts, a whole date pasted into Day, 12-hour display.
+- In a struct or a list with a decoding default (`withDecodingDefault`, `withDecodingDefaultKey`), or with `encodeKeys`, a `DateFromString` keeps the text input and Effect's reading of it, which turns 31 February into 2 or 3 March. That is how JavaScript reads dates, and we don't correct it there (Davide, 2026-12-23).
+- Enter submits `2` as `02:00` without showing it first: fine as it is (Davide, 2026-12-23).
+- A reset keeps text that says the initial value another way, such as `05` for 5. The value is right.
+- A union that mixes structs, dates and other text may refuse text that one of its members accepts.
+- `initial: ""` on a required date asks for the day, the month and the year instead of "Enter a value".
 - Editing a date that came with a time loses the time: the field writes the date only.
 - A year before 1000 is typed with its zeros, such as `0850`.
 - A `DateFromString` in a union with other text, or with a format of its own, keeps the text input.
