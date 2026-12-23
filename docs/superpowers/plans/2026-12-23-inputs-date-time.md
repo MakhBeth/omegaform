@@ -287,7 +287,7 @@ export const timeInput: Renderer<string>
 ### Task 4: Keyboard, story, docs
 
 - [x] **Step 1:** `keyboard.browser.test.ts`: Tab goes through Day, Month, Year and the time, and the form is filled in and submitted without a mouse.
-- [x] **Step 2:** story *Dates and times*, in `inputs.stories.ts` with its MDX page: a booking with a birthday (`autocomplete: "bday"`, hint "For example, 27 3 1985"), an optional date with a minimum, and a time (hint "For example, 14:30 or 2:30pm"). The page covers how to get a string instead of a `Date`, limits, the formats of a time with the one understood next to it, and that a `Date` is midnight UTC: read it with `getUTCDate`. In `form.css`, `[data-omega="date"]` puts the parts in a row, with Year wider. Check it in Storybook at desktop and phone width.
+- [x] **Step 2:** story *Dates and times*, in `inputs.stories.ts` with its MDX page: a booking with a birthday (`autocomplete: "bday"`, tip "For example, 27 3 1985"), an optional date with a minimum, and a time (tip "For example, 14:30 or 2:30pm"). The page covers how to get a string instead of a `Date`, limits, the formats of a time with the one understood next to it, and that a `Date` is midnight UTC: read it with `getUTCDate`. In `form.css`, `[data-omega="date"]` puts the parts in a row, with Year wider. Check it in Storybook at desktop and phone width.
 - [x] **Step 3:** docs.
   - Spec: `PendingDate` and `PendingTime` in *From draft to submit*, the `date` and `time` rows, the new members of `Field<V>`.
   - `TODO.md`: plan 4.4 and the shared checks ticked, phase 4 closed, next step phase 5, and the known limits: the choices under *Left out*, a time lost when its date is edited, dates before the year 1000 typed with their zeros.

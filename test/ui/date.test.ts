@@ -68,7 +68,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the date input", (it) => {
 
   it.effect("draws three named inputs in a group", () =>
     Effect.gen(function*() {
-      const play = yield* mount(Schema.DateFromString, { hint: "For example, 27 3 1985" })
+      const play = yield* mount(Schema.DateFromString, { hint: "From 1 January 2027" })
       yield* play.expect(HtmlLocator.role("group", { name: "Born" })).toExist()
       for (const name of ["Day", "Month", "Year"]) {
         yield* play.expect(HtmlLocator.role("textbox", { name })).toHaveAttributes({

@@ -30,12 +30,12 @@ export const DatesPage = Html.component({ name: "DatesPage", model: Schema.Strin
       },
       view: ({ root, submit }) =>
         root(h.form).children(
-          BookingForm.Input(h, "birthday", { hint: "For example, 27 3 1985", attrs: { autocomplete: "bday" } }),
+          BookingForm.Input(h, "birthday", { tip: "For example, 27 3 1985", attrs: { autocomplete: "bday" } }),
           BookingForm.Input(h, "checkOut", { label: "Check-out", hint: "From 1 January 2027" }),
           BookingForm.Input(h, "arrival", {
             kind: "time",
             label: "Arrival time",
-            hint: "For example, 14:30 or 2:30pm"
+            tip: "For example, 14:30 or 2:30pm"
           }),
           BookingForm.Errors(h),
           submit(h.button).children("Save"),
