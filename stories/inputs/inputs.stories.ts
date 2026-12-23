@@ -1,5 +1,6 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
+import "../../src/ui/omega.css"
 import "../form/form.css"
 import * as choices from "./choices.ts"
 import * as customRenderer from "./custom-renderer.ts"

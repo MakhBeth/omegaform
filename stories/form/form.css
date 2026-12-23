@@ -1,30 +1,11 @@
-/* Only for the stories: OmegaForm has no styles of its own yet. */
+/* Only for the page of a story. */
 form {
   max-width: 24rem;
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-form p,
-form ul,
-form ol {
+form :is(p, ul, ol):not([data-omega]) {
   margin: 0;
-}
-
-form > div {
-  margin-block-end: 1rem;
-}
-
-form label + p,
-form p[id$="tip"] {
-  font-size: 0.75em;
-}
-
-form > div:empty {
-  margin: 0;
-}
-
-form > [role="status"] {
-  margin-block-start: 1rem;
 }
 
 form > section {
@@ -77,19 +58,7 @@ form :is(input[type="radio"], input[type="checkbox"]) {
   margin: 0 0.25rem 0 0;
 }
 
-form input:where(:not([type="radio"], [type="checkbox"])),
-form textarea,
-form select,
-form button[role="combobox"] {
-  box-sizing: border-box;
-  width: 100%;
-  vertical-align: top;
-}
-
-form input:where(:not([type="radio"], [type="checkbox"])),
-form textarea,
-form select,
-form button {
+form button:not([data-omega="submit"], [data-omega="input"]) {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid #767676;
@@ -247,8 +216,6 @@ form fieldset + [data-omega="clear"] {
 form button[role="combobox"] {
   display: flex;
   justify-content: space-between;
-  background: #fff;
-  color: inherit;
   text-align: start;
 }
 
@@ -313,24 +280,7 @@ form input[type="color"] {
   padding: 0.25rem;
 }
 
-form :is(select, button[role="combobox"]):hover:not(:disabled),
-form input:hover:not(:disabled),
-form textarea:hover:not(:disabled) {
-  border-color: #1f1f1f;
-}
 
-form :is(select, button[role="combobox"])[aria-invalid="true"],
-form input[aria-invalid="true"],
-form textarea[aria-invalid="true"] {
-  border-color: #b3261e;
-}
-
-form input:disabled,
-form textarea:disabled {
-  background: #f1f1f1;
-}
-
-form > div > div + p:not([id$="tip"]),
 form .error,
 form [role="alert"] {
   color: #b3261e;
@@ -345,16 +295,6 @@ form > button {
   margin-inline-end: 0.5rem;
 }
 
-form button[type="submit"] {
-  border-color: #1f1f1f;
-  background: #1f1f1f;
-  color: #fff;
-}
-
-form button[type="submit"]:hover {
-  background: #333;
-}
-
 form button[data-loading]::after {
   content: "";
   display: inline-block;
@@ -365,11 +305,6 @@ form button[data-loading]::after {
   border-top-color: transparent;
   border-radius: 50%;
   animation: form-spin 1s linear infinite;
-}
-
-form :focus-visible {
-  outline: 3px solid #2f6fed;
-  outline-offset: 2px;
 }
 
 @keyframes form-spin {

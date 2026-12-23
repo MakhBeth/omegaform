@@ -1,6 +1,7 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
 import { userEvent, within } from "storybook/test"
+import "../../src/ui/omega.css"
 import "./form.css"
 import * as clear from "./clear.ts"
 import * as customSummary from "./custom-summary.ts"
