@@ -1,10 +1,19 @@
 import { Effect, Exit, Schema, Scope } from "effect"
-import type { View as Drawn } from "effect/ui"
+import { Command, type View as Drawn } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { cdp } from "vitest/browser"
+import { OmegaForm } from "../../src/index.ts"
 import css from "../../src/ui/omega.css?inline"
 
-export type View = (h: Html.H<unknown>) => Drawn.Content<unknown>
+/** A save that never ends. */
+export class SaveForever extends Command.Service<SaveForever>()("SaveForever", {
+  success: Schema.Void,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = this.toLayer(() => Effect.never)
+}
+
+export type View = (h: Html.H<unknown>) => Drawn.Content<unknown, SaveForever>
 
 /** Adds the stylesheet, after `before` and followed by `after`. Returns what takes them all out. */
 export const useStyles = (
@@ -32,7 +41,9 @@ export const mountForm = async (view: View, { style = "" }: { readonly style?: s
     view
   })
   const scope = Scope.makeUnsafe()
-  await Effect.runPromise(BrowserHost.mountEffect(Page, {}, element).pipe(Scope.provide(scope)))
+  await Effect.runPromise(
+    BrowserHost.mountEffect(Page, {}, element).pipe(Effect.provide(SaveForever.layer), Scope.provide(scope))
+  )
   return {
     element,
     close: async () => {

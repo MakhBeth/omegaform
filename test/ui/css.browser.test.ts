@@ -4,7 +4,7 @@ import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import css from "../../src/ui/omega.css?inline"
 import { OmegaForm } from "../../src/index.ts"
-import { contrast, mountForm, useStyles } from "./css.ts"
+import { contrast, mountForm, reducedMotion, SaveForever, useStyles } from "./css.ts"
 
 const word = "a".repeat(60)
 const max = (length: number) => Schema.String.check(Schema.isMaxLength(length))
@@ -14,6 +14,7 @@ const { Errors, Form, Input, Status } = OmegaForm.init().make("LookForm", Schema
   text: Schema.NonEmptyString,
   long: Schema.String.check(Schema.makeFilter(() => word)),
   free: Schema.String,
+  echo: Schema.String.check(Schema.makeFilter((typed) => `Not ${typed}`)),
   short: max(5),
   wide: max(255),
   color: Color,
@@ -510,5 +511,134 @@ for (const scheme of ["light", "dark"]) {
     for (const part of ["errors", "errors-title", "errors-link"]) {
       expect(contrast(look(mark(form, part)).color, backgroundColor), part).toBeGreaterThanOrEqual(4.5)
     }
+  })
+}
+
+it("hover is quick to come and slow to go", async () => {
+  styles()
+  const form = await mount([
+    text,
+    (h) => Input(h, "count"),
+    (h) => Input(h, "maybe", { kind: "radio" }),
+    (h) => Input(h, "terms")
+  ])
+  const targets = [
+    find(form, "[name=text]"),
+    mark(form, "number"),
+    find(form, "[data-omega=choices] > label"),
+    mark(form, "checkbox"),
+    mark(form, "submit")
+  ]
+  for (const target of targets) {
+    const { dataset: { omega } } = target
+    const rest = look(target)
+    expect(rest.transitionDuration, omega).toBe("0.3s")
+    await userEvent.hover(target)
+    expect(rest.transitionDuration, omega).toBe("0.125s")
+  }
+  for (const element of form.querySelectorAll("*")) {
+    const { transitionDuration, transitionProperty } = look(element)
+    if (transitionDuration === "0s") continue
+    expect(transitionProperty).not.toContain("all")
+    expect(transitionProperty).not.toContain("outline")
+  }
+})
+
+it("the focus ring is immediate", async () => {
+  styles()
+  const input = mark(await mount([text]), "input")
+  input.focus()
+  expectRing(input)
+  expect(look(input).outlineColor).toBe("rgb(59, 91, 219)")
+  expect(look(input).transitionProperty).not.toMatch(/outline|all/)
+})
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+it("a popup fades before it closes", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "asked", { kind: "multiple" })], "--omega-speed: 4")
+  const popup = await openPopup(form)
+  await expect.poll(() => look(popup).opacity).toBe("1")
+  await userEvent.keyboard("{Escape}")
+  const isOpen = () => mark(form, "positioner").matches(":popover-open")
+  let faded = false
+  for (let index = 0; index < 300 && isOpen(); index++) {
+    const opacity = Number(look(popup).opacity)
+    if (opacity > 0 && opacity < 1) faded = true
+    await frame()
+  }
+  expect(faded).toBe(true)
+  expect(isOpen()).toBe(false)
+})
+
+const openPopup = async (form: Element) => {
+  await page.getByRole("combobox").click()
+  await expect.element(page.getByRole("listbox")).toBeVisible()
+  return mark(form, "popup")
+}
+
+const mountSaving = async (style?: string) => {
+  const Saving = OmegaForm.init().make("SavingForm", Schema.Struct({ text: Schema.String }), { save: () => SaveForever.make() })
+  const { close, element } = await mountForm(
+    (h) => Saving.Form(h, { view: ({ root, submit }) => root(h.form).children(submit(h.button).children("Save")) }),
+    style === undefined ? {} : { style }
+  )
+  cleanups.push(close)
+  await save.click()
+  const submit = mark(element, "submit")
+  await expect.poll(() => submit.hasAttribute("data-loading")).toBe(true)
+  return submit
+}
+
+const running = () => document.getAnimations().filter(({ playState }) => playState === "running")
+
+it("the spinner turns while saving", async () => {
+  styles()
+  const submit = await mountSaving()
+  const spinners = submit.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSAnimation)
+  expect(spinners.map(({ playState }) => playState)).toEqual(["running"])
+  expect(spinners.map(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement)).toEqual(["::after"])
+})
+
+it("an error fades in once", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "echo")])
+  const started: Array<string> = []
+  form.addEventListener("animationstart", ({ target }) => {
+    if (target instanceof HTMLElement) started.push(target.dataset.omega ?? "")
+  })
+  await save.click()
+  const error = mark(form, "error")
+  await expect.poll(() => started).toEqual(["error"])
+  await userEvent.type(find(form, "input"), "ab")
+  await expect.poll(() => error.textContent).toBe("Not ab")
+  await frame()
+  await frame()
+  expect(mark(form, "error")).toBe(error)
+  expect(started).toEqual(["error"])
+})
+
+for (const [name, reduced, style] of [
+  ["with reduced motion", true, ""],
+  ["with --omega-speed: 0", false, "--omega-speed: 0"]
+] as const) {
+  it(`no motion ${name}`, async () => {
+    await reducedMotion(reduced)
+    cleanups.push(() => reducedMotion(false))
+    styles()
+    const form = await mount([text, (h) => Input(h, "asked", { kind: "multiple" })], style)
+    await userEvent.hover(find(form, "[name=text]"))
+    expect(running()).toEqual([])
+    await openPopup(form)
+    expect(running()).toEqual([])
+    await userEvent.keyboard("{Escape}")
+    await save.click()
+    await expect.poll(() => form.querySelectorAll("[data-omega=error]").length).toBe(2)
+    expect(running()).toEqual([])
+    await cleanups.pop()?.()
+    const submit = await mountSaving(style)
+    expect(running()).toEqual([])
+    expect(look(submit, "::after").content).toBe('""')
   })
 }

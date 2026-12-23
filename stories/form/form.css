@@ -26,27 +26,3 @@ form .error {
 form .tip {
   font-size: 0.75em;
 }
-
-form button[data-loading]::after {
-  content: "";
-  display: inline-block;
-  width: 0.75em;
-  height: 0.75em;
-  margin-inline-start: 0.5em;
-  border: 2px solid currentcolor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: form-spin 1s linear infinite;
-}
-
-@keyframes form-spin {
-  to {
-    rotate: 1turn;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  form button[data-loading]::after {
-    animation-duration: 4s;
-  }
-}

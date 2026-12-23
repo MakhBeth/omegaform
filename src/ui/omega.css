@@ -40,6 +40,12 @@
     --lightningcss-dark: ;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    :where(:root) {
+      --omega-speed: 0;
+    }
+  }
+
   /* Base */
 
   :where([data-omega="field"], [data-omega="label"], [data-omega="hint"], [data-omega="error"], [data-omega="tip"],
@@ -445,9 +451,73 @@
     text-decoration: underline;
   }
 
+  /* Motion at rest: what a hover changes goes away slowly. */
+
+  :where([data-omega="input"], [data-omega="number"], [data-omega="step"], [data-omega="clear"],
+    [data-omega="chip"] > button, [data-omega="checkbox"], [data-omega="choices"] > label, [data-omega="submit"]) {
+    transition-property: border-color, background-color;
+    transition-duration: calc(var(--omega-time-slow) * var(--omega-speed));
+    transition-timing-function: var(--omega-ease);
+  }
+
+  :where([data-omega="popup"]) {
+    transition-property: opacity, translate;
+    transition-duration: calc(var(--omega-time-enter) * var(--omega-speed));
+    transition-timing-function: var(--omega-ease-enter);
+  }
+
+  :where([data-omega="popup"][data-starting-style]) {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+
+  :where([data-omega="popup"][data-starting-style][data-side="top"]) {
+    translate: 0 4px;
+  }
+
+  :where([data-omega="popup"][data-ending-style]) {
+    opacity: 0;
+    transition-duration: calc(var(--omega-time-fast) * var(--omega-speed));
+    transition-timing-function: var(--omega-ease);
+  }
+
+  :where([data-omega="error"]) {
+    animation: omega-appear calc(var(--omega-time-enter) * var(--omega-speed)) var(--omega-ease-enter);
+  }
+
+  :where([data-omega="submit"][data-loading])::after {
+    content: "";
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-inline-start: 0.5em;
+    border: 2px solid currentcolor;
+    border-block-start-color: transparent;
+    border-radius: 50%;
+    animation: omega-spin calc(1s * var(--omega-speed)) linear infinite;
+  }
+
+  @keyframes omega-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes omega-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+
   /* Hover: not on a touch screen, where it would stick after a tap. */
 
   @media (hover: hover) {
+    :where([data-omega="input"], [data-omega="number"], [data-omega="step"], [data-omega="clear"],
+      [data-omega="chip"] > button, [data-omega="checkbox"], [data-omega="choices"] > label,
+      [data-omega="submit"]):where(:hover) {
+      transition-duration: calc(var(--omega-time-fast) * var(--omega-speed));
+    }
+
     :where([data-omega="input"]:enabled:hover, [data-omega="number"]:has(> input:enabled):hover) {
       border-color: var(--omega-border-hover);
     }
@@ -462,6 +532,14 @@
       border-color: color-mix(in oklab, var(--omega-accent) 85%, var(--omega-text));
       background-color: color-mix(in oklab, var(--omega-accent) 85%, var(--omega-text));
     }
+  }
+
+  /* Pressed */
+
+  :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button,
+    [data-omega="submit"]:not([aria-disabled="true"])):where(:enabled:active) {
+    translate: 0 1px;
+    transition-duration: 0s;
   }
 
   /* Disabled */
