@@ -1,10 +1,10 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-22. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plans 4.1, 4.2 and 4.3, the choices, are done on `main` (2026-12-22). Phase 4 stays open.
+**Now:** plan 4.4, `date` and `time`, is done on the branch `feat/date-time` (2026-12-23), which closes phase 4. Plans 4.1, 4.2 and 4.3 are on `main`.
 Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
-**Next step:** write plan 4.4 (`date` and `time`). CSS has its own phase after the inputs.
+**Next step:** phase 5, the CSS.
 
 ## Where to pick up
 
@@ -20,7 +20,7 @@ Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex rev
 | 1. Core | From Schema to metadata, draft, errors and labels, without UI | ✅ done, with final review, Codex, Poteto and chicazzotelhachiesto |
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
-| 4. Input | All default renderers, registry, wrapper | ⬜ plans 4.1, 4.2 and 4.3 done, 4.4 left |
+| 4. Input | All default renderers, registry, wrapper | ✅ done, 4.4 on `feat/date-time` |
 | 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -197,7 +197,7 @@ Four plans, each ending in working, tested software:
 | [4.1](docs/superpowers/plans/2026-12-22-inputs-registry.md) | Registry, renderer contract, text inputs, `hint`, `attrs`, `clear` | ✅ done |
 | [4.2](docs/superpowers/plans/2026-12-22-inputs-number.md) | `number` and `range` | ✅ done |
 | [4.3](docs/superpowers/plans/2026-12-22-inputs-choices.md) | `boolean`, `radio`, `select`, `autocomplete` and their multiple forms | ✅ done |
-| 4.4 | `date` and `time` | ⬜ |
+| [4.4](docs/superpowers/plans/2026-12-23-inputs-date-time.md) | `date` and `time` | ✅ done |
 
 ### Plan 4.1: registry and text inputs
 
@@ -265,15 +265,24 @@ Known limits:
 
 ### Plan 4.4: `date` and `time`
 
-- [ ] `date`: 3 separate inputs (Day / Month / Year), not the native `type="date"`
-- [ ] `time`: one text input that accepts many formats, not the native `type="time"` (decision 8)
+- [x] `date`: 3 separate inputs (Day / Month / Year), not the native `type="date"`
+- [x] `time`: one text input that accepts many formats, not the native `type="time"` (decision 8). On leaving the field, the time understood shows next to it when the text says it another way (Davide, 2026-12-23)
+- [x] A date or a time that is incomplete or doesn't exist never leaves the form, also when it comes from `initial`
+
+Known limits:
+
+- Left out for now: month names (`march`), another order of the parts, a whole date pasted into Day, 12-hour display.
+- Editing a date that came with a time loses the time: the field writes the date only.
+- A year before 1000 is typed with its zeros, such as `0850`.
+- A `DateFromString` in a union with other text, or with a format of its own, keeps the text input.
+- An `initial` with a space before the time, such as `2024-01-05 10:30`, isn't read as a date: it shows whole in Day and is refused.
 
 ### In each of 4.2–4.4
 
-- [ ] `aria-invalid` and `aria-describedby` on every new control, and every interactive element reachable with the keyboard only
+- [x] `aria-invalid` and `aria-describedby` on every new control, and every interactive element reachable with the keyboard only
 - [x] Enter confirming an IME composition does not submit the form: text inputs and `number` ([`number.browser.test.ts`](test/ui/number.browser.test.ts))
 - [x] The same for the autocompletes ([`choice.browser.test.ts`](test/ui/choice.browser.test.ts))
-- [ ] The same for the new controls of 4.4
+- [x] The same for the date and the time ([`date.browser.test.ts`](test/ui/date.browser.test.ts))
 
 ## Phase 5. CSS
 

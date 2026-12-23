@@ -126,7 +126,7 @@ readonly encoded: "iso" | "string" | "Date"
 | `validation.date.max` | `maximum` (`YYYY-MM-DD`), `isExclusive` | "Enter 1 January 2027 or earlier"; "Enter a date before 1 January 2027" |
 | `validation.time.expected` | | "Enter a time like 14:30" |
 
-- [ ] **Step 1: Failing tests in `test/core/date.test.ts`**
+- [x] **Step 1: Failing tests in `test/core/date.test.ts`**
 
 | Function | Cases |
 |---|---|
@@ -134,7 +134,7 @@ readonly encoded: "iso" | "string" | "Date"
 | `writeDate` | `5/3/2026` → `2026-03-05`; `31/2/2026` → `undefined` |
 | `readDate` | `2024-01-05`, `2024-1-5`, `2024-01-05T10:30:00.000Z` → 5, 1, 2024. `2024-02-31` → 31, 2, 2024. `2024-05` → "", 5, 2024. `2024`, `12/25/2024`, `nope` → the whole text in day, the others empty. `""` → three empty parts |
 
-- [ ] **Step 2: Failing tests of the rest of the core**
+- [x] **Step 2: Failing tests of the rest of the core**
   - `meta.test.ts`: `encoded` is `"iso"` for `DateFromString`, alone and with `NullOr`, `optional`, `optionalKey`, a check and `RedactedFromValue`; with `withDecodingDefault`, `withDecodingDefaultKey`, `withDecodingDefaultType` and `withDecodingDefaultTypeKey`, with `encodingStrategy: "omit"`, and around `NullOr(DateFromString)`; and for `dateFromBounded`, already there, which passes the text through.
   - `meta.test.ts`: `encoded` is `"string"` for two schemas that also take a year and month, `"2024-05"`, by adding `-01`: one encodes back to `"2024-05"`, one with `SchemaGetter.passthrough()`. The same with a `withDecodingDefaultKey` on them, and for one that turns `25/12/2024` into ISO text, leaves any other text alone and encodes with `passthrough()`. Update the expectations of `follows what the form edits, the encoded side` and `follows every step of a chained transformation`.
   - `draft.test.ts`, `withoutPending`: a pending date and a pending time lose their key at any depth, a row becomes `undefined`, a `PendingNumber` stays, and a draft without any comes back as the same object.
@@ -143,9 +143,9 @@ readonly encoded: "iso" | "string" | "Date"
   - `validate.test.ts`: the five date checks (`isGreaterThanDate`, `isGreaterThanOrEqualToDate`, `isLessThanDate`, `isLessThanOrEqualToDate`, `isBetweenDate` on both sides and exclusive) give the key of the table, and the English text for one of each. At noon of 1 January 2027 both minimums say "Enter a date after 1 January 2027" and both maximums "Enter 1 January 2027 or earlier".
   - `form.test.ts`: `values.born` is `undefined` while the draft holds a `PendingDate`, set through a custom `renderer<string>`.
 
-- [ ] **Step 3: Run and see them fail.** Run: `pnpm exec vitest run --project node test/core test/ui/form.test.ts`. Expected: FAIL (no `date.ts`)
+- [x] **Step 3: Run and see them fail.** Run: `pnpm exec vitest run --project node test/core test/ui/form.test.ts`. Expected: FAIL (no `date.ts`)
 
-- [ ] **Step 4: Implement.**
+- [x] **Step 4: Implement.**
   - `dateProblem` trims each part. Last day of a month: day 0 of the next one, through `setUTCFullYear`, since `Date.UTC` moves years below 100.
   - `meta.ts`, in `sourceOf`, at every encoding it follows (the last one wins): a date is `"iso"` when `ast.encoding` has a link whose transformation is `SchemaTransformation.dateFromString`, and every link after it leaves text alone. When `ast` is a union with an encoding of its own, as with a default around `NullOr`, its members say whether it is a date, and every link has to leave text alone.
   - A link leaves text alone when its `decode` getter has the `_tag` `"Passthrough"`, or `"TransformOptionalEffect"`, the one of Effect's defaults, and gives `2024-02-31` back unchanged. Any other one makes the date a `"string"`: trying sample texts on it proves nothing about the rest. The encoding side doesn't count, since a default with `omit` changes it.
@@ -156,9 +156,9 @@ readonly encoded: "iso" | "string" | "Date"
   - `form.ts`: `values` goes through `withoutPending`.
   - `detect` keeps `"string"` for `"iso"` until Task 2.
 
-- [ ] **Step 5: Run and see them pass**, also with `TZ=America/New_York` and `TZ=Asia/Tokyo` in front. Expected: PASS
+- [x] **Step 5: Run and see them pass**, also with `TZ=America/New_York` and `TZ=Asia/Tokyo` in front. Expected: PASS
 
-- [ ] **Step 6: Verify and commit.** `pnpm verify && pnpm lint:anti-slop`, then `git commit -m "feat(core): stop dates that are incomplete or don't exist"`
+- [x] **Step 6: Verify and commit.** `pnpm verify && pnpm lint:anti-slop`, then `git commit -m "feat(core): stop dates that are incomplete or don't exist"`
 
 ### Task 2: The three inputs of a date
 
@@ -200,9 +200,9 @@ What it draws:
 - `id`: the field's on the first part to fix, else on Day; the others get `{id}-month` and so on.
 - From `attrs`, `inputmode`, `enterkeyhint`, `readonly`, `form`, `tabindex` and `aria-required` go on each input, `autofocus` on Day, `autocomplete: "bday"` becomes `bday-day`, `bday-month`, `bday-year`. `type`, `placeholder`, `size`, `list` and other `autocomplete` values are dropped. The rest goes on the fieldset. `disabled` disables the fieldset, `readonly` doesn't.
 
-- [ ] **Step 1: Failing type tests** in `renderer.types.ts`. Compile: a `DateFromString` and a `NullOr` of it without `kind`; `kind: "date"` on a `Schema.String`; a `date` override with `renderer<string>` calling `pendingDate`. `@ts-expect-error`: `kind: "date"` on a number, on a closed list and on `Schema.Date`; a `date` override with `renderer<number>`.
+- [x] **Step 1: Failing type tests** in `renderer.types.ts`. Compile: a `DateFromString` and a `NullOr` of it without `kind`; `kind: "date"` on a `Schema.String`; a `date` override with `renderer<string>` calling `pendingDate`. `@ts-expect-error`: `kind: "date"` on a number, on a closed list and on `Schema.Date`; a `date` override with `renderer<number>`.
 
-- [ ] **Step 2: Failing tests in `test/ui/date.test.ts`**
+- [x] **Step 2: Failing tests in `test/ui/date.test.ts`**
 
 | Test | Expectation |
 |---|---|
@@ -221,22 +221,22 @@ What it draws:
 
   In `renderer.test.ts`, `tells an encoded date from an unknown value` now expects the `date` override.
 
-- [ ] **Step 3: Failing tests in `test/ui/date.browser.test.ts`**
+- [x] **Step 3: Failing tests in `test/ui/date.browser.test.ts`**
   - Three `input` events in one task keep the three texts.
   - Typing `05` leaves the focus on Day.
   - A failed submit without a summary, year missing, focuses Year. With a summary, the link focuses Year.
   - Enter in a part submits. Enter that confirms an IME composition doesn't: same `cdp()` helper as `number.browser.test.ts`.
   - With `validateOnBlur`, going from Day to Month shows nothing; leaving the group shows the error.
 
-- [ ] **Step 4: Run and see them fail.** Run: `pnpm check; pnpm exec vitest run test/ui/date`. Expected: FAIL (unknown kind `date`)
+- [x] **Step 4: Run and see them fail.** Run: `pnpm check; pnpm exec vitest run test/ui/date`. Expected: FAIL (unknown kind `date`)
 
-- [ ] **Step 5: Implement.**
+- [x] **Step 5: Implement.**
   - The component's model is the last `DateParts` typed. On screen: `pendingParts`; else the model while `writeDate(model)` is a date and equals the one in the draft; else `readDate(value)`. Two `undefined` aren't equal here: after a reset they would keep the old text.
   - `update` merges the part typed into what is on screen, worked out from `$.props`: from values captured in the view, autofill would lose two parts.
   - Three blank parts emit `Cleared`, a whole date `Changed`, anything else `Pending`.
   - `focusout` with `within` sends `Left`, as in `checkboxes.ts`.
 
-- [ ] **Step 6: Run and see them pass. Verify and commit.** `git commit -m "feat(ui): type a date in three inputs"`
+- [x] **Step 6: Run and see them pass. Verify and commit.** `git commit -m "feat(ui): type a date in three inputs"`
 
 ### Task 3: The time input
 
@@ -254,7 +254,7 @@ readonly pendingTime: [V] extends [string] ? (text: string) => InputMessage : ne
 export const timeInput: Renderer<string>
 ```
 
-- [ ] **Step 1: Failing test of `parseTime`**
+- [x] **Step 1: Failing test of `parseTime`**
 
 | Text | Time |
 |---|---|
@@ -267,7 +267,7 @@ export const timeInput: Renderer<string>
 | `0`, `00`, `12am`, `12.00am`, `12a.m.`, `24`, `24:00`, `2400` | 00:00 |
 | `""`, `abc`, `25`, `960`, `24:30`, `9:5`, `1 2`, `:30`, `14am`, `0pm`, `14:30:15`, `9:30x` | `undefined` |
 
-- [ ] **Step 2: Failing tests of the renderer.** Types: `kind: "time"` compiles on a string, not on a number or a closed list. Draws one `type="text"` input without `inputmode`: the number keyboards have no colon and no letters. `2.30pm` stays as typed, after blur too, and submits `14:30`. `25:00` stays through a failed submit with "Enter a time like 14:30", also on a field with a pattern. Initial `14:30:00` is shown and submitted as it is, and so is `25:00`, refused with a pattern. Empty, reset, also on a field empty from the start, `readonly` and saving as for the date. In the browser: Enter submits, an IME Enter doesn't.
+- [x] **Step 2: Failing tests of the renderer.** Types: `kind: "time"` compiles on a string, not on a number or a closed list. Draws one `type="text"` input without `inputmode`: the number keyboards have no colon and no letters. `2.30pm` stays as typed, after blur too, and submits `14:30`. `25:00` stays through a failed submit with "Enter a time like 14:30", also on a field with a pattern. Initial `14:30:00` is shown and submitted as it is, and so is `25:00`, refused with a pattern. Empty, reset, also on a field empty from the start, `readonly` and saving as for the date. In the browser: Enter submits, an IME Enter doesn't.
 
 | The time understood | Expectation |
 |---|---|
@@ -278,17 +278,17 @@ export const timeInput: Renderer<string>
 | initial `14:30:00`, focus and blur | nothing: nobody typed it |
 | `2`, blur, reset | nothing |
 
-- [ ] **Step 3: Run and see them fail.** Run: `pnpm exec vitest run test/core/time.test.ts test/ui/date`. Expected: FAIL (no `time.ts`)
+- [x] **Step 3: Run and see them fail.** Run: `pnpm exec vitest run test/core/time.test.ts test/ui/date`. Expected: FAIL (no `time.ts`)
 
-- [ ] **Step 4: Implement** as `number.ts` without steps: on screen `pendingText`, else the text typed while `parseTime` of it is a time and equals the value, else the value. The model also holds whether people left the field since they last typed. The input comes with an `h.span` with `role="status"` and `data-omega="time"`, always on the page, since screen readers announce only what changes in an element already there.
+- [x] **Step 4: Implement** as `number.ts` without steps: on screen `pendingText`, else the text typed while `parseTime` of it is a time and equals the value, else the value. The model also holds whether people left the field since they last typed. The input comes with an `h.span` with `role="status"` and `data-omega="time"`, always on the page, since screen readers announce only what changes in an element already there.
 
-- [ ] **Step 5: Run and see them pass. Verify and commit.** `git commit -m "feat(ui): type a time in many formats"`
+- [x] **Step 5: Run and see them pass. Verify and commit.** `git commit -m "feat(ui): type a time in many formats"`
 
 ### Task 4: Keyboard, story, docs
 
-- [ ] **Step 1:** `keyboard.browser.test.ts`: Tab goes through Day, Month, Year and the time, and the form is filled in and submitted without a mouse.
-- [ ] **Step 2:** story *Dates and times*, in `inputs.stories.ts` with its MDX page: a booking with a birthday (`autocomplete: "bday"`, hint "For example, 27 3 1985"), an optional date with a minimum, and a time (hint "For example, 14:30 or 2:30pm"). The page covers how to get a string instead of a `Date`, limits, the formats of a time with the one understood next to it, and that a `Date` is midnight UTC: read it with `getUTCDate`. In `form.css`, `[data-omega="date"]` puts the parts in a row, with Year wider. Check it in Storybook at desktop and phone width.
-- [ ] **Step 3:** docs.
+- [x] **Step 1:** `keyboard.browser.test.ts`: Tab goes through Day, Month, Year and the time, and the form is filled in and submitted without a mouse.
+- [x] **Step 2:** story *Dates and times*, in `inputs.stories.ts` with its MDX page: a booking with a birthday (`autocomplete: "bday"`, hint "For example, 27 3 1985"), an optional date with a minimum, and a time (hint "For example, 14:30 or 2:30pm"). The page covers how to get a string instead of a `Date`, limits, the formats of a time with the one understood next to it, and that a `Date` is midnight UTC: read it with `getUTCDate`. In `form.css`, `[data-omega="date"]` puts the parts in a row, with Year wider. Check it in Storybook at desktop and phone width.
+- [x] **Step 3:** docs.
   - Spec: `PendingDate` and `PendingTime` in *From draft to submit*, the `date` and `time` rows, the new members of `Field<V>`.
   - `TODO.md`: plan 4.4 and the shared checks ticked, phase 4 closed, next step phase 5, and the known limits: the choices under *Left out*, a time lost when its date is edited, dates before the year 1000 typed with their zeros.
-- [ ] **Step 4:** `pnpm verify && pnpm lint:anti-slop`, then `git commit -m "docs: dates and times"`
+- [x] **Step 4:** `pnpm verify && pnpm lint:anti-slop`, then `git commit -m "docs: dates and times"`

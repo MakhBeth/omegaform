@@ -118,13 +118,17 @@ Paths use dots only, including in arrays: `users.0.name`. Current OmegaForm uses
 
 | Representation | Where it is used | Example |
 |---|---|---|
-| `Draft` | Mutable form state. Can hold missing fields and unfinished numeric text. | `{ name: "Ada", score: { _tag: "PendingNumber", text: "-" } }` |
+| `Draft` | Mutable form state. Can hold missing fields and unfinished numbers, dates and times. | `{ name: "Ada", score: { _tag: "PendingNumber", text: "-" } }` |
 | `Encoded` | Input type expected by the Schema. Determines paths and field types. | `{ name: "Ada", score: 3 }` |
 | `Type` | Result of successful decoding, delivered via `Submitted`. | With `Schema.DateFromString` a date enters as a string and leaves as a `Date`. |
 
 At startup, defaults are applied to keys absent from `initial`. The form keeps this draft as the baseline for `isDirty` and `reset`. Struct keys may be missing at any depth, including in array rows. An absent field remains distinct from a key present with the value `undefined`.
 
 For fields whose encoded type is `number`, the draft may hold a `PendingNumber` while someone is typing `-` or `1,` in a comma-decimal locale. Once the number is complete, the control replaces it with the numeric value. For a Schema that accepts strings as input and produces numbers, the field keeps the string instead. Emptying the control follows the [emptied-field rules](#behaviors-to-keep). Reset also drops any in-progress text.
+
+A date or a time that isn't one yet is held as a `PendingDate`, with the text of its three parts, or a `PendingTime`, with the text typed. Both are objects, which every text schema refuses, so the usual decode stops them and the error says what to fix. Only a schema that recovers from a failed decode, with `catchDecoding`, replaces them with its own value. `values` leaves them out, as if the field were empty. Once the text is a date or a time, the draft holds `2026-03-27` or `14:30`.
+
+Effect turns 31 February into 2 March, so the core reads the text of a `Schema.DateFromString` first, wherever it comes from: it needs a real year, month and day. A date with a text format of its own is left to its schema.
 
 To validate, the core prepares an `unknown` candidate from the draft and passes it to the Schema's decoder. For an unfinished number it passes the text in place of the `PendingNumber` object. That way the numeric Schema reports the error on the right path and the form avoids submitting the last valid number. No casting of the draft to `Encoded`. The result of that single decode feeds `isValid`, the errors, and, when requested, `Submitted`. A failed attempt leaves the draft untouched.
 
@@ -141,7 +145,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 | Kind | Source | Default |
 |---|---|---|
 | `string`, `email` | detected | `<input>` |
-| `date` | detected | 3 separate inputs (Day, Month, Year) |
+| `date` | detected (`Schema.DateFromString`), or `kind` on a string | 3 separate inputs (Day, Month, Year), which write `2026-03-27` |
 | `number` | detected | control that preserves typed text |
 | `boolean` | detected | native checkbox |
 | `radio` | detected (`Literals`, `_tag`) | native radio buttons, with × when the field is optional |
@@ -151,7 +155,7 @@ A kind with no renderer at runtime falls back to a text input with a console war
 | `password` | explicit `kind` only | `<input type="password">` |
 | `unknown` | detected | text `<input>` |
 | `textarea` | `kind` | `<textarea>` |
-| `time` | `kind` | one text input that accepts many formats (avoid native `type="time"`) |
+| `time` | `kind` on a string | one text input that accepts many formats and writes `14:30` (avoid native `type="time"`). On leaving the field, the time understood shows next to it when the text says it another way |
 | `tel`, `url`, `color`, `search` | `kind` | native element |
 | `range` | `kind` (opt-in, discouraged in docs/stories) | native `<input type="range">` |
 | `autocomplete`, `autocompletemultiple` | `kind` | kit `Combobox` |
@@ -176,6 +180,10 @@ interface Field<V> {
   readonly value: V | null | undefined
   readonly pendingText: string | undefined
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
+  readonly pendingTime: [V] extends [string] ? (text: string) => InputMessage : never
+  readonly pendingParts: DateParts | undefined // day, month and year as typed
+  readonly pendingDate: [V] extends [string] ? (parts: DateParts) => InputMessage : never
+  readonly dateLabels: DateParts // the names of the three inputs
   readonly change: (value: V) => InputMessage
   readonly numeric: Numeric | undefined // on a number field only
   readonly options: ReadonlyArray<FieldOption> // value, key, label and remove
@@ -189,7 +197,7 @@ interface Field<V> {
 }
 ```
 
-The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the next integer inside. For decimals it stays as it is, and the Schema refuses it on submit. The −/+ buttons carry `data-omega="step"`: `[data-omega="step"] { display: none }` hides them, and the arrow keys still work. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
+The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. A time does the same with `pendingTime(text)`, and a date with `pendingDate(parts)` and `pendingParts`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the next integer inside. For decimals it stays as it is, and the Schema refuses it on submit. The −/+ buttons carry `data-omega="step"`: `[data-omega="step"] { display: none }` hides them, and the arrow keys still work. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
 For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls are typed with `Choice`, an opaque value: they can only write one they got from `options`, so they fit every list. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 

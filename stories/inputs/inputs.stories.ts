@@ -4,6 +4,7 @@ import "../form/form.css"
 import * as choices from "./choices.ts"
 import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
+import * as datesAndTimes from "./dates-and-times.ts"
 import * as hintsAndTips from "./hints-and-tips.ts"
 import * as numbers from "./numbers.ts"
 import * as stepButtons from "./step-buttons.ts"
@@ -52,6 +53,11 @@ export const StepButtons = withCode(
 export const Choices = withCode(
   caseStory(Case.make(choices.ChoicesPage, { story: {} }).story),
   "./choices.ts"
+)
+
+export const DatesAndTimes = withCode(
+  caseStory(Case.make(datesAndTimes.DatesPage, { story: {} }).story),
+  "./dates-and-times.ts"
 )
 
 export const HintsAndTips = withCode(

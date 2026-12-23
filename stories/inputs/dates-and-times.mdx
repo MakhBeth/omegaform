@@ -1,0 +1,68 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as InputsStories from "./inputs.stories.ts"
+
+<Meta title="OmegaForm/Inputs/Dates and times" />
+
+# Dates and times
+
+A `Schema.DateFromString` becomes three inputs: day, month and year. A time is one input that understands many formats.
+
+<Canvas of={InputsStories.DatesAndTimes} sourceState="none" />
+
+A date that is incomplete or doesn't exist, such as 31 February, stays as typed and never leaves the form. The error says what to fix.
+
+## Read the date
+
+The `Date` you get is midnight in UTC, so read it in UTC. In New York, `getDate()` would give the day before.
+
+```ts
+value.birthday.getUTCDate()
+```
+
+## Get a string instead
+
+Pass `kind: "date"` on a string: the form writes `2026-03-27`.
+
+```ts
+const Booking = Schema.Struct({
+  birthday: Schema.NonEmptyString.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))
+})
+
+BookingForm.Input(h, "birthday", { kind: "date" })
+```
+
+What people type is always checked as a date. The pattern also checks an `initial` value that nobody edits.
+
+## Limits
+
+Put them in the schema, and the error names the day: "Enter 1 January 2027 or later".
+
+```ts
+Schema.DateFromString.check(Schema.isGreaterThanOrEqualToDate(new Date("2027-01-01")))
+```
+
+Say the limit in the `hint` too, so that people know it before they type.
+
+## Birthdays
+
+The browser can fill in the three inputs by itself:
+
+```ts
+BookingForm.Input(h, "birthday", { attrs: { autocomplete: "bday" } })
+```
+
+## Times
+
+Pass `kind: "time"` on a string: the form writes `14:30`. People can type:
+
+- `14:30`, `14.30`, `14 30`, `14h30` or `1430`
+- `2:30pm` or `2 p.m.`
+- `9`, which is 09:00: without am or pm the 24-hour clock applies
+
+When the text says the time another way, the one understood shows next to it on leaving the field. Type `2` and `02:00` appears, so that who meant 14:00 can fix it.
+
+Text that may mean more than one time, such as `9:5`, is not guessed: the error asks for a time like 14:30.
+
+## Full code
+
+<Source of={InputsStories.DatesAndTimes} />

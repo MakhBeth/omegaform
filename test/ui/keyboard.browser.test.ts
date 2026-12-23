@@ -172,3 +172,47 @@ it("reaches everything with the keyboard", async () => {
   await userEvent.keyboard("{Enter}")
   await expect.element(page.getByRole("radiogroup", { name: "Score" })).toHaveFocus()
 })
+
+it("fills in a date and a time, and submits them", async () => {
+  const VisitForm = OmegaForm.init().make(
+    "VisitForm",
+    Schema.Struct({ born: Schema.DateFromString, at: Schema.NonEmptyString })
+  )
+  const Visit = Html.component({ name: "Visit", model: Schema.String, message: Schema.String }).make({
+    init: () => "",
+    update: (_, saved) => saved,
+    view: (h, saved) =>
+      VisitForm.Form(h, {
+        onEmit: { Submitted: ({ value: { at, born } }) => `${born.toISOString()} ${at}` },
+        view: ({ root, submit }) =>
+          root(h.form).children(
+            VisitForm.Input(h, "born"),
+            VisitForm.Input(h, "at", { kind: "time" }),
+            submit(h.button).children("Save"),
+            h.p(saved)
+          )
+      })
+  })
+  const before = document.createElement("button")
+  const container = document.createElement("div")
+  document.body.append(before, container)
+  const scope = Scope.makeUnsafe()
+  close = async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    before.remove()
+    container.remove()
+  }
+  await Effect.runPromise(BrowserHost.mountEffect(Visit, {}, container).pipe(Scope.provide(scope)))
+
+  const texts = { Day: "5", Month: "3", Year: "2026", At: "2.30pm" }
+  await expect.element(page.getByRole("textbox", { name: "Day" })).toBeInTheDocument()
+  before.focus()
+  for (const [name, text] of Object.entries(texts)) {
+    await tabTo(page.getByRole("textbox", { name }))
+    await userEvent.keyboard(text)
+  }
+  await tabTo(page.getByRole("button", { name: "Save" }))
+  await expect.element(page.getByRole("status")).toHaveTextContent("14:30")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByText("2026-03-05T00:00:00.000Z 14:30")).toBeVisible()
+})
