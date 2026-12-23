@@ -20,6 +20,9 @@ export interface MessageParams {
   readonly "form.removed": Record<never, never>
   readonly "form.no_match": Record<never, never>
   readonly "form.close": Record<never, never>
+  readonly "form.day": Record<never, never>
+  readonly "form.month": Record<never, never>
+  readonly "form.year": Record<never, never>
   readonly "validation.empty": Record<never, never>
   readonly "validation.not_a_valid": { readonly type?: string | undefined; readonly message?: string | undefined }
   readonly "validation.number.expected": { readonly actualValue: string }

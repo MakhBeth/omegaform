@@ -1,6 +1,7 @@
 import { type Redacted, Schema } from "effect"
 import { UiSchema, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import type { DateParts } from "../core/date.ts"
 import type { FieldMeta } from "../core/meta.ts"
 import type { Limits } from "../core/number.ts"
 import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
@@ -50,7 +51,8 @@ export type ControlAttributes = Html.AriaAttributes & {
   readonly placeholder?: string | undefined
   readonly list?: string | undefined
   readonly size?: string | undefined
-  readonly autocomplete?: AutoFill | undefined
+  /** `bday` is missing from the types of the DOM. */
+  readonly autocomplete?: AutoFill | "bday" | undefined
   readonly inputmode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url" | undefined
   readonly enterkeyhint?: "enter" | "done" | "go" | "next" | "previous" | "search" | "send" | undefined
   readonly autocapitalize?: "off" | "none" | "on" | "sentences" | "words" | "characters" | undefined
@@ -110,6 +112,11 @@ export interface Field<V> {
   /** Text that isn't a number yet, such as `-`. `value` is `undefined` meanwhile. */
   readonly pendingText: string | undefined
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
+  /** What was typed of a date that isn't one yet. `value` is `undefined` meanwhile. */
+  readonly pendingParts: DateParts | undefined
+  readonly pendingDate: [V] extends [string] ? (parts: DateParts) => InputMessage : never
+  /** The names of the three inputs of a date. On the other kinds they are in English. */
+  readonly dateLabels: DateParts
   /** On a number field only. */
   readonly numeric: Numeric | undefined
   /** Passed to `Input` or read from the schema, with any value the draft holds that isn't among them. */
@@ -135,6 +142,7 @@ export type Builtins = Readonly<
     "string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown",
     Renderer<string>
   >
+  & Record<"date", Renderer<string>>
   & Record<"number" | "range", Renderer<number>>
   & Record<"boolean", Renderer<boolean>>
   & Record<"select" | "radio" | "autocomplete", Renderer<Choice>>

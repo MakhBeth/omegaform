@@ -220,7 +220,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
   it.effect("tells an encoded date from an unknown value", () =>
     Effect.gen(function*() {
       const Opaque = Schema.declare((value): value is string => typeof value === "string")
-      const MixedForm = OmegaForm.init({ inputs: { string: marked("string"), unknown: marked("unknown") } })
+      const MixedForm = OmegaForm.init({ inputs: { date: marked("date"), unknown: marked("unknown") } })
         .make("MixedForm", Schema.Struct({ birthday: Schema.DateFromString, opaque: Opaque }))
       const Page = Html.component(page).make({
         init: () => null,
@@ -234,7 +234,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       })
       const play = yield* HtmlPlay.make(Page, {})
       const drawnBy = (mark: string) => Locator.inside(Locator.attr("data-mark", mark), Locator.tag("input"))
-      yield* play.expect(drawnBy("string")).toHaveAttribute("name", "birthday")
+      yield* play.expect(drawnBy("date")).toHaveAttribute("name", "birthday")
       yield* play.expect(drawnBy("unknown")).toHaveAttribute("name", "opaque")
     }))
 

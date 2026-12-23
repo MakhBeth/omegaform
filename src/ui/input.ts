@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
+import { DateParts, isPendingDate, pendingDate } from "../core/date.ts"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
@@ -30,6 +31,7 @@ const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 // Shared, so that the fields without options, on every edit, compare the same objects.
 const noOptions: ReadonlyArray<FieldOption> = []
 const noTexts = textsFor("", undefined)
+const englishDate: DateParts = { day: "Day", month: "Month", year: "Year" }
 
 const isMeta = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
@@ -98,7 +100,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       meta: Schema.UndefinedOr(Schema.declare((_): _ is FieldMeta => true)),
       numeric: Schema.UndefinedOr(NumericProps),
       options: Schema.Array(OptionProps),
-      texts: ChoiceTextsProps
+      texts: ChoiceTextsProps,
+      dateLabels: DateParts
     }),
     model: Schema.Null,
     message: InputMessage
@@ -120,14 +123,19 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
       const pending = field.meta?.type === "number" && isPendingNumber(held) ? held : undefined
+      const pendingParts = isPendingDate(held) ? held.parts : undefined
       // SAFETY: only a renderer of numbers can call it, and `unknown` is not one to the compiler.
       const unfinished = ((text: string) => InputMessage.Changed({ value: pendingNumber(text) })) as never
+      // SAFETY: only a renderer of text can call it, as above.
+      const unfinishedDate = ((parts: DateParts) => InputMessage.Changed({ value: pendingDate(parts) })) as never
       return rendererFor(field.kind).render(h, {
         ...field,
         labelId,
-        value: pending === undefined ? held : undefined,
+        value: pending === undefined && pendingParts === undefined ? held : undefined,
         pendingText: pending?.text,
         pendingNumber: unfinished,
+        pendingParts,
+        pendingDate: unfinishedDate,
         change: (value) => InputMessage.Changed({ value }),
         clear: () => InputMessage.Cleared(),
         blur: () => InputMessage.Left(),
@@ -186,10 +194,18 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           }
         : undefined
       const options = optionsFor(field.node, given, field.value, form.trans)
+      const drawnAs = kind ?? detect(field.node)
+      const dateLabels = drawnAs === "date"
+        ? {
+            day: form.trans?.("form.day") ?? englishDate.day,
+            month: form.trans?.("form.month") ?? englishDate.month,
+            year: form.trans?.("form.year") ?? englishDate.year
+          }
+        : englishDate
       return Control(h, {
         props: {
           path,
-          kind: kind ?? detect(field.node),
+          kind: drawnAs,
           id: h.id("control"),
           errorId: h.id("error"),
           hintId: h.id("hint"),
@@ -207,7 +223,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           meta: isMeta(field.node) ? field.node : undefined,
           numeric,
           options: options ?? noOptions,
-          texts: options === undefined ? noTexts : textsFor(label, form.trans)
+          texts: options === undefined ? noTexts : textsFor(label, form.trans),
+          dateLabels
         }
       })
     }

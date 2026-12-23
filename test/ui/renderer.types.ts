@@ -12,7 +12,10 @@ const User = Schema.Struct({
   small: Schema.Literals([1, 2, 3]),
   secret: Schema.Redacted(Schema.String),
   either: Schema.Union([Schema.String, Schema.Number]),
-  box: Schema.Struct({ score: Schema.Number })
+  box: Schema.Struct({ score: Schema.Number }),
+  born: Schema.DateFromString,
+  maybeBorn: Schema.NullOr(Schema.DateFromString),
+  day: Schema.Date
 })
 
 const { renderer } = OmegaForm
@@ -82,6 +85,15 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, nameOrScore, { min: 1 }),
       Form.Input(h, scoreOrMaybe, { min: 1 }),
       Form.Input(h, "small"),
+      Form.Input(h, "born"),
+      Form.Input(h, "maybeBorn"),
+      Form.Input(h, "name", { kind: "date" }),
+      // @ts-expect-error a date is written as text and score is a number
+      Form.Input(h, "score", { kind: "date" }),
+      // @ts-expect-error a date writes any text on 1 | 2 | 3
+      Form.Input(h, "small", { kind: "date" }),
+      // @ts-expect-error the draft of a Schema.Date holds a Date, not text
+      Form.Input(h, "day", { kind: "date" }),
       // @ts-expect-error neither a string nor a number
       Form.Input(h, "either"),
       // @ts-expect-error only on a textarea
@@ -104,6 +116,13 @@ export const cases = () => {
   OmegaForm.init({ inputs: { email: renderer<number>((h) => h.span("")) } })
   // @ts-expect-error the number built-in keeps numbers
   OmegaForm.init({ inputs: { number: renderer<string>((h) => h.span("")) } })
+  OmegaForm.init({
+    inputs: {
+      date: renderer<string>((h, f) => h.button.on("click", f.pendingDate({ day: "1", month: "", year: "" })))
+    }
+  })
+  // @ts-expect-error the date built-in keeps text
+  OmegaForm.init({ inputs: { date: renderer<number>((h) => h.span("")) } })
   // @ts-expect-error unknown is a built-in too
   OmegaForm.init({ inputs: { unknown: renderer<number>((h) => h.span("")) } })
   // @ts-expect-error a registry named but not passed
