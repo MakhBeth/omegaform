@@ -2,13 +2,9 @@
 
 Phase 5 of the [TODO](../../../TODO.md). It details [Wrapper and CSS](2026-12-16-omegaform-effect-ui-design.md#wrapper-and-css) and replaces its `omega-*` classes with `data-omega` attributes.
 
-**(call)** marks a choice Davide hasn't made: the author of this document proposes it.
+**(call)** marks a choice Davide hasn't commented on: the author of this document proposes it.
 
-## Why
-
-OmegaForm draws working, accessible HTML with no style. Whoever uses it has to write the CSS of every control, popups included, and the only example is the CSS of the stories. An app should import one file, get a good form, and make it look like its own by changing a few variables.
-
-It comes before arrays, unions and AutoGen, which will style their parts with the tokens defined here.
+The stylesheet is optional. We recommend importing it.
 
 ## Goals
 
@@ -38,7 +34,9 @@ How the stylesheet finds its elements:
 | **`data-omega` attributes** | Already on the choices, date, time, popups and the step and clear buttons; an app's classes can't remove them | Less usual to write |
 | Bare elements, `form > div > label` | No change to the DOM | Styles the app's own elements inside the form, and breaks when the DOM changes. It is what the stories do today |
 
-**`data-omega` (call).** The exact names were left to the implementer.
+**`data-omega`**, chosen by Davide on 2026-12-23.
+
+Every selector goes inside `:where()`, states included: `:where([data-omega="input"]:hover)`. Its specificity is zero, so any selector of an app wins, also one written in our own layer. Between our rules only the order counts: states come after the base, and error after hover. A pseudo-element can't go inside `:where()` and stays outside: `:where([data-omega="submit"][data-loading])::after`.
 
 ## Hooks
 
@@ -53,7 +51,8 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `input` | the text inputs, `color` included, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
 | `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
-| `errors` | the content of the default summary, with its border and colours |
+| `errors` | the content of the default summary: see [The error summary](#the-error-summary) |
+| `errors-title`, `errors-message`, `errors-list`, `errors-link` | its title, a general message, the list of fields, a link to a field |
 | `status` | the saving status |
 
 - Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega="input"` itself, which is public and documented.
@@ -92,9 +91,11 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-accent`, `--omega-on-accent` | submit, checked, highlighted option |
 | `--omega-danger` | |
 | `--omega-focus` | not defined: falls back to the accent |
+| `--omega-errors-*` | see [The error summary](#the-error-summary) |
 | `--omega-shadow-popup` | |
 | `--omega-ease`, `--omega-ease-enter` | our own curves, stronger than the CSS keywords |
-| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow` | `125ms`, `150ms`, `300ms` |
+| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow`, `--omega-time-spin` | `125ms`, `150ms`, `300ms`, `1s` |
+| `--omega-speed` | `1`, and `0` with reduced motion: multiplies every time above |
 
 `--omega-step` keeps its four values and isn't defined on `:root` either.
 
@@ -115,8 +116,9 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 
 - Fields are stacked by a bottom margin on `field`, not by `gap` or a `display` on the form: that would change the app's own elements inside it, miss the fields nested in a `<section>` of the app, and leave space around the empty summary and status. Those two get their margin only when they aren't `:empty`.
 - `min-height`, never `height`. Every control, every label of a choice and every option of our popups is at least 44px tall on any device. The options of a native `select` belong to the browser. The exception is `--omega-step: stacked`, with buttons of 24px each.
-- No control is wider than `min(100%, var(--omega-width-field))`. Without a width of its own, it fills it.
-- **Width by content (call):** a one-line text input whose schema has a maximum length under 20 gets the HTML attribute `size` with that length, and CSS gives it `width: auto` within the limit above. A longer maximum changes nothing: 20 is the width browsers already use, and a bigger `size` would leave the page without the stylesheet. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
+- **Everything we draw has `max-width: 100%`**, with `box-sizing: border-box`: controls, groups, labels, messages, summary. A `fieldset` also needs `min-width: 0`, or its content keeps it wide. Only the popups differ: they are placed over the page, so their limit is the room the kit measures, `var(--available-width)`.
+- A control without a width of its own is `--omega-width-field` wide.
+- **Width by content (call):** a one-line text input whose schema has a maximum length under 20 gets the HTML attribute `size` with that length, and CSS gives it `width: auto`. A longer maximum changes nothing: 20 is the width browsers already use, and a bigger `size` would leave the page without the stylesheet. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
 - Numbers, dates, times and colours have their own width.
 - Logical properties throughout, so right-to-left works.
 - The popups and `--omega-step` rules move here from `stories/form/form.css`.
@@ -138,21 +140,64 @@ Radio buttons, checkboxes and the range stay native, coloured with `accent-color
 - hover colours the background of the whole row, which is the label people click;
 - an error draws a line in the danger colour at the start of the group, or of the single checkbox or range, without moving anything.
 
+## The error summary
+
+What `Errors` draws can be restyled whole, one side of the border at a time, with tokens. None is defined on `:root`: each falls back to a general one, in the rule, so changing `--omega-danger` alone is enough to change everything.
+
+| Token | Falls back to |
+|---|---|
+| `--omega-errors-surface` | a light tint of the danger colour |
+| `--omega-errors-text` | `--omega-text` |
+| `--omega-errors-title` | `--omega-danger` |
+| `--omega-errors-link` | `--omega-errors-text` |
+| `--omega-errors-border` | `--omega-border-width solid --omega-danger` |
+| `--omega-errors-border-block-start`, `-inline-end`, `-block-end`, `-inline-start` | `--omega-errors-border` |
+| `--omega-errors-radius` | `--omega-radius` |
+| `--omega-errors-padding` | `--omega-space-3` |
+| `--omega-errors-shadow` | `none` |
+
+A border token holds the whole border, as the CSS property does. A summary with only a thick line at its start:
+
+```css
+:root {
+  --omega-errors-border: 0 none;
+  --omega-errors-border-inline-start: 4px solid var(--omega-danger);
+  --omega-errors-radius: 0;
+}
+```
+
+- The links stay underlined: colour alone doesn't say they are links.
+- A custom summary that writes `data-omega="errors"` gets the same look and the same tokens.
+- The message under a field uses `--omega-danger` and `--omega-font-size-small`.
+
 ## Motion
 
-Approved by Davide on 2026-12-23, except the closing of the popups.
+Motion is on by default, and one token turns it off. Every duration is multiplied by `--omega-speed`:
 
-| Element | Motion | With reduced motion |
-|---|---|---|
-| Hover, border and background | in 125ms, out 300ms | the same |
-| Pressing a button | 1px down, almost at once | colour only |
-| Popup opening | fades in, moving 4px, 150ms | fades in |
-| Popup closing **(call)** | fades out, 125ms | the same |
-| Error appearing | fades in, 150ms | the same |
-| Loading | spinner, `linear` | fades in and out |
-| Focus ring | none | none |
+```css
+transition: border-color calc(var(--omega-time-fast) * var(--omega-speed));
+```
 
-- No motion by default. What moves is added inside `@media (prefers-reduced-motion: no-preference)`. Today the spinner of the stories only slows down.
+```css
+@media (prefers-reduced-motion: reduce) {
+  :root { --omega-speed: 0; }
+}
+```
+
+An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form. It multiplies a time, so `0.5` is twice as fast and `2` is twice as slow.
+
+| Element | Motion |
+|---|---|
+| Hover, border and background | in 125ms, out 300ms |
+| Pressing a button | 1px down, almost at once |
+| Popup opening | fades in, moving 4px, 150ms |
+| Popup closing | fades out, 125ms |
+| Error appearing | fades in, 150ms |
+| Loading | spinner, `linear`, 1s a turn |
+| Focus ring | none |
+
+- With `--omega-speed: 0` everything is immediate, fades included, and the spinner is a still ring. `Status` says in words that the form is saving. This replaces the separate fades for reduced motion.
+- An app that sets a speed other than `0` also overrides the `0` of reduced motion, since its CSS wins over our layer. The documentation says to write it inside `@media (prefers-reduced-motion: no-preference)`.
 - Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours: never a height.
 - The error uses a keyframe with only `from`. It fades in when it appears, not every time its text changes.
 - Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). Tried on `multiple` and `autocomplete` on 2026-12-23: the popup is still open while it fades. Afterwards it stays in the DOM as a closed popover.
@@ -161,7 +206,7 @@ Approved by Davide on 2026-12-23, except the closing of the popups.
 
 A Storybook page, *Styling* (`stories/styling.mdx`), and a short section in the README that links to it. In English, like the rest. It covers:
 
-1. **Importing** the file, and what the form looks like without it.
+1. **Importing** the file: optional and recommended, and what the form looks like without it.
 2. **Tokens**: the full table, and overriding them on `:root` and on one container.
 3. **Layers**: why CSS outside a layer always wins, and why a reset must then be in an earlier one, with the example of `font: inherit`, which would undo the 16px minimum:
 
@@ -184,7 +229,9 @@ A Storybook page, *Styling* (`stories/styling.mdx`), and a short section in the 
    With an example of utilities on one field, through `attrs: { class: "…" }`.
 
 5. **Dark mode**: `color-scheme`, for the whole app and for one part.
-6. **`data-omega`**: the list of the hooks, for a custom wrapper, summary or renderer.
+6. **The error summary**: its tokens, with the example above.
+7. **Motion**: `--omega-speed`, how to turn everything off, and how to change the speed without losing reduced motion.
+8. **`data-omega`**: the list of the hooks, for a custom wrapper, summary or renderer.
 
 The story *Step buttons* stops saying that OmegaForm has no stylesheet. The import path `omegaform/omega.css` starts working with the package, in phase 8.
 
@@ -200,7 +247,9 @@ In Chromium, with the real file:
 - A custom summary without hooks gets no border or colour from us, and still shows the focus ring, after submitting with the mouse and with the keyboard.
 - An empty summary and an empty status take no space.
 - Contrast of the colour pairs, in light and dark, and of a control inside a dark page without `color-scheme`.
-- With reduced motion no `transform` changes and nothing spins.
+- With reduced motion, and with `--omega-speed: 0` on one container, no animation or transition runs.
+- Each side of the summary's border changes on its own, and `--omega-danger` alone changes all four.
+- A selector of a single element, such as `input`, written later in our layer wins over ours.
 - For `multiple` and both autocompletes: with the stylesheet, the opacity is between 0 and 1 while the popover is still open, and then it closes; without it, it closes.
 - `--omega-step` in its four values.
 - Elements outside the form, and the app's own inside it, keep their computed style.

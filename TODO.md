@@ -306,9 +306,19 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 For an app that styles with classes, as with Tailwind: set them once in the file that calls `OmegaForm.init`, and import `form` from there. `wrapper` and `errors` already take classes this way, and `inputs` does for a whole renderer. What is missing is a class on a built-in input without writing its renderer again (Davide, 2026-12-23).
 
 - [ ] Export the built-in renderers as `OmegaForm.builtins`, so that `inputs` can wrap one, add a class and keep its behavior. Tried on `string` and `number`: it compiles, not yet run in a browser
-- [ ] **The documentation is the main deliverable here** (Davide, 2026-12-23): without it nobody finds the pattern. A page of its own, next to layers and Tailwind 4, with a complete `form.ts` to copy (`wrapper`, `errors` and the wrapped inputs), a form that imports it, and a live story. It says that a class given to one `Input` through `attrs` replaces the shared one
+- [ ] **The documentation is the main deliverable here** (Davide, 2026-12-23): without it nobody finds the pattern. A page of its own, next to layers and Tailwind 4, with a complete `form.ts` to copy, written once per app (`wrapper`, `errors` and the wrapped inputs), two different forms that import it, and a live story. It says that a class given to one `Input` through `attrs` replaces the shared one
 - [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega` attributes of phase 5
 - [ ] The checkbox of `boolean` doesn't go through `wrapper`, so the wrapper's classes don't reach its label, hint, error and tip: say so, or fix it
+
+**Open: what is the best way to set OmegaForm up once?** Only the documentation is written here, the choice comes later (Davide, 2026-12-23). The old OmegaForm had a factory, `createUseFormWithCustomInput(CustomInput)`: an app called it once, exported the `useForm` it returned, and every screen used that one.
+
+| | How | For | Against |
+|---|---|---|---|
+| Factory | `export const form = OmegaForm.init({ wrapper, errors, inputs })`, once per app. Every screen imports it and calls `form.make("Signup", Signup)` | It is what `init` already does, and what the old one did. The compiler knows the registry, so a wrong `kind` doesn't compile | A second look needs a second `init` |
+| Effect `Layer` | The app provides an `OmegaForm` service with the renderers and the wrapper | The Effect way to swap an implementation, also per part of the page or in a test | In Effect UI a `Layer` serves Commands, not views, which draw without services. The compiler would know the kinds only if the registry were in the type of every form |
+| Both | The factory for what is drawn, a `Layer` for what is done | Already so: `save` is a Command, and an app provides its `Layer` | Two places to look at |
+
+Leaning towards the factory, with the documentation showing it as the one file an app writes once. To check before deciding: whether a view can read a service in some other way.
 
 Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
 
