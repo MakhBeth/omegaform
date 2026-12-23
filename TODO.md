@@ -316,9 +316,12 @@ For an app that styles with classes, as with Tailwind: set them once in the file
 |---|---|---|---|
 | Factory | `export const form = OmegaForm.init({ wrapper, errors, inputs })`, once per app. Every screen imports it and calls `form.make("Signup", Signup)` | It is what `init` already does, and what the old one did. The compiler knows the registry, so a wrong `kind` doesn't compile | A second look needs a second `init` |
 | Effect `Layer` | The app provides an `OmegaForm` service with the renderers and the wrapper | The Effect way to swap an implementation, also per part of the page or in a test | In Effect UI a `Layer` serves Commands, not views, which draw without services. The compiler would know the kinds only if the registry were in the type of every form |
+| Effect UI shared key | `Component.sharedKey` names a dependency that views read, with `reads: { setup: { provider: Setup, optional: true } }`. A component above provides the wrapper, the summary and the renderers; without one, the defaults | The dependency injection of views. One form can look different in two parts of the page | The names of the kinds still have to come from the factory, or the compiler can't check them. The app has to put a provider in its tree |
 | Both | The factory for what is drawn, a `Layer` for what is done | Already so: `save` is a Command, and an app provides its `Layer` | Two places to look at |
 
-Leaning towards the factory, with the documentation showing it as the one file an app writes once. To check before deciding: whether a view can read a service in some other way.
+A `Context.Reference`, a service with a default value, has the same limit as a `Layer`: Effects read it, views don't.
+
+Leaning towards the factory, with the documentation showing it as the one file an app writes once. A shared key can be added on top later, without breaking it, if the same form ever needs two looks. For colours and sizes the CSS tokens on a container already do that.
 
 Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
 
