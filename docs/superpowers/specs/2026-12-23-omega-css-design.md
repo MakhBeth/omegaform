@@ -105,7 +105,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 
 ## Colours
 
-- Written in `oklch()`, in pairs with `light-dark()`.
+- From the Open Color palette, copied as values, in pairs with `light-dark()`: its grays, its blue for the accent, its red for the errors.
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
 - A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - Where `light-dark()` is missing, `@supports` leaves the light values.
