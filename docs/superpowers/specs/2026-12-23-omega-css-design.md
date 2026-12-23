@@ -49,15 +49,15 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `form` | the `root` part |
 | `submit` | the `submit` part |
 | `field`, `label`, `hint`, `error`, `tip` | the default wrapper, and the checkbox, which draws its own |
-| `control` | the keyed `div` around the control, which OmegaForm always draws: it has no look of its own |
-| `input` | the text inputs, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
+| `control` | the keyed `div` around the control: it has no look of its own |
+| `input` | the text inputs, `color` included, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
 | `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
 | `errors` | the content of the default summary, with its border and colours |
 | `status` | the saving status |
 
 - Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega="input"` itself, which is public and documented.
-- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. `control` and `summary` are there in any case, so they never carry a look that someone would have to undo.
+- A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. OmegaForm draws `summary` in any case, and `control` whenever the renderer calls `wrap` (the checkbox draws its own), so neither carries a look that someone would have to undo.
 - States come from what is already in the DOM: `aria-invalid`, `:disabled`, `aria-disabled`, `data-loading`, `:checked`, `data-highlighted`. No new state attributes.
 - Buttons other than submit, such as the app's own "Clear", are left alone.
 
@@ -77,9 +77,10 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 |---|---|
 | `--omega-font-size` (controls) | `max(16px, 1em)` |
 | `--omega-font-size-small` (hint, tip) | `0.875em` |
-| `--omega-size-control` | `2.75rem` (44px) |
+| `--omega-size-control` | `max(44px, 2.75rem)`: it grows with the text, and stays 44px where the root text is smaller |
 | `--omega-width-field` | `24rem` |
 | `--omega-width-number` | `10rem` |
+| `--omega-width-color` | `4rem` |
 | `--omega-space-1` … `-4` | `0.25rem`, `0.5rem`, `0.75rem`, `1rem` |
 | `--omega-padding-inline` | `12px` |
 | `--omega-radius` | `6px` |
@@ -113,10 +114,10 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 ## Layout
 
 - Fields are stacked by a bottom margin on `field`, not by `gap` or a `display` on the form: that would change the app's own elements inside it, miss the fields nested in a `<section>` of the app, and leave space around the empty summary and status. Those two get their margin only when they aren't `:empty`.
-- `min-height`, never `height`. Every control and every option is at least 44px tall on any device. The exception is `--omega-step: stacked`, with buttons of 24px each.
+- `min-height`, never `height`. Every control, every label of a choice and every option of our popups is at least 44px tall on any device. The options of a native `select` belong to the browser. The exception is `--omega-step: stacked`, with buttons of 24px each.
 - No control is wider than `min(100%, var(--omega-width-field))`. Without a width of its own, it fills it.
-- **Width by content (call):** a one-line text input whose schema has a maximum length gets the HTML attribute `size` with that length, and CSS gives it `width: auto` within the limit above. So a short maximum makes a narrow field, and one of 255 looks like a field without a maximum. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
-- Numbers, dates and times have their own width.
+- **Width by content (call):** a one-line text input whose schema has a maximum length under 20 gets the HTML attribute `size` with that length, and CSS gives it `width: auto` within the limit above. A longer maximum changes nothing: 20 is the width browsers already use, and a bigger `size` would leave the page without the stylesheet. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
+- Numbers, dates, times and colours have their own width.
 - Logical properties throughout, so right-to-left works.
 - The popups and `--omega-step` rules move here from `stories/form/form.css`.
 
@@ -125,7 +126,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | State | Look |
 |---|---|
 | Hover | darker border, only on what can be used and only with `@media (hover: hover)`, so that it doesn't stick after a tap **(call)** |
-| Focus | an outline of 3px, 2px away, through `:focus-visible`. On the joined number control it goes around the whole of it |
+| Focus | an outline of 3px, 2px away, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. On the joined number control it goes around the whole of it |
 | Filled | the value at full contrast; checked radio buttons and checkboxes in the accent **(call)** |
 | Error | border in the danger colour, and the message in words. With the focus, both the border and the ring show |
 | Disabled | muted text and surface |
@@ -154,7 +155,7 @@ Approved by Davide on 2026-12-23, except the closing of the popups.
 - No motion by default. What moves is added inside `@media (prefers-reduced-motion: no-preference)`. Today the spinner of the stories only slows down.
 - Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours: never a height.
 - The error uses a keyframe with only `from`. It fades in when it appears, not every time its text changes.
-- Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). A browser test confirms it.
+- Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). Tried on `multiple` and `autocomplete` on 2026-12-23: the popup is still open while it fades. Afterwards it stays in the DOM as a closed popover.
 
 ## Documentation
 
@@ -193,13 +194,14 @@ In Chromium, with the real file:
 
 - CSS outside a layer wins, and a reset in an earlier layer loses.
 - A field in a parent with text of 14px is 16px, in one of 20px it is 20px.
-- Controls are at least 44px tall; with the root text at 200% nothing overflows a container of 320px.
-- An input with a maximum length of 5 is narrower than one without, and one of 255 is as wide as one without, also in a container wider than `--omega-width-field`.
-- A custom summary without hooks gets no border or colour from us, and still shows the focus ring.
+- Controls are at least 44px tall, also with a root text of 14px; with the root text at 200% nothing overflows a container of 320px.
+- An input with a maximum length of 5 is narrower than one without, and one of 255 is as wide as one without.
+- Without the stylesheet, an input with a maximum length of 255 doesn't leave a page of 320px.
+- A custom summary without hooks gets no border or colour from us, and still shows the focus ring, after submitting with the mouse and with the keyboard.
 - An empty summary and an empty status take no space.
 - Contrast of the colour pairs, in light and dark, and of a control inside a dark page without `color-scheme`.
 - With reduced motion no `transform` changes and nothing spins.
-- A popup closes, and leaves the page, with and without the stylesheet, for `multiple` and both autocompletes.
+- For `multiple` and both autocompletes: with the stylesheet, the opacity is between 0 and 1 while the popover is still open, and then it closes; without it, it closes.
 - `--omega-step` in its four values.
 - Elements outside the form, and the app's own inside it, keep their computed style.
 
