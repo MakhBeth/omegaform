@@ -315,6 +315,167 @@ layer(TestHost.layer(), { buildPerTest: true })("the date input", (it) => {
     }))
 })
 
+const time = Locator.attr("name", "at")
+const understood = HtmlLocator.role("status")
+const sentAt = (at: unknown) => [Emitted.Sent({ value: { at } })]
+const expected = "Enter a time like 14:30"
+
+const timePageOf = (
+  at: Schema.Codec<unknown, Born>,
+  { attrs = {}, initial }: { readonly attrs?: ControlAttributes; readonly initial?: { readonly at: Born } } = {}
+) => {
+  const TimeForm = form.make("TimeForm", Schema.Struct({ at }))
+  return Html.component(page).make({
+    init: () => null,
+    update: ($, message) => $.emit(message),
+    view: (h) =>
+      TimeForm.Form(h, {
+        props: initial === undefined ? {} : { initial },
+        onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
+        view: ({ clear, reset, root, submit }) =>
+          root(h.form).children(
+            TimeForm.Input(h, "at", { kind: "time", attrs }),
+            submit(h.button).children("Save"),
+            reset(h.button).children("Reset"),
+            clear(h.button).children("Clear")
+          )
+      })
+  })
+}
+
+const HoursAndMinutes = Schema.String.check(Schema.isPattern(/^\d\d:\d\d$/))
+
+layer(TestHost.layer(), { buildPerTest: true })("the time input", (it) => {
+  const mount = (...args: Parameters<typeof timePageOf>) => HtmlPlay.make(timePageOf(...args), {})
+
+  it.effect("draws a text input with the whole keyboard", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String)
+      yield* play.expect(time).toHaveAttributes({ type: "text", inputmode: false, placeholder: false })
+      yield* play.expect(understood).toHaveText("")
+      yield* play.expect(Locator.attr("data-omega", "time")).toHaveAttribute("role", "status")
+    }))
+
+  it.effect("submits the time typed and keeps the text", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String)
+      yield* play.focus(time)
+      yield* play.type(time, "2.30pm")
+      yield* play.blur(time)
+      yield* play.expect(time).toHaveValue("2.30pm")
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, sentAt("14:30"))
+      yield* play.expect(time).toHaveValue("2.30pm")
+    }))
+
+  for (const [title, schema] of [["a string", Schema.String], ["a pattern", HoursAndMinutes]] as const) {
+    it.effect(`keeps text that isn't a time through a failed submit, on ${title}`, () =>
+      Effect.gen(function*() {
+        const play = yield* mount(schema)
+        yield* play.type(time, "25:00")
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [])
+        yield* play.expect(time).toHaveValue("25:00")
+        yield* play.expect(time).toHaveAttribute("aria-invalid", "true")
+        yield* play.expect(Locator.text(expected)).toExist()
+      }))
+  }
+
+  for (const at of ["14:30:00", "25:00"]) {
+    it.effect(`leaves an initial ${at} to the schema`, () =>
+      Effect.gen(function*() {
+        const play = yield* mount(Schema.String, { initial: { at } })
+        yield* play.expect(time).toHaveValue(at)
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, sentAt(at))
+      }))
+  }
+
+  it.effect("lets a pattern refuse an initial value", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(HoursAndMinutes, { initial: { at: "25:0" } })
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [])
+      yield* play.expect(time).toHaveValue("25:0")
+    }))
+
+  for (const [title, text] of [["no text", ""], ["only spaces", "  "]] as const) {
+    it.effect(`empties with ${title}`, () =>
+      Effect.gen(function*() {
+        const play = yield* mount(Schema.NullOr(Schema.String), { initial: { at: "14:30" } })
+        yield* play.type(time, text)
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, sentAt(null))
+      }))
+  }
+
+  it.effect("a reset takes the text away", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String, { initial: { at: "14:30" } })
+      for (const text of ["2", "25:00"]) {
+        yield* play.type(time, text)
+        yield* play.click(reset)
+        yield* play.expect(time).toHaveValue("14:30")
+      }
+    }))
+
+  for (const [name, press] of [["reset", reset], ["clear", clear]] as const) {
+    it.effect(`a ${name} empties a time that started empty`, () =>
+      Effect.gen(function*() {
+        const play = yield* mount(Schema.String)
+        for (const text of ["2", "25:00"]) {
+          yield* play.type(time, text)
+          yield* play.click(press)
+          yield* play.expect(time).toHaveValue("")
+        }
+      }))
+  }
+
+  it.effect("can't be edited while readonly", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String, { attrs: { readonly: "" } })
+      yield* play.expect(time).toHaveAttribute("readonly", "")
+      yield* play.expect(time).toBeDisabled(false)
+    }))
+
+  it.effect("says the time it understood on leaving the field", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String)
+      yield* play.focus(time)
+      yield* play.type(time, "2")
+      yield* play.expect(understood).toHaveText("")
+      yield* play.blur(time)
+      yield* play.expect(time).toHaveValue("2")
+      yield* play.expect(understood).toHaveText("02:00")
+      yield* play.focus(time)
+      yield* play.type(time, "21")
+      yield* play.expect(understood).toHaveText("")
+      yield* play.blur(time)
+      yield* play.expect(understood).toHaveText("21:00")
+      yield* play.click(reset)
+      yield* play.expect(understood).toHaveText("")
+    }))
+
+  for (const text of ["14:30", "25:00", ""]) {
+    it.effect(`has nothing to say about "${text}"`, () =>
+      Effect.gen(function*() {
+        const play = yield* mount(Schema.String, { initial: { at: "10:00" } })
+        yield* play.focus(time)
+        yield* play.type(time, text)
+        yield* play.blur(time)
+        yield* play.expect(understood).toHaveText("")
+      }))
+  }
+
+  it.effect("has nothing to say about a value nobody typed", () =>
+    Effect.gen(function*() {
+      const play = yield* mount(Schema.String, { initial: { at: "14:30:00" } })
+      yield* play.focus(time)
+      yield* play.blur(time)
+      yield* play.expect(understood).toHaveText("")
+    }))
+})
+
 class SaveForever extends Command.Service<SaveForever>()("SaveForever", {
   success: Schema.Null,
   error: OmegaForm.Rejected
@@ -322,10 +483,10 @@ class SaveForever extends Command.Service<SaveForever>()("SaveForever", {
   static readonly layer = this.toLayer(() => Effect.never)
 }
 
-layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true })("a date while it saves", (it) => {
+layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true })("dates and times while they save", (it) => {
   it.effect("can't be edited", () =>
     Effect.gen(function*() {
-      const Saving = form.make("SavingForm", Schema.Struct({ born: Schema.DateFromString }), {
+      const Saving = form.make("SavingForm", Schema.Struct({ born: Schema.DateFromString, at: Schema.String }), {
         save: () => SaveForever.make()
       })
       const Page = Html.component(page).make({
@@ -336,12 +497,17 @@ layer(Layer.mergeAll(TestHost.layer(), SaveForever.layer), { buildPerTest: true 
             props: { initial: { born: "2024-01-05" } },
             onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
             view: ({ root, submit }) =>
-              root(h.form).children(Saving.Input(h, "born"), submit(h.button).children("Save"))
+              root(h.form).children(
+                Saving.Input(h, "born"),
+                Saving.Input(h, "at", { kind: "time" }),
+                submit(h.button).children("Save")
+              )
           })
       })
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.expect(group).toBeDisabled(false)
       yield* play.click(save)
       yield* play.expect(group).toBeDisabled()
+      yield* play.expect(time).toBeDisabled()
     }))
 })

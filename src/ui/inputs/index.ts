@@ -10,10 +10,12 @@ import { radioInput } from "./radio.ts"
 import { rangeInput } from "./range.ts"
 import { selectInput } from "./select.ts"
 import { textInputs } from "./text.ts"
+import { timeInput } from "./time.ts"
 
 export const builtins: Builtins = {
   ...textInputs,
   date: dateInput,
+  time: timeInput,
   number: numberInput,
   range: rangeInput,
   boolean: checkbox,

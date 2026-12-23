@@ -88,6 +88,11 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
       Form.Input(h, "born"),
       Form.Input(h, "maybeBorn"),
       Form.Input(h, "name", { kind: "date" }),
+      Form.Input(h, "name", { kind: "time" }),
+      // @ts-expect-error a time is written as text and score is a number
+      Form.Input(h, "score", { kind: "time" }),
+      // @ts-expect-error a time writes any text on 1 | 2 | 3
+      Form.Input(h, "small", { kind: "time" }),
       // @ts-expect-error a date is written as text and score is a number
       Form.Input(h, "score", { kind: "date" }),
       // @ts-expect-error a date writes any text on 1 | 2 | 3
@@ -120,6 +125,9 @@ export const cases = () => {
     inputs: {
       date: renderer<string>((h, f) => h.button.on("click", f.pendingDate({ day: "1", month: "", year: "" })))
     }
+  })
+  OmegaForm.init({
+    inputs: { time: renderer<string>((h, f) => h.button.on("click", f.pendingTime("9:")).children(f.pendingText)) }
   })
   // @ts-expect-error the date built-in keeps text
   OmegaForm.init({ inputs: { date: renderer<number>((h) => h.span("")) } })

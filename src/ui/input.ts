@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
-import { DateParts, isPendingDate, pendingDate } from "../core/date.ts"
+import { DateParts, isPendingDate, isPendingTime, pendingDate, pendingTime } from "../core/date.ts"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
@@ -122,18 +122,21 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         path
       )
       const attrs = withAttrs({ ...own, disabled: saving ? "" : undefined }, extra ?? {})
-      const pending = field.meta?.type === "number" && isPendingNumber(held) ? held : undefined
+      const pending = (field.meta?.type === "number" && isPendingNumber(held)) || isPendingTime(held) ? held : undefined
       const pendingParts = isPendingDate(held) ? held.parts : undefined
       // SAFETY: only a renderer of numbers can call it, and `unknown` is not one to the compiler.
       const unfinished = ((text: string) => InputMessage.Changed({ value: pendingNumber(text) })) as never
       // SAFETY: only a renderer of text can call it, as above.
       const unfinishedDate = ((parts: DateParts) => InputMessage.Changed({ value: pendingDate(parts) })) as never
+      // SAFETY: as above.
+      const unfinishedTime = ((text: string) => InputMessage.Changed({ value: pendingTime(text) })) as never
       return rendererFor(field.kind).render(h, {
         ...field,
         labelId,
         value: pending === undefined && pendingParts === undefined ? held : undefined,
         pendingText: pending?.text,
         pendingNumber: unfinished,
+        pendingTime: unfinishedTime,
         pendingParts,
         pendingDate: unfinishedDate,
         change: (value) => InputMessage.Changed({ value }),

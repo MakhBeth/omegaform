@@ -7,6 +7,8 @@ import { OmegaForm } from "../../src/index.ts"
 const form = OmegaForm.init()
 const BornForm = form.make("BornForm", Schema.Struct({ born: Schema.DateFromString }))
 
+const TimeForm = form.make("TimeForm", Schema.Struct({ at: Schema.String }))
+
 const sent: Array<unknown> = []
 const shell = Html.component({ name: "Page", model: Schema.Null, message: Schema.Unknown })
 const update = ($: { readonly model: null }, value: unknown) => {
@@ -30,13 +32,24 @@ const pageOf = ({ summary = false, validateOnBlur = false } = {}) =>
       })
   })
 
+const TimePage = shell.make({
+  init: () => null,
+  update,
+  view: (h) =>
+    TimeForm.Form(h, {
+      onEmit: { Submitted: ({ value }) => value },
+      view: ({ root, submit }) =>
+        root(h.form).children(TimeForm.Input(h, "at", { kind: "time" }), submit(h.button).children("Save"))
+    })
+})
+
 let close = () => Promise.resolve()
 afterEach(async () => {
   await close()
   sent.length = 0
 })
 
-const mount = async (component: ReturnType<typeof pageOf>) => {
+const mount = async (component: ReturnType<typeof pageOf> | typeof TimePage) => {
   const container = document.createElement("div")
   document.body.append(container)
   const scope = Scope.makeUnsafe()
@@ -103,12 +116,8 @@ it("Enter in a part submits", async () => {
   await expect.poll(() => sent).toEqual(born("2026-03-05"))
 })
 
-it("Enter that confirms a composition doesn't submit", async () => {
-  await mount(pageOf())
-  const [day, month, year] = await parts()
-  await month.locator.fill("3")
-  await year.locator.fill("2026")
-  day.input.focus()
+/** Writes "4" as an input method does, with an Enter that confirms it. */
+const compose = async () => {
   // SAFETY: the Playwright provider runs Chromium, where this is a CDP session.
   const session = cdp() as unknown as {
     readonly send: (method: string, params: Readonly<Record<string, number | string>>) => Promise<unknown>
@@ -121,6 +130,15 @@ it("Enter that confirms a composition doesn't submit", async () => {
     windowsVirtualKeyCode: 229
   })
   await session.send("Input.insertText", { text: "4" })
+}
+
+it("Enter that confirms a composition doesn't submit", async () => {
+  await mount(pageOf())
+  const [day, month, year] = await parts()
+  await month.locator.fill("3")
+  await year.locator.fill("2026")
+  day.input.focus()
+  await compose()
   await expect.element(day.locator).toHaveValue("4")
   expect(sent).toEqual([])
   await userEvent.keyboard("{Enter}")
@@ -137,4 +155,15 @@ it("validates on leaving the group, not a part", async () => {
   expect(day.input.closest("form")?.textContent).not.toContain("Enter the month")
   save.element().focus()
   await expect.element(page.getByText("Enter the month and the year")).toBeVisible()
+})
+
+it("Enter submits a time, and not while it confirms a composition", async () => {
+  await mount(TimePage)
+  const { input, locator } = await textbox("At (optional)")
+  input.focus()
+  await compose()
+  await expect.element(locator).toHaveValue("4")
+  expect(sent).toEqual([])
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(() => sent).toEqual([{ at: "04:00" }])
 })

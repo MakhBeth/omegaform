@@ -109,9 +109,10 @@ export interface Field<V> {
   readonly value: V | null | undefined
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
-  /** Text that isn't a number yet, such as `-`. `value` is `undefined` meanwhile. */
+  /** Text that isn't a number or a time yet, such as `-` or `9:`. `value` is `undefined` meanwhile. */
   readonly pendingText: string | undefined
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never
+  readonly pendingTime: [V] extends [string] ? (text: string) => InputMessage : never
   /** What was typed of a date that isn't one yet. `value` is `undefined` meanwhile. */
   readonly pendingParts: DateParts | undefined
   readonly pendingDate: [V] extends [string] ? (parts: DateParts) => InputMessage : never
@@ -142,7 +143,7 @@ export type Builtins = Readonly<
     "string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown",
     Renderer<string>
   >
-  & Record<"date", Renderer<string>>
+  & Record<"date" | "time", Renderer<string>>
   & Record<"number" | "range", Renderer<number>>
   & Record<"boolean", Renderer<boolean>>
   & Record<"select" | "radio" | "autocomplete", Renderer<Choice>>

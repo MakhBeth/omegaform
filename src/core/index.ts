@@ -72,6 +72,7 @@ export {
   rows,
   submit
 } from "./state.ts"
+export { parseTime } from "./time.ts"
 export {
   mergeTrans,
   type MessageKey,
