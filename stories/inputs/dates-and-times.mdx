@@ -33,15 +33,23 @@ BookingForm.Input(h, "birthday", { kind: "date" })
 
 What people type is always checked as a date. The pattern also checks an `initial` value that nobody edits.
 
-## Limits
+## Earliest and latest date
 
-Put them in the schema, and the error names the day: "Enter 1 January 2027 or later".
+To accept only dates from a certain day on, add a check to the schema:
 
 ```ts
-Schema.DateFromString.check(Schema.isGreaterThanOrEqualToDate(new Date("2027-01-01")))
+checkOut: Schema.DateFromString.check(
+  Schema.isGreaterThanOrEqualToDate(new Date("2027-01-01"))
+)
 ```
 
-Say the limit in the `hint` too, so that people know it before they type.
+For an earlier date the form shows "Enter 1 January 2027 or later". You don't write this message: OmegaForm takes the day from the check. For a latest date, use `isLessThanOrEqualToDate`.
+
+People see the error only after they submit, so write the limit in the `hint` too:
+
+```ts
+BookingForm.Input(h, "checkOut", { hint: "From 1 January 2027" })
+```
 
 ## Birthdays
 
