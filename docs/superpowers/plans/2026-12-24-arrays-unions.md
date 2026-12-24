@@ -161,7 +161,7 @@ formatIssue(issue, trans, asRows?: boolean)   // asRows picks `rows`
 
 ### Task 3: `tag` in the view
 
-**Files:** Modify `src/core/shape.ts`, `src/ui/form.ts`. Create `test/ui/union.test.ts`, `test/ui/array.types.ts`.
+**Files:** Modify `src/core/{path,shape}.ts`, `src/ui/{form,renderer}.ts`. Create `test/ui/union.test.ts`, `test/ui/array.types.ts`.
 
 **Consumes:** `tagAt`.
 
@@ -172,6 +172,11 @@ formatIssue(issue, trans, asRows?: boolean)   // asRows picks `rows`
 /** `{ _tag: "Cat" } | { _tag: "Dog" }` for a union of the two, `never` for anything else. */
 export type TagOf<V> = …
 
+// path.ts
+/** The value at `P` in each branch of `T`, one `[value]` per branch, so two branches don't mix. */
+export type Each<T, P extends string> = …
+// renderer.ts: `Usable` also takes a path that a renderer can edit in at least one branch
+
 // a part of the form
 tag(): TagOf<E> | null
 tag<const P extends Path<E>>(path: P & …): TagOf<NonNullable<At<E, P>>> | null
@@ -181,7 +186,8 @@ tag<const P extends Path<E>>(path: P & …): TagOf<NonNullable<At<E, P>>> | null
   - `TaggedUnionBehavior`, at the root: branch A and not B at the start; B and not A after choosing it; submit gives `{ _tag: "A", a: "aaaa", common: "hello" }`, and `{ _tag: "B", b: 42 }` after a switch
   - `TaggedUnionBehavior`, nested and nullable: no branch at the start, then A, then B; the × "Clear Union" takes the value back to `null` and no branch is drawn
   - `IntersectionError`, on `first: "alpha" | "beta"` through `values`: the branches swap; the error on `alpha` leaves the summary after the switch; submit gives `{ first: "beta", beta: "here we go" }`
-  - decision 5: starting from `initial` with a Person whose `contact` is text, to Company: the inputs `contact.name` and `contact.phone` are empty and `email` keeps its text
+  - decision 5: from Person, with `contact` typed in its text input, to Company: the inputs `contact.name` and `contact.phone` are empty and `email` keeps its text
+  - types, on `Pickup { address: String, code: String }` and `Home { address: Struct({ street: String }), code: Finite }`: `delivery.address`, `delivery.address.street` and `delivery.code` compile; `delivery` doesn't, nor a field that is `Union([String, Finite])` in both branches
   - types: a branch with `_tag: Literals(["A", "B"])` next to a `C` takes one case for each of A, B, C and `null`, and compiles: `TagOf` gives one member per literal
   - types: `tag("name")` on a string and `tag()` on a struct without `_tag` don't compile; without `Dog`, and without `null`, `Match.exhaustive` doesn't compile
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/ui/union.test.ts` and `pnpm check`. Expected: FAIL.
@@ -263,7 +269,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
 
 Known limits, for the TODO:
 
-- A field that is text in one branch and a struct in another can't be drawn as text: `Input(h, "pet.contact")` doesn't compile, inside `Match.tag("Person", …)` too, because `Match` doesn't narrow the paths of the form. `contact.name` compiles. Two names avoid it.
+- `Input(h, "delivery.address")` compiles when `address` is text in at least one branch. Drawn outside `Match.tag`, on a branch where it is a struct it shows an empty text input.
 - The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
 - A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
 - Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
