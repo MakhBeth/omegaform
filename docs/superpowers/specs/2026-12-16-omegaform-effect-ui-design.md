@@ -258,7 +258,7 @@ Today: [`OmegaErrorsInternal.vue`](../../../../effect-app/libs/packages/vue-comp
 - **Emptied field** (`handleChange` in [`OmegaInternalInput.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaInternalInput.vue)): becomes `null` if the Schema allows null, `undefined` if it allows undefined; the key disappears if it is `optionalKey`; otherwise it keeps the empty value.
 - **Nullable struct:** when a child is filled in, untouched siblings get their defaults (`fillNestedDefaults` in [`meta/defaults.ts`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/meta/defaults.ts)).
 - **Output:** state keeps the `Draft` even after a successful submit. Only `Submitted` delivers the decoded value (`Type`) to the parent.
-- **Branch switch in a union** ([`OmegaTaggedUnion.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnion.vue), [`OmegaTaggedUnionInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnionInternal.vue)): values from the previous branch remain in state; decoding drops what is not needed.
+- **Branch switch in a union** ([`OmegaTaggedUnion.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnion.vue), [`OmegaTaggedUnionInternal.vue`](../../../../effect-app/libs/packages/vue-components/src/components/OmegaForm/OmegaTaggedUnionInternal.vue)): values from the previous branch remain in state; decoding drops what is not needed. A field with the same name but another type in the new branch starts again from its initial value (Davide, 2026-12-24).
 
 ## Architecture
 

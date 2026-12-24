@@ -3,7 +3,7 @@
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
-**Next step:** phase 6. Decision 5 comes first.
+**Next step:** phase 6. No open decision blocks it.
 
 ## Where to pick up
 
@@ -11,7 +11,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- No open decision blocks the core or phase 4. Decision 5 is needed before phase 6.
+- No decision is open.
 
 | Phase | Deliverables | Status |
 |---|---|---|
@@ -43,7 +43,7 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
   - [x] returning to "no selection" in a nullable tagged union, which today sets the value to `null`: v1 (phase 6). The core already supports this: emptying `_tag` empties the whole union
   - [x] error summary without details (`hideErrorDetails`): never. Davide added it on 2025-11-07 in "beutify error (#553)": the summary shows only the labels. No story, test, or app uses it, and for a field not drawn on the page the summary is the only place showing its error
 - [x] **8. A select is not the default.** On 2026-12-22 Davide decided that a closed list is drawn as radio buttons and a list of values as checkboxes, following Adam Silver ([select boxes are a last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/)). No threshold on the number of options: for a long list, whoever writes the form asks for an autocomplete. Optional radio buttons get a × too, which extends decision 4. `date` keeps three inputs, `time` is [one text input](https://adamsilver.io/blog/designing-a-time-input/).
-- [ ] **5. Field with the same name in two branches.** When switching `_tag`, existing values are kept, as required by the design. If the same name has different types in the two branches, for example a struct in one and a string in the other, the old value remains and decoding fails until it is changed. Proposal: on branch switch, give initial values to fields whose node changes type.
+- [x] **5. Field with the same name in two branches.** On 2026-12-24 Davide decided: on a branch switch, a field whose type changes starts again from its initial value, and every other one keeps what people wrote. For example, from a person to a company, a `contact` that was text and becomes `{ name, phone }` starts empty, while an `email` that both have stays. Without this, the old value would remain and decoding would fail until it is changed.
 - [x] **7. Latency threshold.** On 2026-12-21 Davide approved: at 100 fields, on the reference machine (M4 Pro, headless Chromium, `pnpm bench`), p95 from event to DOM within 2 ms while typing and with errors on show. That is about two and a half times the worst p95 measured (0.75 ms), and a device eight times slower would still stay within one frame (16 ms). The 1000-field numbers are a reference, with no threshold. Decodes keep their own rule, checked by tests: none while no error is on show, one per edit while one is.
 - [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
 
@@ -333,7 +333,7 @@ Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `
 - [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
 - [ ] Wording of `validation.array.minLength` for rows: "Choose at least 2" is about options
 - [ ] Removing a row does not shift a renderer's local state onto the neighboring row
-- [ ] `tag(path)` and branch switching, preserving values from the previous branch
+- [ ] `tag(path)` and branch switching, preserving values from the previous branch, except those of a field that changes type (decision 5)
 - [ ] Root, nested, and nullable unions
 - [ ] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
 
