@@ -44,47 +44,47 @@
 
   /* Base */
 
-  :where([data-omega="field"], [data-omega="label"], [data-omega="hint"], [data-omega="error"], [data-omega="tip"],
-    [data-omega="input"], [data-omega="number"], [data-omega="range"], [data-omega="checkbox"], [data-omega="choices"],
-    [data-omega="choices"] > label, [data-omega="date"], [data-omega="date"] > div, [data-omega="chips"],
-    [data-omega="chip"], [data-omega="popup"], [data-omega="submit"], [data-omega="summary"], [data-omega="errors"],
-    [data-omega="status"]) {
+  :where([data-omega-form="field"], [data-omega-form="label"], [data-omega-form="hint"], [data-omega-form="error"], [data-omega-form="tip"],
+    [data-omega-form="input"], [data-omega-form="number"], [data-omega-form="range"], [data-omega-form="checkbox"], [data-omega-form="choices"],
+    [data-omega-form="choices"] > label, [data-omega-form="date"], [data-omega-form="date"] > div, [data-omega-form="chips"],
+    [data-omega-form="chip"], [data-omega-form="popup"], [data-omega-form="submit"], [data-omega-form="summary"], [data-omega-form="errors"],
+    [data-omega-form="status"]) {
     box-sizing: border-box;
     max-width: 100%;
     overflow-wrap: anywhere;
   }
 
-  :where([data-omega="field"]) {
+  :where([data-omega-form="field"]) {
     margin-block-end: var(--omega-space-4);
   }
 
-  :where([data-omega="label"]) {
+  :where([data-omega-form="label"]) {
     display: block;
     margin-block-end: var(--omega-space-1);
   }
 
-  :where([data-omega="hint"], [data-omega="error"], [data-omega="tip"]) {
+  :where([data-omega-form="hint"], [data-omega-form="error"], [data-omega-form="tip"]) {
     margin: 0;
     font-size: var(--omega-font-size-small);
   }
 
-  :where([data-omega="hint"]) {
+  :where([data-omega-form="hint"]) {
     margin-block-end: var(--omega-space-1);
   }
 
-  :where([data-omega="error"], [data-omega="tip"]) {
+  :where([data-omega-form="error"], [data-omega-form="tip"]) {
     margin-block-start: var(--omega-space-1);
   }
 
-  :where([data-omega="error"]) {
+  :where([data-omega-form="error"]) {
     color: var(--omega-danger);
   }
 
-  :where([data-omega="tip"]) {
+  :where([data-omega-form="tip"]) {
     color: var(--omega-text-muted);
   }
 
-  :where([data-omega="input"], [data-omega="submit"]) {
+  :where([data-omega-form="input"], [data-omega-form="submit"]) {
     min-height: var(--omega-size-control);
     margin: 0;
     padding: var(--omega-space-2) var(--omega-padding-inline);
@@ -93,7 +93,7 @@
     font: inherit;
   }
 
-  :where([data-omega="input"]) {
+  :where([data-omega-form="input"]) {
     width: var(--omega-width-field);
     background-color: var(--omega-surface);
     color: var(--omega-text);
@@ -102,13 +102,13 @@
     vertical-align: top;
   }
 
-  :where(input[data-omega="input"][size]) {
+  :where(input[data-omega-form="input"][size]) {
     width: auto;
   }
 
   /* A number: one control, with its buttons inside. */
 
-  :where([data-omega="number"]) {
+  :where([data-omega-form="number"]) {
     display: flex;
     width: var(--omega-width-number);
     overflow: clip;
@@ -118,7 +118,7 @@
     color: var(--omega-text);
   }
 
-  :where([data-omega="number"] > input) {
+  :where([data-omega-form="number"] > input) {
     flex: 1;
     order: -1;
     width: 100%;
@@ -127,7 +127,7 @@
     border-radius: 0;
   }
 
-  :where([data-omega="step"]) {
+  :where([data-omega-form="step"]) {
     min-width: var(--omega-size-control);
     margin: 0;
     padding: 0;
@@ -142,51 +142,51 @@
   /* --omega-step, set on anything around the field: near (the default), split, stacked or none. */
 
   @container style(--omega-step: split) {
-    :where([data-omega="number"] > input) {
+    :where([data-omega-form="number"] > input) {
       order: 0;
     }
 
-    :where([data-omega="step"]:first-of-type) {
+    :where([data-omega-form="step"]:first-of-type) {
       border-inline-start: 0;
       border-inline-end: var(--omega-border-width) solid var(--omega-border);
     }
   }
 
   @container style(--omega-step: stacked) {
-    :where([data-omega="number"]) {
+    :where([data-omega-form="number"]) {
       display: grid;
       grid-template: max(24px, 1.5rem) max(24px, 1.5rem) / 1fr var(--omega-size-control);
     }
 
-    :where([data-omega="number"] > input) {
+    :where([data-omega-form="number"] > input) {
       grid-area: 1 / 1 / 3 / 2;
     }
 
-    :where([data-omega="step"]) {
+    :where([data-omega-form="step"]) {
       grid-area: 2 / 2;
       line-height: 1;
     }
 
-    :where([data-omega="step"]:last-of-type) {
+    :where([data-omega-form="step"]:last-of-type) {
       grid-area: 1 / 2;
       box-shadow: 0 var(--omega-border-width) var(--omega-border);
     }
   }
 
   @container style(--omega-step: none) {
-    :where([data-omega="step"]) {
+    :where([data-omega-form="step"]) {
       display: none;
     }
   }
 
   /* Choices stay native. The free room at their sides holds the line of an error. */
 
-  :where([data-omega="range"], [data-omega="checkbox"], [data-omega="choices"]) {
+  :where([data-omega-form="range"], [data-omega-form="checkbox"], [data-omega-form="choices"]) {
     position: relative;
     width: var(--omega-width-field);
   }
 
-  :where([data-omega="range"], [data-omega="checkbox"], [data-omega="choices"] > label) {
+  :where([data-omega-form="range"], [data-omega-form="checkbox"], [data-omega-form="choices"] > label) {
     display: flex;
     align-items: center;
     gap: var(--omega-space-2);
@@ -195,23 +195,23 @@
     border-radius: var(--omega-radius);
   }
 
-  :where([data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input) {
+  :where([data-omega-form="range"] > input, [data-omega-form="checkbox"] > input, [data-omega-form="choices"] > label > input) {
     flex: none;
     margin: 0;
     accent-color: var(--omega-accent);
   }
 
-  :where([data-omega="range"]) {
+  :where([data-omega-form="range"]) {
     flex-wrap: wrap;
   }
 
-  :where([data-omega="range"] > input) {
+  :where([data-omega-form="range"] > input) {
     flex: 1;
     min-width: 6rem;
     min-height: var(--omega-size-control);
   }
 
-  :where([data-omega="range"] > span) {
+  :where([data-omega-form="range"] > span) {
     min-width: 3ch;
     margin-inline-start: auto;
     overflow-wrap: anywhere;
@@ -219,11 +219,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  :where([data-omega="checkbox"]) {
+  :where([data-omega-form="checkbox"]) {
     gap: 0;
   }
 
-  :where([data-omega="checkbox"] > label) {
+  :where([data-omega-form="checkbox"] > label) {
     display: flex;
     flex: 1;
     align-items: center;
@@ -233,13 +233,13 @@
   }
 
   /* The label takes the clicks of the whole row. */
-  :where([data-omega="checkbox"] > label)::before {
+  :where([data-omega-form="checkbox"] > label)::before {
     content: "";
     position: absolute;
     inset: 0;
   }
 
-  :where([data-omega="choices"], [data-omega="date"]) {
+  :where([data-omega-form="choices"], [data-omega-form="date"]) {
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -248,52 +248,52 @@
 
   /* Dates, times and colours */
 
-  :where([data-omega="date"]) {
+  :where([data-omega-form="date"]) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--omega-space-2);
   }
 
-  :where([data-omega="date"] > div) {
+  :where([data-omega-form="date"] > div) {
     width: 4rem;
   }
 
-  :where([data-omega="date"] > div:last-child) {
+  :where([data-omega-form="date"] > div:last-child) {
     width: 6rem;
   }
 
-  :where([data-omega="date"] > div > label) {
+  :where([data-omega-form="date"] > div > label) {
     display: block;
     margin-block-end: var(--omega-space-1);
   }
 
-  :where([data-omega="date"] > div > input) {
+  :where([data-omega-form="date"] > div > input) {
     width: 100%;
   }
 
-  :where(div:has(> [data-omega="time"])) {
+  :where(div:has(> [data-omega-form="time"])) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--omega-space-1) var(--omega-space-3);
   }
 
-  :where(div:has(> [data-omega="time"]) > input) {
+  :where(div:has(> [data-omega-form="time"]) > input) {
     width: 8rem;
   }
 
-  :where(input[type="color"][data-omega="input"]) {
+  :where(input[type="color"][data-omega-form="input"]) {
     width: var(--omega-width-color);
     padding: var(--omega-space-1);
   }
 
   /* × over the end of the control it empties: the negative margin leaves the control its whole width. */
 
-  :where(div:has(> [data-omega="clear"])) {
+  :where(div:has(> [data-omega-form="clear"])) {
     display: flex;
   }
 
-  :where([data-omega="clear"], [data-omega="chip"] > button) {
+  :where([data-omega-form="clear"], [data-omega-form="chip"] > button) {
     min-width: var(--omega-size-control);
     min-height: var(--omega-size-control);
     margin: 0;
@@ -305,35 +305,35 @@
     font: inherit;
   }
 
-  :where([data-omega="clear"]) {
+  :where([data-omega-form="clear"]) {
     position: relative;
     flex: none;
     width: var(--omega-size-control);
     margin-inline-start: calc(-1 * var(--omega-size-control));
   }
 
-  :where(:has(+ [data-omega="clear"])) {
+  :where(:has(+ [data-omega-form="clear"])) {
     min-width: 0;
     padding-inline-end: var(--omega-size-control);
   }
 
   /* Beside the arrow of the browser. */
-  :where(select + [data-omega="clear"]) {
+  :where(select + [data-omega-form="clear"]) {
     margin-inline: calc(-1 * var(--omega-size-control) - 24px) 24px;
   }
 
-  :where(select:has(+ [data-omega="clear"])) {
+  :where(select:has(+ [data-omega-form="clear"])) {
     padding-inline-end: calc(var(--omega-size-control) + 24px);
   }
 
-  :where(fieldset + [data-omega="clear"]) {
+  :where(fieldset + [data-omega-form="clear"]) {
     align-self: start;
     color: inherit;
   }
 
   /* Lists that open */
 
-  :where(button[data-omega="input"]) {
+  :where(button[data-omega-form="input"]) {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -341,14 +341,14 @@
     text-align: start;
   }
 
-  :where([data-omega="chips"]) {
+  :where([data-omega-form="chips"]) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--omega-space-1);
     width: var(--omega-width-field);
   }
 
-  :where([data-omega="chip"]) {
+  :where([data-omega-form="chip"]) {
     display: flex;
     align-items: center;
     padding-inline-start: var(--omega-space-2);
@@ -359,7 +359,7 @@
   }
 
   /* The browser gives a popover its own box. */
-  :where([data-omega="positioner"]) {
+  :where([data-omega-form="positioner"]) {
     margin: 0;
     padding: 0;
     overflow: visible;
@@ -367,7 +367,7 @@
     background: none;
   }
 
-  :where([data-omega="popup"]) {
+  :where([data-omega-form="popup"]) {
     min-width: min(var(--anchor-width), var(--available-width));
     max-width: var(--available-width);
     max-height: min(20rem, var(--available-height) - 2 * var(--omega-space-1));
@@ -381,7 +381,7 @@
     box-shadow: var(--omega-shadow-popup);
   }
 
-  :where([data-omega="popup"] [role="option"]) {
+  :where([data-omega-form="popup"] [role="option"]) {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -392,34 +392,34 @@
   }
 
   /* The outline is for the high contrast of Windows, which drops the background. */
-  :where([data-omega="popup"] [role="option"][data-highlighted]) {
+  :where([data-omega-form="popup"] [role="option"][data-highlighted]) {
     outline: 2px solid transparent;
     outline-offset: -2px;
     background-color: var(--omega-accent);
     color: var(--omega-on-accent);
   }
 
-  :where([data-omega="submit"]) {
+  :where([data-omega-form="submit"]) {
     border-color: var(--omega-accent);
     background-color: var(--omega-accent);
     color: var(--omega-on-accent);
   }
 
-  :where([data-omega="status"]) {
+  :where([data-omega-form="status"]) {
     margin: 0;
   }
 
-  :where([data-omega="summary"], [data-omega="status"]):where(:not(:empty)) {
+  :where([data-omega-form="summary"], [data-omega-form="status"]):where(:not(:empty)) {
     margin-block: var(--omega-space-4);
   }
 
   /* The summary. Its tokens have no value on :root: each falls back to a general one. */
 
-  :where([data-omega="summary"]) {
+  :where([data-omega-form="summary"]) {
     border-radius: var(--omega-errors-radius, var(--omega-radius));
   }
 
-  :where([data-omega="errors"]) {
+  :where([data-omega-form="errors"]) {
     padding: var(--omega-errors-padding, var(--omega-space-3));
     border-block-start: var(
       --omega-errors-border-block-start,
@@ -443,73 +443,73 @@
     box-shadow: var(--omega-errors-shadow, none);
   }
 
-  :where([data-omega="errors-title"], [data-omega="errors-message"], [data-omega="errors-list"]) {
+  :where([data-omega-form="errors-title"], [data-omega-form="errors-message"], [data-omega-form="errors-list"]) {
     margin: 0;
   }
 
-  :where([data-omega="errors-title"]) {
+  :where([data-omega-form="errors-title"]) {
     color: var(--omega-errors-title, var(--omega-danger));
     font-weight: 600;
   }
 
-  :where([data-omega="errors-message"], [data-omega="errors-list"]) {
+  :where([data-omega-form="errors-message"], [data-omega-form="errors-list"]) {
     margin-block-start: var(--omega-space-1);
   }
 
-  :where([data-omega="errors-list"]) {
+  :where([data-omega-form="errors-list"]) {
     padding-inline-start: 20px;
   }
 
-  :where([data-omega="errors-link"]) {
+  :where([data-omega-form="errors-link"]) {
     color: var(--omega-errors-link, var(--omega-errors-text, var(--omega-text)));
     text-decoration: underline;
   }
 
   /* Motion at rest: what a hover changes goes away slowly. */
 
-  :where([data-omega="input"], [data-omega="number"], [data-omega="step"], [data-omega="clear"],
-    [data-omega="chip"] > button, [data-omega="checkbox"], [data-omega="choices"] > label, [data-omega="submit"]) {
+  :where([data-omega-form="input"], [data-omega-form="number"], [data-omega-form="step"], [data-omega-form="clear"],
+    [data-omega-form="chip"] > button, [data-omega-form="checkbox"], [data-omega-form="choices"] > label, [data-omega-form="submit"]) {
     transition-property: border-color, background-color;
     transition-duration: calc(var(--omega-time-slow) * var(--omega-speed));
     transition-timing-function: var(--omega-ease);
   }
 
-  :where([data-omega="popup"]) {
+  :where([data-omega-form="popup"]) {
     transition-property: opacity, translate;
     transition-duration: calc(var(--omega-time-enter) * var(--omega-speed));
     transition-timing-function: var(--omega-ease-enter);
   }
 
-  :where([data-omega="popup"][data-starting-style]) {
+  :where([data-omega-form="popup"][data-starting-style]) {
     opacity: 0;
     translate: 0 -4px;
   }
 
-  :where([data-omega="popup"][data-ending-style]) {
+  :where([data-omega-form="popup"][data-ending-style]) {
     opacity: 0;
     transition-duration: calc(var(--omega-time-fast) * var(--omega-speed));
     transition-timing-function: var(--omega-ease);
   }
 
-  :where([data-omega="error"], [data-omega="errors"]) {
-    animation: omega-appear calc(var(--omega-time-enter) * var(--omega-speed)) ease-out;
+  :where([data-omega-form="error"], [data-omega-form="errors"]) {
+    animation: omega-form-appear calc(var(--omega-time-enter) * var(--omega-speed)) ease-out;
   }
 
   /* Elsewhere a height can't move to `auto`, and it only fades. Never on the summary: it takes the focus
      while still closed, and the browser wouldn't scroll enough to show it all. */
   @supports (interpolate-size: allow-keywords) {
-    :where([data-omega="error"]) {
+    :where([data-omega-form="error"]) {
       interpolate-size: allow-keywords;
-      animation-name: omega-appear, omega-open;
+      animation-name: omega-form-appear, omega-form-open;
     }
 
     /* Room for the errors above it, which open after the browser has scrolled to it. */
-    :where([data-omega="summary"]) {
+    :where([data-omega-form="summary"]) {
       scroll-margin-block-end: 25vh;
     }
   }
 
-  @keyframes omega-open {
+  @keyframes omega-form-open {
     from {
       height: 0;
       margin-block-start: 0;
@@ -521,7 +521,7 @@
     }
   }
 
-  :where([data-omega="submit"][data-loading])::after {
+  :where([data-omega-form="submit"][data-loading])::after {
     content: "";
     display: inline-block;
     width: 0.75em;
@@ -530,16 +530,16 @@
     border: 2px solid currentcolor;
     border-block-start-color: transparent;
     border-radius: 50%;
-    animation: omega-spin calc(1s * var(--omega-speed)) linear infinite;
+    animation: omega-form-spin calc(1s * var(--omega-speed)) linear infinite;
   }
 
-  @keyframes omega-appear {
+  @keyframes omega-form-appear {
     from {
       opacity: 0;
     }
   }
 
-  @keyframes omega-spin {
+  @keyframes omega-form-spin {
     to {
       rotate: 1turn;
     }
@@ -548,23 +548,23 @@
   /* Hover: not on a touch screen, where it would stick after a tap. */
 
   @media (hover: hover) {
-    :where([data-omega="input"], [data-omega="number"], [data-omega="step"], [data-omega="clear"],
-      [data-omega="chip"] > button, [data-omega="checkbox"], [data-omega="choices"] > label,
-      [data-omega="submit"]):where(:hover) {
+    :where([data-omega-form="input"], [data-omega-form="number"], [data-omega-form="step"], [data-omega-form="clear"],
+      [data-omega-form="chip"] > button, [data-omega-form="checkbox"], [data-omega-form="choices"] > label,
+      [data-omega-form="submit"]):where(:hover) {
       transition-duration: calc(var(--omega-time-fast) * var(--omega-speed));
     }
 
-    :where([data-omega="input"]:enabled:hover, [data-omega="number"]:has(> input:enabled):hover) {
+    :where([data-omega-form="input"]:enabled:hover, [data-omega-form="number"]:has(> input:enabled):hover) {
       border-color: var(--omega-border-hover);
     }
 
-    :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button):where(:enabled:hover),
-    :where([data-omega="choices"]:enabled > label:hover, [data-omega="checkbox"]:has(> input:enabled):hover) {
+    :where([data-omega-form="step"], [data-omega-form="clear"], [data-omega-form="chip"] > button):where(:enabled:hover),
+    :where([data-omega-form="choices"]:enabled > label:hover, [data-omega-form="checkbox"]:has(> input:enabled):hover) {
       background-color: var(--omega-surface-hover);
       color: var(--omega-text);
     }
 
-    :where([data-omega="submit"]:enabled:not([aria-disabled="true"]):hover) {
+    :where([data-omega-form="submit"]:enabled:not([aria-disabled="true"]):hover) {
       border-color: color-mix(in srgb, var(--omega-accent), var(--omega-text-muted));
       background-color: color-mix(in srgb, var(--omega-accent), var(--omega-text-muted));
     }
@@ -572,43 +572,43 @@
 
   /* Pressed */
 
-  :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button,
-    [data-omega="submit"]:not([aria-disabled="true"])):where(:enabled:active) {
+  :where([data-omega-form="step"], [data-omega-form="clear"], [data-omega-form="chip"] > button,
+    [data-omega-form="submit"]:not([aria-disabled="true"])):where(:enabled:active) {
     translate: 0 1px;
     transition-duration: 0s;
   }
 
   /* Disabled */
 
-  :where([data-omega="input"]:disabled) {
+  :where([data-omega-form="input"]:disabled) {
     background-color: var(--omega-surface-hover);
     color: var(--omega-text-muted);
     opacity: 1;
   }
 
-  :where([data-omega="number"]:has(> input:disabled)) {
+  :where([data-omega-form="number"]:has(> input:disabled)) {
     background-color: var(--omega-surface-hover);
   }
 
-  :where([data-omega="number"]:has(> input:disabled) > [data-omega="step"]) {
+  :where([data-omega-form="number"]:has(> input:disabled) > [data-omega-form="step"]) {
     background-color: transparent;
   }
 
-  :where([data-omega="choices"]:disabled, [data-omega="checkbox"]:has(> input:disabled),
-    [data-omega="range"]:has(> input:disabled)),
-  :where([data-omega="step"], [data-omega="clear"], [data-omega="chip"] > button):where(:disabled) {
+  :where([data-omega-form="choices"]:disabled, [data-omega-form="checkbox"]:has(> input:disabled),
+    [data-omega-form="range"]:has(> input:disabled)),
+  :where([data-omega-form="step"], [data-omega-form="clear"], [data-omega-form="chip"] > button):where(:disabled) {
     color: var(--omega-text-muted);
   }
 
   /* Error */
 
-  :where([data-omega="input"][aria-invalid="true"], [data-omega="number"]:has(> [aria-invalid="true"])) {
+  :where([data-omega-form="input"][aria-invalid="true"], [data-omega-form="number"]:has(> [aria-invalid="true"])) {
     border-color: var(--omega-danger);
   }
 
-  :where([data-omega="choices"][aria-invalid="true"],
-    [data-omega="checkbox"]:has(> [aria-invalid="true"]),
-    [data-omega="range"]:has(> [aria-invalid="true"]))::before {
+  :where([data-omega-form="choices"][aria-invalid="true"],
+    [data-omega-form="checkbox"]:has(> [aria-invalid="true"]),
+    [data-omega-form="range"]:has(> [aria-invalid="true"]))::before {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -619,22 +619,22 @@
 
   /* Focus */
 
-  :where([data-omega="input"], [data-omega="submit"], [data-omega="clear"], [data-omega="chip"],
-    [data-omega="chip"] > button, [data-omega="range"] > input, [data-omega="checkbox"] > input,
-    [data-omega="choices"] > label > input, [data-omega="errors-link"]):where(:focus-visible),
-  :where([data-omega="number"]:has(> input:focus-visible)),
-  :where([data-omega="summary"]:focus, [data-omega="choices"]:focus) {
+  :where([data-omega-form="input"], [data-omega-form="submit"], [data-omega-form="clear"], [data-omega-form="chip"],
+    [data-omega-form="chip"] > button, [data-omega-form="range"] > input, [data-omega-form="checkbox"] > input,
+    [data-omega-form="choices"] > label > input, [data-omega-form="errors-link"]):where(:focus-visible),
+  :where([data-omega-form="number"]:has(> input:focus-visible)),
+  :where([data-omega-form="summary"]:focus, [data-omega-form="choices"]:focus) {
     outline: 2px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
-    animation: omega-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;
+    animation: omega-form-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;
   }
 
-  :where([data-omega="input"]:focus-visible, [data-omega="number"]:has(> input:focus-visible)) {
+  :where([data-omega-form="input"]:focus-visible, [data-omega-form="number"]:has(> input:focus-visible)) {
     outline-offset: 0;
-    animation-name: omega-ring-field;
+    animation-name: omega-form-ring-field;
   }
 
-  @keyframes omega-ring {
+  @keyframes omega-form-ring {
     from {
       outline-color: transparent;
       outline-offset: 0;
@@ -646,7 +646,7 @@
     }
   }
 
-  @keyframes omega-ring-field {
+  @keyframes omega-form-ring-field {
     from {
       outline-color: transparent;
       outline-offset: -2px;
@@ -657,7 +657,7 @@
     }
   }
 
-  :where([data-omega="number"] > input:focus-visible) {
+  :where([data-omega-form="number"] > input:focus-visible) {
     outline: none;
   }
 }

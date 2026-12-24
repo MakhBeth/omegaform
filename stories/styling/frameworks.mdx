@@ -18,7 +18,7 @@ The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of th
 @layer theme, base, omega-form, components, utilities;
 
 @import "tailwindcss";
-@import "omegaform/omega.css";
+@import "@omega-effect/form/omega-form.css";
 
 :root {
   color-scheme: light dark;
@@ -29,7 +29,7 @@ The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of th
 }
 
 @layer components {
-  [data-omega="label"] {
+  [data-omega-form="label"] {
     @apply font-medium;
   }
 }
@@ -37,8 +37,8 @@ The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of th
 
 The first line matters. Without it, the imports decide the order:
 
-- `omega.css` after Tailwind: `omega-form` ends up after `utilities`, and a utility class can't change a control
-- `omega.css` before Tailwind: `omega-form` ends up before `base`, and Tailwind's reset takes away borders and padding
+- `omega-form.css` after Tailwind: `omega-form` ends up after `utilities`, and a utility class can't change a control
+- `omega-form.css` before Tailwind: `omega-form` ends up before `base`, and Tailwind's reset takes away borders and padding
 
 Utilities work on the form, on one field and on the button:
 
@@ -75,7 +75,7 @@ Its theme is a set of variables that change with `.dark`. Point the tokens at th
 @layer theme, base, omega-form, components, utilities;
 
 @import "tailwindcss";
-@import "omegaform/omega.css";
+@import "@omega-effect/form/omega-form.css";
 @import "./shadcn-theme.css";
 
 :root,
@@ -113,7 +113,7 @@ Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win o
 @layer bootstrap, omega-form;
 
 @import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
-@import "omegaform/omega.css";
+@import "@omega-effect/form/omega-form.css";
 
 :root,
 [data-bs-theme="dark"] {
@@ -154,7 +154,7 @@ A class from a module on the form, with the tokens and the parts inside it:
   max-width: 24rem;
 }
 
-.form [data-omega="label"] {
+.form [data-omega-form="label"] {
   font-weight: 600;
 }
 
@@ -176,4 +176,4 @@ SignupForm.Form(h, {
 })
 ```
 
-Import `omegaform/omega.css` once, in the main file of the app.
+Import `@omega-effect/form/omega-form.css` once, in the main file of the app.

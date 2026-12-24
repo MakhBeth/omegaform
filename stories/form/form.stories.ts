@@ -1,6 +1,6 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
-import "../../src/ui/omega.css"
+import "../../src/ui/omega-form.css"
 import "./form.css"
 import { press } from "../press.ts"
 import * as clear from "./clear.ts"
@@ -23,7 +23,7 @@ const withCode = (story: StoryObj, file: string, button?: string): StoryObj => (
   parameters: {
     ...story.parameters,
     docs: {
-      source: { code: files[file]?.replace("../../src/index.ts", "omegaform"), language: "ts" },
+      source: { code: files[file]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" },
       story: { autoplay: button !== undefined }
     }
   },

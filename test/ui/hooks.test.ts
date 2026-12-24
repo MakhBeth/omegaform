@@ -61,7 +61,7 @@ class Refuse extends Command.Service<Refuse>()("Refuse", { success: Schema.Void,
   )
 }
 
-const mark = (value: string) => Locator.attr("data-omega", value)
+const mark = (value: string) => Locator.attr("data-omega-form", value)
 const save = HtmlLocator.role("button", { name: "Save" })
 
 layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the marks", (it) => {
@@ -154,7 +154,7 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
   it.effect("a class in attrs leaves the mark", () =>
     Effect.gen(function*() {
       const play = yield* mount((h) => Input(h, "text", { attrs: { class: "mine" } }))
-      yield* play.expect(Locator.className("mine")).toHaveAttribute("data-omega", "input")
+      yield* play.expect(Locator.className("mine")).toHaveAttribute("data-omega-form", "input")
     }))
 
   it.effect("a custom wrapper, summary or renderer isn't marked", () =>
@@ -183,7 +183,7 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
       const form = play.root.query(Locator.tag("form"))
       const marks = form === undefined
         ? []
-        : Locator.elements(form).flatMap(({ attrs }) => attrs?.["data-omega"] ?? [])
+        : Locator.elements(form).flatMap(({ attrs }) => attrs?.["data-omega-form"] ?? [])
       assert.deepStrictEqual(marks, ["summary"])
     }))
 })

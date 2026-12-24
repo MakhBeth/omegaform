@@ -40,7 +40,7 @@ const RadioControl = Html.component({
     return h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
       h.fieldset
         .ref(Group)
-        .attrs({ role: "radiogroup", tabindex: "-1", "aria-labelledby": labelId, "data-omega": "choices" })
+        .attrs({ role: "radiogroup", tabindex: "-1", "aria-labelledby": labelId, "data-omega-form": "choices" })
         .attrs(attrs)
         .disabled(locked)
         .children(
@@ -59,7 +59,7 @@ const RadioControl = Html.component({
         ? null
         // In the Tab order, unlike the × of a select: no key takes back the choice of a radio.
         : h.button
-            .attrs({ type: "button", "aria-label": clear, "aria-controls": attrs.id, "data-omega": "clear" })
+            .attrs({ type: "button", "aria-label": clear, "aria-controls": attrs.id, "data-omega-form": "clear" })
             .disabled(locked)
             .on("click", Edit.Emptied())
             .children("×")

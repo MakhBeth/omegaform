@@ -12,7 +12,7 @@ export const rangeInput = renderer<number>((h, field) => {
   const { numeric } = field
   const current = isFiniteNumber(field.value) ? field.value : undefined
   return field.wrap(
-    h.div.attr("data-omega", "range").children(
+    h.div.attr("data-omega-form", "range").children(
       // The limits come before the value: the browser clamps a value to those it has at that moment.
       field.control(h.input.attrs({
         type: "range",

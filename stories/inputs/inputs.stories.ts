@@ -1,6 +1,6 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
-import "../../src/ui/omega.css"
+import "../../src/ui/omega-form.css"
 import "../form/form.css"
 import * as choices from "./choices.ts"
 import * as customRenderer from "./custom-renderer.ts"
@@ -18,7 +18,7 @@ export default meta
 
 const files = import.meta.glob<string>("./*.ts", { query: "?raw", import: "default", eager: true })
 
-const sourceOf = (file: string) => files[file]?.replace("../../src/index.ts", "omegaform")
+const sourceOf = (file: string) => files[file]?.replace("../../src/index.ts", "@omega-effect/form")
 
 // The Code panel shows the whole file of the story, then the ones it imports, each under its name.
 const withCode = (story: StoryObj, file: string, ...imported: ReadonlyArray<string>): StoryObj => ({

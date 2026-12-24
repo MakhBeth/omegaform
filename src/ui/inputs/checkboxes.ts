@@ -54,7 +54,7 @@ const CheckboxesControl = Html.component({
     const { attrs, labelId, options, selected } = h.props
     return h.fieldset
       .ref(Group)
-      .attrs({ tabindex: "-1", "aria-labelledby": labelId, "data-omega": "choices" })
+      .attrs({ tabindex: "-1", "aria-labelledby": labelId, "data-omega-form": "choices" })
       .attrs(attrs)
       // ARIA has no required groups.
       .attr("aria-required", undefined)

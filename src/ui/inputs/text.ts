@@ -12,7 +12,7 @@ const sizeOf = ({ meta }: Field<string>) =>
 const inputOf = (type: string, attributes: Attrs) =>
   renderer<string>((h, field) =>
     field.wrap(
-      field.control(h.input.attrs({ "data-omega": "input", type, size: sizeOf(field), ...attributes }))
+      field.control(h.input.attrs({ "data-omega-form": "input", type, size: sizeOf(field), ...attributes }))
         .value(textOf(field))
         .on("input", ({ value }) => field.change(value))
         .on("blur", field.blur())
@@ -23,7 +23,7 @@ const stringInput = inputOf("text", typing)
 
 const textarea = renderer<string>((h, field) =>
   field.wrap(
-    field.control(h.textarea.attrs({ "data-omega": "input", ...typing }))
+    field.control(h.textarea.attrs({ "data-omega-form": "input", ...typing }))
       .value(textOf(field))
       .on("input", ({ value }) => field.change(value))
       .on("blur", field.blur())

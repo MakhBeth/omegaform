@@ -135,7 +135,7 @@ const AutocompleteControl = Html.component({
         // OmegaForm's attributes come last: the part would take out `aria-required`.
         const input = combobox.input(
           h.input
-            .attrs({ "data-omega": "input", type: "text" })
+            .attrs({ "data-omega-form": "input", type: "text" })
             .on("blur", Edit.Blurred())
             // Submitting would drop the text without a word.
             .on("keydown", ({ composing, key }) => key === "Enter" && !composing && unmatched ? Edit.Unmatched() : undefined, {
@@ -144,9 +144,9 @@ const AutocompleteControl = Html.component({
         ).attrs(attrs)
         return h.div(
           multiple
-            ? combobox.chips(h.div.attr("data-omega", "chips")).children(
+            ? combobox.chips(h.div.attr("data-omega-form", "chips")).children(
                 combobox.selectedItems.map(({ label, value }) =>
-                  combobox.chip({ element: h.div.attr("data-omega", "chip"), value }).children(
+                  combobox.chip({ element: h.div.attr("data-omega-form", "chip"), value }).children(
                     label,
                     combobox.chipRemove({ element: h.button.attr("aria-label", names.get(value)), value })
                       .disabled(locked)
@@ -158,11 +158,11 @@ const AutocompleteControl = Html.component({
             : combobox.inputGroup(h.div).children(
                 input,
                 combobox.clear({
-                  element: h.button.attrs({ "aria-label": texts.clear, "data-omega": "clear" })
+                  element: h.button.attrs({ "aria-label": texts.clear, "data-omega-form": "clear" })
                 })?.disabled(locked).children("×")
               ),
-          combobox.positioner(h.div.attr("data-omega", "positioner")).children(
-            combobox.popup(h.div.attr("data-omega", "popup")).children(
+          combobox.positioner(h.div.attr("data-omega-form", "positioner")).children(
+            combobox.popup(h.div.attr("data-omega-form", "popup")).children(
               combobox.empty(h.div).children(texts.noMatch),
               combobox.list(h.div.attr("aria-labelledby", labelId)).children(
                 combobox.items.map(({ label, value }) =>

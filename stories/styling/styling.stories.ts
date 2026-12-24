@@ -1,6 +1,6 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
-import "../../src/ui/omega.css"
+import "../../src/ui/omega-form.css"
 import "../form/form.css"
 import { press } from "../press.ts"
 import * as customTheme from "./custom-theme.ts"
@@ -19,7 +19,7 @@ export const CustomTheme: StoryObj = {
   parameters: {
     ...customThemeStory.parameters,
     docs: {
-      source: { code: files["./custom-theme.ts"]?.replace("../../src/index.ts", "omegaform"), language: "ts" },
+      source: { code: files["./custom-theme.ts"]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" },
       story: { autoplay: true }
     }
   },

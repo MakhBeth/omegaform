@@ -106,7 +106,7 @@ const NumberText = Html.component({
       ? undefined
       : numeric.integer ? "numeric" : "decimal"
     const input = h.input
-      .attrs({ "data-omega": "input", type: "text", ...typing, inputmode, ...attrs })
+      .attrs({ "data-omega-form": "input", type: "text", ...typing, inputmode, ...attrs })
       .value(shown)
       .on("input", ({ value }) => Edit.Typed({ text: value }))
       .on("blur", Edit.Blurred())
@@ -136,13 +136,13 @@ const NumberText = Html.component({
           tabindex: "-1",
           "aria-label": label,
           "aria-controls": attrs.id,
-          "data-omega": "step"
+          "data-omega-form": "step"
         })
         .disabled(isLocked(attrs))
         .on("click", Edit.Clicked({ by }))
         .on("blur", Edit.Blurred())
         .children(sign)
-    return h.div.attr("data-omega", "number").children(
+    return h.div.attr("data-omega-form", "number").children(
       button("−", numeric.decrease, -numeric.step),
       // Only a key that acts returns a message, so every other one keeps its default.
       input.on(
