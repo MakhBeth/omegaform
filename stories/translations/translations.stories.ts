@@ -1,8 +1,8 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
-import { userEvent, within } from "storybook/test"
 import "../../src/ui/omega.css"
 import "../form/form.css"
+import { press } from "../press.ts"
 import * as customCopy from "./custom-copy.ts"
 import * as externalI18n from "./external-i18n.ts"
 import * as liveSwitch from "./live-switch.ts"
@@ -17,17 +17,17 @@ export default meta
 const files = import.meta.glob<string>("./*.ts", { query: "?raw", import: "default", eager: true })
 
 // The Code panel shows the whole file of the story.
-const withCode = (story: StoryObj, file: string, press?: string): StoryObj => ({
+const withCode = (story: StoryObj, file: string, button?: string): StoryObj => ({
   ...story,
   parameters: {
     ...story.parameters,
     docs: {
       source: { code: files[file]?.replace("../../src/index.ts", "omegaform"), language: "ts" },
-      story: { autoplay: press !== undefined }
+      story: { autoplay: button !== undefined }
     }
   },
   play: async ({ canvasElement }) => {
-    if (press !== undefined) await userEvent.click(within(canvasElement).getByRole("button", { name: press }))
+    if (button !== undefined) await press(canvasElement, button)
   }
 })
 
