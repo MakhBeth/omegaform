@@ -40,25 +40,26 @@ export const rowPath = (rowKeys: RowKeys, path: string): string =>
     return child(keyPath, key === undefined ? segment : `#${key}`)
   }, "")
 
+const rowIndex = (rowKeys: RowKeys, array: string, rowKey: string): Option.Option<string> =>
+  pipe(
+    keysAt(rowKeys, rowPath(rowKeys, array)) ?? [],
+    Arr.findFirstIndex((key) => `#${key}` === rowKey),
+    Option.map(String)
+  )
+
 /** The other way round. `undefined` when the row is gone. A path without keys comes back as it is. */
 export const indexPath = (rowKeys: RowKeys, path: string): string | undefined =>
-  path.includes("#")
-    ? pipe(
-        segments(path),
-        Arr.reduce(Option.some(""), (found, segment) =>
-          Option.flatMap(found, (around) =>
-            Option.map(
-              isRowKey(segment)
-                ? Option.map(
-                    Arr.findFirstIndex(keysAt(rowKeys, rowPath(rowKeys, around)) ?? [], (key) => `#${key}` === segment),
-                    String
-                  )
-                : Option.some(segment),
-              (index) => child(around, index)
-            ))),
-        Option.getOrUndefined
-      )
-    : path
+  pipe(
+    segments(path),
+    Arr.reduce(Option.some(""), (found, segment) =>
+      Option.flatMap(found, (around) =>
+        pipe(
+          Option.liftPredicate(segment, Predicate.not(isRowKey)),
+          Option.orElse(() => rowIndex(rowKeys, around, segment)),
+          Option.map((name) => child(around, name))
+        ))),
+    Option.getOrUndefined
+  )
 
 /** The paths that still exist once the rows went from `before` to `after`, each following its row. */
 export const followRows = (before: RowKeys, after: RowKeys, paths: Iterable<string>): ReadonlyArray<string> =>
