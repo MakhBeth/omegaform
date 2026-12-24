@@ -1,4 +1,4 @@
-import type { Redacted } from "effect"
+import type { Redacted, SchemaAST as AST } from "effect"
 import type { PendingNumber } from "./draft.ts"
 import type { At, Path } from "./path.ts"
 
@@ -31,4 +31,17 @@ export type Same<A, V> = 0 extends 1 & A ? false
 /** The paths of `P` whose field holds exactly `V`, or nothing. */
 export type Holds<E, P extends string, V> = P extends unknown
   ? Same<NonNullable<At<E, P>>, V> extends true ? P : never
+  : never
+
+type IsUnion<V, All = V> = true extends (V extends unknown ? [All] extends [V] ? false : true : never) ? true : false
+
+type OneOf<Tag> = Tag extends AST.LiteralValue
+  ? string extends Tag ? never : number extends Tag ? never : { readonly _tag: Tag }
+  : never
+
+/** `{ _tag: "Cat" } | { _tag: "Dog" }` for a union of the two, `never` for anything else. */
+export type TagOf<V> = IsUnion<V> extends true ? V extends { readonly _tag: infer Tag } ? OneOf<Tag> : never : never
+
+/** The paths of `P` that hold a union with a `_tag`. */
+export type Tagged<E, P extends string> = P extends unknown ? [TagOf<NonNullable<At<E, P>>>] extends [never] ? never : P
   : never

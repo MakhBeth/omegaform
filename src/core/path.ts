@@ -56,6 +56,14 @@ type Member<T, Key extends string> = T extends ReadonlyArray<unknown> ? Key exte
   : T extends unknown ? Key extends keyof Fields<T> ? Fields<T>[Key] : never
   : never
 
+/** The value at `P` in each branch of a union with a `_tag`, one `[value]` per branch. Any other union stays whole. */
+export type Each<T, P extends string> = [NonNullable<T>] extends [{ readonly _tag: unknown }]
+  ? T extends unknown ? EachIn<T, P> : never
+  : EachIn<T, P>
+
+type EachIn<T, P extends string> = P extends `${infer Head}.${infer Rest}` ? Each<Member<T, Head>, Rest>
+  : [Member<T, P>]
+
 /** Whether a path segment addresses a row. */
 export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(segment)
 

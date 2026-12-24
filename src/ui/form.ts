@@ -2,9 +2,9 @@ import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
-import { withoutPending } from "../core/draft.ts"
+import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup } from "../core/meta.ts"
-import { contains, type Path } from "../core/path.ts"
+import { type At, contains, type Path } from "../core/path.ts"
 import {
   changeField,
   clearSession,
@@ -15,7 +15,7 @@ import {
   startSession,
   trySubmit
 } from "../core/session.ts"
-import type { Holds, Initial, RootDraft } from "../core/shape.ts"
+import type { Holds, Initial, RootDraft, Tagged, TagOf } from "../core/shape.ts"
 import { isDirty, rejections } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
@@ -31,6 +31,12 @@ export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: uni
 
 /** Has to end in a success or a `Rejected`, timeouts and interrupts included: until then the form is busy. */
 export type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
+
+/** The branch a union is on, for `Match`. `null` before a choice, and when the union itself is `null`. */
+export interface TagPart<E> {
+  (...root: [TagOf<NonNullable<E>>] extends [never] ? [never] : []): TagOf<NonNullable<E>> | null
+  <const P extends Path<E>>(path: P & Tagged<E, P>): TagOf<NonNullable<At<E, P>>> | null
+}
 
 export const FormMessage = UiSchema.TaggedEnum({
   ChangedField: { path: Schema.String, value: Schema.Unknown },
@@ -276,6 +282,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             })
           }
         },
+        // SAFETY: the core returns one of the tags the schema gives the union at `path`.
+        tag: ((path = "") => tagAt(root, session.state.draft, path)) as TagPart<E>,
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
         values: withoutPending(session.state.draft) as RootDraft<T, E>,
         isDirty: isDirty(session.state),

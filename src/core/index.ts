@@ -42,7 +42,7 @@ export {
   type UnknownMeta
 } from "./meta.ts"
 export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber } from "./number.ts"
-export { type At, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
+export { type At, type Each, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
 export {
   addRowTo,
   changeField,
@@ -59,7 +59,7 @@ export {
   type Validate,
   visibleErrors
 } from "./session.ts"
-export type { Draft, Holds, Initial, RootDraft } from "./shape.ts"
+export type { Draft, Holds, Initial, RootDraft, TagOf } from "./shape.ts"
 export {
   addRow,
   change,
