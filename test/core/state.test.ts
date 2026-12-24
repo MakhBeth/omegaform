@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { pendingNumber } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
@@ -90,6 +90,30 @@ describe("rows", () => {
     const after = keysOf(reset(removeRow(state, "users", 0)), "users")
     assert.lengthOf(after, 3)
     for (const key of after) assert.notInclude(before, key)
+  })
+})
+
+describe("rows of a union that changes branch", () => {
+  const sizes = Schema.Array(Schema.Literals(["S", "M"])).pipe(Schema.withConstructorDefault(Effect.succeed(["M" as const])))
+  const pets = describeSchema(Schema.Struct({
+    people: Schema.Array(Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Dog", { sizes: Schema.Array(Schema.String), names: Schema.Array(Schema.String) }),
+        Schema.TaggedStruct("Cat", { sizes, names: Schema.Array(Schema.String) })
+      ])
+    }))
+  }))
+  const state = init(pets, { people: [{ pet: { _tag: "Dog", sizes: ["XL"], names: ["Rex"] } }, {}] })
+  const switched = change(pets, state, "people.0.pet._tag", "Cat")
+
+  it("get new keys when their list restarts", () => {
+    assert.lengthOf(keysOf(switched, "people.0.pet.sizes"), 1)
+    assert.notDeepEqual(keysOf(switched, "people.0.pet.sizes"), keysOf(state, "people.0.pet.sizes"))
+  })
+
+  it("keep their keys when their list stays, and so do the rows around the union", () => {
+    assert.deepStrictEqual(keysOf(switched, "people.0.pet.names"), keysOf(state, "people.0.pet.names"))
+    assert.deepStrictEqual(keysOf(switched, "people"), keysOf(state, "people"))
   })
 })
 

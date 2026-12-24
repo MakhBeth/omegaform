@@ -1,7 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
 import { pendingDate, pendingTime } from "../../src/core/date.ts"
-import { candidate, clear, initDraft, pendingNumber, pendingText, withoutPending, write } from "../../src/core/draft.ts"
+import {
+  candidate,
+  clear,
+  initDraft,
+  pendingNumber,
+  pendingText,
+  tagAt,
+  withoutPending,
+  write
+} from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import { get } from "../../src/core/path.ts"
 
@@ -555,6 +564,149 @@ describe("tagged unions", () => {
       write(root, { _tag: "Not", inner: { _tag: "Lit", value: false } }, "inner._tag", "Not"),
       { _tag: "Not", inner: { _tag: "Not", value: false } }
     )
+  })
+})
+
+describe("changing branch", () => {
+  const Person = Schema.TaggedStruct("Person", { email: Schema.String, contact: Schema.String })
+  const Company = Schema.TaggedStruct("Company", {
+    email: Schema.String,
+    contact: Schema.Struct({ name: Schema.String, phone: Schema.String })
+  })
+  const Other = Schema.TaggedStruct("Other", { x: Schema.String })
+  const root = describeSchema(Schema.Struct({ pet: Schema.NullOr(Schema.Union([Person, Company, Other])) }))
+  const person = { pet: { _tag: "Person", email: "e", contact: "c" } }
+  const to = (draft: unknown, tag: string) => write(root, draft, "pet._tag", tag)
+
+  it("restarts a field whose type changes, and keeps the others", () => {
+    assert.deepStrictEqual(to(person, "Company"), {
+      pet: { _tag: "Company", email: "e", contact: { name: "", phone: "" } }
+    })
+  })
+
+  it("compares the value with the new type, also through a third branch", () => {
+    const other = to(person, "Other")
+    assert.deepStrictEqual(get(to(other, "Company"), "pet"), {
+      _tag: "Company",
+      email: "e",
+      contact: { name: "", phone: "" },
+      x: ""
+    })
+    assert.strictEqual(get(to(other, "Person"), "pet.contact"), "c")
+  })
+
+  /** The field `x` after going from a branch where it is `before` to one where it is `after`. */
+  const moved = (before: Schema.Top, after: Schema.Top, x: unknown) => {
+    const union = describeSchema(
+      Schema.Struct({ u: Schema.Union([Schema.TaggedStruct("A", { x: before }), Schema.TaggedStruct("B", { x: after })]) })
+    )
+    const draft = write(union, { u: { _tag: "A", x } }, "u._tag", "B")
+    return { draft, union, u: get(draft, "u"), x: get(draft, "u.x") }
+  }
+  const gone = { _tag: "B" }
+
+  it("drops an option the new list doesn't have", () => {
+    const [before, after] = [Schema.Literals(["S", "XL"]), Schema.Literals(["S", "M"])]
+    assert.deepStrictEqual(moved(before, after, "XL").u, gone)
+    assert.strictEqual(moved(before, after, "S").x, "S")
+  })
+
+  it("restarts only the inner field that changes type", () => {
+    const before = Schema.Struct({ city: Schema.String, code: Schema.String })
+    const after = Schema.Struct({ city: Schema.String, code: Schema.Boolean })
+    assert.deepStrictEqual(moved(before, after, { city: "Rome", code: "1" }).x, { city: "Rome", code: false })
+  })
+
+  it("gives a struct that stays the inner fields it lacks, in rows too", () => {
+    const before = Schema.Struct({ city: Schema.String })
+    const after = Schema.Struct({ city: Schema.String, code: Schema.NullOr(Schema.String) })
+    assert.deepStrictEqual(moved(before, after, { city: "Rome" }).x, { city: "Rome", code: null })
+    assert.deepStrictEqual(moved(Schema.Array(before), Schema.Array(after), [{ city: "Rome" }]).x, [
+      { city: "Rome", code: null }
+    ])
+  })
+
+  it("restarts a list whose rows change type", () => {
+    const rows = Schema.Array(Schema.Struct({ name: Schema.String }))
+    assert.deepStrictEqual(moved(Schema.Array(Schema.String), rows, ["a", "b"]).x, [])
+  })
+
+  it("keeps a list that fits as it is, an empty row included", () => {
+    const list = Schema.Array(Schema.Number)
+    const value = [42, undefined]
+    assert.strictEqual(moved(list, list, value).x, value)
+  })
+
+  it("restarts a list with an option that is gone from its default", () => {
+    const after = Schema.Array(Schema.Literals(["S", "M"])).pipe(Schema.withConstructorDefault(Effect.succeed(["M" as const])))
+    assert.deepStrictEqual(moved(Schema.Array(Schema.String), after, ["XL"]).x, ["M"])
+  })
+
+  it("keeps the text of a date only when it is one", () => {
+    assert.deepStrictEqual(moved(Schema.String, Schema.DateFromString, "hello").u, gone)
+    assert.strictEqual(moved(Schema.String, Schema.DateFromString, "2026-03-27").x, "2026-03-27")
+  })
+
+  it("keeps a boolean, and turns text into one", () => {
+    assert.strictEqual(moved(Schema.Boolean, Schema.Boolean, true).x, true)
+    assert.strictEqual(moved(Schema.String, Schema.Boolean, "yes").x, false)
+  })
+
+  it("restarts from null a field that doesn't take it", () => {
+    assert.strictEqual(moved(Schema.NullOr(Schema.String), Schema.String, null).x, "")
+    assert.isNull(moved(Schema.NullOr(Schema.String), Schema.NullOr(Schema.String), null).x)
+  })
+
+  it("keeps an unfinished number only on a number", () => {
+    const typed = pendingNumber("1,")
+    assert.strictEqual(moved(Schema.Finite, Schema.Finite, typed).x, typed)
+    assert.deepStrictEqual(moved(Schema.Finite, Schema.Struct({ text: Schema.NonEmptyString }), typed).x, { text: "" })
+  })
+
+  it("never takes an unfinished date for a struct", () => {
+    const born = pendingDate({ day: "3", month: "", year: "" })
+    const { draft, union, x } = moved(Schema.DateFromString, Schema.Struct({ from: Schema.String }), born)
+    assert.deepStrictEqual(x, { from: "" })
+    const typed = write(union, draft, "u.x.from", "Rome")
+    assert.deepStrictEqual(get(withoutPending(typed), "u.x"), { from: "Rome" })
+  })
+
+  it("keeps an unfinished date or time on text only where it was text before", () => {
+    const time = pendingTime("14:")
+    const born = pendingDate({ day: "3", month: "", year: "" })
+    assert.strictEqual(moved(Schema.NonEmptyString, Schema.NonEmptyString, time).x, time)
+    assert.strictEqual(moved(Schema.DateFromString, Schema.String, born).x, "")
+  })
+
+  it("keeps a union on a branch it knows, or on none, whatever tells its branches apart", () => {
+    const inner = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("C"), c: Schema.String }),
+      Schema.Struct({ _tag: Schema.Literal("D"), d: Schema.String })
+    ])
+    const first = Schema.Union([
+      Schema.Struct({ first: Schema.Literal("alpha"), a: Schema.String }),
+      Schema.Struct({ first: Schema.Literal("beta"), b: Schema.String })
+    ])
+    assert.deepStrictEqual(moved(inner, inner, { _tag: "D", d: "x" }).x, { _tag: "D", d: "x" })
+    assert.deepStrictEqual(moved(inner, inner, {}).x, {})
+    assert.deepStrictEqual(moved(Schema.Unknown, inner, { _tag: "E", d: "x" }).x, {})
+    assert.deepStrictEqual(moved(first, first, { first: "beta", b: "x" }).x, { first: "beta", b: "x" })
+    assert.deepStrictEqual(moved(Schema.Unknown, first, { first: 1 }).x, {})
+  })
+})
+
+describe("tagAt", () => {
+  const Pet = Schema.Union([
+    Schema.Struct({ _tag: Schema.Literal("Cat"), lives: Schema.Finite }),
+    Schema.Struct({ _tag: Schema.Literal("Dog"), breed: Schema.String })
+  ])
+  const root = describeSchema(Schema.Struct({ pet: Schema.NullOr(Pet) }))
+
+  it("is the branch a union is on, or null", () => {
+    assert.isNull(tagAt(root, { pet: null }, "pet"))
+    assert.isNull(tagAt(root, { pet: {} }, "pet"))
+    assert.deepStrictEqual(tagAt(root, { pet: { _tag: "Dog", breed: "x" } }, "pet"), { _tag: "Dog" })
+    assert.deepStrictEqual(tagAt(describeSchema(Pet), { _tag: "Cat" }, ""), { _tag: "Cat" })
   })
 })
 

@@ -19,6 +19,7 @@ export {
   type PendingNumber,
   pendingNumber,
   pendingText,
+  tagAt,
   withoutPending,
   write
 } from "./draft.ts"

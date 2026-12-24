@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest"
+import { assert, describe, it, vi } from "@effect/vitest"
 import { Effect, Result, Schema, SchemaGetter } from "effect"
 import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
 
@@ -450,6 +450,15 @@ describe("tagged unions", () => {
   it("offers every tag as a required select", () => {
     expectAt(pets, "_tag", { type: "select", options: ["A", "B"], required: true })
     expectAt(Schema.Struct({ pet: pets }), "pet._tag", { options: ["A", "B"], required: true })
+  })
+
+  it("never warns about a tag written as a plain literal", () => {
+    const warn = vi.spyOn(console, "warn")
+    const legacy = Schema.Struct({ _tag: Schema.Literal("Legacy"), x: Schema.String })
+    const root = describeSchema(Schema.Struct({ u: Schema.Union([legacy, Schema.TaggedStruct("New", { x: Schema.String })]) }))
+    assert.isDefined(lookup(root, "u.x", { u: { _tag: "Legacy" } }))
+    assert.strictEqual(warn.mock.calls.length, 0)
+    warn.mockRestore()
   })
 
   it("requires the fields of a nullable union, but not its tag", () => {

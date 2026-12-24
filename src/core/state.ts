@@ -38,23 +38,31 @@ const keyPathOf = (rowKeys: RowKeys, path: string): string =>
     return child(keyPath, key === undefined ? segment : `#${key}`)
   }, "")
 
-/** Gives every array in `draft` one key per row, keeping by position the keys it already had. */
-const reconcile = (draft: unknown, before: RowKeys, nextKey: number): Pick<FormState, "rowKeys" | "nextKey"> => {
+/**
+ * Gives every array in `draft` one key per row, keeping by position the keys it already had, except where
+ * `restarted` says so.
+ */
+const reconcile = (
+  draft: unknown,
+  before: RowKeys,
+  nextKey: number,
+  restarted: (path: string, rows: unknown) => boolean = () => false
+): Pick<FormState, "rowKeys" | "nextKey"> => {
   const after: Record<string, ReadonlyArray<string>> = {}
   let next = nextKey
   let changed = false
-  const visit = (value: unknown, keyPath: string): void => {
+  const visit = (value: unknown, keyPath: string, path: string): void => {
     if (Array.isArray(value)) {
-      const known = keysAt(before, keyPath)
+      const known = restarted(path, value) ? undefined : keysAt(before, keyPath)
       const keys = known?.length === value.length ? known : value.map((_, index) => known?.[index] ?? String(next++))
       changed ||= keys !== known
       put(after, keyPath, keys)
-      value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`)))
+      value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`), child(path, String(index))))
     } else if (Predicate.isObject(value)) {
-      for (const [name, field] of Object.entries(value)) visit(field, child(keyPath, name))
+      for (const [name, field] of Object.entries(value)) visit(field, child(keyPath, name), child(path, name))
     }
   }
-  visit(draft, "")
+  visit(draft, "", "")
   changed ||= Object.keys(after).length !== Object.keys(before).length
   return changed ? { rowKeys: after, nextKey: next } : { rowKeys: before, nextKey }
 }
@@ -67,10 +75,15 @@ export const init = (root: Node, initial?: unknown): FormState => {
 const edited = (state: FormState, path: string): ReadonlyArray<string> =>
   state.edited.includes(path) ? state.edited : [...state.edited, path]
 
-const edit = (state: FormState, draft: unknown, path: string): FormState =>
+const edit = (
+  state: FormState,
+  draft: unknown,
+  path: string,
+  restarted?: (path: string, rows: unknown) => boolean
+): FormState =>
   draft === state.draft
     ? state
-    : { ...state, draft, edited: edited(state, path), ...reconcile(draft, state.rowKeys, state.nextKey) }
+    : { ...state, draft, edited: edited(state, path), ...reconcile(draft, state.rowKeys, state.nextKey, restarted) }
 
 // Changing or emptying the tag of a union changes the whole union: its old fields go or lose their meaning.
 const editedPath = (root: Node, draft: unknown, path: string): string => {
@@ -79,8 +92,14 @@ const editedPath = (root: Node, draft: unknown, path: string): string => {
   return keys.at(-1) === "_tag" && lookup(root, parent, draft)?.type === "union" ? parent : path
 }
 
-export const change = (root: Node, state: FormState, path: string, value: unknown): FormState =>
-  edit(state, write(root, state.draft, path, value), editedPath(root, state.draft, path))
+export const change = (root: Node, state: FormState, path: string, value: unknown): FormState => {
+  const around = editedPath(root, state.draft, path)
+  // A list that restarted with its branch is another list, so nothing a renderer kept for its rows survives.
+  const restarted = around === path
+    ? undefined
+    : (list: string, rows: unknown) => contains(around, list) && get(state.draft, list) !== rows
+  return edit(state, write(root, state.draft, path, value), around, restarted)
+}
 
 export const clearField = (root: Node, state: FormState, path: string): FormState =>
   edit(state, clear(root, state.draft, path), editedPath(root, state.draft, path))
