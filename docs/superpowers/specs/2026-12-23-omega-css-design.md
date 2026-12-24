@@ -50,7 +50,7 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
 | `checkbox` | the row of a single checkbox and its label |
 | `chips`, `chip` | the chips of `autocompletemultiple`, with its input, and each of them. The attributes of the kit are on every Combobox of the app too, so we never style by those alone |
-| `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
+| `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring, with the corners of the default summary |
 | `errors` | the content of the default summary: see [The error summary](#the-error-summary) |
 | `errors-title`, `errors-message`, `errors-list`, `errors-link` | its title, a general message, the list of fields, a link to a field |
 | `status` | the saving status |
@@ -161,7 +161,7 @@ What `Errors` draws can be restyled whole, one side of the border at a time, wit
 A border token holds the whole border, as the CSS property does. A summary with only a thick line at its start:
 
 ```css
-[data-omega="errors"] {
+[data-omega="summary"] {
   --omega-errors-border: 0 none;
   --omega-errors-border-inline-start: 4px solid var(--omega-danger);
   --omega-errors-radius: 0;

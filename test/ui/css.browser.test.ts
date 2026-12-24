@@ -503,6 +503,17 @@ it("the ring of the summary", async () => {
   expectRing(mark(form, "summary"))
 })
 
+it("the ring of the summary has the corners of its box", async () => {
+  styles({ after: ".round { --omega-radius: 9px } .square { --omega-errors-radius: 0 }" })
+  for (const [name, radius] of [["round", "9px"], ["round square", "0px"]] as const) {
+    const form = await failed()
+    form.className = name
+    expect(look(mark(form, "summary")).borderRadius).toBe(radius)
+    expect(look(mark(form, "errors")).borderRadius).toBe(radius)
+    await cleanups.pop()?.()
+  }
+})
+
 for (const scheme of ["light", "dark"]) {
   it(`contrast of the summary in ${scheme}`, async () => {
     styles()

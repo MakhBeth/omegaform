@@ -412,6 +412,10 @@
 
   /* The summary. Its tokens have no value on :root: each falls back to a general one. */
 
+  :where([data-omega="summary"]) {
+    border-radius: var(--omega-errors-radius, var(--omega-radius));
+  }
+
   :where([data-omega="errors"]) {
     padding: var(--omega-errors-padding, var(--omega-space-3));
     border-block-start: var(
