@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5, the CSS, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md).
-**Next step:** the merge of phase 5.bis, done and reviewed on `feat/classes`, following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
+**Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
+**Next step:** phase 6. Decision 5 comes first.
 
 ## Where to pick up
 
@@ -21,7 +21,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
-| 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | 🟡 reviewed, to merge |
+| 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
