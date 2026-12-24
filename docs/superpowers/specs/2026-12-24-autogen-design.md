@@ -82,6 +82,7 @@ props: { initial: { id: "" } }    // saves "": it was written on purpose
 
 - It counts as given when it is in `initial`, when the field itself has a default in the Schema, one on the struct around it not being enough, or when the field is drawn elsewhere in the form, by an `Input` or another `AutoGen` **(call)**. An optional field needs nothing.
 - People see the error in the summary, without a link, and `isValid` stays `false`. The developer gets a `console.error` that names the path and says to use `initial` or a default **(call)**.
+- Known limit: a default that fails counts all the same. When it breaks its own Schema, as `"42"` on a text of at most 1 character, or needs a service, the form already starts from `""`, and that `""` is saved. The Schema is what to fix.
 - A struct or a row that goes takes what `initial` gave it along: one added later starts anew.
 - In a new row, and in a struct people add, `initial` can't help: the value comes from a default in the Schema, or the field is drawn **(call)**.
 - `clear` ignores `initial`, so after it a value that only `initial` gave is missing again **(call)**.
