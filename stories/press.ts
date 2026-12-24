@@ -1,11 +1,12 @@
 import { userEvent, within } from "storybook/test"
 
-/** Presses a button while the story loads. The form can't take the focus until somebody uses the page. */
+/** Presses a button while the story loads, and keeps the focus out of it until somebody uses the page. */
 export const press = async (canvas: HTMLElement, name: string): Promise<void> => {
   const used = new AbortController()
   const { signal } = used
   canvas.addEventListener("focusin", ({ target }) => {
-    if (target instanceof HTMLElement) target.blur()
+    // The summary, which only the form can focus. A Tab that comes from outside the page must work.
+    if (target instanceof HTMLElement && target.tabIndex < 0) target.blur()
   }, { signal })
   for (const event of ["pointerdown", "keydown"]) {
     // The events of `userEvent` are not trusted.
@@ -13,5 +14,7 @@ export const press = async (canvas: HTMLElement, name: string): Promise<void> =>
       if (isTrusted) used.abort()
     }, { capture: true, signal })
   }
-  await userEvent.click(within(canvas).getByRole("button", { name }))
+  const button = within(canvas).getByRole("button", { name })
+  await userEvent.click(button)
+  button.blur()
 }

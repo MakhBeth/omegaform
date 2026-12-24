@@ -5,7 +5,9 @@ import * as FormStories from "../form/form.stories.ts"
 
 # Basics
 
-`omega.css` gives every part of a form a neutral look, in light and dark. An app changes it with CSS custom properties, the tokens, and any rule of its own wins.
+**OmegaForm works without any stylesheet.** Labels, errors, focus and keyboard don't depend on CSS: without it a form looks like plain HTML, and you can style it all yourself.
+
+`omega.css` is optional, and we recommend it. It gives every part of a form a neutral look, in light and dark. An app changes it with CSS custom properties, the tokens, and any rule of its own wins.
 
 <Canvas of={FormStories.WithErrors} sourceState="none" />
 
@@ -26,7 +28,7 @@ import "omegaform/omega.css"
 
 With Vite, also add [`cssTarget`](?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
 
-It is optional, and we recommend it. Without it a form works the same: labels, errors, focus and keyboard don't depend on it. It looks like plain HTML, and the lists that open have the box the browser gives them.
+Without it, the lists that open have the box the browser gives them.
 
 It styles only what OmegaForm draws. Your page, your own elements inside the form and buttons other than submit stay as they are.
 
