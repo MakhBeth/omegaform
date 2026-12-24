@@ -1,7 +1,7 @@
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
-import type { FormState } from "../core/state.ts"
+import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
 import type { FieldError } from "../core/validate.ts"
 import type { Attrs } from "./renderer.ts"
@@ -11,12 +11,20 @@ export interface Texts {
   readonly i18nNamespace?: string | undefined
 }
 
+/** The last row taken out, until the next change. `path` has its key, so no two are the same. */
+export interface Removed {
+  readonly path: string
+  readonly row: number
+  readonly left: number
+}
+
 export interface Shared {
   readonly state: FormState
   readonly errors: ReadonlyArray<FieldError>
   /** `errors` by path: each field reads its own without going through every other one. */
   readonly messages: ReadonlyMap<string, ReadonlyArray<string>>
   readonly saving: boolean
+  readonly removed: Removed | undefined
   readonly trans: Trans | undefined
   readonly fields: ReadonlyArray<{ readonly path: string; readonly label: string | undefined; readonly id: string }>
 }
@@ -26,6 +34,8 @@ export interface FieldView {
   readonly value: unknown
   readonly label: string
   readonly required: boolean
+  /** The rows around it, as `rowNumbers` writes them. Only the summary asks. */
+  readonly row: () => string
   readonly errors: ReadonlyArray<string>
 }
 
@@ -34,15 +44,10 @@ export interface FieldOverrides {
   readonly required?: boolean | undefined
 }
 
-export const messagesByPath = (errors: ReadonlyArray<FieldError>): ReadonlyMap<string, ReadonlyArray<string>> => {
-  const messages = new Map<string, Array<string>>()
-  for (const { message, path } of errors) {
-    const at = messages.get(path)
-    if (at === undefined) messages.set(path, [message])
-    else at.push(message)
-  }
-  return messages
-}
+export const messagesByPath = (errors: ReadonlyArray<FieldError>): ReadonlyMap<string, ReadonlyArray<string>> =>
+  new Map(
+    Array.from(Map.groupBy(errors, ({ path }) => path), ([path, found]) => [path, found.map(({ message }) => message)])
+  )
 
 export type ReadField = (form: Shared, path: string, overrides?: FieldOverrides) => FieldView
 
@@ -54,6 +59,7 @@ export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nN
       node,
       value: get(draft, path),
       label: fieldLabel({ path, node, label: overrides?.label, trans: form.trans, i18nNamespace }),
+      row: () => rowNumbers(root, draft, path),
       required: overrides?.required ?? node?.required === true,
       errors: form.messages.get(path) ?? []
     }

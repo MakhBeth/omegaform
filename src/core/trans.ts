@@ -9,6 +9,10 @@ export interface MessageParams {
   readonly "form.includes_error": Record<never, never>
   readonly "form.saving": Record<never, never>
   readonly "form.optional": Record<never, never>
+  /** `row` counts from 1. */
+  readonly "form.row_removed": { readonly row: number; readonly left: number }
+  /** How the summary names a field in a row. `row` is `"2.1"` for the first row in the second one. */
+  readonly "form.row_label": { readonly label: string; readonly row: string }
   readonly "form.decimal_separator": Record<never, never>
   readonly "form.increase": { readonly label: string }
   readonly "form.decrease": { readonly label: string }
@@ -34,6 +38,9 @@ export interface MessageParams {
   readonly "validation.string.maxLength": { readonly maxLength: number }
   readonly "validation.array.minLength": { readonly minLength: number }
   readonly "validation.array.maxLength": { readonly maxLength: number }
+  /** For a list drawn as rows, with the number still to add or to take out. */
+  readonly "validation.rows.minLength": { readonly minLength: number; readonly missing: number }
+  readonly "validation.rows.maxLength": { readonly maxLength: number; readonly extra: number }
   readonly "validation.date.missing": { readonly day: boolean; readonly month: boolean; readonly year: boolean }
   readonly "validation.date.day": { readonly last: number }
   readonly "validation.date.month": Record<never, never>

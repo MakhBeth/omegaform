@@ -2,10 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Redacted, Schema } from "effect"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
+  addRowTo,
   changeField,
   clearSession,
   leaveField,
   decoderFor,
+  removeRowFrom,
   resetSession,
   type Session,
   startSession,
@@ -31,6 +33,8 @@ const form = <T, E>(schema: Schema.Codec<T, E>) => {
     start: (initial?: unknown) => startSession(root, initial),
     change: (session: Session, path: string, value: unknown) => changeField(root, decoder, session, path, value),
     leave: (session: Session, path: string) => leaveField(decoder, session, path),
+    add: (session: Session, path: string) => addRowTo(root, decoder, session, path),
+    remove: (session: Session, path: string, index: number) => removeRowFrom(root, decoder, session, path, index),
     submit: (session: Session) => trySubmit(decoder, session)
   }
 }
@@ -129,6 +133,97 @@ describe("validation", () => {
     const used = [...keys(started), ...keys(cleared), ...keys(again)]
     assert.lengthOf(used, 7)
     assert.strictEqual(new Set(used).size, 7)
+  })
+})
+
+describe("rows", () => {
+  const User = Schema.Struct({ name: Schema.NonEmptyString })
+  const Users = Schema.Struct({ users: Schema.Array(User) })
+  const named = (...names: ReadonlyArray<string>) => ({ users: names.map((name) => ({ name })) })
+
+  it("keep their errors when another one goes", () => {
+    const { remove, start, submit } = form(Users)
+    const failed = submit(start(named("", "b", ""))).session
+    assert.deepStrictEqual(paths(failed), ["users.0.name", "users.2.name"])
+    assert.deepStrictEqual(paths(remove(failed, "users", 1)), ["users.0.name", "users.1.name"])
+    assert.deepStrictEqual(paths(remove(failed, "users", 0)), ["users.1.name"])
+    assert.strictEqual(remove(failed, "users", 9), failed)
+  })
+
+  it("show no errors when new, until the next submit", () => {
+    const { add, start, submit } = form(Users)
+    const added = add(submit(start(named("", "b", ""))).session, "users")
+    assert.deepStrictEqual(paths(added), ["users.0.name", "users.2.name"])
+    assert.deepStrictEqual(paths(submit(added).session), ["users.0.name", "users.2.name", "users.3.name"])
+  })
+
+  it("show nothing on leaving a field nobody touched, a tag included", () => {
+    const Pet = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("Cat"), name: Schema.NonEmptyString }),
+      Schema.Struct({ _tag: Schema.Literal("Dog"), name: Schema.NonEmptyString })
+    ])
+    const { add, change, leave, start } = form(Schema.Struct({ pets: Schema.Array(Pet) }))
+    const added = add(start(), "pets")
+    assert.strictEqual(leave(added, "pets.0._tag"), added)
+    assert.strictEqual(leave(added, "pets.0.name"), added)
+    const tagged = change(added, "pets.0._tag", "Cat")
+    assert.strictEqual(leave(tagged, "pets.0.name"), tagged)
+    const typed = change(change(tagged, "pets.0.name", "x"), "pets.0.name", "")
+    assert.deepStrictEqual(paths(leave(typed, "pets.0.name")), ["pets.0.name"])
+  })
+
+  it("show nothing on leaving a field that started again with its branch", () => {
+    const { change, leave, start } = form(Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Cat", { x: Schema.String, name: Schema.NonEmptyString }),
+        Schema.TaggedStruct("Dog", { x: Schema.Literals(["S", "M"]), name: Schema.NonEmptyString })
+      ])
+    }))
+    const typed = change(change(change(start(), "pet.x", "a"), "pet.name", "b"), "pet.name", "")
+    const dog = change(typed, "pet._tag", "Dog")
+    assert.strictEqual(leave(dog, "pet.x"), dog)
+    assert.deepStrictEqual(paths(leave(dog, "pet.name")), ["pet.name"])
+  })
+
+  it("show nothing on leaving a new row's field after the whole form changed branch", () => {
+    const Root = Schema.Union([
+      Schema.TaggedStruct("Solo", { name: Schema.NonEmptyString }),
+      Schema.TaggedStruct("Team", { users: Schema.Array(User) })
+    ])
+    const { add, change, leave, start } = form(Root)
+    const added = add(change(start(), "_tag", "Team"), "users")
+    assert.strictEqual(leave(added, "users.0.name"), added)
+  })
+
+  it("take what people changed with them", () => {
+    const { change, leave, remove, start } = form(Users)
+    const typed = change(start(named("a", "b")), "users.1.name", "")
+    assert.deepStrictEqual(paths(leave(remove(typed, "users", 0), "users.0.name")), ["users.0.name"])
+  })
+
+  it("come and go without decoding while no error is on show", () => {
+    const { add, remove, runs, start } = form(Users)
+    const session = remove(add(start(named("a")), "users"), "users", 0)
+    assert.strictEqual(runs(), 0)
+    assert.isUndefined(session.isValid)
+  })
+
+  const AtLeastTwo = Schema.Struct({ users: Schema.Array(User).check(Schema.isMinLength(2)) })
+
+  it("lose the error on their list as soon as there are enough", () => {
+    const { add, change, start, submit } = form(AtLeastTwo)
+    const failed = submit(start(named("a"))).session
+    assert.deepStrictEqual(paths(failed), ["users"])
+    const added = add(failed, "users")
+    assert.deepStrictEqual(paths(added), [])
+    assert.deepStrictEqual(paths(change(added, "users.1.name", "b")), [])
+  })
+
+  it("show nothing below the minimum until the submit", () => {
+    const { remove, start, submit } = form(AtLeastTwo)
+    const removed = remove(start(named("a", "b")), "users", 0)
+    assert.deepStrictEqual(paths(removed), [])
+    assert.deepStrictEqual(paths(submit(removed).session), ["users"])
   })
 })
 

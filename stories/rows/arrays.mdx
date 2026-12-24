@@ -1,0 +1,197 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as RowsStories from "./rows.stories.ts"
+
+<Meta title="OmegaForm/Rows and branches/Arrays" />
+
+# Arrays
+
+A list of structs, or of texts people write, becomes rows to add and take out. You keep your own markup: `array(path)` gives the parts to put on it.
+
+<Canvas of={RowsStories.Team} sourceState="none" />
+
+## The first list
+
+```ts
+const Team = Schema.Struct({
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString })).check(Schema.isMinLength(2))
+})
+
+const TeamForm = form.make("TeamForm", Team)
+```
+
+```ts
+TeamForm.Form(h, {
+  view: ({ array, root, submit }) => {
+    const people = array("people")
+    return root(h.form).children(
+      people.rows.map((person) =>
+        person.root(h.fieldset).children(
+          person.title(h.legend).children(`Person ${person.index + 1}`),
+          TeamForm.Input(h, `${person.path}.name`),
+          person.remove(h.button).children("Remove")
+        )
+      ),
+      people.error(h.p),
+      people.add(h.button).children("Add another person"),
+      TeamForm.Errors(h),
+      submit(h.button).children("Save"),
+      TeamForm.Status(h)
+    )
+  }
+})
+```
+
+- `root` makes the element a group with the name of its `title`. A screen reader says "Person 2" on entering it
+- `remove` takes the row out. Its name includes the title: "Remove Person 2"
+- `error` is the error on the list itself. Without one it draws nothing
+- `add` puts an empty row at the end
+
+A path that isn't a list doesn't compile: `array("people.0.name")` is a text.
+
+A list of literals, such as `Schema.Array(Schema.Literals(["Spa", "Parking"]))`, is better as [checkboxes](?path=/docs/omegaform-inputs-choices--docs), with a single `Input`.
+
+## The path and the index of a row
+
+`row.path` goes in `Input`, and in `array` for a list in the row. It isn't for reading: it holds the key of the row, which stays the same when the rows before it go.
+
+```ts
+person.path  // "people.#3"
+person.index // 1
+```
+
+To read a value, use the index. This writes the name in the title while people type it:
+
+```ts
+const name = values.people?.[person.index]?.name
+
+person.title(h.legend).children(`Person ${person.index + 1}`, name ? `: ${name}` : "")
+// "Person 2: Grace"
+```
+
+The `?.` are there because a draft can miss any field.
+
+## Lists in a row
+
+The phones of a person are an `array` like any other:
+
+```ts
+const phones = array(`${person.path}.phones`)
+
+phones.rows.map((phone) =>
+  phone.root(h.fieldset).children(
+    phone.title(h.legend).children(`Phone ${phone.index + 1}`),
+    TeamForm.Input(h, `${phone.path}.number`),
+    phone.remove(h.button).children("Remove")
+  )
+),
+phones.add(h.button).children("Add a phone")
+```
+
+In the example at the top, take out person 1: the phones of person 2 stay with them.
+
+## Lists of text
+
+The row is the field itself, so its path goes straight in `Input`:
+
+```ts
+const Profile = Schema.Struct({
+  links: Schema.Array(Schema.NonEmptyString).check(Schema.isMinLength(1))
+})
+```
+
+```ts
+links.rows.map((link) =>
+  link.root(h.div).children(
+    link.title(h.h3).children(`Link ${link.index + 1}`),
+    ProfileForm.Input(h, link.path, { label: "Address of the page" }),
+    link.remove(h.button).children("Remove")
+  )
+)
+```
+
+<Canvas of={RowsStories.Links} sourceState="none" />
+
+## Too few or too many
+
+An optional list starts with no rows, and its minimum counts from the first one. Take that out, and the list is `null` again:
+
+```ts
+links: Schema.NullOr(Schema.NonEmptyArray(Schema.String))
+```
+
+The buttons stay enabled at the limits. The submit says what to fix, and the summary links to `add`:
+
+<Markdown>{`
+| Rows | Rule | Message |
+|---|---|---|
+| 0 | \`Schema.isMinLength(2)\` | Add at least 2 |
+| 1 | \`Schema.isMinLength(2)\` | Add 1 more. You need at least 2 |
+| 6 | \`Schema.isMaxLength(5)\` | Remove 1. You can have up to 5 |
+`}</Markdown>
+
+To change the text, use `trans`. The links above have their own: press **Save** without adding one.
+
+```ts
+OmegaForm.init({
+  trans: {
+    "validation.rows.minLength": ({ missing }) => missing === 1 ? "Add a link to your work" : `Add ${missing} links`,
+    "validation.rows.maxLength": ({ maxLength }) => `${maxLength} links are enough`
+  }
+})
+```
+
+In the summary, a field in a row says which one: "Name (row 2)", and "Number (row 2.1)" for the first phone of person 2. That text is `form.row_label`:
+
+```ts
+trans: {
+  "form.row_label": ({ label, row }) => `${label}, number ${row}`
+}
+```
+
+## Where the focus goes
+
+<Markdown>{`
+| Action | Focus | Announced |
+|---|---|---|
+| Add | The first control of the new row | Nothing more: the focus already reads it |
+| Remove, with rows after it | The row that takes its place | Row 2 removed, 2 left |
+| Remove the last of several | The row before | Row 3 removed, 2 left |
+| Remove the only one | \`add\` | Row 1 removed, 0 left |
+`}</Markdown>
+
+`Status(h)` is what announces it, so draw it in every form with rows, also without `save`:
+
+```ts
+submit(h.button).children("Save"),
+TeamForm.Status(h)
+```
+
+The text is `form.row_removed`:
+
+```ts
+trans: {
+  "form.row_removed": ({ left, row }) => left === 0 ? "Nobody left" : `Person ${row} is out, ${left} to go`
+}
+```
+
+## Look
+
+`row`, `row-title`, `row-remove` and `row-add` are the names, for CSS and for [classes](?path=/docs/omegaform-styling-classes--docs):
+
+```css
+[data-omega-form="row"] {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  padding-inline: 0;
+}
+```
+
+```ts
+OmegaForm.init({
+  classes: { row: "rounded-md border p-4", "row-remove": "text-sm underline" }
+})
+```
+
+## Full code
+
+<Source of={RowsStories.Team} />

@@ -5,7 +5,7 @@ import type { DateParts } from "../core/date.ts"
 import type { FieldMeta } from "../core/meta.ts"
 import type { Limits } from "../core/number.ts"
 import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
-import type { At, Path } from "../core/path.ts"
+import type { At, Each, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
 import type { Classes } from "./classes.ts"
 
@@ -219,12 +219,19 @@ type Fits<V, Reg, T, O> = false extends IsLeaf<V> ? false
 // Asking for `any` before opening a `Redacted` keeps TypeScript from trying every path of a 1000-field schema (TS2589).
 type Takes<A, Reg, T, O> = 0 extends 1 & A ? false : Fits<Editable<A>, Reg, T, O>
 
+type InBranch<B, Reg, T, O> = B extends [infer V]
+  ? [NonNullable<V>] extends [never] ? false : Takes<NonNullable<V>, Reg, T, O>
+  : never
+
 /**
- * The paths of `P` that the renderer of `T` can edit, or the one the schema asks for when `T` is `never`. `O` is
- * checked here too: an option that read `At<E, P>` by itself would stop TypeScript on a 1000-field schema (TS2589).
+ * The paths of `P` that the renderer of `T` can edit, in at least one branch of a union with a `_tag`, or the one
+ * the schema asks for when `T` is `never`. `O` is checked here too: an option that read `At<E, P>` by itself would
+ * stop TypeScript on a 1000-field schema (TS2589).
  */
 export type Usable<E, P extends string, Reg, T, O = never> = P extends unknown
-  ? Takes<NonNullable<At<E, P>>, Reg, T, O> extends true ? P : never
+  ? Takes<NonNullable<At<E, P>>, Reg, T, O> extends true ? P
+  : true extends InBranch<Each<E, P>, Reg, T, O> ? P
+  : never
   : never
 
 export type AnyOptions = ReadonlyArray<ChoiceOption<ChoiceValue>>

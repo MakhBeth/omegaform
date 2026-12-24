@@ -1,0 +1,152 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as RowsStories from "./rows.stories.ts"
+
+<Meta title="OmegaForm/Rows and branches/Unions" />
+
+# Unions
+
+A union asks a question first, and the answer decides the fields that follow. The question is an `Input` on `_tag`, the fields a `Match` on `tag(path)`.
+
+<Canvas of={RowsStories.Pet} sourceState="none" />
+
+## Radio buttons and `Match`
+
+```ts
+const Pet = Schema.Union([
+  Schema.TaggedStruct("Cat", { lives: Schema.Int }),
+  Schema.TaggedStruct("Dog", { breed: Schema.NonEmptyString })
+])
+
+const OwnerForm = form.make("OwnerForm", Schema.Struct({ pet: Schema.NullOr(Pet) }))
+```
+
+```ts
+import { Match } from "effect"
+
+OwnerForm.Form(h, {
+  view: ({ root, submit, tag }) =>
+    root(h.form).children(
+      OwnerForm.Input(h, "pet._tag", { label: "Pet" }),
+      Match.value(tag("pet")).pipe(
+        Match.tag("Cat", () => OwnerForm.Input(h, "pet.lives")),
+        Match.tag("Dog", () => OwnerForm.Input(h, "pet.breed")),
+        Match.when(null, () => null),
+        Match.exhaustive
+      ),
+      submit(h.button).children("Save")
+    )
+})
+```
+
+Forget a branch, or `null`, and `Match.exhaustive` doesn't compile. Don't use `Match.tagsExhaustive`: it compiles without `null`, and then throws on a form nobody has filled in.
+
+In a list, a row can be a union too: `tag(row.path)`.
+
+## What `tag` returns
+
+<Markdown>{`
+| Moment | \`tag("pet")\` |
+|---|---|
+| Just opened | \`null\` |
+| Cat chosen | \`{ _tag: "Cat" }\` |
+| Dog chosen | \`{ _tag: "Dog" }\` |
+| After the × | \`null\` |
+`}</Markdown>
+
+A union of `TaggedStruct` that can't be `null` opens on its first branch instead, because the schema fills in that `_tag`:
+
+```ts
+Schema.Struct({ pet: Pet })
+// Just opened: tag("pet") is { _tag: "Cat" }
+```
+
+To make people choose, write the tag as a literal. Then it opens on `null`:
+
+```ts
+Schema.Struct({ _tag: Schema.Literal("Cat"), lives: Schema.Int })
+```
+
+The example at the top shows it under the fields. Only `_tag` is in there. The other values are in `values`:
+
+```ts
+tag("pet")        // { _tag: "Cat" }
+values.pet        // { _tag: "Cat", lives: 9 }
+```
+
+## A union people can skip
+
+With `Schema.NullOr`, the radio buttons are optional and have a × that takes the answer back. The whole union becomes `null` again:
+
+```ts
+// Dog, then ×, then Save
+{ pet: null }
+```
+
+## A union at the root
+
+When the whole form is a union, `tag` takes no path, and the paths start from the fields:
+
+```ts
+const DeliveryForm = form.make("DeliveryForm", Delivery)
+
+DeliveryForm.Input(h, "_tag", { label: "Delivery" })
+
+Match.value(tag()).pipe(/* one Match.tag for each branch */)
+```
+
+<Canvas of={RowsStories.Delivery} sourceState="none" />
+
+## What stays on a switch
+
+A value that the new branch can hold stays. Any other starts again.
+
+The example above opens on *Pickup*. Write an email and a shop, then choose *Home*:
+
+```ts
+// Pickup
+{ _tag: "Pickup", email: "ada@example.com", address: "Main Street" }
+
+// Home: the email stays, the address is another type and starts again
+{ _tag: "Home", email: "ada@example.com", address: { street: "", city: "" } }
+```
+
+A field that only the old branch has isn't sent. A choice that isn't in the new list starts again too.
+
+## A field with two types
+
+`address` is a text in *Pickup* and a struct in *Home*. Draw each one inside its own branch:
+
+```ts
+Match.tag("Pickup", () => DeliveryForm.Input(h, "address", { label: "Shop" })),
+Match.tag("Home", () => [
+  DeliveryForm.Input(h, "address.street"),
+  DeliveryForm.Input(h, "address.city")
+])
+```
+
+Both paths compile anywhere in the form, because each is right in one branch. Outside `Match`, `Input(h, "address")` would show an empty text in *Home*.
+
+## Told apart by another field
+
+A union without `_tag` has no `tag`. Read the field from `values`:
+
+```ts
+const Payment = Schema.Union([
+  Schema.Struct({ method: Schema.Literal("card"), holder: Schema.NonEmptyString }),
+  Schema.Struct({ method: Schema.Literal("transfer"), iban: Schema.NonEmptyString })
+])
+```
+
+```ts
+PaymentForm.Input(h, "method"),
+values.method === "card" ? PaymentForm.Input(h, "holder") : null,
+values.method === "transfer" ? PaymentForm.Input(h, "iban") : null
+```
+
+<Canvas of={RowsStories.Payment} sourceState="none" />
+
+Here every value stays on a switch, also one whose type changes. When two branches give a field different types, use `_tag`.
+
+## Full code
+
+<Source of={RowsStories.Pet} />

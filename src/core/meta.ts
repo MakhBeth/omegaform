@@ -10,6 +10,7 @@ import {
   SchemaGetter,
   SchemaTransformation
 } from "effect"
+import { memoize } from "effect/Function"
 import { get, isIndex, segments } from "./path.ts"
 
 interface Base {
@@ -175,41 +176,45 @@ const isIsoEncoding = (ast: AST.AST, links: AST.Encoding): boolean => {
     && links.every(passesTextOn)
 }
 
-/** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
-const sourceOf = (declared: AST.AST): Source => {
-  let ast = declared
-  let codec = declared
-  let optionalKey: boolean | undefined
-  let title: string | undefined
-  let format: string | undefined
-  let redacted = false
-  let sealed = false
-  let label: string | undefined
-  let date = false
-  let iso: boolean | undefined
-  while (true) {
-    title ??= annotation("title")(ast)
-    format ??= annotation("format")(ast)
-    redacted ||= isDeclared(ast, "effect/schema/Redacted")
-    label ??= labelOf(ast)
-    date ||= isDeclared(ast, "effect/schema/Date")
-    if (ast.encoding !== undefined) {
-      iso = isIsoEncoding(ast, ast.encoding)
-      date ||= iso
-      ast = ast.encoding[ast.encoding.length - 1]!.to
-      continue
-    }
-    optionalKey ??= AST.isOptional(ast)
-    if (AST.isSuspend(ast)) {
-      ast = ast.thunk()
-    } else if (isDeclared(ast, "effect/schema/Redacted")) {
-      ast = codec = ast.typeParameters[0]!
-      sealed = true
-    } else {
-      return { ast, codec, optionalKey, title, format, redacted, sealed, label, date, iso }
-    }
-  }
+interface Followed extends Omit<Source, "ast" | "optionalKey"> {
+  readonly optionalKey: boolean | undefined
 }
+
+const follow = (ast: AST.AST, before: Followed): Source => {
+  const seen: Followed = {
+    ...before,
+    title: before.title ?? annotation("title")(ast),
+    format: before.format ?? annotation("format")(ast),
+    redacted: before.redacted || isDeclared(ast, "effect/schema/Redacted"),
+    label: before.label ?? labelOf(ast),
+    date: before.date || isDeclared(ast, "effect/schema/Date")
+  }
+  if (ast.encoding !== undefined) {
+    const iso = isIsoEncoding(ast, ast.encoding)
+    return follow(ast.encoding[ast.encoding.length - 1]!.to, { ...seen, iso, date: seen.date || iso })
+  }
+  const optionalKey = seen.optionalKey ?? AST.isOptional(ast)
+  if (AST.isSuspend(ast)) return follow(ast.thunk(), { ...seen, optionalKey })
+  if (isDeclared(ast, "effect/schema/Redacted")) {
+    const codec = ast.typeParameters[0]!
+    return follow(codec, { ...seen, optionalKey, codec, sealed: true })
+  }
+  return { ...seen, ast, optionalKey }
+}
+
+/** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
+const sourceOf = (declared: AST.AST): Source =>
+  follow(declared, {
+    codec: declared,
+    optionalKey: undefined,
+    title: undefined,
+    format: undefined,
+    redacted: false,
+    sealed: false,
+    label: undefined,
+    date: false,
+    iso: undefined
+  })
 
 const isNullish = ({ ast }: Source) => AST.isNull(ast) || AST.isUndefined(ast)
 
@@ -230,11 +235,6 @@ const membersOf = (union: AST.Union, around: Source): ReadonlyArray<Source> =>
     }
     return AST.isUnion(own.ast) && !own.sealed ? membersOf(own.ast, member) : [member]
   })
-
-const lazy = <A>(compute: () => A): () => A => {
-  let cached: { readonly value: A } | undefined
-  return () => (cached ??= { value: compute() }).value
-}
 
 // SAFETY: the entries are the ones of `fields` without those that are `undefined`, which is the type returned.
 const defined = <A extends object>(fields: A): { [K in keyof A]?: Exclude<A[K], undefined> } =>
@@ -338,40 +338,40 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
   return { ...leaf, type: "unknown" }
 }
 
-const describeStruct = (ast: AST.Objects, base: Base): StructNode => {
-  // Computed on first read, so a recursive schema is described only as deep as it is used.
-  const fields = lazy(() =>
-    Object.fromEntries(
-      ast.propertySignatures
-        .filter((property) => !Predicate.isSymbol(property.name))
-        .map((property) => [String(property.name), describeAst(property.type)])
-    )
+// Called on first read, so a recursive schema is described only as deep as it is used.
+const fieldsOf = memoize((ast: AST.Objects): StructNode["fields"] =>
+  Object.fromEntries(
+    ast.propertySignatures
+      .filter((property) => !Predicate.isSymbol(property.name))
+      .map((property) => [String(property.name), describeAst(property.type)])
   )
-  return {
-    ...base,
-    type: "struct",
-    objects: ast,
-    get fields() {
-      return fields()
-    }
-  }
-}
+)
 
-const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode => {
-  const elements = lazy(() => ast.elements.map(describeAst))
-  const rest = lazy(() => ast.rest[0] === undefined ? undefined : describeAst(ast.rest[0]))
-  return {
-    ...base,
-    type: "array",
-    required: base.required && (refusesEmpty(codec, []) ?? ast.elements.length > 0),
-    get elements() {
-      return elements()
-    },
-    get rest() {
-      return rest()
-    }
+const itemsOf = memoize((ast: AST.Arrays): Pick<ArrayNode, "elements" | "rest"> => ({
+  elements: ast.elements.map((element) => describeAst(element)),
+  rest: ast.rest[0] === undefined ? undefined : describeAst(ast.rest[0])
+}))
+
+const describeStruct = (ast: AST.Objects, base: Base): StructNode => ({
+  ...base,
+  type: "struct",
+  objects: ast,
+  get fields() {
+    return fieldsOf(ast)
   }
-}
+})
+
+const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode => ({
+  ...base,
+  type: "array",
+  required: base.required && (refusesEmpty(codec, []) ?? ast.elements.length > 0),
+  get elements() {
+    return itemsOf(ast).elements
+  },
+  get rest() {
+    return itemsOf(ast).rest
+  }
+})
 
 const valuesIn = (ast: AST.AST): ReadonlyArray<AST.LiteralValue> | undefined =>
   AST.isLiteral(ast) ? [ast.literal] : AST.isEnum(ast) ? ast.enums.map(([, value]) => value) : undefined
@@ -468,6 +468,12 @@ export const acceptsNullish = (ast: AST.AST, value: null | undefined): boolean =
   if (source.sealed) return false
   const members = AST.isUnion(source.ast) ? membersOf(source.ast, source) : [source]
   return members.some(({ ast }) => value === null ? AST.isNull(ast) : AST.isUndefined(ast))
+}
+
+/** Every type of a field that takes several, such as text or a number: a form draws only one of them. */
+export const typesOf = (field: FieldMeta): ReadonlyArray<FieldMeta> => {
+  const source = sourceOf(field.ast)
+  return AST.isUnion(source.ast) ? membersOf(source.ast, source).map((member) => describeLeaf(member, field)) : []
 }
 
 /** Whether the field, or a member of its union, is a secret. */

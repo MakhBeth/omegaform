@@ -3,7 +3,7 @@ import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
 import { pendingDate, pendingTime } from "../../src/core/date.ts"
 import { initDraft, pendingNumber, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
-import { type FieldError, validatorFor, type Trans } from "../../src/core/validate.ts"
+import { type FieldError, formatIssue, issuesFor, validatorFor, type Trans } from "../../src/core/validate.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
@@ -261,6 +261,59 @@ describe("a union on none of its branches", () => {
     assert.deepStrictEqual(paths(orText, { figure: {} }), ["figure"])
     assert.deepStrictEqual(paths(Schema.Struct({ u: Schema.Union([A, untagged]) }), { u: { b: "" } }), ["u.b"])
     assert.deepStrictEqual(paths(Schema.Struct({ u: Schema.Union([A, optionalTag]) }), { u: { b: "" } }), ["u.b"])
+  })
+})
+
+describe("the length of a list", () => {
+  const Row = Schema.Struct({ name: Schema.String })
+  const rows = (count: number) => Array.from({ length: count }, () => ({ name: "x" }))
+  const listed = (list: Schema.Codec<unknown, unknown>, held: unknown, asRows: boolean, trans?: Trans) => {
+    const result = issuesFor(Schema.Struct({ list }))(held === undefined ? {} : { list: held })
+    return Result.isFailure(result) ? result.failure.map((issue) => formatIssue(issue, trans, asRows)) : []
+  }
+
+  it.each([
+    ["no rows out of two", Schema.Array(Row).check(Schema.isMinLength(2)), [], "Add at least 2", "Choose at least 2"],
+    ["one out of two", Schema.Array(Row).check(Schema.isMinLength(2)), rows(1), "Add 1 more. You need at least 2", "Choose at least 2"],
+    ["six, up to five", Schema.Array(Row).check(Schema.isMaxLength(5)), rows(6), "Remove 1. You can have up to 5", "Choose 5 or fewer"],
+    ["below two limits", Schema.Array(Row).check(Schema.isBetweenLength(2, 5)), rows(1), "Add 1 more. You need at least 2", "Choose at least 2"],
+    ["above two limits", Schema.Array(Row).check(Schema.isBetweenLength(2, 5)), rows(6), "Remove 1. You can have up to 5", "Choose 5 or fewer"],
+    ["none out of one", Schema.Array(Row).check(Schema.isMinLength(1)), [], "Add at least 1", "Enter a value"],
+    ["an empty list that can't be", Schema.NonEmptyArray(Row), [], "Add at least 1", "Enter a value"],
+    ["a missing list", Schema.NonEmptyArray(Row), undefined, "Add at least 1", "Enter a value"],
+    ["text", Schema.Array(Schema.String).check(Schema.isMinLength(2)), ["a"], "Add 1 more. You need at least 2", "Choose at least 2"],
+    ["options", Schema.Array(Schema.Literals(["a", "b"])).check(Schema.isMinLength(2)), [], "Add at least 2", "Choose at least 2"]
+  ] as const)("is about rows only when asked: %s", (_, list, held, asRows, whole) => {
+    assert.deepStrictEqual(listed(list, held, true), [{ path: "list", message: asRows }])
+    assert.deepStrictEqual(listed(list, held, false), [{ path: "list", message: whole }])
+  })
+
+  it("tells a translator how many rows are missing", () => {
+    const list = Schema.Array(Row).check(Schema.isMinLength(2))
+    assert.deepStrictEqual(listed(list, rows(1), true, keys), [
+      { path: "list", message: "validation.rows.minLength {\"minLength\":2,\"missing\":1}" }
+    ])
+  })
+
+  it("leaves a list of fixed length the error of each value it lacks", () => {
+    const pair = Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString])
+    const [empty, second] = ["list", "list.1"].map((path) => ({ path, message: "Enter a value" }))
+    assert.deepStrictEqual(listed(pair, ["a"], true), [second])
+    assert.deepStrictEqual(listed(pair, undefined, true), [empty])
+  })
+
+  it("is on the outer list when a row that is a list itself is missing", () => {
+    const lines = Schema.NonEmptyArray(Schema.Array(Schema.String))
+    assert.deepStrictEqual(listed(lines, [], true), [{ path: "list", message: "Add at least 1" }])
+    assert.deepStrictEqual(listed(Schema.NonEmptyArray(Schema.NonEmptyArray(Schema.String)), [[]], true), [
+      { path: "list.0", message: "Add at least 1" }
+    ])
+  })
+
+  it("leaves an emptied row its own error", () => {
+    assert.deepStrictEqual(listed(Schema.NonEmptyArray(Schema.String), [undefined], true), [
+      { path: "list.0", message: "Enter a value" }
+    ])
   })
 })
 

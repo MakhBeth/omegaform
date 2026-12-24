@@ -21,9 +21,10 @@ import {
   lookup,
   type Node,
   type StructNode,
+  typesOf,
   type UnionNode
 } from "./meta.ts"
-import { get, has, remove, segments, set } from "./path.ts"
+import { child, get, has, remove, segments, set } from "./path.ts"
 
 /** Text typed into a number field that isn't a number yet, such as `-` or `1,`. */
 const PendingNumber = Schema.TaggedStruct("PendingNumber", { text: Schema.String })
@@ -90,7 +91,7 @@ type Building = ReadonlySet<AST.Objects>
 
 const outside: Building = new Set()
 
-const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.objects)
+const inside = (building: Building, struct: StructNode): Building => new Set([...building, struct.objects])
 
 const emptyByType = {
   string: () => "",
@@ -199,28 +200,111 @@ export const initDraft = (root: Node, initial?: unknown): unknown => {
   return value === absent ? undefined : value
 }
 
-// A struct the write brought into being, and a union whose tag it changed, get the initial values of the
-// fields they lack. What they already hold stays.
-const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown => {
-  let next = after
-  let building = outside
-  for (let depth = 0; depth < keys.length; depth++) {
-    const path = keys.slice(0, depth).join(".")
-    const node = lookup(root, path, next)
-    const value = get(next, path)
-    if (node === undefined || !Predicate.isObject(value)) continue
-    const struct = Match.value(node).pipe(
-      Match.discriminators("type")({ struct: (struct) => struct, union: (union) => branchOf(union, value)?.node }),
-      Match.orElse(() => undefined)
-    )
-    if (struct === undefined) continue
-    const created = !Predicate.isObject(get(before, path))
-    const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
-    if (created || retagged) next = set(next, path, complete(struct, value, building, false))
-    building = inside(building, struct)
-  }
-  return next
+const structAt = (node: Node, value: Fields): StructNode | undefined =>
+  Match.value(node).pipe(
+    Match.discriminators("type")({ struct: (struct) => struct, union: (union) => branchOf(union, value)?.node }),
+    Match.orElse(() => undefined)
+  )
+
+const isUnfinished = (value: unknown) => isPendingNumber(value) || isPendingDate(value) || isPendingTime(value)
+
+const isFields = (value: unknown): value is Fields =>
+  Predicate.isObject(value) && !Predicate.isDate(value) && !isUnfinished(value)
+
+/** Whether what a path holds was written in a field of text. */
+type WasText = (path: string) => boolean
+
+const leafHolds = (leaf: FieldMeta, value: unknown, path: string, wasText: WasText): boolean =>
+  Match.value(leaf).pipe(
+    Match.discriminatorsExhaustive("type")({
+      select: ({ options }) => options.some((option) => option === value),
+      number: () => Predicate.isNumber(value) || isPendingNumber(value),
+      boolean: () => Predicate.isBoolean(value),
+      // Only text gives an unfinished time. Of an unfinished date a text input shows nothing, and the submit would
+      // still report it.
+      string: () => Predicate.isString(value) || isPendingTime(value) || (isPendingDate(value) && wasText(path)),
+      date: ({ encoded }) => {
+        if (isPendingDate(value)) return true
+        if (encoded === "Date") return Predicate.isDate(value)
+        return Predicate.isString(value) && (encoded === "string" || dateProblem(readDate(value)) === undefined)
+      },
+      unknown: () => !isUnfinished(value)
+    })
+  )
+
+/** Whether the whole of `value` fits `node`. The fields it lacks don't count. */
+const holds = (node: Node, value: unknown, path: string, wasText: WasText): boolean => {
+  if (value === null || value === undefined) return acceptsNullish(node.ast, value)
+  const fieldsHold = (struct: StructNode, held: Fields) =>
+    Record.every(struct.fields, (field, key) =>
+      !Record.has(held, key) || holds(field, held[key], child(path, key), wasText))
+  return Match.value(node).pipe(
+    Match.discriminators("type")({
+      struct: (struct) => isFields(value) && fieldsHold(struct, value),
+      union: (union) => {
+        if (!isFields(value)) return union.leaf !== undefined && holds(union.leaf, value, path, wasText)
+        if (Record.isEmptyReadonlyRecord(value)) return true
+        if (union.tag === undefined || !Record.has(value, "_tag")) return union.branches.some((branch) => fieldsHold(branch.node, value))
+        const branch = branchOf(union, value)
+        return branch !== undefined && fieldsHold(branch.node, value)
+      },
+      array: (array) =>
+        Array.isArray(value) && value.every((item: unknown, index) => {
+          const row = array.elements[index] ?? array.rest
+          // An empty row is one nobody has filled in.
+          return row !== undefined && (item === undefined || holds(row, item, child(path, String(index)), wasText))
+        })
+    }),
+    Match.orElse((leaf) =>
+      leafHolds(leaf, value, path, wasText) || (!isUnfinished(value)
+        && typesOf(leaf).some((type) => type.type !== "unknown" && leafHolds(type, value, path, wasText))))
+  )
 }
+
+/** The fields of the branch a union is now on: the ones it can't hold start again. */
+const refit = (struct: StructNode, value: Fields, building: Building, path: string, wasText: WasText): Fields => {
+  const within = inside(building, struct)
+  const next = complete(struct, value, building, false)
+  const changes = Record.filterMap(struct.fields, (field, key) => {
+    if (!Record.has(value, key)) return Result.failVoid
+    const before = value[key]
+    const at = child(path, key)
+    if (isFields(before)) {
+      const inner = structAt(field, before)
+      if (inner !== undefined) return changed(before, refit(inner, before, within, at, wasText))
+    }
+    return changed(before, holds(field, before, at, wasText) ? fill(field, before, within) : fresh(field, within))
+  })
+  return Record.isEmptyReadonlyRecord(changes)
+    ? next
+    : Record.filter({ ...next, ...changes }, (after) => after !== absent)
+}
+
+// A struct the write brought into being gets the initial values of the fields it lacks. A union whose tag it
+// changed also restarts the fields the new branch can't hold.
+const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown =>
+  Arr.reduce(keys, { draft: after, building: outside }, (made, key, depth) => {
+    const path = keys.slice(0, depth).join(".")
+    const node = lookup(root, path, made.draft)
+    const value = get(made.draft, path)
+    if (node === undefined || !Predicate.isObject(value)) return made
+    const struct = structAt(node, value)
+    if (struct === undefined) return made
+    const building = inside(made.building, struct)
+    if (node.type === "union" && depth === keys.length - 1 && key === "_tag") {
+      const wasText = (at: string) => {
+        const left = lookup(root, at, before)
+        if (left !== undefined) return left.type === "string"
+        // Written in a branch before that one, and only the schema can still say which.
+        const inner = segments(at).slice(depth).join(".")
+        return node.branches.every((branch) => lookup(branch.node, inner, value)?.type !== "date")
+      }
+      return { draft: set(made.draft, path, refit(struct, value, made.building, path, wasText)), building }
+    }
+    const created = !Predicate.isObject(get(before, path))
+    if (!created) return { draft: made.draft, building }
+    return { draft: set(made.draft, path, complete(struct, value, made.building, false)), building }
+  }).draft
 
 const change = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
   if (has(draft, path) && Equal.equals(get(draft, path), value)) return draft
@@ -263,6 +347,14 @@ export const write = (root: Node, draft: unknown, path: string, value: unknown):
   const chosen = node?.type === "select" && node.options.some((option) => option === value)
   if (!chosen && (value === "" || value === null || value === undefined)) return clear(root, draft, path)
   return change(root, draft, path, node === undefined ? value : fill(node, value, outside))
+}
+
+/** The branch the union at `path` is on. `null` without one. */
+export const tagAt = (root: Node, draft: unknown, path: string): { readonly _tag: AST.LiteralValue } | null => {
+  const node = lookup(root, path, draft)
+  const held = get(draft, child(path, "_tag"))
+  const tag = node?.type === "union" ? node.tag?.options.find((option) => option === held) : undefined
+  return tag === undefined ? null : { _tag: tag }
 }
 
 /** The draft as people read it: a date or a time that isn't one yet counts as empty. */

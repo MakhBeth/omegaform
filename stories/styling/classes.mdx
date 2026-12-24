@@ -35,6 +35,10 @@ export const form = OmegaForm.init({
     checkbox: "flex items-center gap-2 py-2",
     popup: "rounded-md border bg-white text-gray-900 shadow-lg dark:bg-gray-900 dark:text-gray-100",
     option: "px-3 py-2 data-highlighted:bg-blue-700 data-highlighted:text-white",
+    row: "mb-4 rounded-md border border-gray-500 p-4",
+    "row-title": "text-sm font-medium",
+    "row-remove": "min-h-11 underline",
+    "row-add": "mb-4 min-h-11 rounded-md border border-gray-500 px-4",
     submit: "rounded-md bg-blue-700 px-4 py-2 text-white",
     errors: "mb-4 rounded-md border border-red-500 p-3",
     "errors-link": "underline"
@@ -88,9 +92,10 @@ A key is the name of a part, the same as in [Parts](?path=/docs/omegaform-stylin
 | \`arrow\` | The ▾ of \`multiple\` |
 | \`chips\`, \`chips-input\`, \`chip\`, \`chip-remove\` | An \`autocompletemultiple\`: the box, the input in it, each value, its × |
 | \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
+| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that takes it out, and the one that adds a row |
 | \`submit\` | The submit button |
 | \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | The error summary |
-| \`summary\`, \`status\` | The containers of the errors and of "Saving…". They are always on the page, also when empty: a border here always shows |
+| \`summary\`, \`status\` | The containers of the errors, and of "Saving…" and "Row 2 removed, 2 left". They are always on the page, also when empty: a border here always shows |
 `}</Markdown>
 
 In a number and among chips the border goes on the box, so the input in it doesn't take the classes of `input`. Otherwise there would be a border inside a border:
@@ -147,6 +152,16 @@ submit(h.button)
 
 submit(h.button.attr("class", "w-full bg-green-700 py-2 text-white"))
 // class="w-full bg-green-700 py-2 text-white"
+```
+
+So do the parts of a row:
+
+```ts
+person.root(h.fieldset)
+// class="mb-4 rounded-md border border-gray-500 p-4"
+
+person.root(h.fieldset.attr("class", "border-t pt-4"))
+// class="border-t pt-4"
 ```
 
 ## A textarea

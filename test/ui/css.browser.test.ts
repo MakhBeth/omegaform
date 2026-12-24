@@ -829,3 +829,102 @@ it("the whole row of a checkbox ticks it", async () => {
   await userEvent.click(row, { position: { x: 14, y: 22 } })
   await expect.element(input).not.toBeChecked()
 })
+
+const Trips = OmegaForm.init().make("TripsForm", Schema.Struct({
+  trips: Schema.Array(Schema.Struct({ city: Schema.String, stops: Schema.Array(Schema.String) }))
+}))
+
+const mountTrips = async (style?: string) => {
+  const mounted = await mountForm(
+    (h) =>
+      Trips.Form(h, {
+        props: { initial: { trips: [{ city: "Rome", stops: [word] }] } },
+        view: ({ array, root, submit }) => {
+          const trips = array("trips")
+          return root(h.form).children(
+            trips.rows.map((trip) => {
+              const stops = array(`${trip.path}.stops`)
+              return trip.root(h.fieldset).children(
+                trip.title(h.legend).children(`Trip ${word}`),
+                Trips.Input(h, `${trip.path}.city`),
+                stops.rows.map((stop) =>
+                  stop.root(h.div).children(
+                    stop.title(h.h3).children("Stop"),
+                    Trips.Input(h, stop.path, { label: word }),
+                    stop.remove(h.button).children("Remove")
+                  )
+                ),
+                stops.add(h.button).children(`Add ${word}`),
+                trip.remove(h.button).children(`Remove ${word}`)
+              )
+            }),
+            trips.add(h.button).children("Add another trip"),
+            Trips.Status(h),
+            submit(h.button).children("Save")
+          )
+        }
+      }),
+    style === undefined ? {} : { style }
+  )
+  cleanups.push(mounted.close)
+  return mounted.element
+}
+
+it("the buttons of the rows are at least 44px, and quieter than submit", async () => {
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const form = await mountTrips()
+  for (const size of ["16px", "8px"]) {
+    rootSize(size)
+    for (const value of ["row-remove", "row-add"]) expect(height(mark(form, value)), value).toBeGreaterThanOrEqual(44)
+  }
+  const strong = look(mark(form, "submit")).backgroundColor
+  for (const value of ["row-remove", "row-add"]) {
+    const button = mark(form, value)
+    expect(look(button).backgroundColor, value).not.toBe(strong)
+    expect(contrast(look(button).color, look(mark(form, "input")).backgroundColor), value).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+it("a row has a border, and the ring when it takes the focus", async () => {
+  styles()
+  const form = await mountTrips()
+  const row = mark(form, "row")
+  expect([look(row).borderBlockStartStyle, look(row).borderBlockStartWidth]).toEqual(["solid", "1px"])
+  expect(look(row).paddingInlineStart).toBe("12px")
+  await userEvent.keyboard("{Tab}")
+  row.focus()
+  expectRing(row)
+  for (const value of ["row-remove", "row-add"]) {
+    await userEvent.keyboard("{Tab}")
+    mark(form, value).focus()
+    expectRing(mark(form, value))
+  }
+  await userEvent.click(row, { position: { x: 4, y: 60 } })
+  expect(document.activeElement).toBe(row)
+  expect(look(row).outlineStyle).toBe("none")
+})
+
+it("rows inside rows don't leave a narrow page", async () => {
+  styles()
+  const form = await mountTrips("width: 320px")
+  expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth)
+  rootSize("32px")
+  expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth)
+})
+
+it("nothing in a row reacts to the pointer while the form saves", async () => {
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const form = await mountTrips()
+  for (const value of ["row-remove", "row-add"]) {
+    const button = mark(form, value)
+    const colors = () => [look(button).backgroundColor, look(button).borderBlockStartColor]
+    button.toggleAttribute("disabled", true)
+    const before = colors()
+    await userEvent.hover(button, { force: true })
+    expect(colors(), value).toEqual(before)
+    button.toggleAttribute("disabled", false)
+    await userEvent.unhover(button)
+    await userEvent.hover(button)
+    expect(colors(), value).not.toEqual(before)
+  }
+})

@@ -1,4 +1,4 @@
-import { Predicate } from "effect"
+import { Array as Arr, HashSet, Predicate } from "effect"
 import type { Node } from "./meta.ts"
 import type { Trans } from "./trans.ts"
 
@@ -42,6 +42,10 @@ const listed = (node: Node | undefined): ReadonlyArray<unknown> | undefined => {
   return node?.type === "array" && node.rest !== undefined ? listed(node.rest) : undefined
 }
 
+// Two values may read the same, such as 1 and "1".
+const freeKey = (taken: HashSet.HashSet<string>, key: string): string =>
+  HashSet.has(taken, key) ? freeKey(taken, `${key}'`) : key
+
 /** `undefined` for a field nobody chooses from. */
 export const optionsFor = (
   node: Node | undefined,
@@ -63,23 +67,19 @@ export const optionsFor = (
   const others = (Array.isArray(held) ? held : [held]).filter((value) =>
     !known.has(value) && (value !== "" || declared?.includes(""))
   )
-  // The empty key is no choice, and two values may read the same, such as 1 and "1".
-  const keys = new Set([""])
-  const keyOf = (value: ChoiceValue) => {
-    let key = String(value)
-    while (keys.has(key)) key += "'"
-    keys.add(key)
-    return key
-  }
-  // Two lists joined in a union may share a value.
-  const seen = new Set<unknown>()
-  return [...offered, ...others.map((value: unknown) => ({ value, label: labelOf(value) }))].flatMap(
-    ({ label, value }) => {
-      if (!isValue(value) || seen.has(value)) return []
-      seen.add(value)
-      return [{ value, key: keyOf(value), label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
-    }
-  )
+  const all = [...offered, ...others.map((value: unknown) => ({ value, label: labelOf(value) }))]
+  // The empty key is no choice.
+  const none = { values: HashSet.empty<ChoiceValue>(), keys: HashSet.make("") }
+  const [, options] = Arr.mapAccum(all, none, (taken, { label, value }) => {
+    // Two lists joined in a union may share a value.
+    if (!isValue(value) || HashSet.has(taken.values, value)) return [taken, []]
+    const key = freeKey(taken.keys, String(value))
+    return [
+      { values: HashSet.add(taken.values, value), keys: HashSet.add(taken.keys, key) },
+      [{ value, key, label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
+    ]
+  })
+  return Arr.flatten(options)
 }
 
 export const textsFor = (label: string, trans: Trans | undefined): ChoiceTexts => ({

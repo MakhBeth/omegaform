@@ -22,10 +22,11 @@ Every element OmegaForm draws has a `data-omega-form` attribute. Copy an example
 | \`arrow\` | The ▾ of \`multiple\` |
 | \`chips\`, \`chip\`, \`chip-remove\` | The values picked in an \`autocompletemultiple\` with its input, each value, and its × |
 | \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
+| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that takes it out, and the one that adds a row |
 | \`submit\` | The submit button |
 | \`summary\` | The container of the errors, always there: only a focus ring |
 | \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in it |
-| \`status\` | The saving status |
+| \`status\` | "Saving…", and "Row 2 removed, 2 left" |
 `}</Markdown>
 
 ## Field
@@ -235,6 +236,42 @@ Round chips:
   border-radius: 999px;
 }
 ```
+
+## Rows
+
+`row` is around each row of a [list](?path=/docs/omegaform-rows-and-branches-arrays--docs), `row-title` is its name, and `row-remove` and `row-add` the two buttons.
+
+```html
+<fieldset data-omega-form="row">
+  <legend data-omega-form="row-title">Person 1</legend>
+  <div data-omega-form="field">…</div>
+  <button data-omega-form="row-remove">Remove</button>
+</fieldset>
+<button data-omega-form="row-add">Add another person</button>
+```
+
+Only a line between rows, instead of a box:
+
+```css
+[data-omega-form="row"] {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+```
+
+"Remove" as a link:
+
+```css
+[data-omega-form="row-remove"] {
+  padding-inline: 0;
+  border-color: transparent;
+  background-color: transparent;
+  text-decoration: underline;
+}
+```
+
+A row takes the focus when the one before it goes. Keep its ring.
 
 ## Submit button
 

@@ -1,4 +1,4 @@
-import { Predicate, type Redacted } from "effect"
+import { Array as Arr, Option, Predicate, type Redacted } from "effect"
 
 type Primitive = string | number | boolean | bigint | symbol | null | undefined
 
@@ -56,6 +56,14 @@ type Member<T, Key extends string> = T extends ReadonlyArray<unknown> ? Key exte
   : T extends unknown ? Key extends keyof Fields<T> ? Fields<T>[Key] : never
   : never
 
+/** The value at `P` in each branch of a union with a `_tag`, one `[value]` per branch. Any other union stays whole. */
+export type Each<T, P extends string> = [NonNullable<T>] extends [{ readonly _tag: unknown }]
+  ? T extends unknown ? EachIn<T, P> : never
+  : EachIn<T, P>
+
+type EachIn<T, P extends string> = P extends `${infer Head}.${infer Rest}` ? Each<Member<T, Head>, Rest>
+  : [Member<T, P>]
+
 /** Whether a path segment addresses a row. */
 export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(segment)
 
@@ -69,40 +77,21 @@ export const contains = (around: string, path: string): boolean =>
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
   Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 
-export const has = (value: unknown, path: string): boolean => {
-  let current = value
-  for (const key of segments(path)) {
-    if (!hasOwn(current, key)) return false
-    current = current[key]
-  }
-  return true
-}
+const find = (value: unknown, path: string): Option.Option<unknown> =>
+  Arr.reduce(segments(path), Option.some(value), (found, key) =>
+    Option.flatMap(found, (current) => hasOwn(current, key) ? Option.some(current[key]) : Option.none()))
+
+export const has = (value: unknown, path: string): boolean => Option.isSome(find(value, path))
 
 /** The value at `path`, or `undefined` when a step is missing. `has` tells the two apart. */
-export const get = (value: unknown, path: string): unknown => {
-  let current = value
-  for (const key of segments(path)) {
-    if (!hasOwn(current, key)) return undefined
-    current = current[key]
-  }
-  return current
-}
+export const get = (value: unknown, path: string): unknown => Option.getOrUndefined(find(value, path))
 
 const withEntry = (container: unknown, key: string, next: unknown): unknown => {
   if (Array.isArray(container) || (isIndex(key) && !Predicate.isObjectOrArray(container))) {
-    const rows: Array<unknown> = Array.isArray(container) ? container.slice() : []
-    rows[Number(key)] = next
-    return rows
+    // Neither a spread nor `with`: they would fill in the rows that are missing.
+    return Object.assign(Array.isArray(container) ? container.slice() : [], { [Number(key)]: next })
   }
   return { ...(Predicate.isObjectOrArray(container) ? container : undefined), [key]: next }
-}
-
-/**
- * Gives an object a key of its own, even one called `__proto__`, which plain assignment would take as its
- * prototype.
- */
-export const put = <V>(target: Record<string, V>, key: string, value: V): void => {
-  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
 }
 
 /** Replaces the value at `path`, creating the containers it needs. A key that isn't a row leaves an array as it is. */

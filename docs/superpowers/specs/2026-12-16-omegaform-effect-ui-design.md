@@ -99,8 +99,8 @@ Parts passed to `Form`'s `view`:
 |---|---|
 | `root` | applies `novalidate` and submit handling to your `<form>` |
 | `field(path, { validateOnBlur? })` | value, errors, label, `required`, control and error `id`s, and an `input` part, for rendering a field from scratch |
-| `array(path)` | `rows` (with `key`, `index`, `path`, and a `remove` part) and an `add` part |
-| `tag(path)` | current `_tag` of a tagged union, to choose which branch to render |
+| `array(path)` | `rows`, plus the parts `error` and `add`. Each row has `key`, `index`, `path`, and the parts `root`, `title` and `remove`. `row.path` holds the key of the row, `people.#3`, and goes in `Input` and `array`: to read a value, use `row.index`. Details in the [design](2026-12-24-arrays-unions-design.md) |
+| `tag(path)` | `{ _tag: "Cat" }`, or `null` while nobody has chosen: read it with `Match` to choose which branch to render. `tag()` for a union at the root |
 | `reset` | part for the button that restores initial values |
 | `clear` | part for the button that restarts the form from the Schema's defaults, ignoring `initial`: baseline, draft, errors and submit attempts, so a later `reset` stays on the defaults |
 | `values` | current read-only draft (`Draft`) |

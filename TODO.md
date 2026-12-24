@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
-**Next step:** phase 6. No open decision blocks it.
+**Now:** phase 6, arrays and unions, is done and reviewed on the branch `feat/arrays-unions`, not merged yet (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
+**Next step:** VoiceOver on the rows, tried by a person, and the merge when Davide asks. Then phase 7.
 
 ## Where to pick up
 
@@ -22,7 +22,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
-| 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
+| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `feat/arrays-unions` |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
@@ -330,14 +330,34 @@ Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `
 
 ## Phase 6. Arrays and unions
 
-- [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
-- [ ] Wording of `validation.array.minLength` for rows: "Choose at least 2" is about options
-- [ ] Removing a row does not shift a renderer's local state onto the neighboring row
-- [ ] `tag(path)` and branch switching, preserving values from the previous branch, except those of a field that changes type (decision 5)
-- [ ] Root, nested, and nullable unions
-- [ ] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
+Details in the [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and the [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
 
-Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+- [x] `array(path)`: `rows`, `error` and `add`, and for each row `root`, `title` and `remove`, with stable keys. "Add another" goes under the rows, above the submit button
+- [x] Wording for rows: "Add at least 2", "Add 1 more. You need at least 2", "Remove 1. You can have up to 5". "Choose at least 2" stays for options
+- [x] Removing a row does not shift a renderer's local state, the focus or the errors onto the neighboring row
+- [x] The focus after adding and removing, and "Row 2 removed, 2 left" from `Status`
+- [x] The summary says the row: "Name (row 2)"
+- [x] `tag(path)` and branch switching, preserving values from the previous branch, except those of a field that changes type (decision 5)
+- [x] Root, nested, and nullable unions
+- [x] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
+- [x] `row`, `row-title`, `row-remove` and `row-add` in `omega-form.css` and in `classes`
+- [x] The pages [*Arrays*](stories/rows/arrays.mdx) and [*Unions*](stories/rows/unions.mdx), looked at in light and dark, at 320px
+- [ ] VoiceOver on adding and removing a row, tried by a person
+
+Tests translated: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+
+At 100 fields the p95 is 0.40 ms while typing and 0.98 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
+
+Known limits:
+
+- `Input(h, "delivery.address")` compiles when `address` is text in at least one branch. Drawn outside `Match.tag`, on a branch where it is a struct it shows an empty text input. The oxlint rule `branch-input-in-match` (phase 8) refuses it.
+- The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
+- A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
+- Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
+- A field called `#1` isn't drawn: a `#` and a number stand for a row.
+- A list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
+
+Reviews of the code, 2026-12-24: final reviewer (3 important findings and one page, fixed; 4 minor ones, fixed after Poteto); chicazzotelhachiesto (3 additions, all kept: an optional list goes back to `null` with its last row, one click is enough on the row buttons, a struct that stays on a switch gets the fields it lacks); Poteto (CHANGES REQUIRED, 9 findings: 7 fixed, the one on `#1` is a known limit, the one on the new keys of a completed list follows from what Davide kept); Codex (5 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798145079-99881.md`.
 
 ## Phase 7. AutoGen
 
@@ -358,6 +378,10 @@ Test to translate: `OmegaAutoGen`.
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [ ] Oxlint plugin in the package (`@omega-effect/form/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
   - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on the `submit` part), `require-root-part` (the `root` part required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, the tip with `tipId`, and the control, so nothing gets lost), `no-control-in-paragraph` (error: a wrapper never puts `control` inside an `h.p`, directly or through other elements: OmegaForm hands it over in a `div`, so the HTML parser closes the paragraph early on server-rendered pages. Use an `h.div`), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId`, error with `f.errorId` and tip with `f.tipId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
+  - rules for rows and unions (phase 6):
+    - `require-status-with-rows` (error): a view draws the `remove` of a row without `Status(h)`, so nobody hears that the row is gone
+    - `require-add-with-rows` (warn): a view draws the `rows` of an `array` and never its `add`, so the "Add at least 2" of the summary links to nothing. A list of fixed length says so in a disable comment. A list handed whole to a helper isn't checked
+    - `branch-input-in-match` (error): a view draws both `delivery.address` and `delivery.address.street`, so `address` is text in one branch and a struct in another, and one of the two is outside a `Match` or a condition. A view that draws only `delivery.address` isn't caught: the rule sees the code and not the types
   - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
