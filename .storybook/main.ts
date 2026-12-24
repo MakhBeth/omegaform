@@ -11,12 +11,12 @@ export default defineMain({
       "OmegaForm",
       [
         "README",
-        "Styling",
-        ["Basics", "Rules", "Parts", "Frameworks"],
         "Form",
         ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary", "Custom theme"],
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
+        "Styling",
+        ["Basics", "Rules", "Parts", "Frameworks"],
         "Translations",
         ["Custom copy", "Translated", "Live switch", "External i18n"]
       ]
