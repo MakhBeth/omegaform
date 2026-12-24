@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { formatNumber, parseNumber, stepNumber } from "../../core/number.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { renderer } from "../renderer.ts"
 import { typing } from "./text.ts"
@@ -59,6 +60,7 @@ const NumberText = Html.component({
     value: Schema.Unknown,
     pendingText: Schema.UndefinedOr(Schema.String),
     attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
     numeric: Schema.UndefinedOr(NumericProps)
   }),
   model: Schema.Struct({ text: Schema.String, announced: Schema.String }),
@@ -95,7 +97,7 @@ const NumberText = Html.component({
     }
   },
   view: (h, { announced, text }) => {
-    const { attrs, numeric, pendingText, value } = h.props
+    const { attrs, classes, numeric, pendingText, value } = h.props
     const current = isFiniteNumber(value) ? value : undefined
     // What was typed stays while it says the value: `1,50` is not rewritten as `1.5`.
     const shown = pendingText ?? (current === undefined
@@ -106,7 +108,7 @@ const NumberText = Html.component({
       ? undefined
       : numeric.integer ? "numeric" : "decimal"
     const input = h.input
-      .attrs({ "data-omega-form": "input", type: "text", ...typing, inputmode, ...attrs })
+      .attrs({ ...marked(classes, "input", numeric === undefined ? "input" : "number-input"), type: "text", ...typing, inputmode, ...attrs })
       .value(shown)
       .on("input", ({ value }) => Edit.Typed({ text: value }))
       .on("blur", Edit.Blurred())
@@ -136,13 +138,13 @@ const NumberText = Html.component({
           tabindex: "-1",
           "aria-label": label,
           "aria-controls": attrs.id,
-          "data-omega-form": "step"
+          ...marked(classes, "step")
         })
         .disabled(isLocked(attrs))
         .on("click", Edit.Clicked({ by }))
         .on("blur", Edit.Blurred())
         .children(sign)
-    return h.div.attr("data-omega-form", "number").children(
+    return h.div.attrs(marked(classes, "number")).children(
       button("−", numeric.decrease, -numeric.step),
       // Only a key that acts returns a message, so every other one keeps its default.
       input.on(
@@ -160,10 +162,11 @@ const NumberText = Html.component({
   }
 })
 
-export const numberInput = renderer<number>((h, { attrs, blur, change, clear, numeric, pendingNumber, ...field }) =>
-  field.wrap(
+export const numberInput = renderer<number>((h, field) => {
+  const { attrs, blur, change, classes, clear, numeric, pendingNumber } = field
+  return field.wrap(
     NumberText(h, {
-      props: { value: field.value, pendingText: field.pendingText, attrs, numeric },
+      props: { value: field.value, pendingText: field.pendingText, attrs, classes, numeric },
       onEmit: {
         Cleared: () => clear(),
         Changed: ({ value }) => change(value),
@@ -172,4 +175,4 @@ export const numberInput = renderer<number>((h, { attrs, blur, change, clear, nu
       }
     })
   )
-)
+})

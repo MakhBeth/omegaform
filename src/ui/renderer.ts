@@ -7,6 +7,7 @@ import type { Limits } from "../core/number.ts"
 import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
 import type { At, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
+import type { Classes } from "./classes.ts"
 
 export const InputMessage = UiSchema.TaggedEnum({
   Changed: { value: Schema.Unknown },
@@ -129,7 +130,10 @@ export interface Field<V> {
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   /** What `control` applies, for a control inside a component: passed as a prop, applied to its focusable element. */
   readonly attrs: Attrs
-  readonly wrap: (control: Drawn) => Drawn
+  /** The ones given to `init`. */
+  readonly classes: Classes
+  /** With `labelBeside`, give the control a key, or it loses the focus when a hint or an error comes. */
+  readonly wrap: (control: Drawn, options?: { readonly labelBeside?: boolean }) => Drawn
 }
 
 export interface Renderer<V> {
@@ -241,7 +245,9 @@ export interface WrapperField {
   readonly id: string
   readonly labelId: string
   readonly label: string
-  /** The translated "optional", or `undefined` on a required field. */
+  /** On a checkbox: people expect its label after it, on the same line. */
+  readonly labelBeside: boolean
+  /** The translated "optional", or `undefined` on a required field and on a checkbox. */
   readonly optional: string | undefined
   readonly hint: string | undefined
   readonly hintId: string

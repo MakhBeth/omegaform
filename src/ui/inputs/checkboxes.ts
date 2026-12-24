@@ -2,6 +2,7 @@ import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
@@ -32,7 +33,8 @@ const CheckboxesControl = Html.component({
     selected: Schema.Array(Schema.String),
     options: Schema.Array(OptionProps),
     labelId: Schema.String,
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: Schema.Null,
   message: Edit,
@@ -51,10 +53,10 @@ const CheckboxesControl = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
-    const { attrs, labelId, options, selected } = h.props
+    const { attrs, classes, labelId, options, selected } = h.props
     return h.fieldset
       .ref(Group)
-      .attrs({ tabindex: "-1", "aria-labelledby": labelId, "data-omega-form": "choices" })
+      .attrs({ tabindex: "-1", "aria-labelledby": labelId, ...marked(classes, "choices") })
       .attrs(attrs)
       // ARIA has no required groups.
       .attr("aria-required", undefined)
@@ -62,9 +64,9 @@ const CheckboxesControl = Html.component({
       .on("focusout", ({ within }) => within ? undefined : Edit.Blurred())
       .children(
         options.map(({ key, label }) =>
-          h.label.key(key).children(
+          h.label.key(key).attrs(marked(classes, "choice")).children(
             h.input
-              .attrs({ type: "checkbox", value: key })
+              .attrs({ ...marked(classes, "check"), type: "checkbox", value: key })
               .checked(selected.includes(key))
               .on("change", ({ checked }) => Edit.Ticked({ key, checked })),
             label
@@ -82,7 +84,8 @@ export const checkboxesInput = renderer<ReadonlyArray<Choice>>((h, f) => {
         selected: f.options.filter(({ value }) => held.includes(value)).map(({ key }) => key),
         options: f.options,
         labelId: f.labelId,
-        attrs: f.attrs
+        attrs: f.attrs,
+        classes: f.classes
       },
       onEmit: {
         Changed: ({ value }) => f.change(value),

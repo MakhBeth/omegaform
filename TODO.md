@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5, the CSS, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md).
-**Next step:** phase 5.bis.
+**Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
+**Next step:** phase 6. Decision 5 comes first.
 
 ## Where to pick up
 
@@ -21,7 +21,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
-| 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
+| 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
@@ -317,27 +317,16 @@ Reviews of the code, 2026-12-24: chicazzotelhachiesto (4 of 6 additions removed 
 
 ## Phase 5.bis. Classes set once
 
-For an app that styles with classes, as with Tailwind: set them once in the file that calls `OmegaForm.init`, and import `form` from there. `wrapper` and `errors` already take classes this way, and `inputs` does for a whole renderer. What is missing is a class on a built-in input without writing its renderer again (Davide, 2026-12-23).
+For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes })` puts them on everything OmegaForm draws, and every form made with that `form` has them.
 
-- [ ] Export the built-in renderers as `OmegaForm.builtins`, so that `inputs` can wrap one, add a class and keep its behavior. Tried on `string` and `number`: it compiles, not yet run in a browser
-- [ ] **The documentation is the main deliverable here** (Davide, 2026-12-23): without it nobody finds the pattern. A page of its own, next to layers and Tailwind 4, with a complete `form.ts` to copy, written once per app (`wrapper`, `errors` and the wrapped inputs), two different forms that import it, and a live story. It says that a class given to one `Input` through `attrs` replaces the shared one
-- [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega-form` attributes of phase 5
-- [ ] The checkbox of `boolean` doesn't go through `wrapper`, so the wrapper's classes don't reach its label, hint, error and tip: say so, or fix it
+- [x] `classes` in `init`, with the values of `data-omega-form` as keys, plus `number-input` and `chips-input`. A class on one element replaces the shared one
+- [x] A name for the parts that had none: `choice`, `check`, `slider`, `date-label`, `option`, `empty`, `chip-remove`, `range-value`, `date-part`, `clearable`, `arrow`, `option-check`
+- [x] The checkbox of `boolean` goes through `wrapper`, which gets `labelBeside: true` and draws the label after it
+- [x] The page [*Classes*](stories/styling/classes.mdx), always in beta, with an example for every point. The Tailwind ones were tried in a project outside the repository, without `omega-form.css`
 
-**Open: what is the best way to set OmegaForm up once?** Only the documentation is written here, the choice comes later (Davide, 2026-12-23). The old OmegaForm had a factory, `createUseFormWithCustomInput(CustomInput)`: an app called it once, exported the `useForm` it returned, and every screen used that one.
+**Decided by Davide on 2026-12-24:** the factory, `init`, is the way to set OmegaForm up once. The names of the parts can change, because the feature is always in beta. For a look that changes while the app runs, the classes stay and an attribute above them changes: no shared key.
 
-| | How | For | Against |
-|---|---|---|---|
-| Factory | `export const form = OmegaForm.init({ wrapper, errors, inputs })`, once per app. Every screen imports it and calls `form.make("Signup", Signup)` | It is what `init` already does, and what the old one did. The compiler knows the registry, so a wrong `kind` doesn't compile | A second look needs a second `init` |
-| Effect `Layer` | The app provides an `OmegaForm` service with the renderers and the wrapper | The Effect way to swap an implementation, also per part of the page or in a test | In Effect UI a `Layer` serves Commands, not views, which draw without services. The compiler would know the kinds only if the registry were in the type of every form |
-| Effect UI shared key | `Component.sharedKey` names a dependency that views read, with `reads: { setup: { provider: Setup, optional: true } }`. A component above provides the wrapper, the summary and the renderers; without one, the defaults | The dependency injection of views. One form can look different in two parts of the page | The names of the kinds still have to come from the factory, or the compiler can't check them. The app has to put a provider in its tree |
-| Both | The factory for what is drawn, a `Layer` for what is done | Already so: `save` is a Command, and an app provides its `Layer` | Two places to look at |
-
-A `Context.Reference`, a service with a default value, has the same limit as a `Layer`: Effects read it, views don't.
-
-Leaning towards the factory, with the documentation showing it as the one file an app writes once. A shared key can be added on top later, without breaking it, if the same form ever needs two looks. For colours and sizes the CSS tokens on a container already do that.
-
-Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega-form` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
+Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`. The checkbox in the wrapper and the last five names came after: Codex again (2 findings, fixed, approved). Log: `/tmp/codex-review-chat-1798124750-96586.md`.
 
 ## Phase 6. Arrays and unions
 
@@ -374,7 +363,7 @@ Test to translate: `OmegaAutoGen`.
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
   - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
-- [ ] Create the `omega-effect` organization on npm: the scope looked free on 2026-12-24
+- [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [ ] Package build, publishing
 
 ## After v1
@@ -383,5 +372,6 @@ Test to translate: `OmegaAutoGen`.
 - Navigation blocking with unsaved changes.
 - Asynchronous per-field checks.
 - Programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`), decision 4.
+- A shared key for the setup of OmegaForm, if someone brings a case that the cascade doesn't cover (phase 5.bis).
 
 Left out alongside them: the `WithDefaultConstructorPersistency` and `DialogBlockingI18n` tests.

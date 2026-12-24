@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { Component, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { clearName, OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
@@ -21,7 +22,8 @@ const RadioControl = Html.component({
     labelId: Schema.String,
     /** The name of ×, on a field that can go without an answer. */
     clear: Schema.UndefinedOr(Schema.String),
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: Schema.Null,
   message: Edit,
@@ -35,20 +37,20 @@ const RadioControl = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
-    const { attrs, clear, labelId, options, selected } = h.props
+    const { attrs, classes, clear, labelId, options, selected } = h.props
     const locked = isLocked(attrs)
-    return h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
+    return h.div.attrs(marked(classes, "clearable")).on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
       h.fieldset
         .ref(Group)
-        .attrs({ role: "radiogroup", tabindex: "-1", "aria-labelledby": labelId, "data-omega-form": "choices" })
+        .attrs({ role: "radiogroup", tabindex: "-1", "aria-labelledby": labelId, ...marked(classes, "choices") })
         .attrs(attrs)
         .disabled(locked)
         .children(
           options.map(({ key, label, value }) =>
-            h.label.key(key).children(
+            h.label.key(key).attrs(marked(classes, "choice")).children(
               h.input
                 // The id keeps apart two forms with the same field.
-                .attrs({ type: "radio", name: `${attrs.id}-choice`, value: key })
+                .attrs({ ...marked(classes, "check"), type: "radio", name: `${attrs.id}-choice`, value: key })
                 .checked(key === selected)
                 .on("change", Edit.Chose({ value })),
               label
@@ -59,7 +61,7 @@ const RadioControl = Html.component({
         ? null
         // In the Tab order, unlike the × of a select: no key takes back the choice of a radio.
         : h.button
-            .attrs({ type: "button", "aria-label": clear, "aria-controls": attrs.id, "data-omega-form": "clear" })
+            .attrs({ type: "button", "aria-label": clear, "aria-controls": attrs.id, ...marked(classes, "clear") })
             .disabled(locked)
             .on("click", Edit.Emptied())
             .children("×")
@@ -75,7 +77,8 @@ export const radioInput = renderer<Choice>((h, f) =>
         options: f.options,
         labelId: f.labelId,
         clear: f.required ? undefined : clearName(f),
-        attrs: f.attrs
+        attrs: f.attrs,
+        classes: f.classes
       },
       onEmit: {
         Changed: ({ value }) => f.change(value),

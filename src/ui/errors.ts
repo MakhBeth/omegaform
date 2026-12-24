@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { type Classes, marked } from "./classes.ts"
 import type { Made } from "./form.ts"
 
 export const SummaryMessage = UiSchema.TaggedEnum({ ClickedField: { id: Schema.String } })
@@ -24,18 +25,18 @@ export type SummaryView = (
   summary: Summary
 ) => View.Content<typeof SummaryMessage.Type>
 
-export const defaultSummary: SummaryView = (h, { entries, focus, general, title }) =>
-  h.div.attr("data-omega-form", "errors").children(
-    h.p.attr("data-omega-form", "errors-title").children(title),
-    general.map((message) => h.p.key(message).attr("data-omega-form", "errors-message").children(message)),
+export const summaryWith = (classes: Classes): SummaryView => (h, { entries, focus, general, title }) =>
+  h.div.attrs(marked(classes, "errors")).children(
+    h.p.attrs(marked(classes, "errors-title")).children(title),
+    general.map((message) => h.p.key(message).attrs(marked(classes, "errors-message")).children(message)),
     entries.length === 0
       ? null
-      : h.ul.attr("data-omega-form", "errors-list").children(entries.map(({ id, label, message, path }) =>
+      : h.ul.attrs(marked(classes, "errors-list")).children(entries.map(({ id, label, message, path }) =>
           h.li.key(path).children(
             id === undefined
               ? h.span(label)
               : h.a
-                  .attrs({ "data-omega-form": "errors-link", href: `#${id}` })
+                  .attrs({ ...marked(classes, "errors-link"), href: `#${id}` })
                   .on("click", focus(id), { preventDefault: true })
                   .children(label),
             " ",
@@ -62,7 +63,8 @@ const FocusControl = Command.make("OmegaForm.focusControl", { args: { id: Schema
 export const errorsFor = <const Name extends string, T, E, A, R>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>,
-  view: SummaryView
+  view: SummaryView,
+  classes: Classes
 ) => {
   const Errors = Html.component({
     name: `${name}Errors`,
@@ -76,7 +78,7 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const { form } = h.reads
       // `tabindex` also when empty: removing it from the focused summary would drop the focus.
       const container = h.div.ref(Container).attrs({
-        "data-omega-form": "summary",
+        ...marked(classes, "summary"),
         id: h.id("summary"),
         tabindex: "-1",
         role: "alert",

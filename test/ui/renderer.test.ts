@@ -139,6 +139,48 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       yield* play.expect(first).toBeFocused()
     }))
 
+  it.effect("draws a checkbox in the wrapper from init, with its label beside it", () =>
+    Effect.gen(function*() {
+      const TermsForm = OmegaForm.init({
+        wrapper: (h, f, control) => {
+          const label = h.label.attrs({ id: f.labelId, for: f.id }).children(f.label, f.optional)
+          return h.section(
+            f.labelBeside ? null : label,
+            f.error === undefined ? h.p.children("No error") : null,
+            control,
+            f.labelBeside ? label : null,
+            f.error === undefined ? null : h.p.attr("id", f.errorId).children(f.error)
+          )
+        }
+      }).make("TermsForm", Schema.Struct({ first: Text, terms: Accepted }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          TermsForm.Form(h, {
+            view: ({ root, submit }) =>
+              root(h.form).children(
+                TermsForm.Input(h, "first"),
+                TermsForm.Input(h, "terms", { required: false }),
+                submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      const form = play.root.query(Locator.tag("form")) ?? assert.fail("no form")
+      assert.deepStrictEqual(
+        Locator.elements(form).flatMap(({ tag }) => tag === "label" || tag === "input" ? [tag] : []),
+        ["label", "input", "input", "label"]
+      )
+      const box = HtmlLocator.role("checkbox", { name: "Terms" })
+      yield* play.click(save)
+      yield* play.expect(Locator.text("Accept the terms")).toExist()
+      yield* play.focus(box)
+      yield* play.click(box)
+      yield* play.expect(Locator.text("Accept the terms")).toBeAbsent()
+      yield* play.expect(box).toBeFocused()
+    }))
+
   it.effect("lets a renderer skip the wrapper", () =>
     Effect.gen(function*() {
       const TermsForm = OmegaForm.init({ inputs: { checkbox } }).make("TermsForm", Schema.Struct({ terms: Accepted }))

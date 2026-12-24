@@ -5,19 +5,23 @@ import { OmegaForm } from "../../src/index.ts"
 
 const form = OmegaForm.init({
   // Draws every field of every form made here: the box is the field, not a form.
-  wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional, tip, tipId }, control) =>
-    h.section(
-      h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`),
+  wrapper: (h, { error, errorId, hint, hintId, id, label, labelBeside, labelId, optional, tip, tipId }, control) => {
+    const name = h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`)
+    return h.section(
+      labelBeside ? null : name,
       hint === undefined ? null : h.p.attr("id", hintId).children(hint),
       control,
+      labelBeside ? name : null,
       error === undefined ? null : h.p.attrs({ id: errorId, class: "error" }).children(error),
       tip === undefined ? null : h.p.attrs({ id: tipId, class: "tip" }).children(tip)
     )
+  }
 })
 
 const Address = Schema.Struct({
   street: Schema.NonEmptyString,
-  city: Schema.NonEmptyString
+  city: Schema.NonEmptyString,
+  main: Schema.Boolean
 })
 
 const AddressForm = form.make("AddressForm", Address)
@@ -34,6 +38,7 @@ export const AddressPage = Html.component({ name: "AddressPage", model: Schema.S
         root(h.form).children(
           AddressForm.Input(h, "street", { hint: "With the house number", tip: "Add the floor if the bell has no name." }),
           AddressForm.Input(h, "city"),
+          AddressForm.Input(h, "main", { label: "My main address" }),
           AddressForm.Errors(h),
           submit(h.button).children("Save"),
           saved === "" ? null : h.p(`Saved: ${saved}`)

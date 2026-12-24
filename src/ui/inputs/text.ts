@@ -1,4 +1,5 @@
 import { Predicate } from "effect"
+import { marked } from "../classes.ts"
 import { type Attrs, type Builtins, type Field, renderer } from "../renderer.ts"
 
 export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
@@ -12,7 +13,7 @@ const sizeOf = ({ meta }: Field<string>) =>
 const inputOf = (type: string, attributes: Attrs) =>
   renderer<string>((h, field) =>
     field.wrap(
-      field.control(h.input.attrs({ "data-omega-form": "input", type, size: sizeOf(field), ...attributes }))
+      field.control(h.input.attrs({ ...marked(field.classes, "input"), type, size: sizeOf(field), ...attributes }))
         .value(textOf(field))
         .on("input", ({ value }) => field.change(value))
         .on("blur", field.blur())
@@ -23,7 +24,7 @@ const stringInput = inputOf("text", typing)
 
 const textarea = renderer<string>((h, field) =>
   field.wrap(
-    field.control(h.textarea.attrs({ "data-omega-form": "input", ...typing }))
+    field.control(h.textarea.attrs({ ...marked(field.classes, "input"), ...typing }))
       .value(textOf(field))
       .on("input", ({ value }) => field.change(value))
       .on("blur", field.blur())

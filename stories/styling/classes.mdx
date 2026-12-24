@@ -1,0 +1,219 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks"
+import css from "./classes.css?raw"
+import * as StylingStories from "./styling.stories.ts"
+
+<Meta title="OmegaForm/Styling/Classes" />
+
+# Classes
+
+> **Always in beta.** OmegaForm is strictly biased about the experience it gives to the people who fill in a form. It is also biased about how to build that experience.
+>
+> We have always believed that atomic classes are a bad idea: see Zeldman's [Kiss My Classname](https://zeldman.com/2017/01/03/kiss-my-classname/). They tie the look of a form to its structure and logic. When those layers mix, it is hard, if not impossible, to improve one without breaking the other. That is why this feature will always be in beta.
+>
+> But there is no silver bullet in DX, and legacy solutions will be around for a long time. With modern CSS and AI we don't consider atomic CSS a best practice. But we care more that the people who use your app get a look as consistent as possible. So here is how to set up OmegaForm with a class-based system.
+
+## Set the classes once
+
+One file calls `OmegaForm.init` with the classes. This one uses Tailwind 4:
+
+```ts
+// form.ts
+import { OmegaForm } from "@omega-effect/form"
+
+export const form = OmegaForm.init({
+  classes: {
+    field: "mb-4 grid grid-cols-1 gap-1",
+    label: "text-sm font-medium",
+    hint: "text-sm text-gray-600 dark:text-gray-400",
+    error: "text-sm text-red-700 dark:text-red-300",
+    input: "w-full rounded-md border border-gray-500 px-3 py-2 aria-invalid:border-red-500",
+    number: "flex rounded-md border border-gray-500 has-aria-invalid:border-red-500",
+    "number-input": "min-w-0 flex-1 px-3 py-2",
+    step: "w-11",
+    choices: "grid grid-cols-1 gap-1",
+    choice: "flex items-center gap-2 py-2",
+    checkbox: "flex items-center gap-2 py-2",
+    popup: "rounded-md border bg-white text-gray-900 shadow-lg dark:bg-gray-900 dark:text-gray-100",
+    option: "px-3 py-2 data-highlighted:bg-blue-700 data-highlighted:text-white",
+    submit: "rounded-md bg-blue-700 px-4 py-2 text-white",
+    errors: "mb-4 rounded-md border border-red-500 p-3",
+    "errors-link": "underline"
+  }
+})
+```
+
+Every form of the app imports `form` from there, and has the classes already:
+
+```ts
+// signup.ts
+import { form } from "./form.ts"
+
+const SignupForm = form.make("SignupForm", Signup)
+
+SignupForm.Input(h, "email")
+```
+
+```ts
+// checkout.ts
+import { form } from "./form.ts"
+
+const CheckoutForm = form.make("CheckoutForm", Checkout)
+
+CheckoutForm.Input(h, "bottles")
+```
+
+Here are two forms made with the same `form`. The classes are written by hand, over `omega-form.css`: any system works.
+
+<Canvas of={StylingStories.Classes} sourceState="none" />
+
+`omega-form.css` is optional here too. If you import it, your classes go over its look: see [Frameworks](?path=/docs/omegaform-styling-frameworks--docs) for the order of the layers.
+
+## The keys
+
+A key is the name of a part, the same as in [Parts](?path=/docs/omegaform-styling-parts--docs). A key that doesn't exist doesn't compile.
+
+<Markdown>{`
+| Key | Element |
+|---|---|
+| \`field\`, \`label\`, \`hint\`, \`error\`, \`tip\` | The box around a field and its texts |
+| \`input\` | Text inputs, textarea, select, the inputs of a date, and the button or input of a list that opens |
+| \`number\`, \`number-input\`, \`step\` | A number: the box, the input in it, the − and + |
+| \`range\`, \`slider\`, \`range-value\` | A slider with its value, the slider itself, and the value |
+| \`checkbox\` | A single checkbox with its label |
+| \`choices\`, \`choice\` | A group of radio buttons or checkboxes, and the label around each |
+| \`check\` | The radio button or the checkbox itself |
+| \`date\`, \`date-part\`, \`date-label\` | The group of the three inputs of a date, the box of each, and its label |
+| \`time\` | The time understood |
+| \`clearable\`, \`clear\` | The box around a select, an autocomplete or radio buttons and their ×, and the × |
+| \`arrow\` | The ▾ of \`multiple\` |
+| \`chips\`, \`chips-input\`, \`chip\`, \`chip-remove\` | An \`autocompletemultiple\`: the box, the input in it, each value, its × |
+| \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
+| \`submit\` | The submit button |
+| \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | The error summary |
+| \`summary\`, \`status\` | The containers of the errors and of "Saving…". They are always on the page, also when empty: a border here always shows |
+`}</Markdown>
+
+In a number and among chips the border goes on the box, so the input in it doesn't take the classes of `input`. Otherwise there would be a border inside a border:
+
+```ts
+classes: {
+  input: "rounded-md border px-3 py-2",
+  number: "flex rounded-md border",
+  "number-input": "px-3 py-2"
+}
+```
+
+`clearable` puts the × beside the control. Over it, the × would cover the arrow of a select:
+
+```ts
+classes: {
+  clearable: "flex",
+  clear: "m-0 w-11 shrink-0"
+}
+```
+
+What you draw yourself, you style yourself. With a custom [wrapper](?path=/docs/omegaform-inputs-custom-wrapper--docs), `field`, `label`, `hint`, `error`, `tip` and `checkbox` reach nothing: write the classes in the wrapper. A custom [renderer](?path=/docs/omegaform-inputs-custom-renderer--docs) finds the classes in its field:
+
+```ts
+const code = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(
+    f.control(h.input.attr("class", f.classes.input))
+      .value(f.value ?? "")
+      .on("input", ({ value }) => f.change(value))
+      .on("blur", f.blur())
+  )
+)
+```
+
+## One field that differs
+
+A class in `attrs` **replaces** the shared one. It isn't added: between two utilities in conflict, the order in the CSS would decide, not you.
+
+```ts
+SignupForm.Input(h, "email")
+// class="rounded-md border px-3 py-2"
+
+SignupForm.Input(h, "email", { attrs: { class: "rounded-full border px-5 py-2" } })
+// class="rounded-full border px-5 py-2"
+```
+
+It reaches the main element only: for a date the group of its three inputs, for a list that opens the button or the input. The other parts keep the shared classes.
+
+The submit button works the same way:
+
+```ts
+submit(h.button)
+// class="rounded-md bg-blue-700 px-4 py-2 text-white"
+
+submit(h.button.attr("class", "w-full bg-green-700 py-2 text-white"))
+// class="w-full bg-green-700 py-2 text-white"
+```
+
+## States
+
+The classes never change. The state is in an attribute, and a variant reads it:
+
+```ts
+classes: {
+  input: "border border-gray-500 aria-invalid:border-red-500 disabled:opacity-60",
+  number: "flex border border-gray-500 has-aria-invalid:border-red-500",
+  option: "px-3 py-2 data-highlighted:bg-blue-700 data-highlighted:text-white",
+  submit: "bg-blue-700 text-white data-loading:opacity-60"
+}
+```
+
+In plain CSS:
+
+```css
+.field-input[aria-invalid="true"] {
+  border-color: #b02a37;
+}
+```
+
+Keep a clear mark on the focus and on the highlighted option: who uses the keyboard needs both.
+
+## When the look changes while the app runs
+
+Keep the classes, and change an attribute above them. The cascade does the rest: try *Compact* in the example above.
+
+With Tailwind 4, `@custom-variant` adds a prefix of your own, like `dark:` or `hover:`. This one adds `compact:`, for what is inside an element with `data-density="compact"`:
+
+```css
+@custom-variant compact (&:where([data-density="compact"], [data-density="compact"] *));
+```
+
+```ts
+// form.ts
+classes: { input: "px-3 py-2 compact:py-1 pointer-coarse:min-h-11" }
+```
+
+```ts
+// Anywhere, also while the app runs
+h.section.attr("data-density", "compact").children(SignupPage(h, {}))
+```
+
+The inputs have `py-1` in that section, and `py-2` everywhere else. So the same form can have two looks in two places. With `pointer-coarse:min-h-11` they stay 44px tall on a touch screen, where a smaller field is hard to tap.
+
+In plain CSS:
+
+```css
+.field-input {
+  padding-block: 0.5rem;
+}
+
+[data-density="compact"] .field-input {
+  padding-block: 0.25rem;
+}
+
+@media (pointer: coarse) {
+  .field-input {
+    min-height: 2.75rem;
+  }
+}
+```
+
+## Full code
+
+<Source of={StylingStories.Classes} />
+
+<Source code={css} language="css" />

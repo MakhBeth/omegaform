@@ -6,6 +6,7 @@ import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
 import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
+import type { Classes } from "./classes.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
 import { detect } from "./inputs/index.ts"
@@ -62,7 +63,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   name: Name,
   { Form, readField }: Made<Name, T, E, A, R>,
   registry: Reg & Inputs,
-  wrapper: Wrapper
+  wrapper: Wrapper,
+  classes: Classes
 ) => {
   const warned = new Set<string>()
   const registered = (kind: string): AnyRenderer => {
@@ -144,12 +146,25 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         blur: () => InputMessage.Left(),
         control: (builder) => builder.attrs(attrs),
         attrs,
-        wrap: (control) =>
+        classes,
+        wrap: (control, { labelBeside = false } = {}) =>
           wrapper(
             h,
-            { id, labelId, label, optional, hint, hintId, tip, tipId, error: errors[0], errorId },
+            {
+              id,
+              labelId,
+              label,
+              labelBeside,
+              optional: labelBeside ? undefined : optional,
+              hint,
+              hintId,
+              tip,
+              tipId,
+              error: errors[0],
+              errorId
+            },
             // Without a key, a hint that takes the place of the error draws the control again, without the focus.
-            h.div.key("control").children(control)
+            labelBeside ? control : h.div.key("control").children(control)
           )
       })
     }
