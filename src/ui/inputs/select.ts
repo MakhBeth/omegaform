@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { Component, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { clearName, OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
@@ -18,7 +19,8 @@ const SelectControl = Html.component({
     selected: Schema.UndefinedOr(Schema.String),
     options: Schema.Array(OptionProps),
     clear: Schema.UndefinedOr(Schema.String),
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: Schema.Null,
   message: Edit,
@@ -35,12 +37,12 @@ const SelectControl = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h) => {
-    const { attrs, clear, options, selected } = h.props
+    const { attrs, classes, clear, options, selected } = h.props
     const locked = isLocked(attrs)
     return h.div(
       h.select
         .ref(Control)
-        .attr("data-omega-form", "input")
+        .attrs(marked(classes, "input"))
         .attrs(attrs)
         // HTML ignores `readonly` on a select.
         .disabled(locked)
@@ -56,7 +58,7 @@ const SelectControl = Html.component({
         ? null
         // Out of the Tab order: from the keyboard the blank option does the same.
         : h.button
-            .attrs({ type: "button", tabindex: "-1", "aria-label": clear, "aria-controls": attrs.id, "data-omega-form": "clear" })
+            .attrs({ type: "button", tabindex: "-1", "aria-label": clear, "aria-controls": attrs.id, ...marked(classes, "clear") })
             .disabled(locked)
             .on("click", Edit.Emptied())
             .children("×")
@@ -71,7 +73,8 @@ export const selectInput = renderer<Choice>((h, f) =>
         selected: f.options.find(({ value }) => value === f.value)?.key,
         options: f.options,
         clear: clearName(f),
-        attrs: f.attrs
+        attrs: f.attrs,
+        classes: f.classes
       },
       onEmit: {
         Changed: ({ value }) => f.change(value),

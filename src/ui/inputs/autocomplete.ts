@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Combobox } from "effect/ui/kit"
 import type { Choice, FieldOption } from "../../core/options.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { ChoiceTextsProps, OptionProps } from "../options.ts"
 import { type Attrs, type Field, renderer } from "../renderer.ts"
@@ -54,7 +55,8 @@ const AutocompleteControl = Html.component({
     options: Schema.Array(OptionProps),
     texts: ChoiceTextsProps,
     labelId: Schema.String,
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   // `text` only while someone edits it: otherwise the input shows the value, whoever changed it.
   // The kit drops the text of a multiple one before it says that it closed: `dropped` keeps it until then.
@@ -96,7 +98,7 @@ const AutocompleteControl = Html.component({
     }
   },
   view: (h, { open, text }) => {
-    const { attrs, labelId, multiple, options, selected, texts } = h.props
+    const { attrs, classes, labelId, multiple, options, selected, texts } = h.props
     const locked = isLocked(attrs)
     const labels = new Map(options.map(({ key, label }) => [key, label]))
     const names = new Map(options.map(({ key, remove }) => [key, remove]))
@@ -135,7 +137,7 @@ const AutocompleteControl = Html.component({
         // OmegaForm's attributes come last: the part would take out `aria-required`.
         const input = combobox.input(
           h.input
-            .attrs({ "data-omega-form": "input", type: "text" })
+            .attrs({ ...marked(classes, "input", multiple ? "chips-input" : "input"), type: "text" })
             .on("blur", Edit.Blurred())
             // Submitting would drop the text without a word.
             .on("keydown", ({ composing, key }) => key === "Enter" && !composing && unmatched ? Edit.Unmatched() : undefined, {
@@ -144,11 +146,11 @@ const AutocompleteControl = Html.component({
         ).attrs(attrs)
         return h.div(
           multiple
-            ? combobox.chips(h.div.attr("data-omega-form", "chips")).children(
+            ? combobox.chips(h.div.attrs(marked(classes, "chips"))).children(
                 combobox.selectedItems.map(({ label, value }) =>
-                  combobox.chip({ element: h.div.attr("data-omega-form", "chip"), value }).children(
+                  combobox.chip({ element: h.div.attrs(marked(classes, "chip")), value }).children(
                     label,
-                    combobox.chipRemove({ element: h.button.attr("aria-label", names.get(value)), value })
+                    combobox.chipRemove({ element: h.button.attrs({ ...marked(classes, "chip-remove"), "aria-label": names.get(value) }), value })
                       .disabled(locked)
                       .children("×")
                   )
@@ -158,15 +160,15 @@ const AutocompleteControl = Html.component({
             : combobox.inputGroup(h.div).children(
                 input,
                 combobox.clear({
-                  element: h.button.attrs({ "aria-label": texts.clear, "data-omega-form": "clear" })
+                  element: h.button.attrs({ "aria-label": texts.clear, ...marked(classes, "clear") })
                 })?.disabled(locked).children("×")
               ),
-          combobox.positioner(h.div.attr("data-omega-form", "positioner")).children(
-            combobox.popup(h.div.attr("data-omega-form", "popup")).children(
-              combobox.empty(h.div).children(texts.noMatch),
+          combobox.positioner(h.div.attrs(marked(classes, "positioner"))).children(
+            combobox.popup(h.div.attrs(marked(classes, "popup"))).children(
+              combobox.empty(h.div.attrs(marked(classes, "empty"))).children(texts.noMatch),
               combobox.list(h.div.attr("aria-labelledby", labelId)).children(
                 combobox.items.map(({ label, value }) =>
-                  combobox.item({ element: h.div, value }).children(
+                  combobox.item({ element: h.div.attrs(marked(classes, "option")), value }).children(
                     h.span(label),
                     combobox.itemIndicator({ element: h.span, value })?.children("✓")
                   )
@@ -180,13 +182,14 @@ const AutocompleteControl = Html.component({
   }
 })
 
-const propsOf = (f: Pick<Field<never>, "options" | "texts" | "labelId" | "attrs">, held: ReadonlyArray<unknown>) => ({
+const propsOf = (f: Pick<Field<never>, "options" | "texts" | "labelId" | "attrs" | "classes">, held: ReadonlyArray<unknown>) => ({
   // As they were picked: Backspace takes out the last one.
   selected: held.flatMap((value) => f.options.find((option) => option.value === value)?.key ?? []),
   options: f.options,
   texts: f.texts,
   labelId: f.labelId,
-  attrs: f.attrs
+  attrs: f.attrs,
+  classes: f.classes
 })
 
 export const autocompleteInput = renderer<Choice>((h, f) =>

@@ -2,6 +2,7 @@ import { Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { type DatePart, dateProblem, DateParts, readDate, writeDate } from "../../core/date.ts"
+import { marked } from "../classes.ts"
 import { type Attrs, renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({
@@ -67,7 +68,8 @@ const DateFields = Html.component({
     labels: DateParts,
     labelId: Schema.String,
     errorId: Schema.String,
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: DateParts,
   message: Edit,
@@ -89,13 +91,13 @@ const DateFields = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h, typed) => {
-    const { attrs, errorId, labelId, labels } = h.props
+    const { attrs, classes, errorId, labelId, labels } = h.props
     const parts = shownParts(h.props, typed)
     // With a date that exists, what is wrong is the whole of it.
     const toFix = attrs["aria-invalid"] === "true" ? dateProblem(parts)?.parts ?? names : []
     const main = toFix[0] ?? "day"
     return h.fieldset
-      .attrs({ "data-omega-form": "date", "aria-labelledby": labelId })
+      .attrs({ ...marked(classes, "date"), "aria-labelledby": labelId })
       .attrs(groupAttrs(attrs))
       .disabled(attrs.disabled !== undefined)
       .on("focusout", ({ within }) => within ? undefined : Edit.Blurred())
@@ -105,10 +107,10 @@ const DateFields = Html.component({
           const partLabelId = `${attrs.id}-${part}-label`
           const invalid = toFix.includes(part)
           return h.div.key(part).children(
-            h.label.attrs({ id: partLabelId, for: id }).children(labels[part]),
+            h.label.attrs({ ...marked(classes, "date-label"), id: partLabelId, for: id }).children(labels[part]),
             h.input
               .attrs({
-                "data-omega-form": "input",
+                ...marked(classes, "input"),
                 ...inputAttrs(attrs, part),
                 id,
                 // The label of the field points at one of the inputs too, and the group already says it.
@@ -133,7 +135,8 @@ export const dateInput = renderer<string>((h, f) =>
         labels: f.dateLabels,
         labelId: f.labelId,
         errorId: f.errorId,
-        attrs: f.attrs
+        attrs: f.attrs,
+        classes: f.classes
       },
       onEmit: {
         Cleared: () => f.clear(),

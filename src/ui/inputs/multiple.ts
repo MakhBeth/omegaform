@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Select } from "effect/ui/kit"
 import type { Choice } from "../../core/options.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
@@ -26,7 +27,8 @@ const MultipleControl = Html.component({
     selected: Schema.Array(Schema.String),
     options: Schema.Array(OptionProps),
     labelId: Schema.String,
-    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
+    classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: Edit,
@@ -44,7 +46,7 @@ const MultipleControl = Html.component({
     Blurred: ($) => $.emit(Emitted.Left())
   },
   view: (h, { open }) => {
-    const { attrs, labelId, options, selected } = h.props
+    const { attrs, classes, labelId, options, selected } = h.props
     const locked = isLocked(attrs)
     return Select(h, {
       props: {
@@ -67,14 +69,14 @@ const MultipleControl = Html.component({
         // The popup is part of the field: moving into it is not leaving.
         h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
           // OmegaForm's attributes come last: the part would take out `aria-required`.
-          select.trigger(h.button.attr("data-omega-form", "input"))
+          select.trigger(h.button.attrs(marked(classes, "input")))
             .attrs(attrs)
             .disabled(locked)
             .children(select.value(h.span), select.icon(h.span).children("▾")),
-          select.positioner(h.div.attr("data-omega-form", "positioner")).children(
-            select.popup(h.div.attrs({ "aria-labelledby": labelId, "data-omega-form": "popup" })).children(
+          select.positioner(h.div.attrs(marked(classes, "positioner"))).children(
+            select.popup(h.div.attrs({ "aria-labelledby": labelId, ...marked(classes, "popup") })).children(
               options.map(({ key, label }) =>
-                select.item({ element: h.div, value: key }).children(
+                select.item({ element: h.div.attrs(marked(classes, "option")), value: key }).children(
                   select.itemText(h.div).children(label),
                   select.itemIndicator({ element: h.span, value: key })?.children("✓")
                 )
@@ -94,7 +96,8 @@ export const multipleInput = renderer<ReadonlyArray<Choice>>((h, f) => {
         selected: f.options.filter(({ value }) => held.includes(value)).map(({ key }) => key),
         options: f.options,
         labelId: f.labelId,
-        attrs: f.attrs
+        attrs: f.attrs,
+        classes: f.classes
       },
       onEmit: {
         Changed: ({ value }) => f.change(value),

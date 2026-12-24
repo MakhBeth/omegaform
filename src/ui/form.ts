@@ -1,5 +1,5 @@
 import { Effect, Option, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema } from "effect/ui"
+import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { withoutPending } from "../core/draft.ts"
@@ -19,6 +19,7 @@ import type { Holds, Initial, RootDraft } from "../core/shape.ts"
 import { isDirty, rejections } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
+import { type Classes, marked } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, type Shared, type Texts } from "./field.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
@@ -130,7 +131,8 @@ const FocusRejected = Command.make(
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
-  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
+  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined },
+  classes: Classes
 ) => {
   const { save } = options
   const baseTrans = resolveTrans(options.trans)
@@ -230,16 +232,23 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     parts: (p, model) => {
       const { saving, session } = model
       const form = share(model, p.collected, p.props.trans)
+      const { class: shared, ...mark } = marked(classes, "submit")
+      const submit = p.part("button", (b) =>
+        b.ref(SubmitButton).attrs({
+          ...mark,
+          type: "submit",
+          "aria-disabled": saving ? "true" : undefined,
+          "data-loading": saving ? "" : undefined
+        }))
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
         /** Never `disabled`: it holds the focus while the form saves. */
-        submit: p.part("button", (b) =>
-          b.ref(SubmitButton).attrs({
-            "data-omega-form": "submit",
-            type: "submit",
-            "aria-disabled": saving ? "true" : undefined,
-            "data-loading": saving ? "" : undefined
-          })),
+        // A part adds its class to the button's: only from outside can the button's replace it.
+        submit: View.wrapPart(submit, <B extends View.PartTarget<"button">>(button: B): ReturnType<B["attr"]> =>
+          submit(View.isElementBuilder(button) && button.elementAttrs["class"] !== undefined
+            ? button
+            // SAFETY: a builder's `attr` returns the same builder.
+            : button.attr("class", shared) as B)),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),
         field: <const P extends Path<E>>(

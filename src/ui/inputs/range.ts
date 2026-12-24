@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { formatNumber } from "../../core/number.ts"
+import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
 import { renderer } from "../renderer.ts"
 
@@ -12,9 +13,10 @@ export const rangeInput = renderer<number>((h, field) => {
   const { numeric } = field
   const current = isFiniteNumber(field.value) ? field.value : undefined
   return field.wrap(
-    h.div.attr("data-omega-form", "range").children(
+    h.div.attrs(marked(field.classes, "range")).children(
       // The limits come before the value: the browser clamps a value to those it has at that moment.
       field.control(h.input.attrs({
+        ...marked(field.classes, "slider"),
         type: "range",
         min: attribute(numeric?.min),
         max: attribute(numeric?.max),

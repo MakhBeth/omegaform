@@ -7,6 +7,7 @@ import type { Limits } from "../core/number.ts"
 import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
 import type { At, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
+import type { Classes } from "./classes.ts"
 
 export const InputMessage = UiSchema.TaggedEnum({
   Changed: { value: Schema.Unknown },
@@ -129,6 +130,8 @@ export interface Field<V> {
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   /** What `control` applies, for a control inside a component: passed as a prop, applied to its focusable element. */
   readonly attrs: Attrs
+  /** The ones given to `init`. */
+  readonly classes: Classes
   readonly wrap: (control: Drawn) => Drawn
 }
 

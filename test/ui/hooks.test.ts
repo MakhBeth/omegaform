@@ -109,7 +109,7 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
       yield* expectMarks(text, { field: 1, label: 1, hint: 1, input: 1, checkbox: 0, error: 1, tip: 1 })
       const terms = yield* mount((h) => Input(h, "terms", { ...texts, kind: "boolean" }))
       yield* terms.click(save)
-      yield* expectMarks(terms, { field: 1, label: 1, hint: 1, input: 0, checkbox: 1, error: 1, tip: 1 })
+      yield* expectMarks(terms, { field: 1, label: 1, hint: 1, input: 0, checkbox: 1, check: 1, error: 1, tip: 1 })
     }))
 
   it.effect("marks the control of each kind", () =>
@@ -121,13 +121,13 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
         [(h) => Input(h, "color", { kind: "select" }), { input: 1 }],
         [(h) => Input(h, "colors", { kind: "multiple" }), { input: 1 }],
         [(h) => Input(h, "color", { kind: "autocomplete" }), { input: 1, chips: 0 }],
-        [(h) => Input(h, "colors", { kind: "autocompletemultiple" }), { input: 1, chips: 1, chip: 2 }],
+        [(h) => Input(h, "colors", { kind: "autocompletemultiple" }), { input: 1, chips: 1, chip: 2, "chip-remove": 2 }],
         [(h) => Input(h, "at", { kind: "time" }), { input: 1, time: 1 }],
-        [(h) => Input(h, "count"), { input: 1, number: 1 }],
-        [(h) => Input(h, "born", { kind: "date" }), { input: 3, date: 1 }],
-        [(h) => Input(h, "color", { kind: "radio" }), { input: 0, choices: 1 }],
-        [(h) => Input(h, "colors", { kind: "checkboxes" }), { input: 0, choices: 1 }],
-        [(h) => Input(h, "count", { kind: "range" }), { input: 0, range: 1 }]
+        [(h) => Input(h, "count"), { input: 1, number: 1, step: 2 }],
+        [(h) => Input(h, "born", { kind: "date" }), { input: 3, date: 1, "date-label": 3 }],
+        [(h) => Input(h, "color", { kind: "radio" }), { input: 0, choices: 1, choice: 2, check: 2 }],
+        [(h) => Input(h, "colors", { kind: "checkboxes" }), { input: 0, choices: 1, choice: 2, check: 2 }],
+        [(h) => Input(h, "count", { kind: "range" }), { input: 0, range: 1, slider: 1 }]
       ]
       for (const [draw, counts] of kinds) yield* expectMarks(yield* mount(draw), counts)
     }))
