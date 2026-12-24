@@ -34,7 +34,7 @@ const form = <T, E>(schema: Schema.Codec<T, E>) => {
     change: (session: Session, path: string, value: unknown) => changeField(root, decoder, session, path, value),
     leave: (session: Session, path: string) => leaveField(decoder, session, path),
     add: (session: Session, path: string) => addRowTo(root, decoder, session, path),
-    remove: (session: Session, path: string, index: number) => removeRowFrom(decoder, session, path, index),
+    remove: (session: Session, path: string, index: number) => removeRowFrom(root, decoder, session, path, index),
     submit: (session: Session) => trySubmit(decoder, session)
   }
 }

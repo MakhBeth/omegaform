@@ -113,6 +113,12 @@ links.rows.map((link) =>
 
 ## Too few or too many
 
+An optional list starts with no rows, and its minimum counts from the first one. Take that out, and the list is `null` again:
+
+```ts
+links: Schema.NullOr(Schema.NonEmptyArray(Schema.String))
+```
+
 The buttons stay enabled at the limits. The submit says what to fix, and the summary links to `add`:
 
 <Markdown>{`

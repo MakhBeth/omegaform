@@ -110,11 +110,12 @@ export const addRowTo = <E extends { readonly path: string }>(
 ): Session<E> => withRows(decoder, session, addRow(root, session.state, path))
 
 export const removeRowFrom = <E extends { readonly path: string }>(
+  root: Node,
   decoder: Decoder<unknown, E>,
   session: Session<E>,
   path: string,
   index: number
-): Session<E> => withRows(decoder, session, removeRow(session.state, path, index))
+): Session<E> => withRows(decoder, session, removeRow(root, session.state, path, index))
 
 // A change around the field, such as a new row, isn't one people made in it. The one of a tag counts on its union.
 const isTouched = ({ edited }: FormState, path: string): boolean => {

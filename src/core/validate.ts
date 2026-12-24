@@ -297,7 +297,7 @@ const listAt = (context: Context, path: ReadonlyArray<PropertyKey>): ArrayNode |
   return node?.type === "array" ? node : undefined
 }
 
-/** A list that lacks the rows its schema asks for. Effect reports each of them on the path it would have. */
+/** A list that can grow and lacks some rows. Effect reports each of them on the path it would have. */
 const missingRows = (
   path: ReadonlyArray<PropertyKey>,
   context: Context
@@ -305,7 +305,7 @@ const missingRows = (
   const around = path.slice(0, -1)
   const [list, length] = listAt(context, path) === undefined ? [around, context.rowsAt(join(around))] : [path, 0]
   const node = listAt(context, list)
-  if (node === undefined) return undefined
+  if (node?.rest === undefined) return undefined
   const required = node.elements.filter(({ optionalKey }) => !optionalKey).length
   return { list, length, rows: tooFewRows(Math.max(1, required), length) }
 }

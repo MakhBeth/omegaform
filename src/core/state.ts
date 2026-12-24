@@ -143,8 +143,8 @@ export const addRow = (root: Node, state: FormState, path: string, value?: unkno
   return edit(state, write(root, state.draft, added, row === undefined ? value : initDraft(row, value)), path)
 }
 
-/** Takes out a row. The rows after it move up and keep their keys. */
-export const removeRow = (state: FormState, path: string, index: number): FormState => {
+/** Takes out a row. The rows after it move up and keep their keys. An optional list left without rows is emptied. */
+export const removeRow = (root: Node, state: FormState, path: string, index: number): FormState => {
   const current = get(state.draft, path)
   if (!Array.isArray(current) || !Number.isInteger(index) || index < 0 || index >= current.length) return state
   const keyPath = rowPath(state.rowKeys, path)
@@ -156,7 +156,12 @@ export const removeRow = (state: FormState, path: string, index: number): FormSt
       .map(([name, rows]) => [name, name === keyPath ? rows.filter((_, row) => row !== index) : rows])
   )
   const moved = { ...state, edited: followRows(state.rowKeys, rowKeys, state.edited) }
-  return { ...moved, draft: remove(state.draft, child(path, String(index))), edited: edited(moved, path), rowKeys }
+  const node = lookup(root, path, state.draft)
+  const optional = node !== undefined && (node.nullable !== false || node.optionalKey)
+  const draft = current.length === 1 && optional
+    ? clear(root, state.draft, path)
+    : remove(state.draft, child(path, String(index)))
+  return { ...moved, draft, edited: edited(moved, path), rowKeys }
 }
 
 export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>

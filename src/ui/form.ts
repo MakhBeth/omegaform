@@ -263,7 +263,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         if (gone === undefined) return $.model
         const keys = segments(gone)
         const [list, index] = [keys.slice(0, -1).join("."), Number(keys.at(-1))]
-        const session = removeRowFrom(decoder, $.model.session, list, index)
+        const session = removeRowFrom(root, decoder, $.model.session, list, index)
         const left = rows(session.state, list)
         // The row that takes its place, or the one before, or the button that adds one.
         const next = left[index] ?? left.at(-1)

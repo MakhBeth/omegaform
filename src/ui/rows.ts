@@ -58,7 +58,12 @@ export const rowPartsFor = <Msg>(
   const button = (mark: "row-add" | "row-remove", message: Msg, attrs: Readonly<Record<string, string | undefined>>) => {
     const { class: shared, ...own } = marked(classes, mark)
     return replaceable(
-      p.part("button", (b) => b.attrs({ ...own, ...attrs, type: "button" }).disabled(saving).on("click", message)),
+      p.part("button", (b) =>
+        b.attrs({ ...own, ...attrs, type: "button" })
+          .disabled(saving)
+          // Leaving a field may draw its error, and move the button away before the click ends.
+          .on("mousedown", () => undefined, { preventDefault: "always" })
+          .on("click", message)),
       shared
     )
   }

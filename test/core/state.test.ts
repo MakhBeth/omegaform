@@ -50,7 +50,7 @@ describe("rows", () => {
     const state = start()
     const [, second, third] = keysOf(state, "users")
     const phones = keysOf(state, "users.1.phones")
-    const removed = removeRow(state, "users", 0)
+    const removed = removeRow(root, state, "users", 0)
     assert.deepStrictEqual(keysOf(removed, "users"), [second, third])
     assert.deepStrictEqual(keysOf(removed, "users.0.phones"), phones)
     assert.deepStrictEqual(removed.draft, { ...initial, users: initial.users.slice(1) })
@@ -77,7 +77,21 @@ describe("rows", () => {
   it("start empty, and adding then removing one leaves the form clean", () => {
     const state = init(root)
     assert.deepStrictEqual(rows(state, "users"), [])
-    assert.isFalse(isDirty(removeRow(addRow(root, state, "users"), "users", 0)))
+    assert.isFalse(isDirty(removeRow(root, addRow(root, state, "users"), "users", 0)))
+  })
+
+  it("leave an optional list as it was before the first one, so its minimum stops counting", () => {
+    const Links = Schema.NonEmptyArray(Schema.String)
+    const lists = describeSchema(
+      Schema.Struct({ links: Schema.NullOr(Links), later: Schema.optionalKey(Links), needed: Links })
+    )
+    const start = init(lists, { needed: ["x"] })
+    for (const path of ["links", "later"]) {
+      const back = removeRow(lists, addRow(lists, start, path), path, 0)
+      assert.deepStrictEqual(back.draft, start.draft, path)
+      assert.lengthOf(rows(addRow(lists, back, path), path), 1)
+    }
+    assert.deepStrictEqual(removeRow(lists, start, "needed", 0).draft, { links: null, needed: [] })
   })
 
   it("keep their keys under a key named __proto__", () => {
@@ -93,7 +107,7 @@ describe("rows", () => {
     const [phone] = keysOf(state, "users.1.phones")
     assert.strictEqual(path, `users.#${second}.phones.#${phone}`)
     assert.strictEqual(indexPath(state.rowKeys, path), "users.1.phones.0")
-    const removed = removeRow(state, "users", 0)
+    const removed = removeRow(root, state, "users", 0)
     assert.strictEqual(indexPath(removed.rowKeys, path), "users.0.phones.0")
     assert.isUndefined(indexPath(removed.rowKeys, rowPath(state.rowKeys, "users.0.phones.0")))
   })
@@ -109,13 +123,13 @@ describe("rows", () => {
 
   it("take what counts as changed with them", () => {
     const typed = change(root, change(root, start(), "users.0.email", "x"), "users.1.email", "y")
-    assert.deepStrictEqual(removeRow(typed, "users", 0).edited, ["users.0.email", "users"])
+    assert.deepStrictEqual(removeRow(root, typed, "users", 0).edited, ["users.0.email", "users"])
   })
 
   it("never reuse a key, even after a reset", () => {
     const state = start()
     const before = keysOf(state, "users")
-    const after = keysOf(reset(removeRow(state, "users", 0)), "users")
+    const after = keysOf(reset(removeRow(root, state, "users", 0)), "users")
     assert.lengthOf(after, 3)
     for (const key of after) assert.notInclude(before, key)
   })
@@ -186,8 +200,8 @@ describe("server errors", () => {
     const submitted = submit(start())
     const users = (state: typeof submitted) => rejections(state, rejected).filter((error) => error.path.startsWith("users"))
     assert.deepStrictEqual(users(addRow(root, submitted, "users")), [])
-    assert.deepStrictEqual(users(removeRow(submitted, "users", 2)), [])
-    assert.lengthOf(users(submit(removeRow(submitted, "users", 2))), 2)
+    assert.deepStrictEqual(users(removeRow(root, submitted, "users", 2)), [])
+    assert.lengthOf(users(submit(removeRow(root, submitted, "users", 2))), 2)
   })
 })
 
@@ -231,6 +245,6 @@ describe("transitions", () => {
     const state = start()
     assert.strictEqual(change(root, state, "name", "Ada"), state)
     assert.strictEqual(clearField(root, state, "score"), state)
-    assert.strictEqual(removeRow(state, "users", 9), state)
+    assert.strictEqual(removeRow(root, state, "users", 9), state)
   })
 })

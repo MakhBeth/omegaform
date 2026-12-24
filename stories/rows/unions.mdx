@@ -17,7 +17,7 @@ const Pet = Schema.Union([
   Schema.TaggedStruct("Dog", { breed: Schema.NonEmptyString })
 ])
 
-const OwnerForm = form.make("OwnerForm", Schema.Struct({ pet: Pet }))
+const OwnerForm = form.make("OwnerForm", Schema.Struct({ pet: Schema.NullOr(Pet) }))
 ```
 
 ```ts
@@ -53,6 +53,19 @@ In a list, a row can be a union too: `tag(row.path)`.
 | After the × | \`null\` |
 `}</Markdown>
 
+A union of `TaggedStruct` that can't be `null` opens on its first branch instead, because the schema fills in that `_tag`:
+
+```ts
+Schema.Struct({ pet: Pet })
+// Just opened: tag("pet") is { _tag: "Cat" }
+```
+
+To make people choose, write the tag as a literal. Then it opens on `null`:
+
+```ts
+Schema.Struct({ _tag: Schema.Literal("Cat"), lives: Schema.Int })
+```
+
 The example at the top shows it under the fields. Only `_tag` is in there. The other values are in `values`:
 
 ```ts
@@ -65,8 +78,6 @@ values.pet        // { _tag: "Cat", lives: 9 }
 With `Schema.NullOr`, the radio buttons are optional and have a × that takes the answer back. The whole union becomes `null` again:
 
 ```ts
-const Owner = Schema.Struct({ pet: Schema.NullOr(Pet) })
-
 // Dog, then ×, then Save
 { pet: null }
 ```
@@ -89,7 +100,7 @@ Match.value(tag()).pipe(/* one Match.tag for each branch */)
 
 A value that the new branch can hold stays. Any other starts again.
 
-In the example above, choose *Pickup*, write an email and a shop, then choose *Home*:
+The example above opens on *Pickup*. Write an email and a shop, then choose *Home*:
 
 ```ts
 // Pickup

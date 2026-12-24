@@ -230,3 +230,32 @@ it("keeps the focus and the link in their own form when two have the same list",
   await expect.poll(() => second.querySelector("[name='people.1.name']") === document.activeElement).toBe(true)
   expect(first.querySelector("[name='people.1.name']")).toBeNull()
 })
+
+const Invites = form.make(
+  "InvitesForm",
+  Schema.Struct({ emails: Schema.Array(Schema.String.check(Schema.isPattern(/@/))) })
+)
+
+it.each(["Remove Guest 1", "Add guest"])("takes one click on %s, also from a field that shows its error on leaving", async (name) => {
+  await mount((h) =>
+    Invites.Form(h, {
+      props: { initial: { emails: [""] } },
+      view: ({ array, root }) => {
+        const emails = array("emails")
+        return root(h.form).children(
+          emails.rows.map((row) =>
+            row.root(h.div).children(
+              row.title(h.h3).children(`Guest ${row.index + 1}`),
+              Invites.Input(h, row.path, { label: "Email", validateOnBlur: true }),
+              row.remove(h.button).children("Remove")
+            )
+          ),
+          emails.add(h.button).children("Add guest")
+        )
+      }
+    })
+  )
+  await userEvent.fill(page.getByRole("textbox", { name: "Email" }), "ada")
+  await userEvent.click(button(name), { delay: 200 })
+  await expect.poll(() => document.querySelectorAll("[data-omega-form=row]").length).toBe(name === "Add guest" ? 2 : 0)
+})

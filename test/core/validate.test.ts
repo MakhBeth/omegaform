@@ -295,6 +295,13 @@ describe("the length of a list", () => {
     ])
   })
 
+  it("leaves a list of fixed length the error of each value it lacks", () => {
+    const pair = Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString])
+    const [empty, second] = ["list", "list.1"].map((path) => ({ path, message: "Enter a value" }))
+    assert.deepStrictEqual(listed(pair, ["a"], true), [second])
+    assert.deepStrictEqual(listed(pair, undefined, true), [empty])
+  })
+
   it("leaves an emptied row its own error", () => {
     assert.deepStrictEqual(listed(Schema.NonEmptyArray(Schema.String), [undefined], true), [
       { path: "list.0", message: "Enter a value" }
