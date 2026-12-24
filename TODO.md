@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 6, arrays and unions, is done and reviewed on the branch `feat/arrays-unions`, not merged yet (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
-**Next step:** VoiceOver on the rows, tried by a person, and the merge when Davide asks. Then phase 7.
+**Now:** phase 7, AutoGen: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) written on the branch `feat/autogen`, to be approved by Davide (2026-12-24).
+**Next step:** the plan of phase 7. From phase 6, VoiceOver on the rows is still to be tried by a person.
 
 ## Where to pick up
 
@@ -22,8 +22,8 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
-| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `feat/arrays-unions` |
-| 7. AutoGen | Whole form generated from the Schema | ⬜ |
+| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
+| 7. AutoGen | Whole form generated from the Schema | 🔄 design |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
@@ -361,11 +361,16 @@ Reviews of the code, 2026-12-24: final reviewer (3 important findings and one pa
 
 ## Phase 7. AutoGen
 
-- [ ] `pick`, `omit`, `order`, `sort`, `filterMap`, `labelMap`
+Details in the [design](docs/superpowers/specs/2026-12-24-autogen-design.md).
+
+- [ ] `pick`, `omit`, `order`, `labelMap`. `sort` and `filterMap` after v1, if someone brings a case
 - [ ] Arrays with add/remove, unions with radio buttons for the tag
 - [ ] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
 - [ ] Same label rules as `Input`
-- [ ] Custom rendering of a single field (decision 4)
+- [ ] Custom rendering of a single field with `draw` (decision 4)
+- [ ] A recursive Schema stops before it draws a struct inside itself
+- [ ] An optional struct opens with "Add" and goes with "Remove"
+- [ ] A field left out without a value stops the submit
 
 Test to translate: `OmegaAutoGen`.
 
