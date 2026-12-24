@@ -92,7 +92,7 @@ SignupForm.Input(h, "email", { attrs: { class: "rounded-full" } }) // class="rou
 
 - `attrs` reaches the main element, as today: the group for `date`, `choices` in a list of choices, the button or the input for a list that opens. The other parts keep their shared classes.
 - The same for submit: `submit(h.button.attr("class", "w-full"))` replaces `submit` **(call)**. To check first: whether a part can see the class of the element it is given.
-- A custom wrapper, summary or renderer writes its own classes: `classes` reaches only what OmegaForm draws. The checkbox doesn't go through `wrapper`, so it takes `field`, `label`, `hint`, `error` and `tip` from `classes`, and a custom wrapper still doesn't reach it: the documentation says so.
+- A custom wrapper, summary or renderer writes its own classes: `classes` reaches only what OmegaForm draws. A renderer can read them from its field, as `f.classes.input` (Davide, 2026-12-24). The checkbox doesn't go through `wrapper`, so it takes `field`, `label`, `hint`, `error` and `tip` from `classes`, and a custom wrapper still doesn't reach it: the documentation says so.
 - With `omega-form.css` too, the order of the layers decides, as in *Frameworks*.
 
 ## Documentation
