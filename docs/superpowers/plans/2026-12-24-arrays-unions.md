@@ -41,7 +41,7 @@
 | File | What |
 |---|---|
 | `src/core/draft.ts` | fields that restart, `tagAt` |
-| `src/core/state.ts` | `rowPath`, `indexPath` |
+| `src/core/state.ts` | `rowPath`, `indexPath`, new keys for a list that restarts |
 | `src/core/session.ts` | `addRowTo`, `removeRowFrom` |
 | `src/core/{trans,validate}.ts` | the two messages about rows |
 | `src/core/{index,shape}.ts` | exports, and the types of the paths |
@@ -55,12 +55,12 @@
 
 ### Task 1: Core, changing branch
 
-**Files:** Modify `src/core/{draft,index}.ts`. Test: `test/core/draft.test.ts`, `test/core/meta.test.ts`.
+**Files:** Modify `src/core/{draft,state,index}.ts`. Test: `test/core/{draft,state,meta}.test.ts`.
 
 **Produces:**
 
 ```ts
-/** The branch the union at `path` is on. `null` without one, or with a tag the schema doesn't know. */
+/** The branch the union at `path` is on. `null` without one. */
 export const tagAt: (root: Node, draft: unknown, path: string) => { readonly _tag: AST.LiteralValue } | null
 ```
 
@@ -77,16 +77,24 @@ export const tagAt: (root: Node, draft: unknown, path: string) => { readonly _ta
 | `"hello"` from `String` to `DateFromString` | goes; `"2026-03-27"` stays |
 | a `PendingNumber` from number to number | stays |
 | `null` to a field that doesn't take it | the initial value |
-| `tagAt` on `null`, `{}`, `{ _tag: "Bird" }`, Person, and a union at the root with path `""` | `null`, `null`, `null`, `{ _tag: "Person" }`, its tag |
+| `[42, undefined]`, a row just added, between two branches with the same `Array(Number)` | stays |
+| `active: true` from Boolean to Boolean, and `"yes"` from String to Boolean | `true` stays; `"yes"` becomes `false` |
+| a `PendingDate` from `DateFromString` to `String` | `""` |
+| a `PendingTime`, `14:`, from `NonEmptyString` to `NonEmptyString` | stays |
+| `sizes: ["XL"]` to a list of `"S" \| "M"` with the default `["M"]` | `["M"]`, and its row has a new key. A list that stays keeps its keys |
+| `people.0.pet._tag` changes | the rows of `people` keep their keys |
+| `tagAt` on `null`, `{}`, Person, and a union at the root with path `""` | `null`, `null`, `{ _tag: "Person" }`, its tag |
 
   In `meta.test.ts`, `TaggedUnionLegacyWarning`: `describe` on a union of `Struct({ _tag: Literal("Legacy"), x: String })`, and of a `TaggedStruct`, never calls `console.warn`.
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/core`. Expected: FAIL, except the `meta` ones, which guard what already works.
 - [ ] **Step 3: Implement.** In `settle`, when the tag changed, each field of the new branch keeps its value only if the node can hold it. What a node can hold:
   - structs and unions on a known branch: an object, then field by field. A union also holds `{}`
-  - lists: an array whose rows all fit, else the whole list restarts
+  - lists: an array whose rows all fit, else the whole list restarts. An empty row, `undefined`, fits: it is one nobody has filled in
   - `select`: one of its options. `number`: a number or a `PendingNumber`
-  - `string`: text, a `PendingDate` or a `PendingTime`. `date`: a `PendingDate`, or text without a `dateProblem` when `encoded` is `"iso"`, any text for `"string"`, a `Date` for `"Date"`
+  - `boolean`: a boolean
+  - `string`: text. An unfinished date or time only when the branch left behind has a `string` there too, such as one drawn with `kind: "time"`. Else it goes: a text input would show nothing, and the submit would still report it. `date`: a `PendingDate`, or text without a `dateProblem` when `encoded` is `"iso"`, any text for `"string"`, a `Date` for `"Date"`
   - `null` and `undefined`: when `acceptsNullish` says so. `unknown`: anything
+  - A list that fits is the same array as before. In `state`, when a tag changes, a list inside that union that is another array gets new row keys, so no renderer keeps the state of a row that is gone
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(core): a field the new branch can't hold starts again`.
 
@@ -115,14 +123,16 @@ readonly "validation.rows.maxLength": { readonly maxLength: number; readonly ext
 `E` extends `{ readonly path: string }`, as in the rest of the file.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `state`: `rowPath` and `indexPath` on `users.1.phones.0`, both ways; after `removeRow(state, "users", 0)` the same row path gives `users.0.phones.0`, and the one of the removed row `undefined`; a struct key called `#3` is left alone
+  - `state`: `rowPath` and `indexPath` on `users.1.phones.0`, both ways; after `removeRow(state, "users", 0)` the same row path gives `users.0.phones.0`, and the one of the removed row `undefined`
   - `session`, on `users: Array(Struct({ name: NonEmptyString }))`, after a failed submit with errors on rows 0 and 2:
     - removing row 1 shows them on 0 and 1; removing row 0 shows only the one on 1
     - adding a row shows no error on it, and the next submit does
+    - leaving a field of the new row nobody touched shows nothing, a tag and one with `validateOnBlur` included; after a change it does. The same when the root union went from Solo to Team before the row was added
+    - a field changed in row 1 still counts as changed once row 0 is gone
     - with no errors on show, adding and removing never decode
     - an error "too few" on the list goes as soon as the added row is enough
     - removing below the minimum shows nothing until the submit
-  - `validate`:
+  - `validate`, with `asRows`, and without it the messages of today:
 
 | Schema and rows | Message, on the path of the list |
 |---|---|
@@ -133,11 +143,19 @@ readonly "validation.rows.maxLength": { readonly maxLength: number; readonly ext
 | `isMinLength(1)`, 0 rows | "Add at least 1" |
 | `NonEmptyArray(Struct)`, missing and `[]` | "Add at least 1", on the list and not on its row 0 |
 | `Array(String)`, `isMinLength(2)`, 1 row | "Add 1 more. You need at least 2" |
-| `Array(Literals)`, `isMinLength(2)` | "Choose at least 2", as today |
+| `Array(Literals)`, `isMinLength(2)`, 0 rows | "Add at least 2" |
+| any of them without `asRows` | "Choose at least 2", or "Enter a value" for 1, as today |
 | a `trans` for `validation.rows.minLength` | gets `{ minLength: 2, missing: 1 }` |
 
 - [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** The errors on show move by turning their paths into row paths with the keys from before, and back with the keys from after. Then one decode keeps the errors on those paths. A list is of choices when its `rest` is a `select` or a `boolean`.
+- [ ] **Step 3: Implement.** The errors on show move by turning their paths into row paths with the keys from before, and back with the keys from after. Then one decode keeps the errors on those paths. The paths in `edited` move the same way. For `leaveField`, only a change of the field itself counts, not one around it: its path in `edited`, or for a `_tag` the path of its union, which is what `editedPath` records.
+
+  The core can't tell rows from checkboxes: `Array(String)` can be either. So an issue about the length of a list carries both, and its path is always the list:
+
+```ts
+{ path, key: "validation.array.minLength", params: { minLength }, rows: { key: "validation.rows.minLength", params: { minLength, missing } } }
+formatIssue(issue, trans, asRows?: boolean)   // asRows picks `rows`
+```
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(core): errors follow their row, and say how many rows are missing`.
 
@@ -163,7 +181,8 @@ tag<const P extends Path<E>>(path: P & …): TagOf<NonNullable<At<E, P>>> | null
   - `TaggedUnionBehavior`, at the root: branch A and not B at the start; B and not A after choosing it; submit gives `{ _tag: "A", a: "aaaa", common: "hello" }`, and `{ _tag: "B", b: 42 }` after a switch
   - `TaggedUnionBehavior`, nested and nullable: no branch at the start, then A, then B; the × "Clear Union" takes the value back to `null` and no branch is drawn
   - `IntersectionError`, on `first: "alpha" | "beta"` through `values`: the branches swap; the error on `alpha` leaves the summary after the switch; submit gives `{ first: "beta", beta: "here we go" }`
-  - decision 5: from Person to Company the inputs of `contact` are empty and `email` keeps its text
+  - decision 5: starting from `initial` with a Person whose `contact` is text, to Company: the inputs `contact.name` and `contact.phone` are empty and `email` keeps its text
+  - types: a branch with `_tag: Literals(["A", "B"])` next to a `C` takes one case for each of A, B, C and `null`, and compiles: `TagOf` gives one member per literal
   - types: `tag("name")` on a string and `tag()` on a struct without `_tag` don't compile; without `Dog`, and without `null`, `Match.exhaustive` doesn't compile
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/ui/union.test.ts` and `pnpm check`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -202,9 +221,11 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
   - add, fill in and submit gives the decoded rows; remove takes out the right one
   - a renderer with local state keeps it when an earlier row goes, in `people` and in `` `${row.path}.phones` ``
   - after removing row 0: `name` is `people.0.name`, the label is still "Name", and typing writes to the right row
-  - a message to a row that is gone changes nothing
+  - a message to a row that is gone changes nothing, and an `Input` whose row is gone, still on the page for one render, draws nothing and throws nothing
+  - with 3 rows of 2 fields, an edit draws one control
   - Review Focus 1, 2 and 3
   - the row is a group named "Person 1", its button is named "Remove Person 1"; without `row.title` the button is named "Remove"
+  - `Array(String)`, `isMinLength(2)`: with `array` "Add at least 2"; with `Input(h, "tags", { kind: "checkboxes", options })` "Choose at least 2". `Array(Literals)` drawn with `array` says "Add"
   - `error` draws nothing without an error, and with one describes `add`
   - while saving, `add` and `remove` are disabled
   - paths by hand, `people.0.name`, still work, in `field` too
@@ -212,7 +233,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
   - no `console.warn` in any of them
   - types: `array("name")` and `` `${row.path}.nope` `` don't compile; `array` on a `NullOr(Array)` does
 - [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `Input` turns its path into the index one for everything it reads and draws, and sends messages with the one it was given. The form does the same for `field`, `array`, `tag`, the reports of the fields and the messages it receives.
+- [ ] **Step 3: Implement.** `share` formats the errors of a list `asRows` unless an `Input` reports the path of the whole list. `Input` turns its path into the index one for everything it reads and draws, and sends messages with the one it was given. The form does the same for `field`, `array`, `tag`, the reports of the fields and the messages it receives.
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS, `hundred.test.ts` untouched.
 - [ ] **Step 5: Commit** `feat(ui): rows, with parts to add and remove them`.
 
@@ -229,6 +250,8 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
   - Review Focus 4 and 5
   - the announcement goes at the next edit, add, submit, reset or clear, and "Saving…" wins over it
   - with too few rows, the summary has a link to "Add another person" that focuses it
+  - with too few rows and no summary, a failed submit focuses "Add another person" when no control is invalid. Today the focus stays on "Save": a button can't have `aria-invalid`, so `FormFocusInvalid` skips it
+  - removing the first phone of two people in a row gives "Row 1 removed, 1 left" twice, and both are announced: each removal draws a new element in `Status`
   - two forms with the same list on one page: focus and link stay in their own
 - [ ] **Step 2: Run them.** `pnpm vitest run --project browser test/ui/array.browser.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -237,7 +260,13 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(ui): focus and announcements when rows come and go`.
 
-Known limit, for the TODO: a list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
+Known limits, for the TODO:
+
+- A field that is text in one branch and a struct in another can't be drawn as text: `Input(h, "pet.contact")` doesn't compile, inside `Match.tag("Person", …)` too, because `Match` doesn't narrow the paths of the form. `contact.name` compiles. Two names avoid it.
+- The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
+- A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
+- Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
+- A list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
 
 ### Task 6: Look, pages, TODO
 

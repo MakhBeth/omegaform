@@ -100,7 +100,7 @@ For example, with "Enter a value" on Person 2, removing Person 1 leaves it on th
 | 1 | at least 2 | "Add 1 more. You need at least 2" |
 | 6 | at most 5 | "Remove 1. You can have up to 5" |
 
-New keys: `validation.rows.minLength`, with `{ minLength, missing }`, and `validation.rows.maxLength`, with `{ maxLength, extra }`. A list of `Literals` or booleans, drawn as checkboxes, keeps `validation.array.*` and "Choose at least 2". The link in the summary goes to `add`.
+New keys: `validation.rows.minLength`, with `{ minLength, missing }`, and `validation.rows.maxLength`, with `{ maxLength, extra }`. A list drawn whole by one `Input`, such as checkboxes, keeps `validation.array.*` and "Choose at least 2", whatever it holds. The link in the summary goes to `add`.
 
 ## Unions
 
@@ -134,6 +134,8 @@ A value that the new branch can hold stays. Any other restarts from the initial 
 - The value itself is compared with the new type, not the two branches. From Person to a third branch without `contact`, and then to Company, `contact` restarts all the same.
 - An option missing from the new list restarts too **(call)**.
 - Text of the right type that breaks a rule, such as one too short, stays: the submit reports it.
+- An unfinished date or time stays when the field was text before too, such as a time, and restarts when a date becomes text. The same text field drawn as a time in one branch and as plain text in the other isn't supported.
+- A field that is text in one branch and a struct in another, like `contact`, can't be drawn as text: `Input(h, "pet.contact")` doesn't compile. `contact.name` does.
 - Fields only the old branch has stay in the draft, and decoding drops them.
 
 ## Names
