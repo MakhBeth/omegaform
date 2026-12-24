@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5, the CSS, is done and reviewed on the branch `feat/omega-css` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md). Not merged yet. The zoom of iOS is still to try on an iPhone.
-**Next step:** the merge of phase 5. After that, phase 5.bis.
+**Now:** phase 5, the CSS, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md).
+**Next step:** phase 5.bis.
 
 ## Where to pick up
 
@@ -20,7 +20,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
-| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ✅ done, on `feat/omega-css` |
+| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -311,7 +311,7 @@ Known limits:
 - In the high contrast of Windows, the error line of groups, checkboxes and ranges disappears.
 - A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
-- The zoom of iOS isn't covered by a test: to try once on an iPhone.
+- The zoom of iOS isn't covered by a test. Tried on an iPhone on 2026-12-24: none at 100%. With Safari's own zoom under 100%, a text of 16px shows smaller, and iOS zooms.
 
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (4 of 6 additions removed or simplified); Poteto (CHANGES REQUIRED, 7 findings, all fixed); Codex (5 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798104613-39902.md`.
 
