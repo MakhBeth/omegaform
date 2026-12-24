@@ -78,7 +78,7 @@ const box = (element: Element) => element.getBoundingClientRect()
 const look = (element: Element, pseudo?: string) => getComputedStyle(element, pseudo)
 const expectRing = (element: Element) => {
   const { outlineStyle, outlineWidth } = look(element)
-  expect([outlineStyle, outlineWidth]).toEqual(["solid", "3px"])
+  expect([outlineStyle, outlineWidth]).toEqual(["solid", "2px"])
 }
 const windowSize = async (wide: number, tall: number) => {
   const { innerHeight, innerWidth } = window
@@ -193,6 +193,7 @@ for (const scheme of ["light", "dark"]) {
     expect(contrast(look(mark(form, "error")).color, on)).toBeGreaterThanOrEqual(4.5)
     find(form, "[name=text]").focus()
     expect(input.outlineStyle).toBe("solid")
+    await Promise.all(find(form, "[name=text]").getAnimations().map(({ finished }) => finished))
     expect(contrast(input.outlineColor, on)).toBeGreaterThanOrEqual(3)
   })
 }
@@ -556,13 +557,29 @@ for (const [scheme, rest] of [["light", "rgb(0, 0, 0)"], ["dark", "rgb(255, 255,
   })
 }
 
-it("the focus ring is immediate", async () => {
+it("the focus ring closes in, against the border of a field and away from a button", async () => {
   styles()
-  const input = mark(await mount([text]), "input")
+  const form = await mount([text])
+  const input = mark(form, "input")
   input.focus()
   expectRing(input)
+  const ring = input.getAnimations().find((animation) => animation instanceof CSSAnimation)
+  if (ring === undefined) throw new Error("the ring doesn't move")
+  ring.pause()
+  ring.currentTime = 0
+  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "6px"])
+  ring.finish()
+  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "0px"])
+  await userEvent.keyboard("{Tab}")
+  expectRing(mark(form, "submit"))
+  await expect.poll(() => look(mark(form, "submit")).outlineOffset).toBe("2px")
+})
+
+it("the focus ring is immediate with --omega-speed at 0", async () => {
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const input = mark(await mount([text]), "input")
+  input.focus()
   expect(look(input).outlineColor).toBe("rgb(0, 0, 0)")
-  expect(look(input).transitionProperty).not.toMatch(/outline|all/)
 })
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
@@ -617,7 +634,8 @@ it("an error fades in once", async () => {
   styles()
   const form = await mount([(h) => Input(h, "echo")])
   const started: Array<string> = []
-  form.addEventListener("animationstart", ({ target }) => {
+  form.addEventListener("animationstart", ({ animationName, target }) => {
+    if (animationName !== "omega-appear") return
     if (target instanceof HTMLElement) started.push(target.dataset.omega ?? "")
   })
   await save.click()
