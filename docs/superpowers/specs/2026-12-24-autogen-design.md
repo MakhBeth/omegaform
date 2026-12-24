@@ -65,6 +65,7 @@ All of them take the path of a field without row numbers, as translation keys do
 - `omit` and `pick` take a field off the page, not out of the Schema. An `id` that isn't drawn goes in `initial`: see [Fields left out](#fields-left-out).
 - `draw` gets the path to give to `Input`. In a list it is the one of the right row: `(path) => TeamForm.Input(h, path, { kind: "textarea" })` under `"people.notes"`. Its type is the one `Input` accepts for that field.
 - `draw` decides the label too: `labelMap` doesn't reach a field drawn by hand **(call)**.
+- The radio buttons of a union are a field too, `pet._tag`: `omit` takes them off and `draw` draws them by hand, while the fields of the branch stay.
 - `draw` doesn't bring back a field that `omit` or `pick` left out **(call)**.
 
 ### Fields left out
@@ -79,8 +80,9 @@ props: { initial: {} }            // stops: "Id Enter a value"
 props: { initial: { id: "" } }    // saves "": it was written on purpose
 ```
 
-- It counts as given when it is in `initial`, when the Schema has a default for it, or when the field is drawn elsewhere in the form, by an `Input` or another `AutoGen` **(call)**. An optional field needs nothing.
-- People see the error in the summary, without a link. The developer gets a `console.error` that names the path and says to use `initial` or a default **(call)**.
+- It counts as given when it is in `initial`, when the field itself has a default in the Schema, one on the struct around it not being enough, or when the field is drawn elsewhere in the form, by an `Input` or another `AutoGen` **(call)**. An optional field needs nothing.
+- People see the error in the summary, without a link, and `isValid` stays `false`. The developer gets a `console.error` that names the path and says to use `initial` or a default **(call)**.
+- A struct or a row that goes takes what `initial` gave it along: one added later starts anew.
 - In a new row, and in a struct people add, `initial` can't help: the value comes from a default in the Schema, or the field is drawn **(call)**.
 - `clear` ignores `initial`, so after it a value that only `initial` gave is missing again **(call)**.
 - The rule is about `pick` and `omit` only. A recursive list that `AutoGen` doesn't draw stays `[]` and stops nothing.
