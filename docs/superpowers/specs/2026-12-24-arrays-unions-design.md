@@ -139,7 +139,7 @@ A value that the new branch can hold stays. Any other restarts from the initial 
 - An option missing from the new list restarts too **(call)**.
 - Text of the right type that breaks a rule, such as one too short, stays: the submit reports it.
 - An unfinished date or time stays when the field was text before too, such as a time, and restarts when a date becomes text. The same text field drawn as a time in one branch and as plain text in the other isn't supported.
-- A field that is text in one branch and a struct in another, like `contact`, is drawn as `pet.contact` in the first and `pet.contact.name` in the second. An `Input` compiles when its path can be drawn in at least one branch, and at runtime it follows the current one, as `OmegaTaggedUnion` does with `unionMeta`.
+- A field that is text in one branch and a struct in another, like `contact`, is drawn as `pet.contact` in the first and `pet.contact.name` in the second. In a union with a `_tag`, an `Input` compiles when its path can be drawn in at least one branch, and at runtime it follows the current one, as `OmegaTaggedUnion` does with `unionMeta`.
 - Fields only the old branch has stay in the draft, and decoding drops them.
 
 ## Names
