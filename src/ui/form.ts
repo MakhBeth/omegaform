@@ -1,26 +1,29 @@
 import { Effect, Option, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
+import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup } from "../core/meta.ts"
-import { type At, contains, type Path } from "../core/path.ts"
+import { type At, contains, type Path, segments } from "../core/path.ts"
 import {
+  addRowTo,
   changeField,
   clearSession,
   decoderFor,
   leaveField,
+  removeRowFrom,
   resetSession,
   sessionSchema,
   startSession,
   trySubmit
 } from "../core/session.ts"
-import type { Holds, Initial, RootDraft, Tagged, TagOf } from "../core/shape.ts"
-import { isDirty, rejections } from "../core/state.ts"
+import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
+import { indexPath, isDirty, rejections } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
-import { type Classes, marked } from "./classes.ts"
+import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, type Shared, type Texts } from "./field.ts"
+import { rowPartsFor } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -32,6 +35,11 @@ export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: uni
 /** Has to end in a success or a `Rejected`, timeouts and interrupts included: until then the form is busy. */
 export type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
 
+/** `P` for the compiler. At runtime the path holds the key of the row, so it follows the row. */
+type RowsOf<P extends string, Parts extends { readonly rows: ReadonlyArray<object> }> = Omit<Parts, "rows"> & {
+  readonly rows: ReadonlyArray<Omit<Parts["rows"][number], "path"> & { readonly path: `${P}.${number}` }>
+}
+
 /** The branch a union is on, for `Match`. `null` before a choice, and when the union itself is `null`. */
 export interface TagPart<E> {
   (...root: [TagOf<NonNullable<E>>] extends [never] ? [never] : []): TagOf<NonNullable<E>> | null
@@ -41,6 +49,8 @@ export interface TagPart<E> {
 export const FormMessage = UiSchema.TaggedEnum({
   ChangedField: { path: Schema.String, value: Schema.Unknown },
   LeftField: { path: Schema.String },
+  AddedRow: { path: Schema.String },
+  RemovedRow: { path: Schema.String },
   SubmittedForm: {},
   ClickedReset: {},
   ClickedClear: {},
@@ -153,9 +163,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     override?: TransInput
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
-    const fields = collected.filter((report) => report._tag === "Field")
+    const fields = collected.flatMap((report) => {
+      const path = report._tag === "Field" ? indexPath(session.state.rowKeys, report.path) : undefined
+      return report._tag === "Field" && path !== undefined ? [{ ...report, path }] : []
+    })
+    const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
     const found = [
-      ...session.shown.map((issue) => formatIssue(issue, trans)),
+      ...session.shown.map((issue) => formatIssue(issue, trans, !whole.has(issue.path))),
       ...rejections(session.state, rejected)
     ]
     // A field that draws a whole list shows what is wrong with its items too.
@@ -176,6 +190,16 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       trans,
       fields
     }
+  }
+
+  /** Nothing changes when `path` is in a row that is gone. */
+  const at = (
+    model: typeof FormModel.Type,
+    path: string,
+    edit: (session: typeof model.session, path: string) => typeof model.session
+  ): typeof FormModel.Type => {
+    const index = indexPath(model.session.state.rowKeys, path)
+    return index === undefined ? model : { ...model, session: edit(model.session, index) }
   }
 
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
@@ -205,8 +229,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     }),
     update: {
       ChangedField: ($, { path, value }) =>
-        $.evolve({ session: changeField(root, decoder, $.model.session, path, value) }),
-      LeftField: ($, { path }) => $.evolve({ session: leaveField(decoder, $.model.session, path) }),
+        at($.model, path, (session, path) => changeField(root, decoder, session, path, value)),
+      LeftField: ($, { path }) => at($.model, path, (session, path) => leaveField(decoder, session, path)),
+      AddedRow: ($, { path }) => at($.model, path, (session, path) => addRowTo(root, decoder, session, path)),
+      RemovedRow: ($, { path }) =>
+        at($.model, path, (session, path) => {
+          const keys = segments(path)
+          return removeRowFrom(decoder, session, keys.slice(0, -1).join("."), Number(keys.at(-1)))
+        }),
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model
         const { session, value } = trySubmit(decoder, $.model.session)
@@ -238,6 +268,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     parts: (p, model) => {
       const { saving, session } = model
       const form = share(model, p.collected, p.props.trans)
+      const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>
         b.ref(SubmitButton).attrs({
@@ -246,22 +277,22 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           "aria-disabled": saving ? "true" : undefined,
           "data-loading": saving ? "" : undefined
         }))
+      const rowParts = rowPartsFor(p, form, classes, {
+        added: (path) => FormMessage.AddedRow({ path }),
+        removed: (path) => FormMessage.RemovedRow({ path })
+      })
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
         /** Never `disabled`: it holds the focus while the form saves. */
-        // A part adds its class to the button's: only from outside can the button's replace it.
-        submit: View.wrapPart(submit, <B extends View.PartTarget<"button">>(button: B): ReturnType<B["attr"]> =>
-          submit(View.isElementBuilder(button) && button.elementAttrs["class"] !== undefined
-            ? button
-            // SAFETY: a builder's `attr` returns the same builder.
-            : button.attr("class", shared) as B)),
+        submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),
         field: <const P extends Path<E>>(
           path: P & Holds<E, P, string>,
           { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}
         ) => {
-          const { errors, label, required, value: held } = readField(form, path)
+          const name = indexPath(rowKeys, path) ?? path
+          const { errors, label, required, value: held } = readField(form, name)
           const value = Predicate.isString(held) ? held : ""
           const ids = { id: p.id("field", path), errorId: p.id("error", path) }
           const state = { invalid: errors.length > 0, required, hint: false, tip: false }
@@ -273,7 +304,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             ...ids,
             input: p.part("input", (b) => {
               const control = b
-                .attrs(controlAttrs(state, { ...ids, hintId: p.id("hint", path), tipId: p.id("tip", path) }, path))
+                .attrs(controlAttrs(state, { ...ids, hintId: p.id("hint", path), tipId: p.id("tip", path) }, name))
                 .attr("type", "text")
                 .disabled(saving)
                 .value(value)
@@ -283,7 +314,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           }
         },
         // SAFETY: the core returns one of the tags the schema gives the union at `path`.
-        tag: ((path = "") => tagAt(root, session.state.draft, path)) as TagPart<E>,
+        tag: ((path = "") => {
+          const index = indexPath(rowKeys, path)
+          return index === undefined ? null : tagAt(root, session.state.draft, index)
+        }) as TagPart<E>,
+        // SAFETY: only the type of a row's path changes, from the text that holds its key.
+        array: <const P extends Path<E>>(path: P & Listed<E, P>) =>
+          rowParts(path) as RowsOf<P, ReturnType<typeof rowParts>>,
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
         values: withoutPending(session.state.draft) as RootDraft<T, E>,
         isDirty: isDirty(session.state),

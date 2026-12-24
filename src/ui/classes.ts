@@ -1,3 +1,5 @@
+import { View } from "effect/ui"
+
 export type Mark =
   | "field"
   | "label"
@@ -29,6 +31,10 @@ export type Mark =
   | "option"
   | "option-check"
   | "empty"
+  | "row"
+  | "row-title"
+  | "row-remove"
+  | "row-add"
   | "submit"
   | "summary"
   | "errors"
@@ -45,3 +51,11 @@ export const marked = (classes: Classes, mark: Mark, key: keyof Classes = mark) 
   "data-omega-form": mark,
   class: classes[key]
 })
+
+/** A part adds its class to the element's: only from outside can the element's replace the shared one. */
+export const replaceable = <Tag extends string, R>(part: View.Part<Tag, [], R>, shared: string | undefined) =>
+  View.wrapPart(part, <B extends View.PartTarget<Tag>>(element: B): ReturnType<B["attr"]> =>
+    part(View.isElementBuilder(element) && element.elementAttrs["class"] !== undefined
+      ? element
+      // SAFETY: a builder's `attr` returns the same builder.
+      : element.attr("class", shared) as B))

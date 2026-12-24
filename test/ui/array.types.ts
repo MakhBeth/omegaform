@@ -110,3 +110,40 @@ export const Tags = Html.component(page).make({
         )
     })
 })
+
+const People = Schema.Struct({
+  name: Schema.String,
+  pair: Schema.Tuple([Schema.String, Schema.String]),
+  maybe: Schema.NullOr(Schema.Array(Schema.String)),
+  people: Schema.Array(Schema.Struct({
+    name: Schema.String,
+    phones: Schema.Array(Schema.Struct({ number: Schema.String }))
+  }))
+})
+const Team = form.make("TeamForm", People)
+
+export const Rows = Html.component(page).make({
+  ...base,
+  view: (h) =>
+    Team.Form(h, {
+      onEmit: { Submitted: () => undefined },
+      view: ({ array }) =>
+        h.div(
+          array("maybe").rows.map((row) => Team.Input(h, row.path)),
+          array("people").rows.map((row) =>
+            row.root(h.fieldset).children(
+              Team.Input(h, `${row.path}.name`),
+              // @ts-expect-error no such field in a row
+              Team.Input(h, `${row.path}.nope`),
+              array(`${row.path}.phones`).rows.map((phone) => Team.Input(h, `${phone.path}.number`))
+            )
+          ),
+          // @ts-expect-error a string
+          array("name").add(h.button),
+          // @ts-expect-error a tuple, whose length is fixed
+          array("pair").add(h.button),
+          // @ts-expect-error a row, not a list
+          array("people.0").add(h.button)
+        )
+    })
+})

@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DateParts, isPendingDate, isPendingTime, pendingDate, pendingTime } from "../core/date.ts"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
@@ -6,6 +7,7 @@ import type { FieldMeta, Node } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
 import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
+import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
 import { controlAttrs, guides, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
@@ -84,6 +86,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     name: `${name}Control`,
     props: Schema.Struct({
       path: Schema.String,
+      /** The path given to `Input`, which may name a row by its key: where messages go. */
+      target: Schema.String,
       kind: Schema.String,
       id: Schema.String,
       errorId: Schema.String,
@@ -110,12 +114,12 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   }).make({
     init: () => null,
     update: {
-      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.path, value })),
-      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.path, value: undefined })),
-      Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.path })) : $.model
+      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value })),
+      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value: undefined })),
+      Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.target })) : $.model
     },
     view: (h) => {
-      const { attrs: extra, guides: _, optional, value: held, ...field } = h.props
+      const { attrs: extra, guides: _, optional, target: __, value: held, ...field } = h.props
       const { errorId, errors, hint, hintId, id, label, path, required, saving, tip, tipId } = field
       const labelId = h.id("label")
       const own = controlAttrs(
@@ -198,8 +202,12 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { attrs, hint, kind, max, min, options: given, path, step, tip, validateOnBlur, ...overrides } = h.props
+      const { attrs, hint, kind, max, min, options: given, path: target, step, tip, ...rest } = h.props
+      const { validateOnBlur, ...overrides } = rest
       const { form } = h.reads
+      const path = indexPath(form.state.rowKeys, target)
+      // Its row is gone, and so will the field be on the next render.
+      if (path === undefined) return View.text("")
       const field = readField(form, path, overrides)
       const { label } = field
       const numeric = field.node?.type === "number"
@@ -223,6 +231,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       return Control(h, {
         props: {
           path,
+          target,
           kind: drawnAs,
           id: h.id("control"),
           errorId: h.id("error"),
