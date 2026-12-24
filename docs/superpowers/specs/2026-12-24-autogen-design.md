@@ -83,13 +83,14 @@ props: { initial: { id: "" } }    // saves "": it was written on purpose
 - People see the error in the summary, without a link. The developer gets a `console.error` that names the path and says to use `initial` or a default **(call)**.
 - In a new row, and in a struct people add, `initial` can't help: the value comes from a default in the Schema, or the field is drawn **(call)**.
 - `clear` ignores `initial`, so after it a value that only `initial` gave is missing again **(call)**.
-- A field left out and drawn with the `field` part of `Form` has to be in `initial` too, if it can stay empty: that part can't tell the form it is on the page, a known limit of phase 2.
+- The rule is about `pick` and `omit` only. A recursive list that `AutoGen` doesn't draw stays `[]` and stops nothing.
+- A field drawn with the `field` part of `Form`, or a list drawn with `array`, has to be in `initial` too when it is left out and can stay empty: those parts can't tell the form they are on the page, a known limit of phase 2. `draw` avoids it: `draw: { people: () => … }` instead of `omit: ["people"]`.
 
 ## Labels
 
 The [rules of `Input`](2026-12-16-omegaform-effect-ui-design.md#automatic-labels), through the same `fieldLabel`. `labelMap` comes first, as an explicit `label` does. The summary shows the same text as the page, titles of lists included, and keeps the row: with `labelMap: { "people.name": "Full name" }` it says "Full name (row 2)" **(call)**. Today an explicit label drops the row, so the two have to be told apart.
 
-The radio buttons of a union take the label of the union, its `title` included. For a union at the root the path is `_tag`, in `labelMap` and in translations, and without any of them the label is "Type" **(call)**.
+The radio buttons of a union take the label of the union, its `title` included. For a union at the root the path is `_tag`, in `labelMap` and in translations, and without any of them the label is "Type" **(call)**. The same goes for a union that is a row: `stops._tag`.
 
 ## What it draws
 
@@ -106,6 +107,8 @@ The radio buttons of a union take the label of the union, its `title` included. 
 | `_tag` of a struct outside a union | nothing: there is no choice to make **(call)** |
 
 The warning is a `console.warn`, once for each path, that says to use `draw`. A field with a `draw` gives none.
+
+A list whose items can't be drawn isn't drawn either. A section left without fields of its own isn't drawn, unless people can remove it: what it holds follows as usual **(call)**.
 
 A struct at the root has no section around it. A union at the root starts with its radio buttons.
 
