@@ -709,7 +709,7 @@ it("an error and the summary fade in once", async () => {
   const form = await mount([(h) => Input(h, "echo")])
   const started: Array<string> = []
   form.addEventListener("animationstart", ({ animationName, target }) => {
-    if (animationName !== "omega-appear") return
+    if (animationName !== "omega-form-appear") return
     if (target instanceof HTMLElement) started.push(target.dataset.omegaForm ?? "")
   })
   await save.click()
@@ -728,7 +728,7 @@ it("an error opens from no height", async () => {
   const form = await mount([text])
   const opened = new Map<string, number>()
   form.addEventListener("animationstart", ({ animationName, target }) => {
-    if (animationName !== "omega-open" || !(target instanceof HTMLElement)) return
+    if (animationName !== "omega-form-open" || !(target instanceof HTMLElement)) return
     for (const animation of target.getAnimations()) {
       animation.pause()
       animation.currentTime = 0

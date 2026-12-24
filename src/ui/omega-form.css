@@ -492,7 +492,7 @@
   }
 
   :where([data-omega-form="error"], [data-omega-form="errors"]) {
-    animation: omega-appear calc(var(--omega-time-enter) * var(--omega-speed)) ease-out;
+    animation: omega-form-appear calc(var(--omega-time-enter) * var(--omega-speed)) ease-out;
   }
 
   /* Elsewhere a height can't move to `auto`, and it only fades. Never on the summary: it takes the focus
@@ -500,7 +500,7 @@
   @supports (interpolate-size: allow-keywords) {
     :where([data-omega-form="error"]) {
       interpolate-size: allow-keywords;
-      animation-name: omega-appear, omega-open;
+      animation-name: omega-form-appear, omega-form-open;
     }
 
     /* Room for the errors above it, which open after the browser has scrolled to it. */
@@ -509,7 +509,7 @@
     }
   }
 
-  @keyframes omega-open {
+  @keyframes omega-form-open {
     from {
       height: 0;
       margin-block-start: 0;
@@ -530,16 +530,16 @@
     border: 2px solid currentcolor;
     border-block-start-color: transparent;
     border-radius: 50%;
-    animation: omega-spin calc(1s * var(--omega-speed)) linear infinite;
+    animation: omega-form-spin calc(1s * var(--omega-speed)) linear infinite;
   }
 
-  @keyframes omega-appear {
+  @keyframes omega-form-appear {
     from {
       opacity: 0;
     }
   }
 
-  @keyframes omega-spin {
+  @keyframes omega-form-spin {
     to {
       rotate: 1turn;
     }
@@ -626,15 +626,15 @@
   :where([data-omega-form="summary"]:focus, [data-omega-form="choices"]:focus) {
     outline: 2px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
-    animation: omega-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;
+    animation: omega-form-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;
   }
 
   :where([data-omega-form="input"]:focus-visible, [data-omega-form="number"]:has(> input:focus-visible)) {
     outline-offset: 0;
-    animation-name: omega-ring-field;
+    animation-name: omega-form-ring-field;
   }
 
-  @keyframes omega-ring {
+  @keyframes omega-form-ring {
     from {
       outline-color: transparent;
       outline-offset: 0;
@@ -646,7 +646,7 @@
     }
   }
 
-  @keyframes omega-ring-field {
+  @keyframes omega-form-ring-field {
     from {
       outline-color: transparent;
       outline-offset: -2px;
