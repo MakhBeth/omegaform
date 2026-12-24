@@ -1,7 +1,7 @@
-import { Equal, Predicate } from "effect"
+import { Array as Arr, Equal, Option, pipe, Predicate } from "effect"
 import { clear, initDraft, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { child, contains, get, isIndex, put, remove, segments } from "./path.ts"
+import { child, contains, get, isIndex, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -31,6 +31,8 @@ export interface Row {
 const keysAt = (rowKeys: RowKeys, keyPath: string): ReadonlyArray<string> | undefined =>
   Object.hasOwn(rowKeys, keyPath) ? rowKeys[keyPath] : undefined
 
+const isRowKey = (segment: string): boolean => /^#\d+$/.test(segment)
+
 /** `users.0.phones.1` as `users.#3.phones.#5`, the name an array has in `RowKeys`. */
 export const rowPath = (rowKeys: RowKeys, path: string): string =>
   segments(path).reduce((keyPath, segment) => {
@@ -39,24 +41,34 @@ export const rowPath = (rowKeys: RowKeys, path: string): string =>
   }, "")
 
 /** The other way round. `undefined` when the row is gone. A path without keys comes back as it is. */
-export const indexPath = (rowKeys: RowKeys, path: string): string | undefined => {
-  if (!path.includes("#")) return path
-  const indexes: Array<string> = []
-  let keyPath = ""
-  for (const segment of segments(path)) {
-    const keys = keysAt(rowKeys, keyPath)
-    const index = /^#\d+$/.test(segment) ? String(keys?.indexOf(segment.slice(1)) ?? -1) : segment
-    if (index === "-1") return undefined
-    const key = isIndex(index) ? keys?.[Number(index)] : undefined
-    indexes.push(index)
-    keyPath = child(keyPath, key === undefined ? index : `#${key}`)
-  }
-  return indexes.join(".")
-}
+export const indexPath = (rowKeys: RowKeys, path: string): string | undefined =>
+  path.includes("#")
+    ? pipe(
+        segments(path),
+        Arr.reduce(Option.some(""), (found, segment) =>
+          Option.flatMap(found, (around) =>
+            Option.map(
+              isRowKey(segment)
+                ? Option.map(
+                    Arr.findFirstIndex(keysAt(rowKeys, rowPath(rowKeys, around)) ?? [], (key) => `#${key}` === segment),
+                    String
+                  )
+                : Option.some(segment),
+              (index) => child(around, index)
+            ))),
+        Option.getOrUndefined
+      )
+    : path
 
 /** The paths that still exist once the rows went from `before` to `after`, each following its row. */
 export const followRows = (before: RowKeys, after: RowKeys, paths: Iterable<string>): ReadonlyArray<string> =>
   [...paths].flatMap((path) => indexPath(after, rowPath(before, path)) ?? [])
+
+interface Visited {
+  readonly value: unknown
+  readonly keyPath: string
+  readonly path: string
+}
 
 /**
  * Gives every array in `draft` one key per row, keeping by position the keys it already had, except where
@@ -68,23 +80,45 @@ const reconcile = (
   nextKey: number,
   restarted: (path: string, rows: unknown) => boolean = () => false
 ): Pick<FormState, "rowKeys" | "nextKey"> => {
-  const after: Record<string, ReadonlyArray<string>> = {}
-  let next = nextKey
-  let changed = false
-  const visit = (value: unknown, keyPath: string, path: string): void => {
+  type Found = ReadonlyArray<readonly [keyPath: string, keys: ReadonlyArray<string>]>
+  const visitAll = (nextKey: number, inside: ReadonlyArray<Visited>): readonly [nextKey: number, found: Found] => {
+    const [next, found] = Arr.mapAccum(inside, nextKey, visit)
+    return [next, Arr.flatten(found)]
+  }
+  const visit = (nextKey: number, { keyPath, path, value }: Visited): readonly [nextKey: number, found: Found] => {
     if (Array.isArray(value)) {
       const known = restarted(path, value) ? undefined : keysAt(before, keyPath)
-      const keys = known?.length === value.length ? known : value.map((_, index) => known?.[index] ?? String(next++))
-      changed ||= keys !== known
-      put(after, keyPath, keys)
-      value.forEach((row, index) => visit(row, child(keyPath, `#${keys[index]}`), child(path, String(index))))
-    } else if (Predicate.isObject(value)) {
-      for (const [name, field] of Object.entries(value)) visit(field, child(keyPath, name), child(path, name))
+      const [afterKeys, keys] = known?.length === value.length
+        ? [nextKey, known]
+        : Arr.mapAccum(value, nextKey, (next, _, index) => {
+            const kept = known?.[index]
+            return kept === undefined ? [next + 1, String(next)] : [next, kept]
+          })
+      const [next, inside] = visitAll(
+        afterKeys,
+        value.map((row: unknown, index) => ({
+          value: row,
+          keyPath: child(keyPath, `#${keys[index]}`),
+          path: child(path, String(index))
+        }))
+      )
+      return [next, [[keyPath, keys], ...inside]]
     }
+    return Predicate.isObject(value)
+      ? visitAll(
+          nextKey,
+          Object.entries(value).map(([name, field]) => ({
+            value: field,
+            keyPath: child(keyPath, name),
+            path: child(path, name)
+          }))
+        )
+      : [nextKey, []]
   }
-  visit(draft, "", "")
-  changed ||= Object.keys(after).length !== Object.keys(before).length
-  return changed ? { rowKeys: after, nextKey: next } : { rowKeys: before, nextKey }
+  const [next, found] = visit(nextKey, { value: draft, keyPath: "", path: "" })
+  const same = found.length === Object.keys(before).length
+    && found.every(([keyPath, keys]) => keysAt(before, keyPath) === keys)
+  return same ? { rowKeys: before, nextKey } : { rowKeys: Object.fromEntries(found), nextKey: next }
 }
 
 export const init = (root: Node, initial?: unknown): FormState => {

@@ -282,19 +282,16 @@ const refit = (struct: StructNode, value: Fields, building: Building, path: stri
 
 // A struct the write brought into being gets the initial values of the fields it lacks. A union whose tag it
 // changed also restarts the fields the new branch can't hold.
-const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown => {
-  let next = after
-  let building = outside
-  for (let depth = 0; depth < keys.length; depth++) {
+const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray<string>): unknown =>
+  Arr.reduce(keys, { draft: after, building: outside }, (made, key, depth) => {
     const path = keys.slice(0, depth).join(".")
-    const node = lookup(root, path, next)
-    const value = get(next, path)
-    if (node === undefined || !Predicate.isObject(value)) continue
+    const node = lookup(root, path, made.draft)
+    const value = get(made.draft, path)
+    if (node === undefined || !Predicate.isObject(value)) return made
     const struct = structAt(node, value)
-    if (struct === undefined) continue
-    const created = !Predicate.isObject(get(before, path))
-    const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
-    if (retagged) {
+    if (struct === undefined) return made
+    const building = inside(made.building, struct)
+    if (node.type === "union" && depth === keys.length - 1 && key === "_tag") {
       const wasText = (at: string) => {
         const left = lookup(root, at, before)
         if (left !== undefined) return left.type === "string"
@@ -302,12 +299,12 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
         const inner = segments(at).slice(depth).join(".")
         return node.branches.every((branch) => lookup(branch.node, inner, value)?.type !== "date")
       }
-      next = set(next, path, refit(struct, value, building, path, wasText))
-    } else if (created) next = set(next, path, complete(struct, value, building, false))
-    building = inside(building, struct)
-  }
-  return next
-}
+      return { draft: set(made.draft, path, refit(struct, value, made.building, path, wasText)), building }
+    }
+    const created = !Predicate.isObject(get(before, path))
+    if (!created) return { draft: made.draft, building }
+    return { draft: set(made.draft, path, complete(struct, value, made.building, false)), building }
+  }).draft
 
 const change = (root: Node, draft: unknown, path: string, value: unknown): unknown => {
   if (has(draft, path) && Equal.equals(get(draft, path), value)) return draft
