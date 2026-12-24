@@ -1,0 +1,163 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Styling/Rules" />
+
+# Rules
+
+Which CSS wins over `omega.css`, and what to keep when you change something.
+
+## 1. CSS outside a layer always wins
+
+Everything in `omega.css` is in `@layer omega-form`, with a specificity of zero. Any selector of yours is enough, and never needs `!important`:
+
+```css
+input {
+  border-radius: 0;
+}
+```
+
+## 2. A reset goes in an earlier layer
+
+A reset outside a layer wins too, and takes away what you wanted to keep. This one undoes the 16px minimum of the controls:
+
+```css
+/* Wrong */
+input {
+  font: inherit;
+}
+```
+
+Put it in a layer that comes before `omega-form`:
+
+```css
+/* Right */
+@layer reset, omega-form;
+
+@import "./reset.css" layer(reset);
+@import "omegaform/omega.css";
+```
+
+## 3. Declare the order before the imports
+
+Later layers win. The first line that names them sets the order, so write it at the top of the first CSS file:
+
+```css
+@layer reset, base, omega-form, components, utilities;
+```
+
+- Before `omega-form`: resets and rules on plain elements, such as `input` or `p`
+- After it: your components and utility classes
+
+Without that line, the order is the one of the imports.
+
+## 4. A token holds a value, not a link to another token
+
+A token of `:root` that reads another variable takes the value that variable has **on `:root`**. Changing the variable further down changes nothing:
+
+```css
+/* Wrong: the forms in .sale stay blue */
+:root {
+  --brand: #1971c2;
+  --omega-accent: var(--brand);
+}
+
+.sale {
+  --brand: #c2255c;
+}
+```
+
+Read the variable again where it changes:
+
+```css
+/* Right */
+:root,
+.sale {
+  --omega-accent: var(--brand);
+}
+```
+
+The same goes for a theme set by a class on an element other than `<html>`.
+
+## 5. Change the color and the text over it together
+
+<Markdown>{`
+| If you change | Check | At least |
+|---|---|---|
+| \`--omega-accent\` | \`--omega-on-accent\` over it | 4.5:1 |
+| \`--omega-surface\` | \`--omega-text\` and \`--omega-text-muted\` over it | 4.5:1 |
+| \`--omega-step-surface\` | \`--omega-text\` over it | 4.5:1 |
+| \`--omega-danger\` | on your page and on the surface of the summary | 4.5:1 |
+| \`--omega-border\`, \`--omega-focus\` | against your page | 3:1 |
+`}</Markdown>
+
+Check both light and dark.
+
+## 6. Use `data-omega`, not the tags
+
+The tags inside a part can change, and the attributes stay. Attributes also leave your own elements in the form alone:
+
+```css
+/* Wrong: also your own paragraphs */
+form p {
+  color: crimson;
+}
+
+/* Right */
+[data-omega="error"] {
+  color: crimson;
+}
+```
+
+States are in the attributes the browser and screen readers use, so there is no class to add:
+
+```css
+[data-omega="input"][aria-invalid="true"],
+[data-omega="number"]:has([aria-invalid="true"]) {
+  border-width: 2px;
+}
+
+[data-omega="input"]:disabled,
+[data-omega="number"]:has(:disabled) {
+  border-style: dashed;
+}
+```
+
+## 7. A class reaches one element
+
+<Markdown>{`
+| Class on | How |
+|---|---|
+| One control | \`Input(h, "email", { attrs: { class: "…" } })\` |
+| The form | \`root(h.form.attr("class", "…"))\` |
+| The submit button | \`submit(h.button.attr("class", "…"))\` |
+| Labels, hints, errors and tips of every field | [\`wrapper\`](?path=/docs/omegaform-inputs-custom-wrapper--docs) in \`init\` |
+| The error summary | [\`errors\`](?path=/docs/omegaform-form-custom-summary--docs) in \`init\` |
+`}</Markdown>
+
+On a control made of several elements, the class goes on one of them:
+
+<Markdown>{`
+| Kind | Element with the class |
+|---|---|
+| Text, textarea, select | The control |
+| Number, range, checkbox | The \`<input>\`, not the box around it |
+| Radio buttons, checkboxes, date | The group |
+| \`multiple\` | The button, not the list that opens |
+| \`autocomplete\`, \`autocompletemultiple\` | The \`<input>\`, not the list nor the chips |
+`}</Markdown>
+
+For the rest use `data-omega`. For the same look on every control too: `[data-omega="input"]` is one rule, a class on each `Input` is one to remember every time.
+
+## 8. What to keep
+
+- **16px or more** in the controls. Under that, iOS zooms the page when a field takes the focus.
+- **44px or more** for what people tap. Only pages used with a mouse can go lower.
+- **A focus ring people can see.** Change its color with `--omega-focus`, don't remove it.
+- **The message of an error in words.** Color alone doesn't say what is wrong.
+- **No movement for who asks for less.** Multiply the durations you add by `--omega-speed`, which is `0` for them:
+
+```css
+[data-omega="label"] {
+  transition: color calc(200ms * var(--omega-speed));
+}
+```

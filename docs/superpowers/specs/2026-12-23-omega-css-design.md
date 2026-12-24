@@ -50,7 +50,7 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
 | `checkbox` | the row of a single checkbox and its label |
 | `chips`, `chip` | the chips of `autocompletemultiple`, with its input, and each of them. The attributes of the kit are on every Combobox of the app too, so we never style by those alone |
-| `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring |
+| `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring, with the corners of the default summary |
 | `errors` | the content of the default summary: see [The error summary](#the-error-summary) |
 | `errors-title`, `errors-message`, `errors-list`, `errors-link` | its title, a general message, the list of fields, a link to a field |
 | `status` | the saving status |
@@ -79,7 +79,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-font-size-small` (hint, tip) | `0.875em` |
 | `--omega-size-control` | `max(44px, 2.75rem)`: it grows with the text, and stays 44px where the root text is smaller |
 | `--omega-width-field` | `24rem` |
-| `--omega-width-number` | `10rem` |
+| `--omega-width-number` | `12rem` |
 | `--omega-width-color` | `4rem` |
 | `--omega-space-1` … `-4` | `0.25rem`, `0.5rem`, `0.75rem`, `1rem` |
 | `--omega-padding-inline` | `12px` |
@@ -92,10 +92,11 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-accent`, `--omega-on-accent` | submit, checked, highlighted option |
 | `--omega-danger` | |
 | `--omega-focus` | not defined: falls back to the accent |
+| `--omega-step-surface` | not defined: transparent. The step buttons of a number (Davide, 2026-12-24) |
 | `--omega-errors-*` | see [The error summary](#the-error-summary) |
 | `--omega-shadow-popup` | |
 | `--omega-ease`, `--omega-ease-enter` | our own curves, stronger than the CSS keywords |
-| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow` | `125ms`, `150ms`, `300ms` |
+| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow` | `125ms`, `200ms`, `300ms` |
 | `--omega-speed` | `1`, and `0` with reduced motion: multiplies every time above, and the `1s` of the spinner |
 
 `--omega-step` keeps its four values and isn't defined on `:root` either.
@@ -106,10 +107,11 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 
 ## Colours
 
-- From the Open Color palette, copied as values, in pairs with `light-dark()`: its grays, its indigo for the accent, its red for the errors.
+- From the Open Color palette, copied as values, in pairs with `light-dark()`: its grays and its red for the errors. The accent is black, white in dark: an app that has a color of its own sets it.
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
 - A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - A browser without `light-dark()` (before mid-2024) loses our colours. The form still works.
+- By default Vite's build rewrites `light-dark()` for older browsers, with two variables that it sets only where it finds a `color-scheme`. Without one our colours disappear. We don't set those variables: they belong to the whole page, and ours could win over the app's and break its dark theme. The documentation asks for `build.cssTarget` instead, in a page of its own (Davide, 2026-12-24).
 - Contrast in both schemes: at least 4.5:1 for text, 3:1 for borders of controls and the focus ring.
 - One shadow, on the popups. In dark, a lighter surface and the border separate them from the page.
 
@@ -129,7 +131,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | State | Look |
 |---|---|
 | Hover | darker border, only on what can be used and only with `@media (hover: hover)`, so that it doesn't stick after a tap **(call)** |
-| Focus | an outline of 3px, 2px away, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. The ring of a group then shows also after a click between its options. On the joined number control it goes around the whole of it |
+| Focus | an outline of 2px, against the border of text fields and numbers, 2px away from the rest, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. The ring of a group then shows also after a click between its options. On the joined number control it goes around the whole of it |
 | Filled | the value at full contrast; checked radio buttons and checkboxes in the accent **(call)** |
 | Error | border in the danger colour, and the message in words. With the focus, both the border and the ring show |
 | Disabled | muted text and surface |
@@ -160,7 +162,7 @@ What `Errors` draws can be restyled whole, one side of the border at a time, wit
 A border token holds the whole border, as the CSS property does. A summary with only a thick line at its start:
 
 ```css
-[data-omega="errors"] {
+[data-omega="summary"] {
   --omega-errors-border: 0 none;
   --omega-errors-border-inline-start: 4px solid var(--omega-danger);
   --omega-errors-radius: 0;
@@ -192,21 +194,22 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 |---|---|
 | Hover, border and background | in 125ms, out 300ms |
 | Pressing a button | 1px down, almost at once |
-| Popup opening | fades in, moving 4px, 150ms |
+| Popup opening | fades in, moving 4px, 200ms |
 | Popup closing | fades out, 125ms |
-| Error appearing | fades in, 150ms |
+| Error under a field appearing | fades in and opens from no height, 200ms. Where a height can't move to `auto`, today Safari and Firefox, it only fades |
+| Summary appearing | fades in, 200ms. It never opens: it takes the focus at once, and the browser would scroll to a closed box |
 | Loading | spinner, `linear`, 1s a turn |
-| Focus ring | none |
+| Focus ring | fades in, 200ms, and grows outwards by 2px in the first half; goes away at once |
 
 - With `--omega-speed: 0` everything is immediate, fades included, and the spinner is a still ring. `Status` says in words that the form is saving. This replaces the separate fades for reduced motion.
 - An app that sets a speed other than `0` also overrides the `0` of reduced motion, since its CSS wins over our layer. The documentation says to write it inside `@media (prefers-reduced-motion: no-preference)`.
-- Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours: never a height.
+- Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours, and the height of an error that appears.
 - The error uses a keyframe with only `from`. It fades in when it appears, not every time its text changes.
 - Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). Tried on `multiple` and `autocomplete` on 2026-12-23: the popup is still open while it fades. Afterwards it stays in the DOM as a closed popover.
 
 ## Documentation
 
-A Storybook page, *Styling* (`stories/styling.mdx`), and a short section in the README that links to it. In English, like the rest. It covers:
+A Storybook section, *Styling* (`stories/styling`), and a short section in the README that links to it. In English, like the rest. Six pages, *Basics*, *Custom theme*, *Rules*, *Parts*, *Frameworks* (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules) and *Vite*, with many complete examples, for people and for AI (Davide, 2026-12-24). They cover:
 
 1. **Importing** the file: optional and recommended, and what the form looks like without it.
 2. **Tokens**: the full table, and overriding them on `:root` and on one container.

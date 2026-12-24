@@ -17,7 +17,7 @@ export const statusFor = <const Name extends string, T, E, A, R>(
     update: ($) => $.model,
     view: (h) => {
       const { form } = h.reads
-      return h.p.attr("role", "status").children(form.saving ? form.trans?.("form.saving") ?? "Saving…" : "")
+      return h.p.attrs({ "data-omega": "status", role: "status" }).children(form.saving ? form.trans?.("form.saving") ?? "Saving…" : "")
     }
   })
 

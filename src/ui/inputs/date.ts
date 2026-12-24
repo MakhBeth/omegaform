@@ -108,6 +108,7 @@ const DateFields = Html.component({
             h.label.attrs({ id: partLabelId, for: id }).children(labels[part]),
             h.input
               .attrs({
+                "data-omega": "input",
                 ...inputAttrs(attrs, part),
                 id,
                 // The label of the field points at one of the inputs too, and the group already says it.

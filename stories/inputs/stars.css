@@ -2,7 +2,9 @@
 form .stars {
   display: inline-grid;
   grid-template-columns: repeat(5, 3rem);
+  margin: 0;
   padding: 1rem 0.75rem;
+  border: 0;
   border-radius: 0.375rem;
   background: #2a292a;
 }

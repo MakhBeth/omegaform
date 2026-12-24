@@ -5,10 +5,14 @@ export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: 
 
 const textOf = ({ value }: Field<string>) => Predicate.isString(value) ? value : ""
 
+/** Only under 20, the width browsers already use: a bigger `size` would leave a narrow page. */
+const sizeOf = ({ meta }: Field<string>) =>
+  meta?.type === "string" && meta.maxLength !== undefined && meta.maxLength < 20 ? `${meta.maxLength}` : undefined
+
 const inputOf = (type: string, attributes: Attrs) =>
   renderer<string>((h, field) =>
     field.wrap(
-      field.control(h.input.attrs({ type, ...attributes }))
+      field.control(h.input.attrs({ "data-omega": "input", type, size: sizeOf(field), ...attributes }))
         .value(textOf(field))
         .on("input", ({ value }) => field.change(value))
         .on("blur", field.blur())
@@ -19,7 +23,7 @@ const stringInput = inputOf("text", typing)
 
 const textarea = renderer<string>((h, field) =>
   field.wrap(
-    field.control(h.textarea.attrs(typing))
+    field.control(h.textarea.attrs({ "data-omega": "input", ...typing }))
       .value(textOf(field))
       .on("input", ({ value }) => field.change(value))
       .on("blur", field.blur())
@@ -36,6 +40,6 @@ export const textInputs: Pick<Builtins, TextKind> = {
   tel: inputOf("tel", { ...typing, autocomplete: "tel" }),
   url: inputOf("url", { ...typing, autocomplete: "url" }),
   search: inputOf("search", typing),
-  color: inputOf("color", {}),
+  color: inputOf("color", { size: undefined }),
   unknown: stringInput
 }

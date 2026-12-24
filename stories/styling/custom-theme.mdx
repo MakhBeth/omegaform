@@ -1,0 +1,27 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import css from "./custom-theme.css?raw"
+import * as StylingStories from "./styling.stories.ts"
+
+<Meta title="OmegaForm/Styling/Custom theme" />
+
+# Custom theme
+
+The form *With errors* in green, with square corners and a summary with only a line at its start. The default accent is black, or white in dark: the green comes from this example.
+
+<Canvas of={StylingStories.CustomTheme} sourceState="none" />
+
+## Change the tokens
+
+The form has a class, and the class sets four tokens of `omega.css`:
+
+<Source code={css} language="css" />
+
+- `--omega-accent`: the submit button and the focus ring here, and also checked choices and the highlighted option of a list
+- `--omega-radius`: the corners of the controls, the button and the summary
+- `--omega-errors-border`, `--omega-errors-border-inline-start`: the border of the summary
+
+Only the forms inside `.green-theme` change. For the whole app, set the tokens on `:root`. The full list is in [Basics](?path=/docs/omegaform-styling-basics--docs).
+
+## Full code
+
+<Source of={StylingStories.CustomTheme} />

@@ -135,7 +135,7 @@ const AutocompleteControl = Html.component({
         // OmegaForm's attributes come last: the part would take out `aria-required`.
         const input = combobox.input(
           h.input
-            .attr("type", "text")
+            .attrs({ "data-omega": "input", type: "text" })
             .on("blur", Edit.Blurred())
             // Submitting would drop the text without a word.
             .on("keydown", ({ composing, key }) => key === "Enter" && !composing && unmatched ? Edit.Unmatched() : undefined, {
@@ -144,9 +144,9 @@ const AutocompleteControl = Html.component({
         ).attrs(attrs)
         return h.div(
           multiple
-            ? combobox.chips(h.div).children(
+            ? combobox.chips(h.div.attr("data-omega", "chips")).children(
                 combobox.selectedItems.map(({ label, value }) =>
-                  combobox.chip({ element: h.div, value }).children(
+                  combobox.chip({ element: h.div.attr("data-omega", "chip"), value }).children(
                     label,
                     combobox.chipRemove({ element: h.button.attr("aria-label", names.get(value)), value })
                       .disabled(locked)

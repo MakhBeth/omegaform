@@ -1,0 +1,216 @@
+import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
+import * as FormStories from "../form/form.stories.ts"
+
+<Meta title="OmegaForm/Styling/Basics" />
+
+# Basics
+
+**OmegaForm works without any stylesheet.** Labels, errors, focus and keyboard don't depend on CSS: without it a form looks like plain HTML, and you can style it all yourself.
+
+`omega.css` is optional, and we recommend it. It gives every part of a form a neutral look, in light and dark. An app changes it with CSS custom properties, the tokens, and any rule of its own wins.
+
+<Canvas of={FormStories.WithErrors} sourceState="none" />
+
+This is the default look. [Custom theme](?path=/docs/omegaform-styling-custom-theme--docs) is the same form in green, with four tokens changed.
+
+The other pages of this section:
+
+- [Rules](?path=/docs/omegaform-styling-rules--docs): which CSS wins, and what to keep when you change something
+- [Parts](?path=/docs/omegaform-styling-parts--docs): every part of a form, its selector and examples to copy
+- [Frameworks](?path=/docs/omegaform-styling-frameworks--docs): Tailwind 4, shadcn/ui, Bootstrap 5 and CSS Modules
+- [Vite](?path=/docs/omegaform-styling-vite--docs): the line to add to its config
+
+## Import the file
+
+```ts
+import "omegaform/omega.css"
+```
+
+With Vite, also add [`cssTarget`](?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
+
+Without it, the lists that open have the box the browser gives them.
+
+It styles only what OmegaForm draws. Your page, your own elements inside the form and buttons other than submit stay as they are.
+
+## Three ways to change it
+
+Take the first one that is enough.
+
+**1. A token**, for a color, a size or a space, everywhere it is used:
+
+```css
+:root {
+  --omega-accent: light-dark(#087f5b, #63e6be);
+  --omega-radius: 0;
+}
+```
+
+**2. A rule on a part**, for what no token covers. Every part has a `data-omega` attribute, listed in [Parts](?path=/docs/omegaform-styling-parts--docs):
+
+```css
+[data-omega="label"] {
+  font-weight: 600;
+}
+```
+
+**3. A class on one element**, for one field that differs from the others:
+
+```ts
+SignupForm.Input(h, "email", { attrs: { class: "wide" } })
+```
+
+```css
+.wide {
+  width: 100%;
+}
+```
+
+## Tokens
+
+Set them on `:root` for the whole app, or on any element for the forms inside it.
+
+```css
+:root {
+  --omega-accent: light-dark(#087f5b, #63e6be);
+}
+
+.filters {
+  --omega-width-field: 12rem;
+  --omega-step: none;
+}
+```
+
+<Markdown>{`
+| Token | Default | What it changes |
+|---|---|---|
+| \`--omega-font-size\` | \`max(16px, 1em)\` | Text of the controls. Under 16px, iOS zooms the page when a field takes the focus |
+| \`--omega-font-size-small\` | \`0.875em\` | Hint, error and tip |
+| \`--omega-size-control\` | \`max(44px, 2.75rem)\` | Smallest height of controls, choices and options |
+| \`--omega-width-field\` | \`24rem\` | Width of a control without one of its own |
+| \`--omega-width-number\` | \`12rem\` | |
+| \`--omega-width-color\` | \`4rem\` | |
+| \`--omega-space-1\` … \`--omega-space-4\` | \`0.25rem\`, \`0.5rem\`, \`0.75rem\`, \`1rem\` | Space between and inside the parts |
+| \`--omega-padding-inline\` | \`12px\` | Space at the sides of the text in a control |
+| \`--omega-radius\` | \`6px\` | |
+| \`--omega-border-width\` | \`1px\` | |
+| \`--omega-text\` | \`light-dark(#212529, #f1f3f5)\` | Text of controls and popups. Labels and hints take the color of your page |
+| \`--omega-text-muted\` | \`light-dark(#495057, #adb5bd)\` | Tips and disabled text |
+| \`--omega-surface\` | \`light-dark(#ffffff, #212529)\` | Background of controls and popups |
+| \`--omega-surface-hover\` | \`light-dark(#f8f9fa, #343a40)\` | The same under the pointer, or disabled |
+| \`--omega-border\` | \`light-dark(#868e96, #868e96)\` | |
+| \`--omega-border-hover\` | \`light-dark(#495057, #ced4da)\` | |
+| \`--omega-accent\` | \`light-dark(#000000, #ffffff)\` | Submit, checked choices, highlighted option, focus ring |
+| \`--omega-on-accent\` | \`light-dark(#ffffff, #212529)\` | Text over the accent |
+| \`--omega-danger\` | \`light-dark(#c92a2a, #ff8787)\` | Errors |
+| \`--omega-focus\` | not set: the accent | Focus ring |
+| \`--omega-step-surface\` | not set: transparent | Background of the − and + of a number |
+| \`--omega-shadow-popup\` | \`0 4px 16px rgb(0 0 0 / 0.16)\` | |
+| \`--omega-ease\`, \`--omega-ease-enter\` | two curves | How things move, and how popups and errors appear |
+| \`--omega-time-fast\`, \`--omega-time-enter\`, \`--omega-time-slow\` | \`125ms\`, \`200ms\`, \`300ms\` | |
+| \`--omega-speed\` | \`1\`, and \`0\` with reduced motion | See [Motion](#motion) |
+| \`--omega-step\` | not set: \`near\` | See [Step buttons](?path=/docs/omegaform-inputs-step-buttons--docs) |
+| \`--omega-errors-*\` | not set | See [The error summary](?path=/docs/omegaform-styling-parts--docs) |
+`}</Markdown>
+
+Colors of your own need enough contrast: 4.5:1 for text, 3:1 for borders and the focus ring.
+
+A text input whose schema has a maximum length under 20 is as wide as that length. `attrs: { size: "12" }` changes it.
+
+### Examples
+
+A brand color, with the text over it:
+
+```css
+:root {
+  --omega-accent: light-dark(#7048e8, #b197fc);
+  --omega-on-accent: light-dark(#ffffff, #1a1b1e);
+}
+```
+
+Round and roomy:
+
+```css
+:root {
+  --omega-radius: 12px;
+  --omega-size-control: 3.25rem;
+  --omega-padding-inline: 16px;
+  --omega-space-4: 1.5rem;
+}
+```
+
+Fields as wide as their container:
+
+```css
+:root {
+  --omega-width-field: 100%;
+  --omega-width-number: 100%;
+}
+```
+
+A focus ring of another color than the buttons:
+
+```css
+:root {
+  --omega-focus: light-dark(#1971c2, #74c0fc);
+}
+```
+
+## Dark mode
+
+The colors follow the `color-scheme` of your page, not the system. Without one the form is light.
+
+An app that follows the system:
+
+```css
+:root {
+  color-scheme: light dark;
+}
+```
+
+An app with a switch, which writes `data-theme` on `<html>`:
+
+```css
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+```
+
+One part of the page that is always dark:
+
+```css
+.sidebar {
+  color-scheme: dark;
+}
+```
+
+A dark page without `color-scheme` gets light controls. They stay readable, but tips and errors may not: declare it.
+
+With Vite this needs [one line in its config](?path=/docs/omegaform-styling-vite--docs).
+
+## Motion
+
+Every duration is multiplied by `--omega-speed`. With `0` nothing moves or fades, on the whole app or on one form:
+
+```css
+.quiet {
+  --omega-speed: 0;
+}
+```
+
+It multiplies a time: `0.5` is twice as fast, `2` twice as slow. For people who ask their system for less motion it is already `0`. A value of yours would win over that, so write it for the others only:
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --omega-speed: 0.5;
+  }
+}
+```

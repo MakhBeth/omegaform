@@ -1,0 +1,179 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Styling/Frameworks" />
+
+# Frameworks
+
+The same three steps with any of them:
+
+1. Put its reset in a layer before `omega-form`, and its utility classes after.
+2. Point the tokens at its variables, so that forms follow its theme.
+3. Say `color-scheme` where its dark theme starts.
+
+The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of the app. If you build with Vite, see also [Vite](?path=/docs/omegaform-styling-vite--docs).
+
+## Tailwind 4
+
+```css
+@layer theme, base, omega-form, components, utilities;
+
+@import "tailwindcss";
+@import "omegaform/omega.css";
+
+:root {
+  color-scheme: light dark;
+  --omega-accent: light-dark(var(--color-blue-700), var(--color-blue-300));
+  --omega-on-accent: light-dark(var(--color-white), var(--color-blue-950));
+  --omega-danger: light-dark(var(--color-red-700), var(--color-red-300));
+  --omega-radius: var(--radius-lg);
+}
+
+@layer components {
+  [data-omega="label"] {
+    @apply font-medium;
+  }
+}
+```
+
+The first line matters. Without it, the imports decide the order:
+
+- `omega.css` after Tailwind: `omega-form` ends up after `utilities`, and a utility class can't change a control
+- `omega.css` before Tailwind: `omega-form` ends up before `base`, and Tailwind's reset takes away borders and padding
+
+Utilities work on the form, on one field and on the button:
+
+```ts
+SignupForm.Form(h, {
+  view: ({ root, submit }) =>
+    root(h.form.attr("class", "mx-auto max-w-md")).children(
+      SignupForm.Input(h, "email", { attrs: { class: "rounded-full" } }),
+      SignupForm.Errors(h),
+      submit(h.button.attr("class", "w-full")).children("Sign up")
+    )
+})
+```
+
+With a `dark` class on `<html>` instead of the system's theme, add the variant and set `color-scheme` with it:
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+```
+
+## shadcn/ui
+
+Its theme is a set of variables that change with `.dark`. Point the tokens at them, after the import of Tailwind and your theme:
+
+```css
+@layer theme, base, omega-form, components, utilities;
+
+@import "tailwindcss";
+@import "omegaform/omega.css";
+@import "./shadcn-theme.css";
+
+:root,
+.dark {
+  --omega-accent: var(--primary);
+  --omega-on-accent: var(--primary-foreground);
+  --omega-text: var(--foreground);
+  --omega-text-muted: var(--muted-foreground);
+  --omega-surface: var(--background);
+  --omega-surface-hover: var(--accent);
+  --omega-border: var(--muted-foreground);
+  --omega-border-hover: var(--foreground);
+  --omega-danger: var(--destructive);
+  --omega-radius: calc(var(--radius) - 2px);
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+```
+
+- `./shadcn-theme.css` is the file with your `--primary`, `--background` and the others. If they are in this same file, drop that import.
+- `.dark` is in the first selector because a token reads a variable where it is written: see [Rules](?path=/docs/omegaform-styling-rules--docs).
+- shadcn's `--input` is a very light gray, under 3:1 on white. The border here takes `--muted-foreground`.
+
+## Bootstrap 5
+
+Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win over ours. Import it in one:
+
+```css
+@layer bootstrap, omega-form;
+
+@import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
+@import "omegaform/omega.css";
+
+:root,
+[data-bs-theme="dark"] {
+  --omega-accent: var(--bs-primary);
+  --omega-on-accent: var(--bs-white);
+  --omega-text: var(--bs-body-color);
+  --omega-text-muted: var(--bs-secondary-color);
+  --omega-surface: var(--bs-body-bg);
+  --omega-surface-hover: var(--bs-tertiary-bg);
+  --omega-border: var(--bs-secondary);
+  --omega-danger: var(--bs-form-invalid-color);
+  --omega-radius: var(--bs-border-radius);
+}
+
+:root[data-bs-theme="dark"] {
+  color-scheme: dark;
+}
+```
+
+Its utilities are `!important`, so they win from an earlier layer too:
+
+```ts
+SignupForm.Input(h, "email", { attrs: { class: "rounded-pill" } })
+```
+
+Its component classes, such as `form-control` or `btn`, don't: `omega-form` comes later. A form gets its look from the tokens, and doesn't need them.
+
+## CSS Modules
+
+A class from a module on the form, with the tokens and the parts inside it:
+
+```css
+/* signup.module.css */
+.form {
+  --omega-accent: light-dark(#7048e8, #b197fc);
+  --omega-width-field: 100%;
+
+  max-width: 24rem;
+}
+
+.form [data-omega="label"] {
+  font-weight: 600;
+}
+
+.code {
+  letter-spacing: 0.2em;
+}
+```
+
+```ts
+import styles from "./signup.module.css"
+
+SignupForm.Form(h, {
+  view: ({ root, submit }) =>
+    root(h.form.attr("class", styles.form)).children(
+      SignupForm.Input(h, "code", { attrs: { class: styles.code } }),
+      SignupForm.Errors(h),
+      submit(h.button).children("Sign up")
+    )
+})
+```
+
+Import `omegaform/omega.css` once, in the main file of the app.

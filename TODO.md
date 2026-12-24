@@ -1,10 +1,9 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** plan 4.4, `date` and `time`, is done on `main` (2026-12-23), which closes phase 4. Reviews: Codex, 2 rounds, 4 findings, 2 fixed and 2 withdrawn; Poteto: PASS WITH FOLLOW UPS, the known limits below; chicazzotelhachiesto: 2 pieces removed.
-Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex review: 3 rounds, 4 findings, all fixed; Poteto: PASS.
-**Next step:** phase 5, the CSS. The [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and its [design](docs/superpowers/specs/2026-12-23-omega-css-design.md) are approved, after chicazzotelhachiesto, Poteto and Codex (2 rounds, 7 findings: 6 fixed, 1 withdrawn). No code yet: start from Task 1.
+**Now:** phase 5, the CSS, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md).
+**Next step:** phase 5.bis.
 
 ## Where to pick up
 
@@ -21,7 +20,7 @@ Decision 8, radio buttons and checkboxes by default, is on `main` too. Codex rev
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
-| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ⬜ |
+| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -262,7 +261,7 @@ Known limits:
 - An option whose value is `""` gives `null` on a text field that accepts it, as typing nothing does. In a list of literals `""` is kept.
 - `Input` refuses tuples: their length is fixed, and choosing from a list doesn't keep it.
 - `options` with a wrong value is reported on the path of the field, not on the option: checking it there stops TypeScript on a 1000-field schema.
-- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: in `stories/form/form.css` until phase 5.
+- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: it is in `omega.css`.
 
 ### Plan 4.4: `date` and `time`
 
@@ -296,10 +295,25 @@ Right after the inputs, before arrays, unions and AutoGen: those phases style th
 
 The default DOM has two extra divs: the wrapper puts the control in its own, and the summary's content sits in one inside the `role="alert"` container. CSS can't treat label, control and error as direct siblings, nor the summary's title as a direct child of the container.
 
-- [ ] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
-- [ ] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
-- [ ] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
-- [ ] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. Tried in the story *Step Buttons* (`stories/form/form.css`), to move into `omega.css`. `none` hides them, also from screen readers, and the keys keep working (decision 2)
+- [x] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
+- [x] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
+- [x] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
+- [x] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. `none` hides them, also from screen readers, and the keys keep working (decision 2)
+- [x] The section [*Styling*](stories/styling): basics, custom theme, rules, parts, frameworks (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules) and Vite, with examples to copy
+
+Known limits:
+
+- An app that sets `--omega-speed` to something other than `0` outside `prefers-reduced-motion: no-preference` overrides reduced motion.
+- An app's reset outside a layer wins over the stylesheet.
+- In a dark app without `color-scheme`, the controls stay light, and tips and errors may lack contrast on the page.
+- Vite's default build rewrites `light-dark()`: without a `color-scheme` on `:root`, in the app's CSS, forms lose their colours. The page [*Vite*](stories/styling/vite.mdx) asks for `build.cssTarget`.
+- The error under a field opens only in Chromium. Elsewhere it fades in.
+- In the high contrast of Windows, the error line of groups, checkboxes and ranges disappears.
+- A click between the options of a group shows its focus ring.
+- Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
+- The zoom of iOS isn't covered by a test. Tried on an iPhone on 2026-12-24: none at 100%. With Safari's own zoom under 100%, a text of 16px shows smaller, and iOS zooms.
+
+Reviews of the code, 2026-12-24: chicazzotelhachiesto (4 of 6 additions removed or simplified); Poteto (CHANGES REQUIRED, 7 findings, all fixed); Codex (5 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798104613-39902.md`.
 
 ## Phase 5.bis. Classes set once
 
@@ -349,7 +363,7 @@ Test to translate: `OmegaAutoGen`.
 ## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). The toolbar switches theme: system (default), light or dark. Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary, custom theme), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types

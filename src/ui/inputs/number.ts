@@ -32,7 +32,7 @@ export const NumericProps = Schema.Struct({
   decrease: Schema.String
 })
 
-// OmegaForm has no stylesheet yet.
+// Inline, because the stylesheet is optional.
 const hidden = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
 
 const isFiniteNumber = Schema.is(Schema.Finite)
@@ -106,7 +106,7 @@ const NumberText = Html.component({
       ? undefined
       : numeric.integer ? "numeric" : "decimal"
     const input = h.input
-      .attrs({ type: "text", ...typing, inputmode, ...attrs })
+      .attrs({ "data-omega": "input", type: "text", ...typing, inputmode, ...attrs })
       .value(shown)
       .on("input", ({ value }) => Edit.Typed({ text: value }))
       .on("blur", Edit.Blurred())
@@ -142,7 +142,7 @@ const NumberText = Html.component({
         .on("click", Edit.Clicked({ by }))
         .on("blur", Edit.Blurred())
         .children(sign)
-    return h.div(
+    return h.div.attr("data-omega", "number").children(
       button("−", numeric.decrease, -numeric.step),
       // Only a key that acts returns a message, so every other one keeps its default.
       input.on(

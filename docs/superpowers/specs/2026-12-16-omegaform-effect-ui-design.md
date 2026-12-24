@@ -215,7 +215,7 @@ UserForm.Input(h, "score", { kind: "stars" })
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 
-Default CSS lives in a single file, imported separately: `omega-*` classes, `--omega-*` variables, state driven by ARIA and `data-*` attributes. Skipping the import yields unstyled but working HTML.
+Default CSS lives in a single file, imported separately: `data-omega` attributes, `--omega-*` variables, state driven by ARIA and `data-*` attributes. The [design of `omega.css`](2026-12-23-omega-css-design.md) has the details. Skipping the import yields unstyled but working HTML.
 
 ## Automatic labels
 
@@ -367,7 +367,6 @@ The [35 existing test files](../../../../effect-app/libs/packages/vue-components
 ## Left to the implementer
 
 - Package name and build setup.
-- Exact CSS class and variable names.
 - How `AutoGen` renders arrays and unions: proposal is rows with add/remove ("Add another" above submit) and radio buttons for the tag followed by the branch's fields, using sibling sections rather than nested `<fieldset>` elements.
 
 ## To remember for later
