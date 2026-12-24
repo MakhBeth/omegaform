@@ -594,7 +594,7 @@
     outline: 2px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
     /* Linear: browsers round the offset to whole pixels, and a curve would stop before the last one. */
-    animation: omega-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;
+    animation: omega-ring calc(200ms * var(--omega-speed)) linear;
   }
 
   /* These have a border for the ring to rest on. */
@@ -604,12 +604,8 @@
 
   @keyframes omega-ring {
     from {
-      outline-offset: 6px;
-    }
-
-    from,
-    33% {
       outline-color: transparent;
+      outline-offset: 6px;
     }
   }
 

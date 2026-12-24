@@ -568,8 +568,7 @@ it("the focus ring closes in, against the border of a field and away from a butt
   ring.pause()
   ring.currentTime = 0
   expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "6px"])
-  ring.currentTime = 45
-  expect(look(input).outlineColor).toBe("rgba(0, 0, 0, 0)")
+  expect(ring.effect?.getComputedTiming().duration).toBe(200)
   ring.finish()
   expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "0px"])
   await userEvent.keyboard("{Tab}")
