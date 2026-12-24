@@ -1,7 +1,7 @@
 import { Option, Predicate, Result, Schema } from "effect"
 import type { Node } from "./meta.ts"
-import { contains } from "./path.ts"
-import { change, type FormState, init, rejections, reset, submit } from "./state.ts"
+import { contains, segments } from "./path.ts"
+import { addRow, change, followRows, type FormState, init, rejections, removeRow, reset, submit } from "./state.ts"
 import type { FieldError } from "./validate.ts"
 
 export interface Session<E extends { readonly path: string } = FieldError> {
@@ -63,19 +63,17 @@ const shownPaths = <E extends { readonly path: string }>({ shown }: Session<E>):
 const recheck = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
-  paths: ReadonlySet<string>,
-  /** The field edited or left. One that holds a list has the errors on its items, wherever they moved. */
-  field: string
-): Session<E> => {
-  const own = [...paths].some((path) => contains(field, path))
-  return Result.match(decoder.check(session.state.draft), {
+  shows: (path: string) => boolean
+): Session<E> =>
+  Result.match(decoder.check(session.state.draft), {
     onSuccess: () => ({ ...session, shown: [], isValid: true }),
-    onFailure: (errors) => ({
-      ...session,
-      shown: errors.filter(({ path }) => paths.has(path) || (own && contains(field, path))),
-      isValid: false
-    })
+    onFailure: (errors) => ({ ...session, shown: errors.filter(({ path }) => shows(path)), isValid: false })
   })
+
+/** `field` is the one edited or left. One that holds a list has the errors on its items, wherever they moved. */
+const around = (paths: ReadonlySet<string>, field: string) => {
+  const own = [...paths].some((path) => contains(field, path))
+  return (path: string) => paths.has(path) || (own && contains(field, path))
 }
 
 // One of the errors on show may depend on another field. New ones wait for a submit.
@@ -89,7 +87,39 @@ export const changeField = <E extends { readonly path: string }>(
   const state = change(root, session.state, path, value)
   if (state === session.state) return session
   const next: Session<E> = { ...session, state, isValid: undefined }
-  return session.shown.length === 0 ? next : recheck(decoder, next, shownPaths(session), path)
+  return session.shown.length === 0 ? next : recheck(decoder, next, around(shownPaths(session), path))
+}
+
+const withRows = <E extends { readonly path: string }>(
+  decoder: Decoder<unknown, E>,
+  session: Session<E>,
+  state: FormState
+): Session<E> => {
+  if (state === session.state) return session
+  const next: Session<E> = { ...session, state, isValid: undefined }
+  if (session.shown.length === 0) return next
+  const paths = new Set(followRows(session.state.rowKeys, state.rowKeys, shownPaths(session)))
+  return recheck(decoder, next, (path) => paths.has(path))
+}
+
+export const addRowTo = <E extends { readonly path: string }>(
+  root: Node,
+  decoder: Decoder<unknown, E>,
+  session: Session<E>,
+  path: string
+): Session<E> => withRows(decoder, session, addRow(root, session.state, path))
+
+export const removeRowFrom = <E extends { readonly path: string }>(
+  decoder: Decoder<unknown, E>,
+  session: Session<E>,
+  path: string,
+  index: number
+): Session<E> => withRows(decoder, session, removeRow(session.state, path, index))
+
+// A change around the field, such as a new row, isn't one people made in it. The one of a tag counts on its union.
+const isTouched = ({ edited }: FormState, path: string): boolean => {
+  const keys = segments(path)
+  return edited.includes(path) || (keys.at(-1) === "_tag" && edited.includes(keys.slice(0, -1).join(".")))
 }
 
 export const leaveField = <E extends { readonly path: string }>(
@@ -97,8 +127,8 @@ export const leaveField = <E extends { readonly path: string }>(
   session: Session<E>,
   path: string
 ): Session<E> =>
-  session.state.edited.some((edited) => contains(edited, path))
-    ? recheck(decoder, session, new Set([...shownPaths(session), path]), path)
+  isTouched(session.state, path)
+    ? recheck(decoder, session, around(new Set([...shownPaths(session), path]), path))
     : session
 
 // A submit the schema stops keeps `edited`: the server's errors on those fields are still out of date.

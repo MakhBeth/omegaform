@@ -1,7 +1,7 @@
 import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { dateProblem, isPendingDate, isPendingTime } from "./date.ts"
 import { candidate } from "./draft.ts"
-import { describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
+import { type ArrayNode, describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
 import { child, contains, get } from "./path.ts"
 import { type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
 
@@ -15,8 +15,19 @@ export interface FieldError {
 
 /** A language-independent validation issue, formatted on read so locale changes never stale errors or caches. */
 export type ValidationIssue =
-  | { readonly path: string; readonly key: ValidationKey; readonly params?: Params }
+  | {
+    readonly path: string
+    readonly key: ValidationKey
+    readonly params?: Params
+    /** What to say instead when the list is drawn as rows: the schema can't tell rows from checkboxes. */
+    readonly rows?: RowsText
+  }
   | { readonly path: string; readonly message: string }
+
+interface RowsText {
+  readonly key: "validation.rows.minLength" | "validation.rows.maxLength"
+  readonly params: Params
+}
 
 const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
 
@@ -46,6 +57,12 @@ const english = {
   "validation.string.maxLength": ({ maxLength }) => `Enter ${String(maxLength)} characters or fewer`,
   "validation.array.minLength": ({ minLength }) => `Choose at least ${String(minLength)}`,
   "validation.array.maxLength": ({ maxLength }) => `Choose ${String(maxLength)} or fewer`,
+  "validation.rows.minLength": ({ minLength, missing }) =>
+    minLength === missing
+      ? `Add at least ${String(minLength)}`
+      : `Add ${String(missing)} more. You need at least ${String(minLength)}`,
+  "validation.rows.maxLength": ({ extra, maxLength }) =>
+    `Remove ${String(extra)}. You can have up to ${String(maxLength)}`,
   "validation.date.missing": (missing) =>
     `Enter ${listed(["day", "month", "year"].flatMap((part) => missing[part] === true ? [`the ${part}`] : []))}`,
   "validation.date.day": ({ last }) => `Enter a day from 1 to ${String(last)}`,
@@ -60,15 +77,21 @@ const english = {
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
 type IssueText =
-  | { readonly key: ValidationKey; readonly params?: Params }
+  | { readonly key: ValidationKey; readonly params?: Params; readonly rows?: RowsText }
   | { readonly message: string }
 
 const say = (key: ValidationKey, params?: Params): IssueText => params === undefined ? { key } : { key, params }
 
-export const formatIssue = (issue: ValidationIssue, trans?: Trans): FieldError =>
-  "message" in issue
-    ? issue
-    : { path: issue.path, message: trans?.(issue.key, issue.params) ?? english[issue.key](issue.params ?? {}) }
+const tooFewRows = (minLength: number, length: number): RowsText => ({
+  key: "validation.rows.minLength",
+  params: { minLength, missing: minLength - length }
+})
+
+export const formatIssue = (issue: ValidationIssue, trans?: Trans, asRows = false): FieldError => {
+  if ("message" in issue) return issue
+  const { key, params } = asRows && issue.rows !== undefined ? issue.rows : issue
+  return { path: issue.path, message: trans?.(key, params) ?? english[key](params ?? {}) }
+}
 
 interface OpenTag {
   readonly path: string
@@ -79,6 +102,8 @@ interface OpenTag {
 interface Context {
   readonly nodeAt: (path: string) => Node | undefined
   readonly openTagAt: (path: string) => OpenTag | undefined
+  /** How many rows the list at `path` has. */
+  readonly rowsAt: (path: string) => number
   /** Inside a secret, whose value no message may show. */
   readonly secret: boolean
   /** The secret path that holds `path`, if one does. */
@@ -137,13 +162,21 @@ const pendingMessage = (input: unknown): IssueText | undefined => {
 const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | undefined => {
   const { id, payload } = filterMeta(issue.filter)
   const input = issue.input
-  const list = Array.isArray(input)
-  const minLength = (minLength: unknown) =>
-    minLength === 1
+  const minLength = (minLength: unknown): IssueText => {
+    const list = Array.isArray(input)
+    const text = minLength === 1
       ? say("validation.empty")
       : say(list ? "validation.array.minLength" : "validation.string.minLength", { minLength })
-  const maxLength = (maxLength: unknown) =>
-    say(list ? "validation.array.maxLength" : "validation.string.maxLength", { maxLength })
+    return list ? { ...text, rows: tooFewRows(Number(minLength), input.length) } : text
+  }
+  const maxLength = (maxLength: unknown): IssueText => {
+    if (!Array.isArray(input)) return say("validation.string.maxLength", { maxLength })
+    const extra = input.length - Number(maxLength)
+    return {
+      ...say("validation.array.maxLength", { maxLength }),
+      rows: { key: "validation.rows.maxLength", params: { maxLength, extra } }
+    }
+  }
   const min = (minimum: unknown, isExclusive: boolean) =>
     say(minimum === 0 ? "validation.number.positive" : "validation.number.min", { minimum, isExclusive })
   const max = (maximum: unknown, isExclusive: boolean) => say("validation.number.max", { maximum, isExclusive })
@@ -259,6 +292,24 @@ const tagMessage = ({ options, value }: OpenTag): IssueText =>
     ? say("validation.empty")
     : say("validation.not_a_valid", { type: "select", message: options.join(", ") })
 
+const listAt = (context: Context, path: ReadonlyArray<PropertyKey>): ArrayNode | undefined => {
+  const node = context.nodeAt(join(path))
+  return node?.type === "array" ? node : undefined
+}
+
+/** A list that lacks the rows its schema asks for. Effect reports each of them on the path it would have. */
+const missingRows = (
+  path: ReadonlyArray<PropertyKey>,
+  context: Context
+): { readonly list: ReadonlyArray<PropertyKey>; readonly length: number; readonly rows: RowsText } | undefined => {
+  const around = path.slice(0, -1)
+  const [list, length] = listAt(context, path) === undefined ? [around, context.rowsAt(join(around))] : [path, 0]
+  const node = listAt(context, list)
+  if (node === undefined) return undefined
+  const required = node.elements.filter(({ optionalKey }) => !optionalKey).length
+  return { list, length, rows: tooFewRows(Math.max(1, required), length) }
+}
+
 const collect = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey>,
@@ -303,6 +354,13 @@ const collect = (
         return [{ path: join(path), ...say("validation.number.expected", { actualValue }) }]
       }
     }),
+    Match.tag("MissingKey", (leaf) => {
+      const missing = missingRows(path, context)
+      if (missing === undefined) return [{ path: join(path), ...(text ?? leafMessage(leaf, join(path), context)) }]
+      // One message for the list, however many rows it lacks.
+      if (missing.list !== path && path.at(-1) !== missing.length) return []
+      return [{ path: join(missing.list), ...(text ?? { ...say("validation.empty"), rows: missing.rows }) }]
+    }),
     Match.orElse((leaf) => [{ path: join(path), ...(text ?? leafMessage(leaf, join(path), context)) }])
   )
 }
@@ -323,6 +381,10 @@ export const issuesFor = <T, E>(
     const context: Context = {
       nodeAt: (path) => lookup(root, path, draft),
       openTagAt: (path) => openTag(root, draft, path),
+      rowsAt: (path) => {
+        const held = get(draft, path)
+        return Array.isArray(held) ? held.length : 0
+      },
       secret: false,
       secretAround: (path) => secrets.find((secret) => contains(secret, path))
     }

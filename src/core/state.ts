@@ -31,12 +31,32 @@ export interface Row {
 const keysAt = (rowKeys: RowKeys, keyPath: string): ReadonlyArray<string> | undefined =>
   Object.hasOwn(rowKeys, keyPath) ? rowKeys[keyPath] : undefined
 
-/** The name of `path` in `RowKeys`: every row index replaced by the row's key. */
-const keyPathOf = (rowKeys: RowKeys, path: string): string =>
+/** `users.0.phones.1` as `users.#3.phones.#5`, the name an array has in `RowKeys`. */
+export const rowPath = (rowKeys: RowKeys, path: string): string =>
   segments(path).reduce((keyPath, segment) => {
     const key = isIndex(segment) ? keysAt(rowKeys, keyPath)?.[Number(segment)] : undefined
     return child(keyPath, key === undefined ? segment : `#${key}`)
   }, "")
+
+/** The other way round. `undefined` when the row is gone. A path without keys comes back as it is. */
+export const indexPath = (rowKeys: RowKeys, path: string): string | undefined => {
+  if (!path.includes("#")) return path
+  const indexes: Array<string> = []
+  let keyPath = ""
+  for (const segment of segments(path)) {
+    const keys = keysAt(rowKeys, keyPath)
+    const index = /^#\d+$/.test(segment) ? String(keys?.indexOf(segment.slice(1)) ?? -1) : segment
+    if (index === "-1") return undefined
+    const key = isIndex(index) ? keys?.[Number(index)] : undefined
+    indexes.push(index)
+    keyPath = child(keyPath, key === undefined ? index : `#${key}`)
+  }
+  return indexes.join(".")
+}
+
+/** The paths that still exist once the rows went from `before` to `after`, each following its row. */
+export const followRows = (before: RowKeys, after: RowKeys, paths: Iterable<string>): ReadonlyArray<string> =>
+  [...paths].flatMap((path) => indexPath(after, rowPath(before, path)) ?? [])
 
 /**
  * Gives every array in `draft` one key per row, keeping by position the keys it already had, except where
@@ -118,16 +138,16 @@ export const reset = (state: FormState): FormState => ({
 /** Adds a row at the end of the array at `path`: `value` completed with initial values, or a fresh row. */
 export const addRow = (root: Node, state: FormState, path: string, value?: unknown): FormState => {
   const current = get(state.draft, path)
-  const rowPath = child(path, String(Array.isArray(current) ? current.length : 0))
-  const row = lookup(root, rowPath, state.draft)
-  return edit(state, write(root, state.draft, rowPath, row === undefined ? value : initDraft(row, value)), path)
+  const added = child(path, String(Array.isArray(current) ? current.length : 0))
+  const row = lookup(root, added, state.draft)
+  return edit(state, write(root, state.draft, added, row === undefined ? value : initDraft(row, value)), path)
 }
 
 /** Takes out a row. The rows after it move up and keep their keys. */
 export const removeRow = (state: FormState, path: string, index: number): FormState => {
   const current = get(state.draft, path)
   if (!Array.isArray(current) || !Number.isInteger(index) || index < 0 || index >= current.length) return state
-  const keyPath = keyPathOf(state.rowKeys, path)
+  const keyPath = rowPath(state.rowKeys, path)
   const keys = keysAt(state.rowKeys, keyPath) ?? []
   const gone = child(keyPath, `#${keys[index]}`)
   const rowKeys = Object.fromEntries(
@@ -135,11 +155,12 @@ export const removeRow = (state: FormState, path: string, index: number): FormSt
       .filter(([name]) => name !== gone && !name.startsWith(`${gone}.`))
       .map(([name, rows]) => [name, name === keyPath ? rows.filter((_, row) => row !== index) : rows])
   )
-  return { ...state, draft: remove(state.draft, child(path, String(index))), edited: edited(state, path), rowKeys }
+  const moved = { ...state, edited: followRows(state.rowKeys, rowKeys, state.edited) }
+  return { ...moved, draft: remove(state.draft, child(path, String(index))), edited: edited(moved, path), rowKeys }
 }
 
 export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
-  (keysAt(state.rowKeys, keyPathOf(state.rowKeys, path)) ?? []).map((key, index) => ({
+  (keysAt(state.rowKeys, rowPath(state.rowKeys, path)) ?? []).map((key, index) => ({
     key,
     index,
     path: child(path, String(index))

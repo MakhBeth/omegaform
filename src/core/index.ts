@@ -44,11 +44,13 @@ export {
 export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber } from "./number.ts"
 export { type At, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
 export {
+  addRowTo,
   changeField,
   clearSession,
   type Decoder,
   leaveField,
   decoderFor,
+  removeRowFrom,
   resetSession,
   Session,
   sessionSchema,
@@ -63,6 +65,7 @@ export {
   change,
   clearField,
   type FormState,
+  indexPath,
   init,
   isDirty,
   rejections,
@@ -70,6 +73,7 @@ export {
   reset,
   type Row,
   type RowKeys,
+  rowPath,
   rows,
   submit
 } from "./state.ts"

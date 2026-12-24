@@ -6,11 +6,13 @@ import {
   addRow,
   change,
   clearField,
+  indexPath,
   init,
   isDirty,
   rejections,
   removeRow,
   reset,
+  rowPath,
   rows,
   submit
 } from "../../src/core/state.ts"
@@ -82,6 +84,32 @@ describe("rows", () => {
     const state = init(root, JSON.parse('{"name": "Ada", "__proto__": [1, 2]}'))
     assert.strictEqual(Object.getPrototypeOf(state.rowKeys), Object.prototype)
     assert.lengthOf(rows(state, "__proto__"), 2)
+  })
+
+  it("are named by their keys in a path that outlives a removal, nested ones too", () => {
+    const state = start()
+    const path = rowPath(state.rowKeys, "users.1.phones.0")
+    const [, second] = keysOf(state, "users")
+    const [phone] = keysOf(state, "users.1.phones")
+    assert.strictEqual(path, `users.#${second}.phones.#${phone}`)
+    assert.strictEqual(indexPath(state.rowKeys, path), "users.1.phones.0")
+    const removed = removeRow(state, "users", 0)
+    assert.strictEqual(indexPath(removed.rowKeys, path), "users.0.phones.0")
+    assert.isUndefined(indexPath(removed.rowKeys, rowPath(state.rowKeys, "users.0.phones.0")))
+  })
+
+  it("leave a path without keys as it is, and find an index next to a key", () => {
+    const state = start()
+    const [, second] = keysOf(state, "users")
+    for (const path of ["", "name", "users.1.phones.0", "users.9.email"]) {
+      assert.strictEqual(indexPath(state.rowKeys, path), path)
+    }
+    assert.strictEqual(indexPath(state.rowKeys, `users.#${second}.phones.0`), "users.1.phones.0")
+  })
+
+  it("take what counts as changed with them", () => {
+    const typed = change(root, change(root, start(), "users.0.email", "x"), "users.1.email", "y")
+    assert.deepStrictEqual(removeRow(typed, "users", 0).edited, ["users.0.email", "users"])
   })
 
   it("never reuse a key, even after a reset", () => {

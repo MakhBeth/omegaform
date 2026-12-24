@@ -34,6 +34,9 @@ export interface MessageParams {
   readonly "validation.string.maxLength": { readonly maxLength: number }
   readonly "validation.array.minLength": { readonly minLength: number }
   readonly "validation.array.maxLength": { readonly maxLength: number }
+  /** For a list drawn as rows, with the number still to add or to take out. */
+  readonly "validation.rows.minLength": { readonly minLength: number; readonly missing: number }
+  readonly "validation.rows.maxLength": { readonly maxLength: number; readonly extra: number }
   readonly "validation.date.missing": { readonly day: boolean; readonly month: boolean; readonly year: boolean }
   readonly "validation.date.day": { readonly last: number }
   readonly "validation.date.month": Record<never, never>
