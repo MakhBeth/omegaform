@@ -5,11 +5,13 @@ import * as InputsStories from "./inputs.stories.ts"
 
 # Custom renderer
 
-A score given with stars, drawn by a renderer of this app.
+Try two custom renderers for a [star rating](#star-rating) and a [calendar](#calendar).
+
+## Star rating
 
 <Canvas of={InputsStories.CustomRenderer} sourceState="none" />
 
-## Add a renderer
+### Add a renderer
 
 Give it a name in `init`, then ask for it with `kind`. TypeScript accepts it only on fields of its type, here a number.
 
@@ -21,7 +23,7 @@ ReviewForm.Input(h, "score", { kind: "rating" })
 
 A name that is already there, such as `email`, replaces the built-in input.
 
-## Write a renderer
+### Write a renderer
 
 ```ts
 export const rating = OmegaForm.renderer<number>((h, f) =>
@@ -39,6 +41,26 @@ export const rating = OmegaForm.renderer<number>((h, f) =>
 - `f.labelId` names a group, which a `<label>` can't
 - `f.change` writes the value in the form
 
-## Full code
+### Star rating code
 
 <Source of={InputsStories.CustomRenderer} />
+
+## Calendar
+
+Pick a day in Effect UI’s `Calendar` with the mouse or use the arrow keys and press Enter.
+Changing the month leaves the selected date alone.
+
+<Canvas of={InputsStories.Calendar} sourceState="none" />
+
+The renderer writes `YYYY-MM-DD` with `f.change`. On submit, `Schema.DateFromString` decodes that string to a `Date`.
+
+```ts
+const form = OmegaForm.init({ inputs: { calendar } })
+const Appointment = form.make("Appointment", Schema.Struct({ visit: Schema.DateFromString }))
+
+Appointment.Input(h, "visit", { kind: "calendar", label: "Date of visit" })
+```
+
+### Calendar code
+
+<Source of={InputsStories.Calendar} />

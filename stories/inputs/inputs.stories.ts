@@ -2,6 +2,7 @@ import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-
 import { Case } from "effect/ui/testing"
 import "../../src/ui/omega-form.css"
 import "../form/form.css"
+import * as calendar from "./calendar.ts"
 import * as choices from "./choices.ts"
 import * as customRenderer from "./custom-renderer.ts"
 import * as customWrapper from "./custom-wrapper.ts"
@@ -59,6 +60,12 @@ export const Choices = withCode(
 export const DatesAndTimes = withCode(
   caseStory(Case.make(datesAndTimes.DatesPage, { story: {} }).story),
   "./dates-and-times.ts"
+)
+
+export const Calendar = withCode(
+  caseStory(Case.make(calendar.AppointmentPage, { story: {} }).story),
+  "./calendar.ts",
+  "./calendar-input.ts"
 )
 
 export const HintsAndTips = withCode(
