@@ -237,7 +237,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(ui): focus and announcements when rows come and go`.
 
-Known limit, for the TODO: a list drawn without `add` gets a link in the summary that goes nowhere.
+Known limit, for the TODO: a list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
 
 ### Task 6: Look, pages, TODO
 
@@ -249,7 +249,9 @@ Known limit, for the TODO: a list drawn without `add` gets a link in the summary
 - [ ] **Step 4: *Unions***, the same: radio buttons and `Match`, what `tag` returns at each moment (just opened: `null`; Cat chosen: `{ _tag: "Cat" }`; after the ×: `null`), a union at the root, a nullable one with its ×, what stays and what restarts on a switch, a union told apart by another field.
 - [ ] **Step 5: *Parts* and *Classes*** with the four names, and the table of parts in the main design with `array`, `tag` and `row.path`.
 - [ ] **Step 6: Look at it** in Storybook, light and dark, at 320px, and with VoiceOver on add and remove. If VoiceOver can't be tried here, the summary to Davide says so.
-- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits, and `require-status-with-rows` among the oxlint rules of phase 8.
+- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits, and two oxlint rules in phase 8:
+  - `require-status-with-rows` (`Status(h)` when a view draws `remove`, or nobody hears that a row is gone)
+  - `require-add-with-rows` (warn: a view draws the `rows` of an `array` and never its `add`, so the summary's "Add at least 2" links to nothing. A list of fixed length says so in a disable comment. A list handed whole to a helper isn't checked)
 - [ ] **Step 8: Run `pnpm verify`, `pnpm build-storybook` and `pnpm bench rows`.** The p95 at 100 fields stays within 2 ms (decision 7). Commit `docs: arrays and unions`.
 
 ## After the tasks
