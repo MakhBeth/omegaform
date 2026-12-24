@@ -557,7 +557,7 @@ for (const [scheme, rest] of [["light", "rgb(0, 0, 0)"], ["dark", "rgb(255, 255,
   })
 }
 
-it("the focus ring closes in, against the border of a field and away from a button", async () => {
+it("the focus ring grows out of its control", async () => {
   styles()
   const form = await mount([text])
   const input = mark(form, "input")
@@ -567,10 +567,10 @@ it("the focus ring closes in, against the border of a field and away from a butt
   if (ring === undefined) throw new Error("the ring doesn't move")
   ring.pause()
   ring.currentTime = 0
-  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "6px"])
+  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "0px"])
   expect(ring.effect?.getComputedTiming().duration).toBe(200)
   ring.finish()
-  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "0px"])
+  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "2px"])
   await userEvent.keyboard("{Tab}")
   expectRing(mark(form, "submit"))
   await expect.poll(() => look(mark(form, "submit")).outlineOffset).toBe("2px")
