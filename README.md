@@ -12,6 +12,8 @@ Because `effect` is its only runtime dependency, OmegaForm brings the full Effec
 
 Effect UI already provides headless form primitives (`effect/ui/kit`) and a `Validation` module. See [OmegaForm and Effect UI](docs/effect-ui.md) for how they differ, what OmegaForm builds on from the kit, and when to use each.
 
+**[Open decision 9](TODO.md#open-decisions).** Before adding or replacing a control, review the [comparison of native HTML, Effect UI Kit and custom renderers](docs/effect-ui.md#choosing-a-control) against our [UX principles](#ux-principles).
+
 ## Principles
 
 - **User-centric.** When the needs of the person filling in the form and the developer's convenience conflict, the person wins. The [UX principles](#ux-principles) spell out what that means.

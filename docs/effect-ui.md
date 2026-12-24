@@ -14,6 +14,29 @@ Think of the split like this:
 
 OmegaForm already builds on `effect/ui/kit` where the primitives fit: `FormFocusInvalid` in [`src/ui/form.ts`](../src/ui/form.ts), `Combobox` in [`src/ui/inputs/autocomplete.ts`](../src/ui/inputs/autocomplete.ts), and `Select` in [`src/ui/inputs/multiple.ts`](../src/ui/inputs/multiple.ts).
 
+## Choosing a control
+
+Start with native HTML when it meets the [UX principles](../README.md#ux-principles). Use `effect/ui/kit` for interactions the browser leaves to the app. Write a custom control when neither preserves the behaviour people need.
+
+The last column gives the criteria for [decision 9](../TODO.md#open-decisions). The review is open.
+
+| Control | Current use in OmegaForm | When to use the kit |
+| --- | --- | --- |
+| Single checkbox | Native checkbox | Keep the native control for a boolean. Consider `Checkbox` for a mixed state. |
+| Checkbox group | Native checkboxes | Consider `CheckboxGroup` for a “Select all” checkbox that shows partial selection and remembers it. Preserve option order when writing the value. |
+| Radio group | Native radio buttons | The browser handles Tab and arrow keys. Consider `RadioGroup` if people need to navigate read-only choices. Keep the clear button and focus return for optional groups. |
+| Single select | Native `select` when requested | Keep the browser’s mobile picker. If people need to search, use `Combobox`. |
+| Multiple select | Kit `Select` | Use its multiple selection mode when visible checkboxes do not fit. |
+| Autocomplete | Kit `Combobox` | Reuse its popup and keyboard navigation for single and multiple choices. |
+| Labels, descriptions and errors | OmegaForm wrapper | Try `Field` for IDs and ARIA attributes. Check separate hints and tips, errors on individual date parts and duplicate announcements from the summary. |
+| Sections | Native `fieldset` and `legend` proposed for AutoGen | Try `Fieldset` if nested kit fields need to inherit the disabled state. |
+| File upload | Planned example | Try `FileDrop` for drag and drop alongside a keyboard-accessible file picker. |
+| Reordering rows | Rows support adding and removing | Try `SortableList` if reordering is added. Check that focus and row keys follow the moved row. |
+| Range | Native `input type="range"` | Consider `Slider` for an interval with two independently adjustable endpoints. |
+| Calendar | Kit `Calendar` in the [custom renderer example](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-inputs-custom-renderer--docs) | Use it for picking a day from a month. Keep the three text inputs for dates people already know. |
+
+For example, with options A, B and C, ticking C then A gives `[A, C]` in OmegaForm. In Effect 4.2.1, `CheckboxGroup` appends each new selection and emits `[C, A]`. A renderer using the kit would still need to restore option order so clearing and reselecting a value leaves the draft unchanged.
+
 ## Key differences
 
 | Area | Effect UI (`effect/ui/kit` + `Validation`) | OmegaForm |

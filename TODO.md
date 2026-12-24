@@ -11,7 +11,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- No decision is open.
+- [Decision 9](#open-decisions) is open. Review which controls would benefit from Effect UI Kit.
 
 | Phase | Deliverables | Status |
 |---|---|---|
@@ -46,6 +46,8 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
 - [x] **5. Field with the same name in two branches.** On 2026-12-24 Davide decided: on a branch switch, a field whose type changes starts again from its initial value, and every other one keeps what people wrote. For example, from a person to a company, a `contact` that was text and becomes `{ name, phone }` starts empty, while an `email` that both have stays. Without this, the old value would remain and decoding would fail until it is changed.
 - [x] **7. Latency threshold.** On 2026-12-21 Davide approved: at 100 fields, on the reference machine (M4 Pro, headless Chromium, `pnpm bench`), p95 from event to DOM within 2 ms while typing and with errors on show. That is about two and a half times the worst p95 measured (0.75 ms), and a device eight times slower would still stay within one frame (16 ms). The 1000-field numbers are a reference, with no threshold. Decodes keep their own rule, checked by tests: none while no error is on show, one per edit while one is.
 - [x] **6. Secrets in the draft.** On 2026-12-17 Davide decided that secrets live in plain text in the draft, like the rest of the form. `Redacted` is created only during decoding, and error messages still never show the value. On 2026-12-18 he added that what reaches the frontend is not secret: a `Redacted` field is shown as plain text and no review should ask to hide it.
+
+- [ ] **9. When to use Effect UI Kit.** Review the [control comparison](docs/effect-ui.md#choosing-a-control). Start with `Field` for labels, descriptions and errors, and `Fieldset` for AutoGen sections. Check keyboard navigation, focus after errors, custom renderers and the benchmarks from decision 7 before changing a default.
 
 ## What we already know
 
