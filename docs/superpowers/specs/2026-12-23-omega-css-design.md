@@ -106,7 +106,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 
 ## Colours
 
-- From the Open Color palette, copied as values, in pairs with `light-dark()`: its grays, its indigo for the accent, its red for the errors.
+- From the Open Color palette, copied as values, in pairs with `light-dark()`: its grays and its red for the errors. The accent is black, white in dark: an app that has a color of its own sets it.
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
 - A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - A browser without `light-dark()` (before mid-2024) loses our colours. The form still works.

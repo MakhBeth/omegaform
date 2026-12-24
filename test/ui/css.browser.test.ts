@@ -214,7 +214,7 @@ it("stays light where Vite's build rewrites light-dark() and nobody declares col
   document.head.append(sheet)
   cleanups.push(() => sheet.remove())
   const submit = mark(await mount([text]), "submit")
-  expect(getComputedStyle(submit).backgroundColor).toBe("rgb(59, 91, 219)")
+  expect(getComputedStyle(submit).backgroundColor).toBe("rgb(0, 0, 0)")
 })
 
 it("empty parts take no space", async () => {
@@ -544,12 +544,24 @@ it("hover is quick to come and slow to go", async () => {
   }
 })
 
+for (const [scheme, rest] of [["light", "rgb(0, 0, 0)"], ["dark", "rgb(255, 255, 255)"]] as const) {
+  it(`submit is black or white, and the pointer visibly changes it: ${scheme}`, async () => {
+    styles({ after: ":root { --omega-speed: 0 }" })
+    const submit = mark(await mount([text], `color-scheme: ${scheme}`), "submit")
+    expect(look(submit).backgroundColor).toBe(rest)
+    await userEvent.hover(submit)
+    const { backgroundColor, color } = look(submit)
+    expect(contrast(rest, backgroundColor)).toBeGreaterThanOrEqual(1.3)
+    expect(contrast(color, backgroundColor)).toBeGreaterThanOrEqual(4.5)
+  })
+}
+
 it("the focus ring is immediate", async () => {
   styles()
   const input = mark(await mount([text]), "input")
   input.focus()
   expectRing(input)
-  expect(look(input).outlineColor).toBe("rgb(59, 91, 219)")
+  expect(look(input).outlineColor).toBe("rgb(0, 0, 0)")
   expect(look(input).transitionProperty).not.toMatch(/outline|all/)
 })
 
