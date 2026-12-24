@@ -90,6 +90,15 @@ const optionsOf = (labels: ReadonlyArray<string>) =>
   labels.map((label, index) => ({ value: index === 0 ? "long" : `${index}`, label }))
 const text: Draw = (h) => Input(h, "text")
 
+it("a textarea grows with its text", async () => {
+  styles()
+  const textarea = find(await mount([(h) => Input(h, "text", { kind: "textarea" })]), "textarea")
+  expect(height(textarea)).toBe(88)
+  await userEvent.fill(textarea, "a line\n".repeat(9))
+  expect(height(textarea)).toBeGreaterThan(150)
+  expect(textarea.scrollHeight).toBe(textarea.clientHeight)
+})
+
 it("an app wins", async () => {
   styles({
     before: "input { color: rgb(1, 2, 3) } @layer reset { input { font: 10px serif } }",

@@ -122,6 +122,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 - **Everything we draw has `max-width: 100%`**, with `box-sizing: border-box`: controls, groups, labels, messages, summary. A `fieldset` also needs `min-width: 0`, or its content keeps it wide. Only the popups differ: they are placed over the page, so their limit is the room the kit measures, `var(--available-width)`, for the minimum width too.
 - A control without a width of its own is `--omega-width-field` wide.
 - **Width by content (call):** a one-line text input whose schema has a maximum length under 20 gets the HTML attribute `size` with that length, and CSS gives it `width: auto`. A longer maximum changes nothing: 20 is the width browsers already use, and a bigger `size` would leave the page without the stylesheet. It works without the stylesheet too. `attrs: { size }` overrides it. `size` limits nothing that people type.
+- A textarea is at least twice `--omega-size-control` tall and grows with its text, through `field-sizing` (Davide, 2026-12-24). A browser without it keeps a fixed height.
 - Numbers, dates, times and colours have their own width.
 - Logical properties throughout, so right-to-left works.
 - The popups and `--omega-step` rules move here from `stories/form/form.css`.

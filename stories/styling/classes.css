@@ -100,8 +100,9 @@
   color: Canvas;
 }
 
-.tall {
-  min-height: 8rem;
+textarea.box {
+  min-height: 5.5rem;
+  field-sizing: content;
 }
 
 .action {
@@ -115,7 +116,7 @@
 }
 
 @media (pointer: coarse) {
-  .pad:not(.tall),
+  .pad,
   .square,
   .action {
     min-height: 2.75rem;

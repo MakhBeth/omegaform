@@ -126,12 +126,12 @@ A tint on the fields with an error:
 }
 ```
 
-Taller textareas that grow with the text, where the browser can:
+A textarea grows with its text, where the browser can. One of a fixed height, which follows `rows`:
 
 ```css
 textarea[data-omega-form="input"] {
-  min-height: 8rem;
-  field-sizing: content;
+  min-height: 0;
+  field-sizing: fixed;
 }
 ```
 
