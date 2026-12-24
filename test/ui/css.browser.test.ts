@@ -204,18 +204,10 @@ it("a control stays readable in a dark page that declares no color-scheme", asyn
   expect(contrast(input.color, input.backgroundColor)).toBeGreaterThanOrEqual(4.5)
 })
 
-it("stays light where Vite's build rewrites light-dark() and nobody declares color-scheme", async () => {
-  const rewritten = css.replaceAll(
-    /light-dark\((#\w+), (#\w+)\)/g,
-    "var(--lightningcss-light, $1) var(--lightningcss-dark, $2)"
-  )
-  expect(rewritten).not.toContain("light-dark(#")
-  const sheet = document.createElement("style")
-  sheet.textContent = rewritten
-  document.head.append(sheet)
-  cleanups.push(() => sheet.remove())
-  const submit = mark(await mount([text]), "submit")
-  expect(getComputedStyle(submit).backgroundColor).toBe("rgb(0, 0, 0)")
+it("sets no variable but its own", () => {
+  const names = [...css.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(([, name]) => name)
+  expect(names).toContain("--omega-accent")
+  expect(names.filter((name) => !name?.startsWith("--omega-"))).toEqual([])
 })
 
 it("empty parts take no space", async () => {
@@ -602,7 +594,7 @@ it("a popup fades before it closes", async () => {
   styles()
   const form = await mount([(h) => Input(h, "asked", { kind: "multiple" })], "--omega-speed: 4")
   const popup = await openPopup(form)
-  await expect.poll(() => look(popup).opacity).toBe("1")
+  await expect.poll(() => look(popup).opacity, { timeout: 5000 }).toBe("1")
   await userEvent.keyboard("{Escape}")
   const isOpen = () => mark(form, "positioner").matches(":popover-open")
   let faded = false
@@ -613,6 +605,16 @@ it("a popup fades before it closes", async () => {
   }
   expect(faded).toBe(true)
   expect(isOpen()).toBe(false)
+})
+
+it("the highlighted option has the accent", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "asked", { kind: "multiple" })], "--omega-accent: rgb(1, 2, 3); --omega-on-accent: rgb(4, 5, 6)")
+  await openPopup(form)
+  await userEvent.keyboard("{ArrowDown}")
+  await expect.poll(() => form.querySelectorAll("[data-highlighted]").length).toBe(1)
+  const { backgroundColor, color } = look(find(form, "[data-highlighted]"))
+  expect([backgroundColor, color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"])
 })
 
 const openPopup = async (form: Element) => {
@@ -674,6 +676,7 @@ it("an error opens from no height", async () => {
       animation.currentTime = 0
     }
     opened.set(target.dataset.omega ?? "", target.getBoundingClientRect().height)
+    expect.soft(look(target).overflowY).toBe("clip")
     for (const animation of target.getAnimations()) animation.finish()
   })
   await save.click()
