@@ -20,7 +20,7 @@ form > button {
 }
 
 form .error {
-  color: #b3261e;
+  color: light-dark(#b3261e, #ff8787);
 }
 
 form .tip {

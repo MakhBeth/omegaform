@@ -3,15 +3,15 @@
   padding: 0.5rem 0.75rem;
   border: 1px solid #767676;
   border-radius: 0.375rem;
-  background: #fff;
+  background: light-dark(#fff, #212529);
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
 .language-switch:hover {
-  border-color: #1f1f1f;
+  border-color: light-dark(#1f1f1f, #f1f3f5);
 }
 
 .language-switch:focus-visible {
-  outline: 3px solid #2f6fed;
+  outline: 3px solid light-dark(#2f6fed, #8ab4ff);
   outline-offset: 2px;
 }
