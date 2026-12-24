@@ -110,10 +110,64 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
 
         yield* play.click(button("Hide"))
         yield* play.expect(entries).toHaveCount(1)
-        yield* play.expect(entries).toHaveText(new RegExp(`^Text.*${tooShort}$`))
-        yield* play.expect(link("Text")).toBeAbsent()
+        yield* play.expect(entries).toHaveText(`Text (row ${index + 1}) ${tooShort}`)
+        yield* play.expect(link(`Text (row ${index + 1})`)).toBeAbsent()
       }))
   }
+
+  const People = Schema.Struct({
+    people: Schema.Array(Schema.Struct({
+      name: Text,
+      phones: Schema.Array(Schema.Struct({ number: Text }))
+    }))
+  })
+  const peoplePage = (trans: OmegaForm.Messages = {}) => {
+    const PeopleForm = OmegaForm.init({ trans }).make("PeopleForm", People)
+    return Html.component(page).make({
+      init: () => null,
+      update: ($) => $.model,
+      view: (h) =>
+        PeopleForm.Form(h, {
+          props: {
+            initial: {
+              people: [{ name: "", phones: [] }, { name: "", phones: [{ number: "" }] }, { name: "", phones: [] }]
+            }
+          },
+          onEmit: { Submitted: () => Message.Sent() },
+          view: ({ array, root, submit }) =>
+            root(h.form).children(
+              array("people").rows.map((row) =>
+                row.root(h.div).children(
+                  PeopleForm.Input(h, `${row.path}.name`),
+                  array(`${row.path}.phones`).rows.map((phone) => PeopleForm.Input(h, `${phone.path}.number`))
+                )
+              ),
+              PeopleForm.Errors(h),
+              submit(h.button).children("Save")
+            )
+        })
+    })
+  }
+
+  it.effect("says which row an entry is about, and leaves the label of the field alone", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(peoplePage(), {})
+      yield* play.click(save)
+      for (const name of ["Name (row 1)", "Name (row 2)", "Number (row 2.1)", "Name (row 3)"]) {
+        yield* play.expect(link(name)).toHaveCount(1)
+      }
+      yield* play.expect(textbox("Name")).toHaveCount(3)
+    }))
+
+  it.effect("translates which row", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        peoplePage({ "form.row_label": ({ label, row }) => `${label}, riga ${row}` }),
+        {}
+      )
+      yield* play.click(save)
+      yield* play.expect(link("Number, riga 2.1")).toExist()
+    }))
 
   it.effect("draws the summary from init", () =>
     Effect.gen(function*() {

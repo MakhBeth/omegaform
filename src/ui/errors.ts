@@ -1,8 +1,11 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { isIndex, segments } from "../core/path.ts"
+import { rowPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
 import type { Made } from "./form.ts"
+import { addId } from "./rows.ts"
 
 export const SummaryMessage = UiSchema.TaggedEnum({ ClickedField: { id: Schema.String } })
 
@@ -13,7 +16,7 @@ export interface Summary {
     readonly path: string
     readonly label: string
     readonly message: string
-    /** The control's id, when it is on the page. */
+    /** The id of the control when it is on the page, or of the button that adds rows to a list. */
     readonly id: string | undefined
   }>
   /** Moves the focus to a control: `.on("click", summary.focus(id), { preventDefault: true })` on a link. */
@@ -90,8 +93,17 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const fields = new Map(form.fields.map((field) => [field.path, field]))
       const entries = [...messages].map(([path, [message = ""]]) => {
         const drawn = fields.get(path)
-        const { label } = readField(form, path, { label: drawn?.label })
-        return { path, label, message, id: drawn?.id }
+        const { label, node } = readField(form, path, { label: drawn?.label })
+        const row = segments(path).filter(isIndex).map((index) => Number(index) + 1).join(".")
+        const list = node?.type === "array" ? addId(h.id("summary"), rowPath(form.state.rowKeys, path)) : undefined
+        return {
+          path,
+          label: row === "" || drawn?.label !== undefined
+            ? label
+            : form.trans?.("form.row_label", { label, row }) ?? `${label} (row ${row})`,
+          message,
+          id: drawn?.id ?? list
+        }
       })
       return container.children(
         view(h, {

@@ -19,7 +19,15 @@ export const statusFor = <const Name extends string, T, E, A, R>(
     update: ($) => $.model,
     view: (h) => {
       const { form } = h.reads
-      return h.p.attrs({ ...marked(classes, "status"), role: "status" }).children(form.saving ? form.trans?.("form.saving") ?? "Saving…" : "")
+      const { removed, saving, trans } = form
+      const container = h.p.attrs({ ...marked(classes, "status"), role: "status" })
+      if (saving) return container.children(trans?.("form.saving") ?? "Saving…")
+      if (removed === undefined) return container
+      const { left, path, row } = removed
+      return container.children(
+        // The same words twice in a row are announced only in a new element.
+        h.span.key(path).children(trans?.("form.row_removed", { row, left }) ?? `Row ${row} removed, ${left} left`)
+      )
     }
   })
 

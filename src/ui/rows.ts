@@ -11,6 +11,31 @@ interface RowMessages<Msg> {
   readonly removed: (path: string) => Msg
 }
 
+/** The summary links a list to its `add`, and only the two of them together know this id. */
+export const addId = (prefix: string, listPath: string): string => `${prefix}-add-${listPath.replaceAll("#", "")}`
+
+const within = (form: HTMLFormElement, selector: string): HTMLElement | null =>
+  // On the form itself, a control called `querySelector` would shadow the method.
+  Element.prototype.querySelector.call(form, selector) as HTMLElement | null
+
+const drawnAt = (form: HTMLFormElement, path: string) => within(form, `[data-path="${CSS.escape(path)}"]`)
+
+const controls = ["input:not([type='hidden'])", "select", "textarea", "button", "[tabindex]"]
+  .map((control) => `${control}:not(:disabled, [tabindex='-1'], [data-omega-form='row-remove'])`)
+  .join()
+
+/** Moves the focus to the row or the `add` at `path`, or to the first control of the row. */
+export const focusRow = (form: HTMLFormElement, path: string, control: boolean): void => {
+  const drawn = drawnAt(form, path)
+  const target = control ? drawn?.querySelector<HTMLElement>(controls) : undefined
+  ;(target ?? drawn)?.focus()
+}
+
+/** The first list with an error, when no control has one. A button can't be `aria-invalid`, so the kit skips it. */
+export const focusInvalidList = (form: HTMLFormElement): void => {
+  if (within(form, "[aria-invalid='true']") === null) within(form, "[data-omega-form='row-add'][data-invalid]")?.focus()
+}
+
 const withKey = <R>(part: View.Part<string, [], R>, key: string) =>
   // A part can't set a key by itself: without one, a row that goes would leave its state to the next.
   View.wrapPart(part, <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> => {
@@ -23,7 +48,9 @@ export const rowPartsFor = <Msg>(
   p: Pick<Component.PartsHelper<Msg, unknown, Html.Elements>, "id" | "part">,
   { messages, saving, state }: Pick<Shared, "messages" | "saving" | "state">,
   classes: Classes,
-  { added, removed }: RowMessages<Msg>
+  { added, removed }: RowMessages<Msg>,
+  /** The start of the ids of `add`. */
+  prefix: string
 ) => {
   const { rowKeys } = state
 
@@ -47,7 +74,10 @@ export const rowPartsFor = <Msg>(
       key,
       index,
       path,
-      root: withKey(element("row", { role: "group", "aria-labelledby": titleId, tabindex: "-1" }), key),
+      root: withKey(
+        element("row", { role: "group", "aria-labelledby": titleId, tabindex: "-1", "data-path": path }),
+        key
+      ),
       title: element("row-title", { id: titleId }),
       // Its own text, then the title of the row.
       remove: button("row-remove", removed(path), { id: removeId, "aria-labelledby": `${removeId} ${titleId}` })
@@ -65,7 +95,12 @@ export const rowPartsFor = <Msg>(
       rows: at === undefined ? [] : rows(state, at).map((row) => rowParts(listPath, row)),
       error: View.wrapPart(error, <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> | null =>
         message === undefined ? null : error(element)),
-      add: button("row-add", added(listPath), { "aria-describedby": message === undefined ? undefined : errorId })
+      add: button("row-add", added(listPath), {
+        id: addId(prefix, listPath),
+        "data-path": listPath,
+        "data-invalid": message === undefined ? undefined : "",
+        "aria-describedby": message === undefined ? undefined : errorId
+      })
     }
   }
 }

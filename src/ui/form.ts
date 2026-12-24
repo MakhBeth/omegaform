@@ -18,12 +18,12 @@ import {
   trySubmit
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
-import { indexPath, isDirty, rejections } from "../core/state.ts"
+import { indexPath, isDirty, rejections, rowPath, rows } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, type Shared, type Texts } from "./field.ts"
-import { rowPartsFor } from "./rows.ts"
+import { focusInvalidList, focusRow, rowPartsFor } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -64,7 +64,8 @@ const FormModel = Schema.Struct({
   saving: Schema.Boolean,
   /** Reset or cleared while it saved: a refusal is about a draft that is gone. */
   outdated: Schema.Boolean,
-  rejected: Errors
+  rejected: Errors,
+  removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite }))
 })
 
 const Report = Schema.Union([
@@ -117,7 +118,10 @@ const FocusErrors = Command.make(
   { args: { summary: Schema.UndefinedOr(Schema.String) } },
   ({ summary }) =>
     summary === undefined
-      ? FormFocusInvalid.make({ ref: Root }).effect
+      ? Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
+          Effect.map(Option.map((form) => "ownerDocument" in form ? focusInvalidList(form) : undefined)),
+          Effect.andThen(FormFocusInvalid.make({ ref: Root }).effect)
+        )
       : Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
           Effect.map(Option.map((form) => {
             // No DOM in a test host.
@@ -144,6 +148,17 @@ const FocusRejected = Command.make(
     )
 )
 
+// Taking out a row takes its button too, and the focus with it. A new row is drawn only after the render.
+const FocusRow = Command.make(
+  "OmegaForm.focusRow",
+  { args: { path: Schema.String, control: Schema.Boolean } },
+  ({ control, path }) =>
+    Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
+      Effect.map(Option.map((form) => "ownerDocument" in form ? focusRow(form, path, control) : undefined)),
+      Effect.as(Component.noop)
+    )
+)
+
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
@@ -158,7 +173,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   const Events = UiSchema.TaggedEnum({ Submitted: { value: Schema.declare((_): _ is A => true) } })
 
   const share = (
-    { rejected, saving, session }: typeof FormModel.Type,
+    { rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
     override?: TransInput
   ): Shared => {
@@ -187,20 +202,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       errors,
       messages: messagesByPath(errors),
       saving,
+      removed,
       trans,
       fields
     }
   }
 
-  /** Nothing changes when `path` is in a row that is gone. */
-  const at = (
-    model: typeof FormModel.Type,
-    path: string,
-    edit: (session: typeof model.session, path: string) => typeof model.session
-  ): typeof FormModel.Type => {
-    const index = indexPath(model.session.state.rowKeys, path)
-    return index === undefined ? model : { ...model, session: edit(model.session, index) }
-  }
+  /** `undefined` in a row that is gone: nothing changes there. */
+  const indexIn = ({ session }: typeof FormModel.Type, path: string) => indexPath(session.state.rowKeys, path)
 
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
@@ -225,26 +234,49 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       session: startSession<ValidationIssue>(root, $.props.initial),
       saving: false,
       outdated: false,
-      rejected: []
+      rejected: [],
+      removed: undefined
     }),
     update: {
-      ChangedField: ($, { path, value }) =>
-        at($.model, path, (session, path) => changeField(root, decoder, session, path, value)),
-      LeftField: ($, { path }) => at($.model, path, (session, path) => leaveField(decoder, session, path)),
-      AddedRow: ($, { path }) => at($.model, path, (session, path) => addRowTo(root, decoder, session, path)),
-      RemovedRow: ($, { path }) =>
-        at($.model, path, (session, path) => {
-          const keys = segments(path)
-          return removeRowFrom(decoder, session, keys.slice(0, -1).join("."), Number(keys.at(-1)))
-        }),
+      ChangedField: ($, { path, value }) => {
+        const index = indexIn($.model, path)
+        if (index === undefined) return $.model
+        const session = changeField(root, decoder, $.model.session, index, value)
+        return $.evolve({ session, removed: undefined })
+      },
+      LeftField: ($, { path }) => {
+        const index = indexIn($.model, path)
+        return index === undefined ? $.model : $.evolve({ session: leaveField(decoder, $.model.session, index) })
+      },
+      AddedRow: ($, { path }) => {
+        const list = indexIn($.model, path)
+        if (list === undefined) return $.model
+        const session = addRowTo(root, decoder, $.model.session, list)
+        const added = rows(session.state, list).at(-1)
+        const next = $.evolve({ session, removed: undefined })
+        return added === undefined
+          ? next
+          : next.run(FocusRow.make({ path: rowPath(session.state.rowKeys, added.path), control: true }))
+      },
+      RemovedRow: ($, { path }) => {
+        const gone = indexIn($.model, path)
+        if (gone === undefined) return $.model
+        const keys = segments(gone)
+        const [list, index] = [keys.slice(0, -1).join("."), Number(keys.at(-1))]
+        const session = removeRowFrom(decoder, $.model.session, list, index)
+        const left = rows(session.state, list)
+        // The row that takes its place, or the one before, or the button that adds one.
+        const next = left[index] ?? left.at(-1)
+        return $.evolve({ session, removed: { path, row: index + 1, left: left.length } })
+          .run(FocusRow.make({ path: rowPath(session.state.rowKeys, next?.path ?? list), control: false }))
+      },
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model
         const { session, value } = trySubmit(decoder, $.model.session)
-        if (Option.isNone(value)) {
-          return $.evolve({ session }).run(FocusErrors.make({ summary: summaryOf($.collected) }))
-        }
-        if (save === undefined) return $.evolve({ session }).emit(submitted({ result: value.value }))
-        return $.evolve({ session, saving: true, outdated: false, rejected: [] })
+        const next = $.evolve({ session, removed: undefined })
+        if (Option.isNone(value)) return next.run(FocusErrors.make({ summary: summaryOf($.collected) }))
+        if (save === undefined) return next.emit(submitted({ result: value.value }))
+        return $.evolve({ session, saving: true, outdated: false, rejected: [], removed: undefined })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
       // Saves only now, so even an immediate refusal finds the focus on the button.
@@ -255,9 +287,19 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
         })),
       ClickedReset: ($) =>
-        $.evolve({ session: resetSession($.model.session), outdated: $.model.saving, rejected: [] }),
+        $.evolve({
+          session: resetSession($.model.session),
+          outdated: $.model.saving,
+          rejected: [],
+          removed: undefined
+        }),
       ClickedClear: ($) =>
-        $.evolve({ session: clearSession(root, $.model.session), outdated: $.model.saving, rejected: [] }),
+        $.evolve({
+          session: clearSession(root, $.model.session),
+          outdated: $.model.saving,
+          rejected: [],
+          removed: undefined
+        }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
       Refused: ($, { errors }) => {
         const rejected = $.model.outdated ? [] : errors
@@ -280,7 +322,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       const rowParts = rowPartsFor(p, form, classes, {
         added: (path) => FormMessage.AddedRow({ path }),
         removed: (path) => FormMessage.RemovedRow({ path })
-      })
+      }, summaryOf(p.collected) ?? p.id("rows"))
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
         /** Never `disabled`: it holds the focus while the form saves. */

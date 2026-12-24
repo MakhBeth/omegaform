@@ -11,12 +11,20 @@ export interface Texts {
   readonly i18nNamespace?: string | undefined
 }
 
+/** The last row taken out, until the next change. `path` has its key, so no two are the same. */
+export interface Removed {
+  readonly path: string
+  readonly row: number
+  readonly left: number
+}
+
 export interface Shared {
   readonly state: FormState
   readonly errors: ReadonlyArray<FieldError>
   /** `errors` by path: each field reads its own without going through every other one. */
   readonly messages: ReadonlyMap<string, ReadonlyArray<string>>
   readonly saving: boolean
+  readonly removed: Removed | undefined
   readonly trans: Trans | undefined
   readonly fields: ReadonlyArray<{ readonly path: string; readonly label: string | undefined; readonly id: string }>
 }
