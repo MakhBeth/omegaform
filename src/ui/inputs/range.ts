@@ -30,7 +30,7 @@ export const rangeInput = renderer<number>((h, field) => {
         .on("input", ({ value }) => field.change(Number(value)))
         .on("blur", field.blur()),
       // The slider already says its value to screen readers.
-      h.span.attrs({ "aria-hidden": "true" }).children(
+      h.span.attrs({ ...marked(field.classes, "range-value"), "aria-hidden": "true" }).children(
         current === undefined ? "" : formatNumber(current, numeric?.decimalSeparator ?? ".")
       )
     )

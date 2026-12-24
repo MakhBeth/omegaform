@@ -118,16 +118,16 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer), { buildPerTest: true })("t
         [(h) => Input(h, "text"), { input: 1 }],
         [(h) => Input(h, "text", { kind: "textarea" }), { input: 1 }],
         [(h) => Input(h, "text", { kind: "color" }), { input: 1 }],
-        [(h) => Input(h, "color", { kind: "select" }), { input: 1 }],
-        [(h) => Input(h, "colors", { kind: "multiple" }), { input: 1 }],
+        [(h) => Input(h, "color", { kind: "select" }), { input: 1, clearable: 1 }],
+        [(h) => Input(h, "colors", { kind: "multiple" }), { input: 1, arrow: 1 }],
         [(h) => Input(h, "color", { kind: "autocomplete" }), { input: 1, chips: 0 }],
         [(h) => Input(h, "colors", { kind: "autocompletemultiple" }), { input: 1, chips: 1, chip: 2, "chip-remove": 2 }],
         [(h) => Input(h, "at", { kind: "time" }), { input: 1, time: 1 }],
         [(h) => Input(h, "count"), { input: 1, number: 1, step: 2 }],
-        [(h) => Input(h, "born", { kind: "date" }), { input: 3, date: 1, "date-label": 3 }],
+        [(h) => Input(h, "born", { kind: "date" }), { input: 3, date: 1, "date-part": 3, "date-label": 3 }],
         [(h) => Input(h, "color", { kind: "radio" }), { input: 0, choices: 1, choice: 2, check: 2 }],
         [(h) => Input(h, "colors", { kind: "checkboxes" }), { input: 0, choices: 1, choice: 2, check: 2 }],
-        [(h) => Input(h, "count", { kind: "range" }), { input: 0, range: 1, slider: 1 }]
+        [(h) => Input(h, "count", { kind: "range" }), { input: 0, range: 1, slider: 1, "range-value": 1 }]
       ]
       for (const [draw, counts] of kinds) yield* expectMarks(yield* mount(draw), counts)
     }))

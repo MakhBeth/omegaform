@@ -15,18 +15,22 @@ Pass `wrapper` to `init`: it applies to every field of every form made there.
 
 ```ts
 const form = OmegaForm.init({
-  wrapper: (h, { id, label, labelId /* … */ }, control) =>
-    h.section(
-      h.label.attrs({ id: labelId, for: id }).children(label),
-      control
+  wrapper: (h, { id, label, labelBeside, labelId /* … */ }, control) => {
+    const name = h.label.attrs({ id: labelId, for: id }).children(label)
+    return h.section(
+      labelBeside ? null : name,
+      control,
+      labelBeside ? name : null
       // …
     )
+  }
 })
 ```
 
 ## What to keep
 
 - Put each id on its element (`labelId`, `hintId`, `errorId`, `tipId`): the control refers to them.
+- Put the label after the control when `labelBeside` is `true`: it is a checkbox. Without this it works too, with the label above it.
 - Show the error in text. The box alone can't say what is wrong.
 - Keep the control under the same parent, with or without an error: moving it loses the focus.
 

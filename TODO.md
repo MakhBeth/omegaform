@@ -320,15 +320,11 @@ Reviews of the code, 2026-12-24: chicazzotelhachiesto (4 of 6 additions removed 
 For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes })` puts them on everything OmegaForm draws, and every form made with that `form` has them.
 
 - [x] `classes` in `init`, with the values of `data-omega-form` as keys, plus `number-input` and `chips-input`. A class on one element replaces the shared one
-- [x] A name for the parts that had none: `choice`, `check`, `slider`, `date-label`, `option`, `empty`, `chip-remove`
+- [x] A name for the parts that had none: `choice`, `check`, `slider`, `date-label`, `option`, `empty`, `chip-remove`, `range-value`, `date-part`, `clearable`, `arrow`, `option-check`
+- [x] The checkbox of `boolean` goes through `wrapper`, which gets `labelBeside: true` and draws the label after it
 - [x] The page [*Classes*](stories/styling/classes.mdx), always in beta, with an example for every point. The Tailwind ones were tried in a project outside the repository, without `omega-form.css`
 
 **Decided by Davide on 2026-12-24:** the factory, `init`, is the way to set OmegaForm up once. The names of the parts can change, because the feature is always in beta. For a look that changes while the app runs, the classes stay and an attribute above them changes: no shared key.
-
-Known limits:
-
-- A few elements have no key: the box around a control and its ×, the value beside a slider, the ✓ of an option.
-- A custom wrapper still doesn't reach the checkbox of `boolean`, which takes `field`, `label`, `hint`, `error` and `tip` from `classes`.
 
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`.
 

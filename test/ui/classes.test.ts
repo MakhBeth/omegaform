@@ -29,14 +29,18 @@ const classes = {
   step: "c-step",
   range: "c-range",
   slider: "c-slider",
+  "range-value": "c-range-value",
   checkbox: "c-checkbox",
   check: "c-check",
   choices: "c-choices",
   choice: "c-choice",
   date: "c-date",
+  "date-part": "c-date-part",
   "date-label": "c-date-label",
   time: "c-time",
+  clearable: "c-clearable",
   clear: "c-clear",
+  arrow: "c-arrow",
   chips: "c-chips",
   "chips-input": "c-chips-input",
   chip: "c-chip",
@@ -44,6 +48,7 @@ const classes = {
   positioner: "c-positioner",
   popup: "c-popup",
   option: "c-option",
+  "option-check": "c-option-check",
   empty: "c-empty",
   submit: "c-submit",
   summary: "c-summary",
@@ -142,12 +147,12 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
         [(h) => Styled.Input(h, "text", { kind: "textarea" }), ["input"]],
         [(h) => Styled.Input(h, "text", { kind: "color" }), ["input"]],
         [(h) => Styled.Input(h, "terms"), ["checkbox", "check"]],
-        [(h) => Styled.Input(h, "color", { kind: "radio", required: false }), ["choices", "choice", "check", "clear"]],
+        [(h) => Styled.Input(h, "color", { kind: "radio", required: false }), ["clearable", "choices", "choice", "check", "clear"]],
         [(h) => Styled.Input(h, "colors", { kind: "checkboxes" }), ["choices", "choice", "check"]],
-        [(h) => Styled.Input(h, "color", { kind: "select" }), ["input", "clear"]],
+        [(h) => Styled.Input(h, "color", { kind: "select" }), ["clearable", "input", "clear"]],
         [(h) => Styled.Input(h, "count"), ["number", "number-input", "step"]],
-        [(h) => Styled.Input(h, "count", { kind: "range" }), ["range", "slider"]],
-        [(h) => Styled.Input(h, "born", { kind: "date" }), ["date", "date-label", "input"]],
+        [(h) => Styled.Input(h, "count", { kind: "range" }), ["range", "slider", "range-value"]],
+        [(h) => Styled.Input(h, "born", { kind: "date" }), ["date", "date-part", "date-label", "input"]],
         [(h) => Styled.Input(h, "at", { kind: "time" }), ["input", "time"]]
       ]
       for (const [draw, keys] of kinds) {
@@ -158,23 +163,23 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
   it.effect("replaced by the class of one field, on its main element only", () =>
     Effect.gen(function*() {
       const attrs = { class: "mine" }
-      const list = ["positioner", "popup", "option"]
+      const list = ["positioner", "popup", "option", "option-check"]
       const kinds: ReadonlyArray<readonly [Draw, ReadonlyArray<string>]> = [
         [(h) => Styled.Input(h, "text", { attrs }), []],
         [(h) => Styled.Input(h, "text", { kind: "textarea", attrs }), []],
         [(h) => Styled.Input(h, "terms", { attrs }), ["checkbox"]],
-        [(h) => Styled.Input(h, "color", { kind: "radio", required: true, attrs }), ["choice", "check"]],
+        [(h) => Styled.Input(h, "color", { kind: "radio", required: true, attrs }), ["clearable", "choice", "check"]],
         [(h) => Styled.Input(h, "colors", { kind: "checkboxes", attrs }), ["choice", "check"]],
-        [(h) => Styled.Input(h, "color", { kind: "select", attrs }), ["clear"]],
-        [(h) => Styled.Input(h, "colors", { kind: "multiple", attrs }), list],
-        [(h) => Styled.Input(h, "color", { kind: "autocomplete", attrs }), ["clear", "empty", ...list]],
+        [(h) => Styled.Input(h, "color", { kind: "select", attrs }), ["clearable", "clear"]],
+        [(h) => Styled.Input(h, "colors", { kind: "multiple", attrs }), ["arrow", ...list]],
+        [(h) => Styled.Input(h, "color", { kind: "autocomplete", attrs }), ["clearable", "clear", "empty", ...list]],
         [
           (h) => Styled.Input(h, "colors", { kind: "autocompletemultiple", attrs }),
           ["chips", "chip", "chip-remove", "empty", ...list]
         ],
         [(h) => Styled.Input(h, "count", { attrs }), ["number", "step"]],
-        [(h) => Styled.Input(h, "count", { kind: "range", attrs }), ["range"]],
-        [(h) => Styled.Input(h, "born", { kind: "date", attrs }), ["date-label", "input"]],
+        [(h) => Styled.Input(h, "count", { kind: "range", attrs }), ["range", "range-value"]],
+        [(h) => Styled.Input(h, "born", { kind: "date", attrs }), ["date-part", "date-label", "input"]],
         [(h) => Styled.Input(h, "at", { kind: "time", attrs }), ["time"]]
       ]
       for (const [draw, keys] of kinds) {
@@ -205,13 +210,10 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
       yield* own.expect(save).toHaveAttribute("class", "mine")
     }))
 
-  it.effect("reach a checkbox also with a custom wrapper", () =>
+  it.effect("don't reach what a custom wrapper draws, around a checkbox either", () =>
     Effect.gen(function*() {
       const Own = OmegaForm.init({ classes, wrapper: (h, _, control) => h.section(control) }).make("AllForm", All)
-      assert.deepStrictEqual(
-        drawn(yield* mount((h) => Own.Input(h, "terms"), Own)),
-        named("field", "label", "checkbox", "check")
-      )
+      assert.deepStrictEqual(drawn(yield* mount((h) => Own.Input(h, "terms"), Own)), named("check"))
       assert.deepStrictEqual(drawn(yield* mount((h) => Own.Input(h, "text"), Own)), named("input"))
     }))
 

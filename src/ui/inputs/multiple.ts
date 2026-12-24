@@ -72,13 +72,13 @@ const MultipleControl = Html.component({
           select.trigger(h.button.attrs(marked(classes, "input")))
             .attrs(attrs)
             .disabled(locked)
-            .children(select.value(h.span), select.icon(h.span).children("▾")),
+            .children(select.value(h.span), select.icon(h.span.attrs(marked(classes, "arrow"))).children("▾")),
           select.positioner(h.div.attrs(marked(classes, "positioner"))).children(
             select.popup(h.div.attrs({ "aria-labelledby": labelId, ...marked(classes, "popup") })).children(
               options.map(({ key, label }) =>
                 select.item({ element: h.div.attrs(marked(classes, "option")), value: key }).children(
                   select.itemText(h.div).children(label),
-                  select.itemIndicator({ element: h.span, value: key })?.children("✓")
+                  select.itemIndicator({ element: h.span.attrs(marked(classes, "option-check")), value: key })?.children("✓")
                 )
               )
             )

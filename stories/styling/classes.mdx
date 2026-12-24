@@ -78,15 +78,16 @@ A key is the name of a part, the same as in [Parts](?path=/docs/omegaform-stylin
 | \`field\`, \`label\`, \`hint\`, \`error\`, \`tip\` | The box around a field and its texts |
 | \`input\` | Text inputs, textarea, select, the inputs of a date, and the button or input of a list that opens |
 | \`number\`, \`number-input\`, \`step\` | A number: the box, the input in it, the − and + |
-| \`range\`, \`slider\` | A slider with its value, and the slider itself |
+| \`range\`, \`slider\`, \`range-value\` | A slider with its value, the slider itself, and the value |
 | \`checkbox\` | A single checkbox with its label |
 | \`choices\`, \`choice\` | A group of radio buttons or checkboxes, and the label around each |
 | \`check\` | The radio button or the checkbox itself |
-| \`date\`, \`date-label\` | The group of the three inputs of a date, and the label of each |
+| \`date\`, \`date-part\`, \`date-label\` | The group of the three inputs of a date, the box of each, and its label |
 | \`time\` | The time understood |
-| \`clear\` | × |
+| \`clearable\`, \`clear\` | The box around a select, an autocomplete or radio buttons and their ×, and the × |
+| \`arrow\` | The ▾ of \`multiple\` |
 | \`chips\`, \`chips-input\`, \`chip\`, \`chip-remove\` | An \`autocompletemultiple\`: the box, the input in it, each value, its × |
-| \`positioner\`, \`popup\`, \`option\`, \`empty\` | A list that opens, each option, and what an autocomplete says when nothing matches |
+| \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
 | \`submit\` | The submit button |
 | \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | The error summary |
 | \`summary\`, \`status\` | The containers of the errors and of "Saving…". They are always on the page, also when empty: a border here always shows |
@@ -102,7 +103,16 @@ classes: {
 }
 ```
 
-What you draw yourself, you style yourself. With a custom [wrapper](?path=/docs/omegaform-inputs-custom-wrapper--docs), `field` and `label` reach only the single checkbox, which doesn't go through the wrapper. A custom [renderer](?path=/docs/omegaform-inputs-custom-renderer--docs) finds the classes in its field:
+`clearable` lets the × stand over the end of the control:
+
+```ts
+classes: {
+  clearable: "relative",
+  clear: "absolute inset-y-0 end-0 w-11"
+}
+```
+
+What you draw yourself, you style yourself. With a custom [wrapper](?path=/docs/omegaform-inputs-custom-wrapper--docs), `field`, `label`, `hint`, `error`, `tip` and `checkbox` reach nothing: write the classes in the wrapper. A custom [renderer](?path=/docs/omegaform-inputs-custom-renderer--docs) finds the classes in its field:
 
 ```ts
 const code = OmegaForm.renderer<string>((h, f) =>

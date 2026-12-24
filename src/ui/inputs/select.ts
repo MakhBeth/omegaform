@@ -39,7 +39,7 @@ const SelectControl = Html.component({
   view: (h) => {
     const { attrs, classes, clear, options, selected } = h.props
     const locked = isLocked(attrs)
-    return h.div(
+    return h.div.attrs(marked(classes, "clearable")).children(
       h.select
         .ref(Control)
         .attrs(marked(classes, "input"))

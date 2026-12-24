@@ -39,7 +39,7 @@ const RadioControl = Html.component({
   view: (h) => {
     const { attrs, classes, clear, labelId, options, selected } = h.props
     const locked = isLocked(attrs)
-    return h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
+    return h.div.attrs(marked(classes, "clearable")).on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
       h.fieldset
         .ref(Group)
         .attrs({ role: "radiogroup", tabindex: "-1", "aria-labelledby": labelId, ...marked(classes, "choices") })

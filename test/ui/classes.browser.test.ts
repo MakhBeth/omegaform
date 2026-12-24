@@ -8,7 +8,9 @@ const Color = Schema.Literals(["red", "green"])
 const { Form, Input } = OmegaForm.init({
   classes: {
     input: "c-input",
+    clearable: "c-clearable",
     clear: "c-clear",
+    arrow: "c-arrow",
     chips: "c-chips",
     "chips-input": "c-chips-input",
     chip: "c-chip",
@@ -16,6 +18,7 @@ const { Form, Input } = OmegaForm.init({
     positioner: "c-positioner",
     popup: "c-popup",
     option: "c-option",
+    "option-check": "c-option-check",
     empty: "c-empty"
   }
 }).make("ColorsForm", Schema.Struct({ color: Color, colors: Schema.Array(Color) }))
@@ -37,19 +40,19 @@ const mount = async (draw: (h: H) => Drawn) => {
   return () => [...new Set([...mounted.element.querySelectorAll("[class]")].map((element) => element.className))].sort()
 }
 
-const list = ["c-option", "c-popup", "c-positioner"]
+const list = ["c-option", "c-option-check", "c-popup", "c-positioner"]
 const chips = ["c-chip", "c-chip-remove", "c-chips"]
 
 it("reach a list that opens", async () => {
   const classes = await mount((h) => Input(h, "colors", { kind: "multiple" }))
   await userEvent.click(page.getByRole("combobox"))
-  await expect.poll(classes).toEqual(["c-input", ...list])
+  await expect.poll(classes).toEqual(["c-arrow", "c-input", ...list])
 })
 
 it("reach an autocomplete, also with nothing to choose", async () => {
   const classes = await mount((h) => Input(h, "color", { kind: "autocomplete" }))
   await userEvent.click(page.getByRole("combobox"))
-  await expect.poll(classes).toEqual(["c-clear", "c-empty", "c-input", ...list])
+  await expect.poll(classes).toEqual(["c-clear", "c-clearable", "c-empty", "c-input", ...list])
   await userEvent.fill(page.getByRole("combobox"), "zzz")
   await expect.poll(() => document.querySelector(".c-empty")?.textContent).toBe("No option matches")
 })

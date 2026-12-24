@@ -12,15 +12,16 @@ Every element OmegaForm draws has a `data-omega-form` attribute. Copy an example
 | \`field\`, \`label\`, \`hint\`, \`error\`, \`tip\` | The default wrapper and its parts |
 | \`input\` | Text inputs, textarea, select, and the button or input of a list that opens |
 | \`number\`, \`step\` | A number input with its buttons, and each button |
-| \`range\`, \`slider\` | A slider with its value, and the slider itself |
+| \`range\`, \`slider\`, \`range-value\` | A slider with its value, the slider itself, and the value |
 | \`checkbox\` | A single checkbox with its label |
 | \`choices\`, \`choice\` | A group of radio buttons or checkboxes, and the label around each |
 | \`check\` | The radio button or the checkbox itself |
-| \`date\`, \`date-label\` | The group of the three inputs of a date, and the label of each |
+| \`date\`, \`date-part\`, \`date-label\` | The group of the three inputs of a date, the box of each, and its label |
 | \`time\` | The time understood |
-| \`clear\` | × |
+| \`clearable\`, \`clear\` | The box around a select, an autocomplete or radio buttons and their ×, and the × |
+| \`arrow\` | The ▾ of \`multiple\` |
 | \`chips\`, \`chip\`, \`chip-remove\` | The values picked in an \`autocompletemultiple\` with its input, each value, and its × |
-| \`positioner\`, \`popup\`, \`option\`, \`empty\` | A list that opens, each option, and what an autocomplete says when nothing matches |
+| \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
 | \`submit\` | The submit button |
 | \`summary\` | The container of the errors, always there: only a focus ring |
 | \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in it |
@@ -355,18 +356,21 @@ A wrapper with classes of yours and the look of `omega-form.css`, for every form
 
 ```ts
 export const form = OmegaForm.init({
-  wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional, tip, tipId }, control) =>
-    h.div.attrs({ "data-omega-form": "field", class: "field" }).children(
-      h.label.attrs({ "data-omega-form": "label", class: "field-label", id: labelId, for: id }).children(
-        label,
-        optional === undefined ? null : ` (${optional})`
-      ),
+  wrapper: (h, { error, errorId, hint, hintId, id, label, labelBeside, labelId, optional, tip, tipId }, control) => {
+    const name = h.label.attrs({ "data-omega-form": "label", class: "field-label", id: labelId, for: id }).children(
+      label,
+      optional === undefined ? null : ` (${optional})`
+    )
+    return h.div.attrs({ "data-omega-form": "field", class: "field" }).children(
+      labelBeside ? null : name,
       hint === undefined ? null : h.p.attrs({ "data-omega-form": "hint", id: hintId }).children(hint),
-      control,
+      // A checkbox, with its label after it. The key keeps the focus when the hint or the error changes.
+      labelBeside ? h.div.key("control").attr("data-omega-form", "checkbox").children(control, name) : control,
       error === undefined
         ? null
         : h.p.attrs({ "data-omega-form": "error", class: "field-error", id: errorId }).children(error),
       tip === undefined ? null : h.p.attrs({ "data-omega-form": "tip", id: tipId }).children(tip)
     )
+  }
 })
 ```

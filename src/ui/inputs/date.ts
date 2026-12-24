@@ -106,7 +106,7 @@ const DateFields = Html.component({
           const id = part === main ? attrs.id : `${attrs.id}-${part}`
           const partLabelId = `${attrs.id}-${part}-label`
           const invalid = toFix.includes(part)
-          return h.div.key(part).children(
+          return h.div.key(part).attrs(marked(classes, "date-part")).children(
             h.label.attrs({ ...marked(classes, "date-label"), id: partLabelId, for: id }).children(labels[part]),
             h.input
               .attrs({

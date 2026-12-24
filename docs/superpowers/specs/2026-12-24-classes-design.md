@@ -65,9 +65,11 @@ A key is a value of `data-omega-form`. All of them are optional strings.
 |---|---|
 | `choice` | the `<label>` around each radio button or checkbox of a group |
 | `check` | the radio button or the checkbox itself, single or in a group |
-| `slider` | the `<input type="range">` inside `range` |
-| `date-label` | the label of day, month and year |
-| `option` | an option of a popup |
+| `slider`, `range-value` | the `<input type="range">` inside `range`, and the value beside it |
+| `date-part`, `date-label` | the box of day, month and year, and its label |
+| `option`, `option-check` | an option of a popup, and its ✓ |
+| `clearable` | the box around a control and its × |
+| `arrow` | the ▾ of `multiple` |
 | `empty` | "no match", in an autocomplete |
 | `chip-remove` | the × of a chip |
 
@@ -92,7 +94,7 @@ SignupForm.Input(h, "email", { attrs: { class: "rounded-full" } }) // class="rou
 
 - `attrs` reaches the main element, as today: the group for `date`, `choices` in a list of choices, the button or the input for a list that opens. The other parts keep their shared classes.
 - The same for submit: `submit(h.button.attr("class", "w-full"))` replaces `submit` **(call)**. To check first: whether a part can see the class of the element it is given.
-- A custom wrapper, summary or renderer writes its own classes: `classes` reaches only what OmegaForm draws. A renderer can read them from its field, as `f.classes.input` (Davide, 2026-12-24). The checkbox doesn't go through `wrapper`, so it takes `field`, `label`, `hint`, `error` and `tip` from `classes`, and a custom wrapper still doesn't reach it: the documentation says so.
+- A custom wrapper, summary or renderer writes its own classes: `classes` reaches only what OmegaForm draws. A renderer can read them from its field, as `f.classes.input` (Davide, 2026-12-24). The checkbox goes through `wrapper` too, with `labelBeside: true`: the wrapper puts the label after the control. One that ignores it draws the label above, still tied to the checkbox.
 - With `omega-form.css` too, the order of the layers decides, as in *Frameworks*.
 
 ## Documentation

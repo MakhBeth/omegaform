@@ -45,10 +45,10 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | Value | Element |
 |---|---|
 | `submit` | the `submit` part |
-| `field`, `label`, `hint`, `error`, `tip` | the default wrapper, and the checkbox, which draws its own |
+| `field`, `label`, `hint`, `error`, `tip` | the default wrapper |
 | `input` | the text inputs, `color` included, textarea, select, and the triggers and inputs of `multiple` and the autocompletes |
 | `number`, `range` | the `div` that joins the input with its buttons or its value |
-| `checkbox` | the row of a single checkbox and its label |
+| `checkbox` | the row of a single checkbox and its label, in the default wrapper |
 | `chips`, `chip` | the chips of `autocompletemultiple`, with its input, and each of them. The attributes of the kit are on every Combobox of the app too, so we never style by those alone |
 | `summary` | the container of the errors, which OmegaForm always draws: it carries only the focus ring, with the corners of the default summary |
 | `errors` | the content of the default summary: see [The error summary](#the-error-summary) |

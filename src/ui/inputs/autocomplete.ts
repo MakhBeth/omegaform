@@ -157,7 +157,7 @@ const AutocompleteControl = Html.component({
                 ),
                 input
               )
-            : combobox.inputGroup(h.div).children(
+            : combobox.inputGroup(h.div.attrs(marked(classes, "clearable"))).children(
                 input,
                 combobox.clear({
                   element: h.button.attrs({ "aria-label": texts.clear, ...marked(classes, "clear") })
@@ -170,7 +170,7 @@ const AutocompleteControl = Html.component({
                 combobox.items.map(({ label, value }) =>
                   combobox.item({ element: h.div.attrs(marked(classes, "option")), value }).children(
                     h.span(label),
-                    combobox.itemIndicator({ element: h.span, value })?.children("✓")
+                    combobox.itemIndicator({ element: h.span.attrs(marked(classes, "option-check")), value })?.children("✓")
                   )
                 )
               )

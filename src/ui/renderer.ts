@@ -132,7 +132,8 @@ export interface Field<V> {
   readonly attrs: Attrs
   /** The ones given to `init`. */
   readonly classes: Classes
-  readonly wrap: (control: Drawn) => Drawn
+  /** With `labelBeside`, give the control a key, or it loses the focus when a hint or an error comes. */
+  readonly wrap: (control: Drawn, options?: { readonly labelBeside?: boolean }) => Drawn
 }
 
 export interface Renderer<V> {
@@ -244,7 +245,9 @@ export interface WrapperField {
   readonly id: string
   readonly labelId: string
   readonly label: string
-  /** The translated "optional", or `undefined` on a required field. */
+  /** On a checkbox: people expect its label after it, on the same line. */
+  readonly labelBeside: boolean
+  /** The translated "optional", or `undefined` on a required field and on a checkbox. */
   readonly optional: string | undefined
   readonly hint: string | undefined
   readonly hintId: string
