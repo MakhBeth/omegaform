@@ -38,10 +38,9 @@ OmegaForm already builds on `effect/ui/kit` where the primitives fit: `FormFocus
 4. **Strict input preservation where kit widgets diverge.**
    Some kit controls make reasonable general-purpose trade-offs that clash with OmegaForm's [UX principles](../README.md#ux-principles). For example, `effect/ui/kit`'s `NumberField` does not emit incomplete text and clears `-` on blur, whereas OmegaForm keeps unfinished numbers visible so people can see and fix what they entered. Where a kit primitive fits, OmegaForm wraps it; where it conflicts with the UX contract, OmegaForm provides its own control.
 
-## When to use Effect UI directly instead
+## When to use Effect UI directly
 
-Reach for `effect/ui/kit` and `Validation` directly when:
+Reach for `effect/ui/kit` (and `Validation`) directly when:
 
-- The form is small and flat (a search bar, a two-field login, a quick filter) and does not need schema-driven derivation.
-- You want the form's values and messages to live explicitly in your own component's `Model` and `update`.
-- You want different UX conventions from OmegaForm's — for instance, live `onChange` validation before the first submit, inline `*` required markers, toggle switches, or custom `NumberField` formatting.
+- You are building a custom renderer for OmegaForm, such as wrapping Effect UI's `Calendar` inside `OmegaForm.renderer` ([calendar example](../stories/inputs/calendar-input.ts)) while letting OmegaForm handle the schema, label, validation, and submission.
+- You want different UX conventions from OmegaForm's (for instance, live `onChange` validation before the first submit, inline `*` required markers, toggle switches, or custom `NumberField` formatting), if you have strong evidence that this will improve UX.
