@@ -5,6 +5,7 @@ import "../form/form.css"
 import { press } from "../press.ts"
 import * as classes from "./classes.ts"
 import * as customTheme from "./custom-theme.ts"
+import * as textarea from "./textarea.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
 const meta: Meta = { title: "OmegaForm/Styling", tags: ["!dev"] }
@@ -35,6 +36,18 @@ export const Classes: StoryObj = {
     ...classesStory.parameters,
     docs: {
       source: { code: files["./classes.ts"]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" }
+    }
+  }
+}
+
+const textareaStory = caseStory(Case.make(textarea.ContactPage, { story: {} }).story)
+
+export const Textarea: StoryObj = {
+  ...textareaStory,
+  parameters: {
+    ...textareaStory.parameters,
+    docs: {
+      source: { code: files["./textarea.ts"]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" }
     }
   }
 }
