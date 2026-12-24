@@ -658,7 +658,11 @@ describe("changing branch", () => {
     const day = pendingDate({ day: "3", month: "", year: "" })
     assert.deepStrictEqual(through(At, pendingTime("14:")), [{ at: "09:00" }, { at: pendingTime("14:") }])
     assert.deepStrictEqual(through(At, day), [{ at: "09:00" }, { at: day }])
-    assert.deepStrictEqual(through(Schema.Array(Schema.Struct({ at: Schema.DateFromString })), day), [])
+    const [dated, counted] = [Schema.DateFromString, Schema.Finite].map((at) => Schema.Array(Schema.Struct({ at })))
+    assert.deepStrictEqual(through(dated!, day), [])
+    assert.deepStrictEqual(through(dated!, pendingTime("14:")), [{ at: "09:00" }, { at: pendingTime("14:") }])
+    assert.deepStrictEqual(through(counted!, day), [{ at: "09:00" }, { at: day }])
+    assert.deepStrictEqual(through(counted!, pendingTime("14:")), [{ at: "09:00" }, { at: pendingTime("14:") }])
   })
 
   it("gives a struct that stays the inner fields it lacks, in rows too", () => {

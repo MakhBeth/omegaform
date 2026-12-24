@@ -220,8 +220,9 @@ const leafHolds = (leaf: FieldMeta, value: unknown, path: string, wasText: WasTe
       select: ({ options }) => options.some((option) => option === value),
       number: () => Predicate.isNumber(value) || isPendingNumber(value),
       boolean: () => Predicate.isBoolean(value),
-      // A text input shows nothing of an unfinished date, and the submit would still report it.
-      string: () => Predicate.isString(value) || ((isPendingDate(value) || isPendingTime(value)) && wasText(path)),
+      // Only text gives an unfinished time. Of an unfinished date a text input shows nothing, and the submit would
+      // still report it.
+      string: () => Predicate.isString(value) || isPendingTime(value) || (isPendingDate(value) && wasText(path)),
       date: ({ encoded }) => {
         if (isPendingDate(value)) return true
         if (encoded === "Date") return Predicate.isDate(value)
@@ -299,7 +300,7 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
         if (left !== undefined) return left.type === "string"
         // Written in a branch before that one, and only the schema can still say which.
         const inner = segments(at).slice(depth).join(".")
-        return node.branches.every((branch) => (lookup(branch.node, inner, value)?.type ?? "string") === "string")
+        return node.branches.every((branch) => lookup(branch.node, inner, value)?.type !== "date")
       }
       next = set(next, path, refit(struct, value, building, path, wasText))
     } else if (created) next = set(next, path, complete(struct, value, building, false))
