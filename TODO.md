@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md) written, no code yet (2026-12-24).
-**Next step:** the review of the plan with Codex, then its tasks, in another session. From phase 6, VoiceOver on the rows is still to be tried by a person.
+**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md) written and reviewed, no code yet (2026-12-24).
+**Next step:** the 7 tasks of the plan, in another session, starting from Task 1. From phase 6, VoiceOver on the rows is still to be tried by a person.
 
 ## Where to pick up
 
@@ -373,6 +373,8 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-autogen.md) and the [des
 - [ ] A field left out without a value stops the submit
 
 Test to translate: `OmegaAutoGen`.
+
+Review of the plan, 2026-12-24: Codex, 3 rounds, 12 findings: 11 fixed, 1 (F4, a default that fails) written as a known limit; approved. Codex log: `/tmp/codex-review-chat-1798151268-98577.md`.
 
 ## Phase 8. Release
 
