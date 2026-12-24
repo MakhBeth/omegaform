@@ -17,6 +17,24 @@
 - `` `${row.path}.name` `` compiles, nested lists included, and a field that doesn't exist doesn't.
 - `Renderer.Refs.lookup` waits for the render, so a command can focus an element added by the same update.
 - `$` has no `id` in `init` and `update`: only `parts`, `view` and `report` can make one.
+- `Usable` can look at one branch at a time: the types below compile, the 1000-field schema included, and the 533 tests pass. In Chromium an `address` that is text in one branch and a struct in the other is drawn in both.
+
+```ts
+// path.ts
+export type Each<T, P extends string> = P extends `${infer Head}.${infer Rest}`
+  ? T extends unknown ? Each<Member<T, Head>, Rest> : never
+  : T extends unknown ? [Member<T, P>] : never
+
+// renderer.ts
+type InBranch<B, Reg, T, O> = B extends [infer V]
+  ? [NonNullable<V>] extends [never] ? false : Takes<NonNullable<V>, Reg, T, O>
+  : never
+
+export type Usable<E, P extends string, Reg, T, O = never> = P extends unknown
+  ? Takes<NonNullable<At<E, P>>, Reg, T, O> extends true ? P
+  : true extends InBranch<Each<E, P>, Reg, T, O> ? P : never
+  : never
+```
 
 ## Global Constraints
 
@@ -44,9 +62,10 @@
 | `src/core/state.ts` | `rowPath`, `indexPath`, new keys for a list that restarts |
 | `src/core/session.ts` | `addRowTo`, `removeRowFrom` |
 | `src/core/{trans,validate}.ts` | the two messages about rows |
-| `src/core/{index,shape}.ts` | exports, and the types of the paths |
+| `src/core/{index,path,shape}.ts` | exports, and the types of the paths |
 | `src/ui/rows.ts` (new) | the parts of `array`, and the command that moves the focus |
 | `src/ui/{form,input,field,errors,status,classes}.ts` | messages, paths of rows, link, announcement, names |
+| `src/ui/renderer.ts` | an `Input` that fits one branch compiles |
 | `src/ui/omega-form.css` | the look of the rows |
 | `test/ui/{array,union}.test.ts`, `test/ui/array.browser.test.ts`, `test/ui/array.types.ts` (new) | behaviour, focus, types |
 | `stories/rows/` (new) | the pages *Arrays* and *Unions* |
@@ -191,7 +210,7 @@ tag<const P extends Path<E>>(path: P & …): TagOf<NonNullable<At<E, P>>> | null
   - types: a branch with `_tag: Literals(["A", "B"])` next to a `C` takes one case for each of A, B, C and `null`, and compiles: `TagOf` gives one member per literal
   - types: `tag("name")` on a string and `tag()` on a struct without `_tag` don't compile; without `Dog`, and without `null`, `Match.exhaustive` doesn't compile
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/ui/union.test.ts` and `pnpm check`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [ ] **Step 3: Implement.** `Each` and `Usable` as tried above. `tag` is `tagAt` on the draft.
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS, `thousand.types.ts` included.
 - [ ] **Step 5: Commit** `feat(ui): the branch of a union, in the view`.
 
@@ -282,7 +301,7 @@ Known limits, for the TODO:
 - [ ] **Step 1: Failing CSS tests:** `row-remove` and `row-add` at least 44px high, a focus ring on a focused row, no horizontal overflow at 320px.
 - [ ] **Step 2: The CSS**, with the existing tokens only: a border and `--omega-space-3` of padding on `row`, `row-title` as a label, the two buttons quieter than `submit`.
 - [ ] **Step 3: *Arrays***, each point with its example: the first list, what `row.path` is and how to read a value, nested lists, lists of text, too few rows and how to change the text, focus and why `Status(h)`, classes.
-- [ ] **Step 4: *Unions***, the same: radio buttons and `Match`, what `tag` returns at each moment (just opened: `null`; Cat chosen: `{ _tag: "Cat" }`; after the ×: `null`), a union at the root, a nullable one with its ×, what stays and what restarts on a switch, a union told apart by another field.
+- [ ] **Step 4: *Unions***, the same: radio buttons and `Match`, what `tag` returns at each moment (just opened: `null`; Cat chosen: `{ _tag: "Cat" }`; after the ×: `null`), a union at the root, a nullable one with its ×, what stays and what restarts on a switch, a union told apart by another field, and a field with two types, the `delivery.address` of Pickup and Home.
 - [ ] **Step 5: *Parts* and *Classes*** with the four names, and the table of parts in the main design with `array`, `tag` and `row.path`.
 - [ ] **Step 6: Look at it** in Storybook, light and dark, at 320px, and with VoiceOver on add and remove. If VoiceOver can't be tried here, the summary to Davide says so.
 - [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits. The three oxlint rules are already in phase 8.

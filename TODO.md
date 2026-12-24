@@ -3,7 +3,7 @@
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
-**Next step:** phase 6. No open decision blocks it.
+**Next step:** phase 6, on the branch `feat/arrays-unions`. Its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md) are approved and reviewed, no code is written yet. Start from Task 1.
 
 ## Where to pick up
 
