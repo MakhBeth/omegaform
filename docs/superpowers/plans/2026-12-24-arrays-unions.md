@@ -269,7 +269,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
 
 Known limits, for the TODO:
 
-- `Input(h, "delivery.address")` compiles when `address` is text in at least one branch. Drawn outside `Match.tag`, on a branch where it is a struct it shows an empty text input.
+- `Input(h, "delivery.address")` compiles when `address` is text in at least one branch. Drawn outside `Match.tag`, on a branch where it is a struct it shows an empty text input. The oxlint rule `branch-input-in-match` (phase 8) refuses it.
 - The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
 - A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
 - Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
@@ -285,7 +285,8 @@ Known limits, for the TODO:
 - [ ] **Step 4: *Unions***, the same: radio buttons and `Match`, what `tag` returns at each moment (just opened: `null`; Cat chosen: `{ _tag: "Cat" }`; after the ×: `null`), a union at the root, a nullable one with its ×, what stays and what restarts on a switch, a union told apart by another field.
 - [ ] **Step 5: *Parts* and *Classes*** with the four names, and the table of parts in the main design with `array`, `tag` and `row.path`.
 - [ ] **Step 6: Look at it** in Storybook, light and dark, at 320px, and with VoiceOver on add and remove. If VoiceOver can't be tried here, the summary to Davide says so.
-- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits, and two oxlint rules in phase 8:
+- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits, and three oxlint rules in phase 8:
+  - `branch-input-in-match` (error: a view draws both `delivery.address` and `delivery.address.street`, so `address` is text in one branch and a struct in another, and one of the two is outside a `Match` or a condition. A view that draws only `delivery.address` isn't caught: the rule sees the code and not the types)
   - `require-status-with-rows` (`Status(h)` when a view draws `remove`, or nobody hears that a row is gone)
   - `require-add-with-rows` (warn: a view draws the `rows` of an `array` and never its `add`, so the summary's "Add at least 2" links to nothing. A list of fixed length says so in a disable comment. A list handed whole to a helper isn't checked)
 - [ ] **Step 8: Run `pnpm verify`, `pnpm build-storybook` and `pnpm bench rows`.** The p95 at 100 fields stays within 2 ms (decision 7). Commit `docs: arrays and unions`.
