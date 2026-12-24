@@ -5,6 +5,7 @@
   --pad: 0.75rem;
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   justify-items: start;
 }
@@ -20,6 +21,7 @@
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin-block-end: 1rem;
 }
@@ -81,6 +83,7 @@
 }
 
 .square {
+  align-self: stretch;
   min-width: 2.75rem;
   border: 0;
   background: none;
@@ -109,4 +112,12 @@
   color: Canvas;
   font: inherit;
   font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .pad:not(.tall),
+  .square,
+  .action {
+    min-height: 2.75rem;
+  }
 }

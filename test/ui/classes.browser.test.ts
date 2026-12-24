@@ -51,7 +51,7 @@ it("reach an autocomplete, also with nothing to choose", async () => {
   await userEvent.click(page.getByRole("combobox"))
   await expect.poll(classes).toEqual(["c-clear", "c-empty", "c-input", ...list])
   await userEvent.fill(page.getByRole("combobox"), "zzz")
-  await expect.poll(() => document.querySelector(".c-empty")?.textContent).not.toBe("")
+  await expect.poll(() => document.querySelector(".c-empty")?.textContent).toBe("No option matches")
 })
 
 it("reach the chips, whose input is not an `input`", async () => {

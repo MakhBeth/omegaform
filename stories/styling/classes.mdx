@@ -22,21 +22,21 @@ import { OmegaForm } from "@omega-effect/form"
 
 export const form = OmegaForm.init({
   classes: {
-    field: "mb-4 grid gap-1",
+    field: "mb-4 grid grid-cols-1 gap-1",
     label: "text-sm font-medium",
-    hint: "text-sm text-gray-600",
-    error: "text-sm text-red-700",
-    input: "w-full rounded-md border border-gray-500 px-3 py-2 aria-invalid:border-red-700",
-    number: "flex rounded-md border border-gray-500 has-aria-invalid:border-red-700",
+    hint: "text-sm text-gray-600 dark:text-gray-400",
+    error: "text-sm text-red-700 dark:text-red-300",
+    input: "w-full rounded-md border border-gray-500 px-3 py-2 aria-invalid:border-red-500",
+    number: "flex rounded-md border border-gray-500 has-aria-invalid:border-red-500",
     "number-input": "min-w-0 flex-1 px-3 py-2",
     step: "w-11",
-    choices: "grid gap-1",
+    choices: "grid grid-cols-1 gap-1",
     choice: "flex items-center gap-2 py-2",
     checkbox: "flex items-center gap-2 py-2",
-    popup: "rounded-md border bg-white shadow-lg",
+    popup: "rounded-md border bg-white text-gray-900 shadow-lg dark:bg-gray-900 dark:text-gray-100",
     option: "px-3 py-2 data-highlighted:bg-blue-700 data-highlighted:text-white",
     submit: "rounded-md bg-blue-700 px-4 py-2 text-white",
-    errors: "mb-4 rounded-md border border-red-700 p-3",
+    errors: "mb-4 rounded-md border border-red-500 p-3",
     "errors-link": "underline"
   }
 })
@@ -110,6 +110,7 @@ const code = OmegaForm.renderer<string>((h, f) =>
     f.control(h.input.attr("class", f.classes.input))
       .value(f.value ?? "")
       .on("input", ({ value }) => f.change(value))
+      .on("blur", f.blur())
   )
 )
 ```
@@ -144,8 +145,8 @@ The classes never change. The state is in an attribute, and a variant reads it:
 
 ```ts
 classes: {
-  input: "border border-gray-500 aria-invalid:border-red-700 disabled:opacity-60",
-  number: "flex border border-gray-500 has-aria-invalid:border-red-700",
+  input: "border border-gray-500 aria-invalid:border-red-500 disabled:opacity-60",
+  number: "flex border border-gray-500 has-aria-invalid:border-red-500",
   option: "px-3 py-2 data-highlighted:bg-blue-700 data-highlighted:text-white",
   submit: "bg-blue-700 text-white data-loading:opacity-60"
 }
@@ -173,7 +174,7 @@ With Tailwind 4, `@custom-variant` adds a prefix of your own, like `dark:` or `h
 
 ```ts
 // form.ts
-classes: { input: "px-3 py-2 compact:py-1" }
+classes: { input: "px-3 py-2 compact:py-1 pointer-coarse:min-h-11" }
 ```
 
 ```ts
@@ -181,7 +182,7 @@ classes: { input: "px-3 py-2 compact:py-1" }
 h.section.attr("data-density", "compact").children(SignupPage(h, {}))
 ```
 
-The inputs have `py-1` in that section, and `py-2` everywhere else. So the same form can have two looks in two places.
+The inputs have `py-1` in that section, and `py-2` everywhere else. So the same form can have two looks in two places. With `pointer-coarse:min-h-11` they stay 44px tall on a touch screen, where a smaller field is hard to tap.
 
 In plain CSS:
 
@@ -192,6 +193,12 @@ In plain CSS:
 
 [data-density="compact"] .field-input {
   padding-block: 0.25rem;
+}
+
+@media (pointer: coarse) {
+  .field-input {
+    min-height: 2.75rem;
+  }
 }
 ```
 
