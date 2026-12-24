@@ -219,7 +219,7 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
    @layer reset, omega-form;
 
    @import "./reset.css" layer(reset);
-   @import "omegaform/omega-form.css";
+   @import "@omega-effect/form/omega-form.css";
    ```
 
 4. **Tailwind 4**: the order to declare, before the imports, and what goes wrong without it. If `omega-form` ends up before `base`, Tailwind's reset wins over our styles. If it ends up after `utilities`, a utility class can't change a control.
@@ -228,7 +228,7 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
    @layer theme, base, omega-form, components, utilities;
 
    @import "tailwindcss";
-   @import "omegaform/omega-form.css";
+   @import "@omega-effect/form/omega-form.css";
    ```
 
    With an example of utilities on one field, through `attrs: { class: "…" }`.
@@ -238,7 +238,7 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
 7. **Motion**: `--omega-speed`, how to turn everything off, and how to change the speed without losing reduced motion.
 8. **`data-omega-form`**: the list of the hooks, for a custom wrapper, summary or renderer.
 
-The story *Step buttons* stops saying that OmegaForm has no stylesheet. The import path `omegaform/omega-form.css` starts working with the package, in phase 8.
+The story *Step buttons* stops saying that OmegaForm has no stylesheet. The import path `@omega-effect/form/omega-form.css` starts working with the package, in phase 8.
 
 ## Checks
 

@@ -22,7 +22,7 @@ Because `effect` is its only runtime dependency, OmegaForm brings the full Effec
 
 ```ts
 import { Schema } from "effect"
-import { OmegaForm } from "omegaform"
+import { OmegaForm } from "@omega-effect/form"
 
 const Signup = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -55,7 +55,7 @@ Field paths, initial values and the decoded `Submitted` payload are all type-che
 OmegaForm has an optional stylesheet, and we recommend it: a neutral look in light and dark, which an app changes with CSS custom properties. Without it, a form works the same and looks like plain HTML.
 
 ```ts
-import "omegaform/omega-form.css"
+import "@omega-effect/form/omega-form.css"
 ```
 
 It lives in the layer `omega-form`, so any CSS outside a layer wins over it. Put a reset in an earlier layer:

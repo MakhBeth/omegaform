@@ -19,7 +19,7 @@ export const CustomTheme: StoryObj = {
   parameters: {
     ...customThemeStory.parameters,
     docs: {
-      source: { code: files["./custom-theme.ts"]?.replace("../../src/index.ts", "omegaform"), language: "ts" },
+      source: { code: files["./custom-theme.ts"]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" },
       story: { autoplay: true }
     }
   },

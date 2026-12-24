@@ -18,7 +18,7 @@ The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of th
 @layer theme, base, omega-form, components, utilities;
 
 @import "tailwindcss";
-@import "omegaform/omega-form.css";
+@import "@omega-effect/form/omega-form.css";
 
 :root {
   color-scheme: light dark;
@@ -75,7 +75,7 @@ Its theme is a set of variables that change with `.dark`. Point the tokens at th
 @layer theme, base, omega-form, components, utilities;
 
 @import "tailwindcss";
-@import "omegaform/omega-form.css";
+@import "@omega-effect/form/omega-form.css";
 @import "./shadcn-theme.css";
 
 :root,
@@ -113,7 +113,7 @@ Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win o
 @layer bootstrap, omega-form;
 
 @import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
-@import "omegaform/omega-form.css";
+@import "@omega-effect/form/omega-form.css";
 
 :root,
 [data-bs-theme="dark"] {
@@ -176,4 +176,4 @@ SignupForm.Form(h, {
 })
 ```
 
-Import `omegaform/omega-form.css` once, in the main file of the app.
+Import `@omega-effect/form/omega-form.css` once, in the main file of the app.
