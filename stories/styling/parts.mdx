@@ -1,0 +1,362 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Styling/Parts" />
+
+# Parts
+
+Every element OmegaForm draws has a `data-omega` attribute. The examples are complete: copy one after the import of `omega.css`.
+
+<Markdown>{`
+| Value | Element |
+|---|---|
+| \`field\`, \`label\`, \`hint\`, \`error\`, \`tip\` | The default wrapper and its parts |
+| \`input\` | Text inputs, textarea, select, and the button or input of a list that opens |
+| \`number\`, \`step\` | A number input with its buttons, and each button |
+| \`range\` | A slider with its value |
+| \`checkbox\` | A single checkbox with its label |
+| \`choices\` | A group of radio buttons or checkboxes |
+| \`date\`, \`time\` | The group of the three inputs of a date, and the time understood |
+| \`clear\` | × |
+| \`chips\`, \`chip\` | The values picked in an \`autocompletemultiple\` with its input, and each value |
+| \`positioner\`, \`popup\` | A list that opens |
+| \`submit\` | The submit button |
+| \`summary\` | The container of the errors, always there: only a focus ring |
+| \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in it |
+| \`status\` | The saving status |
+`}</Markdown>
+
+## Field
+
+The label, the hint, the control, the error and the tip, one under the other.
+
+```html
+<div data-omega="field">
+  <label data-omega="label">Email</label>
+  <p data-omega="hint">We only write about your order</p>
+  <div><input data-omega="input" /></div>
+  <p data-omega="error">Enter an email address like name@example.com</p>
+  <p data-omega="tip">The one you use most is best</p>
+</div>
+```
+
+Bold labels and quieter hints:
+
+```css
+[data-omega="label"] {
+  font-weight: 600;
+}
+
+[data-omega="hint"] {
+  color: var(--omega-text-muted);
+}
+```
+
+Less space between fields:
+
+```css
+[data-omega="field"] {
+  margin-block-end: var(--omega-space-2);
+}
+```
+
+Labels beside the controls, where there is room:
+
+```css
+@media (min-width: 40rem) {
+  [data-omega="field"] {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    column-gap: 1rem;
+  }
+
+  [data-omega="field"] > * {
+    grid-column: 2;
+  }
+
+  [data-omega="field"] > [data-omega="label"] {
+    grid-column: 1;
+    grid-row: 1;
+    padding-block-start: 0.6rem;
+  }
+}
+```
+
+Two fields on one line. The row is an element of yours around them:
+
+```ts
+root(h.form).children(
+  h.div.attr("class", "row").children(
+    AddressForm.Input(h, "city"),
+    AddressForm.Input(h, "postcode")
+  )
+)
+```
+
+```css
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0 1rem;
+}
+```
+
+## Text inputs
+
+`input` is on text inputs, textareas, selects, and the button or the input of a list that opens.
+
+Only a line under the text:
+
+```css
+[data-omega="input"] {
+  padding-inline: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background-color: transparent;
+}
+```
+
+A tint on the fields with an error:
+
+```css
+[data-omega="input"][aria-invalid="true"] {
+  background-color: color-mix(in oklab, var(--omega-danger) 8%, var(--omega-surface));
+}
+```
+
+Taller textareas that grow with the text, where the browser can:
+
+```css
+textarea[data-omega="input"] {
+  min-height: 8rem;
+  field-sizing: content;
+}
+```
+
+## Numbers
+
+`number` is the box, with the input and the two `step` buttons in it. The border is on the box.
+
+```css
+/* + above −, as in a desktop app */
+.sheet {
+  --omega-step: stacked;
+}
+
+/* No buttons: the arrow keys still work */
+.filters {
+  --omega-step: none;
+}
+```
+
+[Step buttons](?path=/docs/omegaform-inputs-step-buttons--docs) shows the four values.
+
+Digits aligned to the end, as in a table:
+
+```css
+[data-omega="number"] > input {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+```
+
+## Choices
+
+`choices` is a group of radio buttons or checkboxes, with a `<label>` around each. `checkbox` is a single one with its label.
+
+On one line, when they fit:
+
+```css
+[data-omega="choices"] {
+  display: flex;
+  flex-wrap: wrap;
+}
+```
+
+As cards, with the picked one outlined:
+
+```css
+[data-omega="choices"] > label {
+  margin-block-end: var(--omega-space-1);
+  border: 1px solid var(--omega-border);
+}
+
+[data-omega="choices"] > label:has(:checked) {
+  border-color: var(--omega-accent);
+  box-shadow: inset 0 0 0 1px var(--omega-accent);
+}
+```
+
+Bigger boxes to tick:
+
+```css
+[data-omega="choices"] > label > input,
+[data-omega="checkbox"] > input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+```
+
+## Lists that open
+
+`popup` is the list of `multiple` and of the autocompletes. The options have the role `option`, and `data-highlighted` on the one the arrow keys are on.
+
+A list without a shadow, with a softer highlight:
+
+```css
+:root {
+  --omega-shadow-popup: none;
+}
+
+[data-omega="popup"] [role="option"][data-highlighted] {
+  background-color: var(--omega-surface-hover);
+  color: var(--omega-text);
+  box-shadow: inset 3px 0 0 var(--omega-accent);
+}
+```
+
+Keep a clear mark on the highlighted option: it is the focus of who uses the keyboard.
+
+Round chips:
+
+```css
+[data-omega="chip"],
+[data-omega="chip"] > button {
+  border-radius: 999px;
+}
+```
+
+## Submit button
+
+As wide as the form:
+
+```css
+[data-omega="submit"] {
+  width: 100%;
+}
+```
+
+Only an outline:
+
+```css
+[data-omega="submit"] {
+  background-color: transparent;
+  color: var(--omega-accent);
+}
+
+[data-omega="submit"]:enabled:hover {
+  background-color: var(--omega-surface-hover);
+}
+```
+
+While it saves, the button has `data-loading` and shows a spinner. Without it:
+
+```css
+[data-omega="submit"][data-loading]::after {
+  display: none;
+}
+```
+
+Your other buttons have no style from us. One to put beside submit:
+
+```ts
+submit(h.button).children("Save"),
+h.button.attrs({ type: "button", class: "secondary" }).children("Cancel")
+```
+
+```css
+.secondary {
+  min-height: var(--omega-size-control);
+  padding: var(--omega-space-2) var(--omega-padding-inline);
+  border: var(--omega-border-width) solid var(--omega-border);
+  border-radius: var(--omega-radius);
+  background: var(--omega-surface);
+  color: var(--omega-text);
+  font: inherit;
+}
+```
+
+## The error summary
+
+What `Errors` draws has tokens of its own. Each falls back to a general one, so `--omega-danger` alone changes the whole summary.
+
+<Markdown>{`
+| Token | Falls back to |
+|---|---|
+| \`--omega-errors-surface\` | a light tint of \`--omega-danger\` |
+| \`--omega-errors-text\` | \`--omega-text\` |
+| \`--omega-errors-title\` | \`--omega-danger\` |
+| \`--omega-errors-link\` | \`--omega-errors-text\` |
+| \`--omega-errors-border\` | \`--omega-border-width solid --omega-danger\` |
+| \`--omega-errors-border-block-start\`, \`-inline-end\`, \`-block-end\`, \`-inline-start\` | \`--omega-errors-border\` |
+| \`--omega-errors-radius\` | \`--omega-radius\` |
+| \`--omega-errors-padding\` | \`--omega-space-3\` |
+| \`--omega-errors-shadow\` | \`none\` |
+`}</Markdown>
+
+A border token holds the whole border, as the CSS property does. Set these tokens on `summary` or around it, so that the focus ring follows the corners.
+
+Only a thick line at its start:
+
+```css
+[data-omega="summary"] {
+  --omega-errors-border: 0 none;
+  --omega-errors-border-inline-start: 4px solid var(--omega-danger);
+  --omega-errors-radius: 0;
+}
+```
+
+Plain text, without a box:
+
+```css
+[data-omega="summary"] {
+  --omega-errors-surface: transparent;
+  --omega-errors-border: 0 none;
+  --omega-errors-padding: 0;
+}
+```
+
+Full red, with light text:
+
+```css
+[data-omega="summary"] {
+  --omega-errors-surface: #c92a2a;
+  --omega-errors-text: #ffffff;
+  --omega-errors-title: #ffffff;
+}
+```
+
+## Parts drawn by you
+
+In a custom [wrapper](?path=/docs/omegaform-inputs-custom-wrapper--docs), [summary](?path=/docs/omegaform-form-custom-summary--docs) or [renderer](?path=/docs/omegaform-inputs-custom-renderer--docs), write the same values to get the same look, or leave them out to start from nothing.
+
+A renderer that looks like the other text inputs:
+
+```ts
+const code = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(
+    f.control(h.input.attr("data-omega", "input"))
+      .value(f.value ?? "")
+      .on("input", ({ value }) => f.change(value))
+  )
+)
+```
+
+A wrapper with classes of yours and the look of `omega.css`, for every form made with this `form`:
+
+```ts
+export const form = OmegaForm.init({
+  wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional, tip, tipId }, control) =>
+    h.div.attrs({ "data-omega": "field", class: "field" }).children(
+      h.label.attrs({ "data-omega": "label", class: "field-label", id: labelId, for: id }).children(
+        label,
+        optional === undefined ? null : ` (${optional})`
+      ),
+      hint === undefined ? null : h.p.attrs({ "data-omega": "hint", id: hintId }).children(hint),
+      control,
+      error === undefined
+        ? null
+        : h.p.attrs({ "data-omega": "error", class: "field-error", id: errorId }).children(error),
+      tip === undefined ? null : h.p.attrs({ "data-omega": "tip", id: tipId }).children(tip)
+    )
+})
+```

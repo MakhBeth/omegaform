@@ -62,7 +62,7 @@ With Tailwind 4, declare the order before the imports:
 @layer theme, base, omega-form, components, utilities;
 ```
 
-Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling--docs).
+Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-basics--docs).
 
 ## UX principles
 

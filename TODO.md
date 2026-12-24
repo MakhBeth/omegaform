@@ -299,7 +299,7 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 - [x] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
 - [x] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
 - [x] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. `none` hides them, also from screen readers, and the keys keep working (decision 2)
-- [x] The page [*Styling*](stories/styling.mdx): tokens, layers, Tailwind 4, dark mode, the error summary, motion and the hooks
+- [x] The section [*Styling*](stories/styling): basics, rules, parts and frameworks (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules), with examples to copy
 
 Known limits:
 

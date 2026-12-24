@@ -208,7 +208,7 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 
 ## Documentation
 
-A Storybook page, *Styling* (`stories/styling.mdx`), and a short section in the README that links to it. In English, like the rest. It covers:
+A Storybook section, *Styling* (`stories/styling`), and a short section in the README that links to it. In English, like the rest. Four pages, *Basics*, *Rules*, *Parts* and *Frameworks* (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules), with many complete examples, for people and for AI (Davide, 2026-12-24). They cover:
 
 1. **Importing** the file: optional and recommended, and what the form looks like without it.
 2. **Tokens**: the full table, and overriding them on `:root` and on one container.

@@ -12,6 +12,7 @@ export default defineMain({
       [
         "README",
         "Styling",
+        ["Basics", "Rules", "Parts", "Frameworks"],
         "Form",
         ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary", "Custom theme"],
         "Inputs",
