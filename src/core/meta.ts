@@ -10,6 +10,7 @@ import {
   SchemaGetter,
   SchemaTransformation
 } from "effect"
+import { memoize } from "effect/Function"
 import { get, isIndex, segments } from "./path.ts"
 
 interface Base {
@@ -235,11 +236,6 @@ const membersOf = (union: AST.Union, around: Source): ReadonlyArray<Source> =>
     return AST.isUnion(own.ast) && !own.sealed ? membersOf(own.ast, member) : [member]
   })
 
-const lazy = <A>(compute: () => A): () => A => {
-  let cached: { readonly value: A } | undefined
-  return () => (cached ??= { value: compute() }).value
-}
-
 // SAFETY: the entries are the ones of `fields` without those that are `undefined`, which is the type returned.
 const defined = <A extends object>(fields: A): { [K in keyof A]?: Exclude<A[K], undefined> } =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as never
@@ -342,40 +338,40 @@ const describeLeaf = (source: Source, base: Base): FieldMeta => {
   return { ...leaf, type: "unknown" }
 }
 
-const describeStruct = (ast: AST.Objects, base: Base): StructNode => {
-  // Computed on first read, so a recursive schema is described only as deep as it is used.
-  const fields = lazy(() =>
-    Object.fromEntries(
-      ast.propertySignatures
-        .filter((property) => !Predicate.isSymbol(property.name))
-        .map((property) => [String(property.name), describeAst(property.type)])
-    )
+// Called on first read, so a recursive schema is described only as deep as it is used.
+const fieldsOf = memoize((ast: AST.Objects): StructNode["fields"] =>
+  Object.fromEntries(
+    ast.propertySignatures
+      .filter((property) => !Predicate.isSymbol(property.name))
+      .map((property) => [String(property.name), describeAst(property.type)])
   )
-  return {
-    ...base,
-    type: "struct",
-    objects: ast,
-    get fields() {
-      return fields()
-    }
-  }
-}
+)
 
-const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode => {
-  const elements = lazy(() => ast.elements.map(describeAst))
-  const rest = lazy(() => ast.rest[0] === undefined ? undefined : describeAst(ast.rest[0]))
-  return {
-    ...base,
-    type: "array",
-    required: base.required && (refusesEmpty(codec, []) ?? ast.elements.length > 0),
-    get elements() {
-      return elements()
-    },
-    get rest() {
-      return rest()
-    }
+const itemsOf = memoize((ast: AST.Arrays): Pick<ArrayNode, "elements" | "rest"> => ({
+  elements: ast.elements.map((element) => describeAst(element)),
+  rest: ast.rest[0] === undefined ? undefined : describeAst(ast.rest[0])
+}))
+
+const describeStruct = (ast: AST.Objects, base: Base): StructNode => ({
+  ...base,
+  type: "struct",
+  objects: ast,
+  get fields() {
+    return fieldsOf(ast)
   }
-}
+})
+
+const describeArray = (ast: AST.Arrays, codec: AST.AST, base: Base): ArrayNode => ({
+  ...base,
+  type: "array",
+  required: base.required && (refusesEmpty(codec, []) ?? ast.elements.length > 0),
+  get elements() {
+    return itemsOf(ast).elements
+  },
+  get rest() {
+    return itemsOf(ast).rest
+  }
+})
 
 const valuesIn = (ast: AST.AST): ReadonlyArray<AST.LiteralValue> | undefined =>
   AST.isLiteral(ast) ? [ast.literal] : AST.isEnum(ast) ? ast.enums.map(([, value]) => value) : undefined
