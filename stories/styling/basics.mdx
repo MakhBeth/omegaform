@@ -156,6 +156,19 @@ A focus ring of another color than the buttons:
 }
 ```
 
+A textarea is an `input` too, so it follows the same tokens. For a look of its own, name the element. This one is taller, and grows with the text where the browser can:
+
+```ts
+ContactForm.Input(h, "message", { kind: "textarea" })
+```
+
+```css
+textarea[data-omega-form="input"] {
+  min-height: 8rem;
+  field-sizing: content;
+}
+```
+
 ## Dark mode
 
 The colors follow the `color-scheme` of your page, not the system. Without one the form is light.

@@ -66,7 +66,7 @@ export const ClassesPage = Html.component({ name: "ClassesPage", model: Schema.B
         view: ({ root, submit }) =>
           root(h.form).children(
             FeedbackForm.Input(h, "rating"),
-            FeedbackForm.Input(h, "comment", { kind: "textarea", attrs: { class: "box pad tall" } }),
+            FeedbackForm.Input(h, "comment", { kind: "textarea" }),
             FeedbackForm.Input(h, "contact", { label: "You can write to me" }),
             FeedbackForm.Errors(h),
             submit(h.button).children("Send")
