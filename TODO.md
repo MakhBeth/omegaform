@@ -1,6 +1,6 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-23. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 5, the CSS, is done on the branch `feat/omega-css` (2026-12-23), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md). Not merged yet. The zoom of iOS is still to try on an iPhone.
 **Next step:** the reviews of the code of phase 5, then the merge. After that, phase 5.bis.
@@ -299,14 +299,16 @@ The default DOM has two extra divs: the wrapper puts the control in its own, and
 - [x] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
 - [x] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
 - [x] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. `none` hides them, also from screen readers, and the keys keep working (decision 2)
-- [x] The section [*Styling*](stories/styling): basics, rules, parts and frameworks (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules), with examples to copy
+- [x] The section [*Styling*](stories/styling): basics, custom theme, rules, parts, frameworks (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules) and Vite, with examples to copy
 
 Known limits:
 
 - An app that sets `--omega-speed` to something other than `0` outside `prefers-reduced-motion: no-preference` overrides reduced motion.
 - An app's reset outside a layer wins over the stylesheet.
 - In a dark app without `color-scheme`, the controls stay light, and tips and errors may lack contrast on the page.
-- Vite's build rewrites `light-dark()`: then a `color-scheme` on one container, in a layer before `omega-form`, or set outside the app's CSS files, doesn't change our colours. `build.cssTarget` with browsers that have `light-dark()` avoids it.
+- Vite's default build rewrites `light-dark()`: without a `color-scheme` on `:root`, in the app's CSS, forms lose their colours. The page [*Vite*](stories/styling/vite.mdx) asks for `build.cssTarget`.
+- The error under a field opens only in Chromium. Elsewhere it fades in.
+- In the high contrast of Windows, the error line of groups, checkboxes and ranges disappears.
 - A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
 - The zoom of iOS isn't covered by a test: to try once on an iPhone.

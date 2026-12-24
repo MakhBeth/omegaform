@@ -4,7 +4,7 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Parts
 
-Every element OmegaForm draws has a `data-omega` attribute. The examples are complete: copy one after the import of `omega.css`.
+Every element OmegaForm draws has a `data-omega` attribute. Copy an example after the import of `omega.css`.
 
 <Markdown>{`
 | Value | Element |
@@ -104,10 +104,10 @@ root(h.form).children(
 
 `input` is on text inputs, textareas, selects, and the button or the input of a list that opens.
 
-Only a line under the text:
+Only a line under the text. Numbers keep their box, which holds the buttons too:
 
 ```css
-[data-omega="input"] {
+[data-omega="input"]:not([data-omega="number"] *) {
   padding-inline: 0;
   border-width: 0 0 1px;
   border-radius: 0;

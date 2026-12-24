@@ -95,7 +95,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-errors-*` | see [The error summary](#the-error-summary) |
 | `--omega-shadow-popup` | |
 | `--omega-ease`, `--omega-ease-enter` | our own curves, stronger than the CSS keywords |
-| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow` | `125ms`, `150ms`, `300ms` |
+| `--omega-time-fast`, `--omega-time-enter`, `--omega-time-slow` | `125ms`, `200ms`, `300ms` |
 | `--omega-speed` | `1`, and `0` with reduced motion: multiplies every time above, and the `1s` of the spinner |
 
 `--omega-step` keeps its four values and isn't defined on `:root` either.
@@ -110,7 +110,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 - They follow the `color-scheme` of the app, not the system: a light-only app never gets a dark form. An app that supports both writes `color-scheme: light dark`.
 - A control sets both its text and its surface, so it stays readable in a dark app that doesn't declare `color-scheme`. There it is a light control on a dark page, and the documentation says to declare it.
 - A browser without `light-dark()` (before mid-2024) loses our colours. The form still works.
-- Vite's build rewrites `light-dark()` for older browsers, with two variables of Lightning CSS that it sets only where it finds a `color-scheme`. Without one the colours would all disappear, so our layer sets them to light (Davide, 2026-12-23). A `color-scheme` on one container then doesn't count, unless the app raises `build.cssTarget`.
+- By default Vite's build rewrites `light-dark()` for older browsers, with two variables that it sets only where it finds a `color-scheme`. Without one our colours disappear. We don't set those variables: they belong to the whole page, and ours could win over the app's and break its dark theme. The documentation asks for `build.cssTarget` instead, in a page of its own (Davide, 2026-12-24).
 - Contrast in both schemes: at least 4.5:1 for text, 3:1 for borders of controls and the focus ring.
 - One shadow, on the popups. In dark, a lighter surface and the border separate them from the page.
 
@@ -193,7 +193,7 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 |---|---|
 | Hover, border and background | in 125ms, out 300ms |
 | Pressing a button | 1px down, almost at once |
-| Popup opening | fades in, moving 4px, 150ms |
+| Popup opening | fades in, moving 4px, 200ms |
 | Popup closing | fades out, 125ms |
 | Error under a field appearing | fades in and opens from no height, 200ms. Where a height can't move to `auto`, today Safari and Firefox, it only fades |
 | Summary appearing | fades in, 200ms. It never opens: it takes the focus at once, and the browser would scroll to a closed box |
@@ -208,7 +208,7 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 
 ## Documentation
 
-A Storybook section, *Styling* (`stories/styling`), and a short section in the README that links to it. In English, like the rest. Four pages, *Basics*, *Rules*, *Parts* and *Frameworks* (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules), with many complete examples, for people and for AI (Davide, 2026-12-24). They cover:
+A Storybook section, *Styling* (`stories/styling`), and a short section in the README that links to it. In English, like the rest. Six pages, *Basics*, *Custom theme*, *Rules*, *Parts*, *Frameworks* (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules) and *Vite*, with many complete examples, for people and for AI (Davide, 2026-12-24). They cover:
 
 1. **Importing** the file: optional and recommended, and what the form looks like without it.
 2. **Tokens**: the full table, and overriding them on `:root` and on one container.

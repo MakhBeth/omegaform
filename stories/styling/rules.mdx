@@ -110,11 +110,13 @@ form p {
 States are in the attributes the browser and screen readers use, so there is no class to add:
 
 ```css
-[data-omega="input"][aria-invalid="true"] {
+[data-omega="input"][aria-invalid="true"],
+[data-omega="number"]:has([aria-invalid="true"]) {
   border-width: 2px;
 }
 
-[data-omega="input"]:disabled {
+[data-omega="input"]:disabled,
+[data-omega="number"]:has(:disabled) {
   border-style: dashed;
 }
 ```

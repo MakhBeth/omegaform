@@ -5,7 +5,6 @@ import "./form.css"
 import { press } from "../press.ts"
 import * as clear from "./clear.ts"
 import * as customSummary from "./custom-summary.ts"
-import * as customTheme from "./custom-theme.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
@@ -65,10 +64,4 @@ export const CustomSummary = withCode(
   caseStory(Case.make(customSummary.ContactPage, { story: {} }).story),
   "./custom-summary.ts",
   "Send"
-)
-
-export const CustomTheme = withCode(
-  caseStory(Case.make(customTheme.SignupPage, { story: {} }).story),
-  "./custom-theme.ts",
-  "Sign up"
 )

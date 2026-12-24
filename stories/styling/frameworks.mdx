@@ -10,7 +10,7 @@ The same three steps with any of them:
 2. Point the tokens at its variables, so that forms follow its theme.
 3. Say `color-scheme` where its dark theme starts.
 
-Each example is the whole main CSS file of an app.
+The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of the app. If you build with Vite, see also [Vite](?path=/docs/omegaform-styling-vite--docs).
 
 ## Tailwind 4
 
@@ -53,7 +53,7 @@ SignupForm.Form(h, {
 })
 ```
 
-With a `dark` class on `<html>` instead of the system's theme, add the variant and set `color-scheme` with it, outside `@layer base`:
+With a `dark` class on `<html>` instead of the system's theme, add the variant and set `color-scheme` with it:
 
 ```css
 @custom-variant dark (&:where(.dark, .dark *));

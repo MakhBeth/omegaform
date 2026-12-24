@@ -12,11 +12,11 @@ export default defineMain({
       [
         "README",
         "Form",
-        ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary", "Custom theme"],
+        ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary"],
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
         "Styling",
-        ["Basics", "Rules", "Parts", "Frameworks"],
+        ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Vite"],
         "Translations",
         ["Custom copy", "Translated", "Live switch", "External i18n"]
       ]

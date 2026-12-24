@@ -56,11 +56,7 @@ It lives in the layer `omega-form`, so any CSS outside a layer wins over it. Put
 @layer reset, omega-form;
 ```
 
-With Tailwind 4, declare the order before the imports:
-
-```css
-@layer theme, base, omega-form, components, utilities;
-```
+With Vite, add [`cssTarget`](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
 
 Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-basics--docs).
 

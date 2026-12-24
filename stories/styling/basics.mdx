@@ -9,19 +9,22 @@ import * as FormStories from "../form/form.stories.ts"
 
 <Canvas of={FormStories.WithErrors} sourceState="none" />
 
-This is the default look. [Custom theme](?path=/docs/omegaform-form-custom-theme--docs) is the same form in green, with four tokens changed.
+This is the default look. [Custom theme](?path=/docs/omegaform-styling-custom-theme--docs) is the same form in green, with four tokens changed.
 
 The other pages of this section:
 
 - [Rules](?path=/docs/omegaform-styling-rules--docs): which CSS wins, and what to keep when you change something
 - [Parts](?path=/docs/omegaform-styling-parts--docs): every part of a form, its selector and examples to copy
 - [Frameworks](?path=/docs/omegaform-styling-frameworks--docs): Tailwind 4, shadcn/ui, Bootstrap 5 and CSS Modules
+- [Vite](?path=/docs/omegaform-styling-vite--docs): the line to add to its config
 
 ## Import the file
 
 ```ts
 import "omegaform/omega.css"
 ```
+
+With Vite, also add [`cssTarget`](?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
 
 It is optional, and we recommend it. Without it a form works the same: labels, errors, focus and keyboard don't depend on it. It looks like plain HTML, and the lists that open have the box the browser gives them.
 
@@ -100,7 +103,7 @@ Set them on `:root` for the whole app, or on any element for the forms inside it
 | \`--omega-focus\` | not set: the accent | Focus ring |
 | \`--omega-shadow-popup\` | \`0 4px 16px rgb(0 0 0 / 0.16)\` | |
 | \`--omega-ease\`, \`--omega-ease-enter\` | two curves | How things move, and how popups and errors appear |
-| \`--omega-time-fast\`, \`--omega-time-enter\`, \`--omega-time-slow\` | \`125ms\`, \`150ms\`, \`300ms\` | |
+| \`--omega-time-fast\`, \`--omega-time-enter\`, \`--omega-time-slow\` | \`125ms\`, \`200ms\`, \`300ms\` | |
 | \`--omega-speed\` | \`1\`, and \`0\` with reduced motion | See [Motion](#motion) |
 | \`--omega-step\` | not set: \`near\` | See [Step buttons](?path=/docs/omegaform-inputs-step-buttons--docs) |
 | \`--omega-errors-*\` | not set | See [The error summary](?path=/docs/omegaform-styling-parts--docs) |
@@ -140,18 +143,6 @@ Fields as wide as their container:
   --omega-width-number: 100%;
 }
 ```
-
-Filled fields, with no border until something is wrong:
-
-```css
-:root {
-  --omega-surface: light-dark(#f1f3f5, #2c2e33);
-  --omega-surface-hover: light-dark(#e9ecef, #373a40);
-  --omega-border: transparent;
-}
-```
-
-Their background is under 3:1 against a white page, so some people won't see where a field is. Keep the border if you can.
 
 A focus ring of another color than the buttons:
 
@@ -199,16 +190,7 @@ One part of the page that is always dark:
 
 A dark page without `color-scheme` gets light controls. They stay readable, but tips and errors may not: declare it.
 
-### With Vite's build
-
-For older browsers Vite rewrites `light-dark()`. Then a `color-scheme` counts only on `:root`, in your CSS files, outside a layer or in one after `omega-form`. The one on `.sidebar` above doesn't. To keep `light-dark()`, target the browsers that have it:
-
-```ts
-// vite.config.ts
-export default defineConfig({
-  build: { cssTarget: ["chrome123", "firefox120", "safari17.5"] }
-})
-```
+With Vite this needs [one line in its config](?path=/docs/omegaform-styling-vite--docs).
 
 ## Motion
 
