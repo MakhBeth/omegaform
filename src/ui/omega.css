@@ -134,7 +134,7 @@
     border: 0;
     border-inline-start: var(--omega-border-width) solid var(--omega-border);
     border-radius: 0;
-    background-color: transparent;
+    background-color: var(--omega-step-surface, transparent);
     color: inherit;
     font: inherit;
   }
@@ -588,6 +588,10 @@
 
   :where([data-omega="number"]:has(> input:disabled)) {
     background-color: var(--omega-surface-hover);
+  }
+
+  :where([data-omega="number"]:has(> input:disabled) > [data-omega="step"]) {
+    background-color: transparent;
   }
 
   :where([data-omega="choices"]:disabled, [data-omega="checkbox"]:has(> input:disabled),

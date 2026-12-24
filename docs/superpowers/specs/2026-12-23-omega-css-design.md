@@ -92,6 +92,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | `--omega-accent`, `--omega-on-accent` | submit, checked, highlighted option |
 | `--omega-danger` | |
 | `--omega-focus` | not defined: falls back to the accent |
+| `--omega-step-surface` | not defined: transparent. The step buttons of a number (Davide, 2026-12-24) |
 | `--omega-errors-*` | see [The error summary](#the-error-summary) |
 | `--omega-shadow-popup` | |
 | `--omega-ease`, `--omega-ease-enter` | our own curves, stronger than the CSS keywords |

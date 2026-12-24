@@ -441,6 +441,21 @@ it("a control keeps its width with the ×, which stays over its end", async () =
   }
 })
 
+it("the step buttons have a surface of their own", async () => {
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const plain = mark(await mount([(h) => Input(h, "count")]), "step")
+  expect(look(plain).backgroundColor).toBe("rgba(0, 0, 0, 0)")
+  await cleanups.pop()?.()
+  const own = "--omega-step-surface: rgb(1, 2, 3); --omega-surface-hover: rgb(4, 5, 6)"
+  const step = mark(await mount([(h) => Input(h, "count")], own), "step")
+  expect(look(step).backgroundColor).toBe("rgb(1, 2, 3)")
+  await userEvent.hover(step)
+  expect(look(step).backgroundColor).toBe("rgb(4, 5, 6)")
+  await cleanups.pop()?.()
+  const off = mark(await mount([(h) => Input(h, "count", { attrs: { disabled: "" } })], own), "step")
+  expect(look(off).backgroundColor).toBe("rgba(0, 0, 0, 0)")
+})
+
 it("a chip has the ring too", async () => {
   styles()
   const form = await mount([(h) => Input(h, "cities", { kind: "autocompletemultiple", options: optionsOf(["Paris", "Rome"]) })])
