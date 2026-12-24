@@ -604,8 +604,12 @@
 
   @keyframes omega-ring {
     from {
+      outline-offset: 6px;
+    }
+
+    from,
+    33% {
       outline-color: transparent;
-      outline-offset: 3px;
     }
   }
 

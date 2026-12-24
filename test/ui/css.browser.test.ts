@@ -567,7 +567,9 @@ it("the focus ring closes in, against the border of a field and away from a butt
   if (ring === undefined) throw new Error("the ring doesn't move")
   ring.pause()
   ring.currentTime = 0
-  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "3px"])
+  expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "6px"])
+  ring.currentTime = 45
+  expect(look(input).outlineColor).toBe("rgba(0, 0, 0, 0)")
   ring.finish()
   expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "0px"])
   await userEvent.keyboard("{Tab}")
