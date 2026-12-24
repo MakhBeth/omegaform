@@ -113,7 +113,7 @@ export const tagAt: (root: Node, draft: unknown, path: string) => { readonly _ta
   In `meta.test.ts`, `TaggedUnionLegacyWarning`: `describe` on a union of `Struct({ _tag: Literal("Legacy"), x: String })`, and of a `TaggedStruct`, never calls `console.warn`.
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/core`. Expected: FAIL, except the `meta` ones, which guard what already works.
 - [ ] **Step 3: Implement.** In `settle`, when the tag changed, each field of the new branch keeps its value only if the node can hold it. What a node can hold:
-  - an unfinished number, date or time is an object too: only the three lines below that name it hold it, never a struct, a union, a list or `unknown`
+  - an unfinished number, date or time is an object too: only `number`, `string` and `date` hold it, as written below, never a struct, a union, a list or `unknown`
   - structs and unions on a known branch: an object, then field by field. A union also holds `{}`
   - lists: an array whose rows all fit, else the whole list restarts. An empty row, `undefined`, fits: it is one nobody has filled in
   - `select`: one of its options. `number`: a number or a `PendingNumber`
