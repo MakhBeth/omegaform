@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5, the CSS, is done on the branch `feat/omega-css` (2026-12-23), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md). Not merged yet. The zoom of iOS is still to try on an iPhone.
-**Next step:** the reviews of the code of phase 5, then the merge. After that, phase 5.bis.
+**Now:** phase 5, the CSS, is done and reviewed on the branch `feat/omega-css` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-23-omega-css.md) and [design](docs/superpowers/specs/2026-12-23-omega-css-design.md). Not merged yet. The zoom of iOS is still to try on an iPhone.
+**Next step:** the merge of phase 5. After that, phase 5.bis.
 
 ## Where to pick up
 
@@ -312,6 +312,8 @@ Known limits:
 - A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
 - The zoom of iOS isn't covered by a test: to try once on an iPhone.
+
+Reviews of the code, 2026-12-24: chicazzotelhachiesto (4 of 6 additions removed or simplified); Poteto (CHANGES REQUIRED, 7 findings, all fixed); Codex (5 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798104613-39902.md`.
 
 ## Phase 5.bis. Classes set once
 
