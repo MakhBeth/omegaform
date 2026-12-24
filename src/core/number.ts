@@ -15,6 +15,7 @@ export const parseNumber = (text: string): number | undefined => {
 }
 
 // `String` writes exponents for very large and very small numbers. Shared, as setting up a formatter is slow.
+// Always `en-US`, for a `.` and the digits `parseNumber` reads: people see the `separator` of the translation.
 const plain = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 21 })
 
 export const formatNumber = (value: number, separator: string): string => plain.format(value).replace(".", separator)

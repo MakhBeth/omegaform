@@ -1,4 +1,4 @@
-import { Array as Arr, HashSet, Predicate } from "effect"
+import { Array as Arr, HashSet, Match, Predicate } from "effect"
 import type { Node } from "./meta.ts"
 import type { Trans } from "./trans.ts"
 
@@ -53,12 +53,13 @@ export const optionsFor = (
   held: unknown,
   trans: Trans | undefined
 ): ReadonlyArray<FieldOption> | undefined => {
-  const labelOf = (value: unknown) => {
-    if (value === true) return trans?.("form.yes") ?? "Yes"
-    if (value === false) return trans?.("form.no") ?? "No"
-    if (value === "") return trans?.("form.empty") ?? "Empty"
-    return String(value)
-  }
+  const labelOf = (value: unknown) =>
+    Match.value(value).pipe(
+      Match.when(true, () => trans?.("form.yes") ?? "Yes"),
+      Match.when(false, () => trans?.("form.no") ?? "No"),
+      Match.when("", () => trans?.("form.empty") ?? "Empty"),
+      Match.orElse(String)
+    )
   const declared = listed(node)
   const offered = given ?? declared?.map((value) => ({ value, label: labelOf(value) }))
   if (offered === undefined) return undefined

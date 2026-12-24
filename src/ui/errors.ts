@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect"
+import { Array as Arr, Effect, Option, pipe, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { rowPath } from "../core/state.ts"
@@ -31,20 +31,30 @@ export const summaryWith = (classes: Classes): SummaryView => (h, { entries, foc
   h.div.attrs(marked(classes, "errors")).children(
     h.p.attrs(marked(classes, "errors-title")).children(title),
     general.map((message) => h.p.key(message).attrs(marked(classes, "errors-message")).children(message)),
-    entries.length === 0
-      ? null
-      : h.ul.attrs(marked(classes, "errors-list")).children(entries.map(({ id, label, message, path }) =>
-          h.li.key(path).children(
-            id === undefined
-              ? h.span(label)
-              : h.a
+    pipe(
+      entries,
+      Arr.map(({ id, label, message, path }) =>
+        h.li.key(path).children(
+          pipe(
+            Option.fromUndefinedOr(id),
+            Option.match({
+              onNone: () => h.span(label),
+              onSome: (id) =>
+                h.a
                   .attrs({ ...marked(classes, "errors-link"), href: `#${id}` })
                   .on("click", focus(id), { preventDefault: true })
-                  .children(label),
-            " ",
-            message
-          )
-        ))
+                  .children(label)
+            })
+          ),
+          " ",
+          message
+        )
+      ),
+      Arr.match({
+        onEmpty: () => null,
+        onNonEmpty: (items) => h.ul.attrs(marked(classes, "errors-list")).children(items)
+      })
+    )
   )
 
 const Container = Html.ref("OmegaForm.errors", "div")
