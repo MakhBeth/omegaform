@@ -596,6 +596,11 @@
     animation: omega-ring calc(200ms * var(--omega-speed)) linear;
   }
 
+  :where([data-omega="input"]:focus-visible, [data-omega="number"]:has(> input:focus-visible)) {
+    outline-offset: 0;
+    animation-name: omega-ring-field;
+  }
+
   @keyframes omega-ring {
     from {
       outline-color: transparent;
@@ -605,6 +610,17 @@
     /* Browsers round the offset to whole pixels: the last one would jump after the fade. */
     50% {
       outline-offset: 2px;
+    }
+  }
+
+  @keyframes omega-ring-field {
+    from {
+      outline-color: transparent;
+      outline-offset: -2px;
+    }
+
+    50% {
+      outline-offset: 0;
     }
   }
 

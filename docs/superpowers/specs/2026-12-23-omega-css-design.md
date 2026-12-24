@@ -130,7 +130,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | State | Look |
 |---|---|
 | Hover | darker border, only on what can be used and only with `@media (hover: hover)`, so that it doesn't stick after a tap **(call)** |
-| Focus | an outline of 2px, 2px away, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. The ring of a group then shows also after a click between its options. On the joined number control it goes around the whole of it |
+| Focus | an outline of 2px, against the border of text fields and numbers, 2px away from the rest, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. The ring of a group then shows also after a click between its options. On the joined number control it goes around the whole of it |
 | Filled | the value at full contrast; checked radio buttons and checkboxes in the accent **(call)** |
 | Error | border in the danger colour, and the message in words. With the focus, both the border and the ring show |
 | Disabled | muted text and surface |
@@ -197,7 +197,7 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 | Popup closing | fades out, 125ms |
 | Error appearing | fades in, 150ms |
 | Loading | spinner, `linear`, 1s a turn |
-| Focus ring | fades in, 200ms, and grows from the edge to 2px away in the first half; goes away at once |
+| Focus ring | fades in, 200ms, and grows outwards by 2px in the first half; goes away at once |
 
 - With `--omega-speed: 0` everything is immediate, fades included, and the spinner is a still ring. `Status` says in words that the form is saving. This replaces the separate fades for reduced motion.
 - An app that sets a speed other than `0` also overrides the `0` of reduced motion, since its CSS wins over our layer. The documentation says to write it inside `@media (prefers-reduced-motion: no-preference)`.
