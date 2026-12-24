@@ -152,8 +152,12 @@ const OneBranch = form.make(
   "OneBranchForm",
   Schema.Struct({
     pet: Schema.Union([
-      Schema.TaggedStruct("Cat", { xs: Schema.Array(Schema.Struct({ name: Schema.String })) }),
-      Schema.TaggedStruct("Dog", { xs: Schema.String })
+      Schema.TaggedStruct("Cat", {
+        xs: Schema.Array(Schema.Struct({ name: Schema.String })),
+        kind: Delivery,
+        single: Schema.TaggedStruct("Card", {})
+      }),
+      Schema.TaggedStruct("Dog", { xs: Schema.String, kind: Schema.String, single: Schema.TaggedStruct("Cash", {}) })
     ])
   })
 )
@@ -163,8 +167,11 @@ export const ListInOneBranch = Html.component(page).make({
   view: (h) =>
     OneBranch.Form(h, {
       onEmit: { Submitted: () => undefined },
-      view: ({ array }) =>
+      view: ({ array, tag }) =>
         h.div(
+          tag("pet.kind")?._tag,
+          // @ts-expect-error one struct in each branch, with nothing to choose
+          tag("pet.single")?._tag,
           array("pet.xs").rows.map((row) => OneBranch.Input(h, `${row.path}.name`)),
           // @ts-expect-error a union, not a list
           array("pet").add(h.button)

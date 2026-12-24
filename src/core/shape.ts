@@ -42,8 +42,10 @@ type OneOf<Tag> = Tag extends AST.LiteralValue
 /** `{ _tag: "Cat" } | { _tag: "Dog" }` for a union of the two, `never` for anything else. */
 export type TagOf<V> = IsUnion<V> extends true ? V extends { readonly _tag: infer Tag } ? OneOf<Tag> : never : never
 
-/** The paths of `P` that hold a union with a `_tag`. */
-export type Tagged<E, P extends string> = P extends unknown ? [TagOf<NonNullable<At<E, P>>>] extends [never] ? never : P
+type TagInBranch<B> = B extends [infer V] ? TagOf<NonNullable<V>> : never
+
+/** The paths of `P` that hold a union with a `_tag`, in at least one branch of the ones around it. */
+export type Tagged<E, P extends string> = P extends unknown ? [TagInBranch<Each<E, P>>] extends [never] ? never : P
   : never
 
 type IsList<V> = 0 extends 1 & V ? false

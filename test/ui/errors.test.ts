@@ -165,7 +165,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
         "SalesForm",
         Schema.Struct({
           sales: Schema.Struct({ 2024: Schema.NonEmptyString }),
-          range: Schema.Tuple([Schema.Struct({ from: Schema.NonEmptyString })])
+          range: Schema.Tuple([Schema.Struct({ from: Schema.NonEmptyString })]),
+          pair: Schema.Tuple([Schema.String, Schema.String])
         })
       )
       const Page = Html.component(page).make({
@@ -188,6 +189,8 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
       yield* play.click(save)
       yield* play.expect(link("From")).toHaveCount(1)
       yield* play.expect(link("Sales")).toHaveCount(1)
+      yield* play.expect(summary).toHaveText(/Pair/)
+      yield* play.expect(link("Pair")).toBeAbsent()
     }))
 
   it.effect("translates which row", () =>

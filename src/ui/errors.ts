@@ -95,7 +95,7 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
         const field = readField(form, path, { label: drawn?.label })
         const { label, node } = field
         const row = field.row()
-        const list = node?.type === "array" ? addId(h.id("summary"), rowPath(form.state.rowKeys, path)) : undefined
+        const list = node?.type === "array" && node.rest !== undefined ? addId(h.id("summary"), rowPath(form.state.rowKeys, path)) : undefined
         return {
           path,
           label: row === "" || drawn?.label !== undefined

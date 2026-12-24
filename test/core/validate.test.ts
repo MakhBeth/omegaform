@@ -302,6 +302,14 @@ describe("the length of a list", () => {
     assert.deepStrictEqual(listed(pair, undefined, true), [empty])
   })
 
+  it("is on the outer list when a row that is a list itself is missing", () => {
+    const lines = Schema.NonEmptyArray(Schema.Array(Schema.String))
+    assert.deepStrictEqual(listed(lines, [], true), [{ path: "list", message: "Add at least 1" }])
+    assert.deepStrictEqual(listed(Schema.NonEmptyArray(Schema.NonEmptyArray(Schema.String)), [[]], true), [
+      { path: "list.0", message: "Add at least 1" }
+    ])
+  })
+
   it("leaves an emptied row its own error", () => {
     assert.deepStrictEqual(listed(Schema.NonEmptyArray(Schema.String), [undefined], true), [
       { path: "list.0", message: "Enter a value" }

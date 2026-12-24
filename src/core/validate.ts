@@ -303,7 +303,8 @@ const missingRows = (
   context: Context
 ): { readonly list: ReadonlyArray<PropertyKey>; readonly length: number; readonly rows: RowsText } | undefined => {
   const around = path.slice(0, -1)
-  const [list, length] = listAt(context, path) === undefined ? [around, context.rowsAt(join(around))] : [path, 0]
+  const inList = listAt(context, around)?.rest !== undefined
+  const [list, length] = inList ? [around, context.rowsAt(join(around))] : [path, 0]
   const node = listAt(context, list)
   if (node?.rest === undefined) return undefined
   const required = node.elements.filter(({ optionalKey }) => !optionalKey).length

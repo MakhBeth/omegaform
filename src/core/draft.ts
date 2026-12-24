@@ -211,7 +211,7 @@ const isUnfinished = (value: unknown) => isPendingNumber(value) || isPendingDate
 const isFields = (value: unknown): value is Fields =>
   Predicate.isObject(value) && !Predicate.isDate(value) && !isUnfinished(value)
 
-/** Whether the field at a path held text in the branch left behind. */
+/** Whether what a path holds was written in a field of text. */
 type WasText = (path: string) => boolean
 
 const leafHolds = (leaf: FieldMeta, value: unknown, path: string, wasText: WasText): boolean =>
@@ -243,7 +243,7 @@ const holds = (node: Node, value: unknown, path: string, wasText: WasText): bool
       union: (union) => {
         if (!isFields(value)) return union.leaf !== undefined && holds(union.leaf, value, path, wasText)
         if (Record.isEmptyReadonlyRecord(value)) return true
-        if (union.tag === undefined) return union.branches.some((branch) => fieldsHold(branch.node, value))
+        if (union.tag === undefined || !Record.has(value, "_tag")) return union.branches.some((branch) => fieldsHold(branch.node, value))
         const branch = branchOf(union, value)
         return branch !== undefined && fieldsHold(branch.node, value)
       },
@@ -294,7 +294,13 @@ const settle = (root: Node, before: unknown, after: unknown, keys: ReadonlyArray
     const created = !Predicate.isObject(get(before, path))
     const retagged = node.type === "union" && depth === keys.length - 1 && keys[depth] === "_tag"
     if (retagged) {
-      const wasText = (path: string) => lookup(root, path, before)?.type === "string"
+      const wasText = (at: string) => {
+        const left = lookup(root, at, before)
+        if (left !== undefined) return left.type === "string"
+        // Written in a branch before that one, and only the schema can still say which.
+        const inner = segments(at).slice(depth).join(".")
+        return node.branches.every((branch) => (lookup(branch.node, inner, value)?.type ?? "string") === "string")
+      }
       next = set(next, path, refit(struct, value, building, path, wasText))
     } else if (created) next = set(next, path, complete(struct, value, building, false))
     building = inside(building, struct)

@@ -633,6 +633,34 @@ describe("changing branch", () => {
     assert.strictEqual(moved(Schema.String, Schema.NullOr(Schema.DateFromString), "hello").x, null)
   })
 
+  it("keeps what is written in a union nobody has chosen a branch of yet", () => {
+    const Contact = Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("Home"), email: Schema.String }),
+      Schema.Struct({ _tag: Schema.Literal("Work"), email: Schema.String, role: Schema.String })
+    ])
+    assert.deepStrictEqual(moved(Contact, Contact, { email: "abc" }).x, { email: "abc" })
+    assert.deepStrictEqual(moved(Schema.Array(Contact), Schema.Array(Contact), [{ email: "abc" }]).x, [{ email: "abc" }])
+    assert.deepStrictEqual(moved(Contact, Contact, { email: 3 }).x, {})
+  })
+
+  it("keeps an unfinished time or date through a branch without the field, unless a branch has a date there", () => {
+    const At = Schema.Array(Schema.Struct({ at: Schema.NonEmptyString }))
+    const through = (last: Schema.Top, at: unknown) => {
+      const root = describeSchema(Schema.Union([
+        Schema.TaggedStruct("Schedule", { visits: At }),
+        Schema.TaggedStruct("WalkIn", {}),
+        Schema.TaggedStruct("Last", { visits: last })
+      ]))
+      const visits = [{ at: "09:00" }, { at }]
+      const away = write(root, { _tag: "Schedule", visits }, "_tag", "WalkIn")
+      return get(write(root, away, "_tag", "Schedule"), "visits")
+    }
+    const day = pendingDate({ day: "3", month: "", year: "" })
+    assert.deepStrictEqual(through(At, pendingTime("14:")), [{ at: "09:00" }, { at: pendingTime("14:") }])
+    assert.deepStrictEqual(through(At, day), [{ at: "09:00" }, { at: day }])
+    assert.deepStrictEqual(through(Schema.Array(Schema.Struct({ at: Schema.DateFromString })), day), [])
+  })
+
   it("gives a struct that stays the inner fields it lacks, in rows too", () => {
     const before = Schema.Struct({ city: Schema.String })
     const after = Schema.Struct({ city: Schema.String, code: Schema.NullOr(Schema.String) })
