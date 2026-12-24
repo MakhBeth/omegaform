@@ -241,7 +241,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
 
 **Files:** Modify `src/ui/{rows,form,field,errors,status}.ts`, `src/core/trans.ts`. Create `test/ui/array.browser.test.ts`. Test also `test/ui/errors.test.ts`.
 
-**Produces:** `"form.row_removed": { readonly row: number; readonly left: number }`, in English "Row 2 removed, 2 left". `Shared` gets `removed: { row, left } | undefined`.
+**Produces:** `"form.row_removed": { readonly row: number; readonly left: number }`, in English "Row 2 removed, 2 left". `"form.row_label": { readonly label: string; readonly row: string }`, in English "Name (row 2)". `Shared` gets `removed: { row, left } | undefined`.
 
 - [ ] **Step 1: Write the failing tests**, in the browser and with the keyboard only.
   - every line of the focus table of the spec, with the text in `Status`
@@ -252,6 +252,7 @@ New marks: `row`, `row-title`, `row-remove`, `row-add`. `submit` and these four 
   - with too few rows, the summary has a link to "Add another person" that focuses it
   - with too few rows and no summary, a failed submit focuses "Add another person" when no control is invalid. Today the focus stays on "Save": a button can't have `aria-invalid`, so `FormFocusInvalid` skips it
   - removing the first phone of two people in a row gives "Row 1 removed, 1 left" twice, and both are announced: each removal draws a new element in `Status`
+  - in `errors.test.ts`: with three empty names the summary says "Name (row 1)", "Name (row 2)", "Name (row 3)"; a phone in a person says "Number (row 2.1)", so `row` is `"2.1"`; the label above the field stays "Name"; a `label` given to the `Input` stays as written; a `trans` for `form.row_label` gets `{ label, row }`
   - two forms with the same list on one page: focus and link stay in their own
 - [ ] **Step 2: Run them.** `pnpm vitest run --project browser test/ui/array.browser.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.**

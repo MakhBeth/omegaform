@@ -102,6 +102,10 @@ For example, with "Enter a value" on Person 2, removing Person 1 leaves it on th
 
 New keys: `validation.rows.minLength`, with `{ minLength, missing }`, and `validation.rows.maxLength`, with `{ maxLength, extra }`. A list drawn whole by one `Input`, such as checkboxes, keeps `validation.array.*` and "Choose at least 2", whatever it holds. The link in the summary goes to `add`.
 
+### Rows in the summary
+
+An entry says which row it is about: "Name (row 2) Enter a value", and "Number (row 2.1)" for the first phone of the second person. The label above the field stays "Name". The text is `form.row_label`, with `{ label, row }`. A `label` given to the `Input` stays as written. Davide chose it on 2026-12-24.
+
 ## Unions
 
 ```ts
