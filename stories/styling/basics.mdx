@@ -1,6 +1,5 @@
 import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
 import * as FormStories from "../form/form.stories.ts"
-import * as StylingStories from "./styling.stories.ts"
 
 <Meta title="OmegaForm/Styling/Basics" />
 
@@ -154,40 +153,6 @@ A focus ring of another color than the buttons:
 ```css
 :root {
   --omega-focus: light-dark(#1971c2, #74c0fc);
-}
-```
-
-### A textarea
-
-It is an `input` too, so it follows the same tokens. `kind` asks for it, and `rows` is its height in lines:
-
-```ts
-ContactForm.Input(h, "notes", { kind: "textarea", attrs: { rows: "3" } })
-```
-
-One that grows with the text, where the browser can:
-
-```ts
-ContactForm.Input(h, "message", { kind: "textarea", attrs: { class: "growing" } })
-```
-
-```css
-.growing {
-  min-height: 8rem;
-  field-sizing: content;
-}
-```
-
-Write a few lines in both:
-
-<Canvas of={StylingStories.Textarea} />
-
-The same for every textarea of the app, without a class:
-
-```css
-textarea[data-omega-form="input"] {
-  min-height: 8rem;
-  field-sizing: content;
 }
 ```
 
