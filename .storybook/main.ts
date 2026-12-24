@@ -16,7 +16,7 @@ export default defineMain({
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
         "Styling",
-        ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Vite"],
+        ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Classes", "Vite"],
         "Translations",
         ["Custom copy", "Translated", "Live switch", "External i18n"]
       ]

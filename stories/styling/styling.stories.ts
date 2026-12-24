@@ -3,6 +3,7 @@ import { Case } from "effect/ui/testing"
 import "../../src/ui/omega-form.css"
 import "../form/form.css"
 import { press } from "../press.ts"
+import * as classes from "./classes.ts"
 import * as customTheme from "./custom-theme.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
@@ -24,4 +25,16 @@ export const CustomTheme: StoryObj = {
     }
   },
   play: ({ canvasElement }) => press(canvasElement, "Sign up")
+}
+
+const classesStory = caseStory(Case.make(classes.ClassesPage, { story: {} }).story)
+
+export const Classes: StoryObj = {
+  ...classesStory,
+  parameters: {
+    ...classesStory.parameters,
+    docs: {
+      source: { code: files["./classes.ts"]?.replace("../../src/index.ts", "@omega-effect/form"), language: "ts" }
+    }
+  }
 }
