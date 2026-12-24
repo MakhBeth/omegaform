@@ -285,10 +285,7 @@ Known limits, for the TODO:
 - [ ] **Step 4: *Unions***, the same: radio buttons and `Match`, what `tag` returns at each moment (just opened: `null`; Cat chosen: `{ _tag: "Cat" }`; after the ×: `null`), a union at the root, a nullable one with its ×, what stays and what restarts on a switch, a union told apart by another field.
 - [ ] **Step 5: *Parts* and *Classes*** with the four names, and the table of parts in the main design with `array`, `tag` and `row.path`.
 - [ ] **Step 6: Look at it** in Storybook, light and dark, at 320px, and with VoiceOver on add and remove. If VoiceOver can't be tried here, the summary to Davide says so.
-- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits, and three oxlint rules in phase 8:
-  - `branch-input-in-match` (error: a view draws both `delivery.address` and `delivery.address.street`, so `address` is text in one branch and a struct in another, and one of the two is outside a `Match` or a condition. A view that draws only `delivery.address` isn't caught: the rule sees the code and not the types)
-  - `require-status-with-rows` (`Status(h)` when a view draws `remove`, or nobody hears that a row is gone)
-  - `require-add-with-rows` (warn: a view draws the `rows` of an `array` and never its `add`, so the summary's "Add at least 2" links to nothing. A list of fixed length says so in a disable comment. A list handed whole to a helper isn't checked)
+- [ ] **Step 7: `TODO.md`:** phase 6 done, the known limits. The three oxlint rules are already in phase 8.
 - [ ] **Step 8: Run `pnpm verify`, `pnpm build-storybook` and `pnpm bench rows`.** The p95 at 100 fields stays within 2 ms (decision 7). Commit `docs: arrays and unions`.
 
 ## After the tasks
