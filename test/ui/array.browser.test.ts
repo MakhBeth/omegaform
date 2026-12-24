@@ -104,6 +104,42 @@ it("takes people to the row in place of the one they took out", async () => {
   await expect.element(page.getByRole("textbox", { name: "Name" }).nth(1)).toHaveValue("Cy")
 })
 
+it("takes people to the row that comes next, not to the last", async () => {
+  await mount(team(people("Ada", "Bob", "Cy")))
+  await press(button("Remove Person 1"))
+  await expect.element(group("Person 1")).toHaveFocus()
+  await expect.element(page.getByRole("textbox", { name: "Name" }).nth(0)).toHaveValue("Bob")
+})
+
+const Grid = form.make("GridForm", Schema.Struct({ lines: Schema.Array(Schema.Array(Schema.String)) }))
+
+it("takes people to the Add of a list in a list", async () => {
+  await mount((h) =>
+    Grid.Form(h, {
+      props: { initial: { lines: [["a"]] } },
+      view: ({ array, root }) =>
+        root(h.form).children(
+          array("lines").rows.map((line) => {
+            const cells = array(line.path)
+            return line.root(h.div).children(
+              line.title(h.h3).children("Line"),
+              cells.rows.map((cell) =>
+                cell.root(h.div).children(
+                  cell.title(h.h4).children("Cell"),
+                  Grid.Input(h, cell.path),
+                  cell.remove(h.button).children("Remove")
+                )
+              ),
+              cells.add(h.button).children("Add cell")
+            )
+          })
+        )
+    })
+  )
+  await press(button("Remove Cell"))
+  await expect.element(button("Add cell")).toHaveFocus()
+})
+
 it("takes people to the row before when the last goes", async () => {
   await mount(team(people("Ada", "Bob", "Cy")))
   await press(button("Remove Person 3"))

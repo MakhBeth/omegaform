@@ -118,7 +118,10 @@ export const change = (root: Node, state: FormState, path: string, value: unknow
   const restarted = around === path
     ? undefined
     : (list: string, rows: unknown) => contains(around, list) && get(state.draft, list) !== rows
-  return edit(state, write(root, state.draft, path, value), around, restarted)
+  const draft = write(root, state.draft, path, value)
+  // Nobody has written in a field that started again.
+  const kept = state.edited.filter((name) => !contains(around, name) || get(draft, name) === get(state.draft, name))
+  return edit(around === path ? state : { ...state, edited: kept }, draft, around, restarted)
 }
 
 export const clearField = (root: Node, state: FormState, path: string): FormState =>
@@ -162,6 +165,15 @@ export const removeRow = (root: Node, state: FormState, path: string, index: num
     ? clear(root, state.draft, path)
     : remove(state.draft, child(path, String(index)))
   return { ...moved, draft, edited: edited(moved, path), rowKeys }
+}
+
+/** The rows around a path, counted from 1: `"2.1"` for `users.1.phones.0.number`, and `""` outside any list. */
+export const rowNumbers = (root: Node, draft: unknown, path: string): string => {
+  const keys = segments(path)
+  return keys.flatMap((key, depth) => {
+    const list = isIndex(key) ? lookup(root, keys.slice(0, depth).join("."), draft) : undefined
+    return list?.type === "array" && list.rest !== undefined ? [Number(key) + 1] : []
+  }).join(".")
 }
 
 export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>

@@ -147,3 +147,27 @@ export const Rows = Html.component(page).make({
         )
     })
 })
+
+const OneBranch = form.make(
+  "OneBranchForm",
+  Schema.Struct({
+    pet: Schema.Union([
+      Schema.TaggedStruct("Cat", { xs: Schema.Array(Schema.Struct({ name: Schema.String })) }),
+      Schema.TaggedStruct("Dog", { xs: Schema.String })
+    ])
+  })
+)
+
+export const ListInOneBranch = Html.component(page).make({
+  ...base,
+  view: (h) =>
+    OneBranch.Form(h, {
+      onEmit: { Submitted: () => undefined },
+      view: ({ array }) =>
+        h.div(
+          array("pet.xs").rows.map((row) => OneBranch.Input(h, `${row.path}.name`)),
+          // @ts-expect-error a union, not a list
+          array("pet").add(h.button)
+        )
+    })
+})

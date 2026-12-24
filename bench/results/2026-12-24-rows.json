@@ -1,6 +1,6 @@
 {
   "label": "rows",
-  "date": "2026-12-24T19:01:16.850Z",
+  "date": "2026-12-24T20:44:25.306Z",
   "command": "pnpm bench rows 100",
   "browser": "Chromium 159.0.8154.6 headless, cross-origin isolated",
   "machine": "Apple M4 Pro, 14 cores, 48 GB",
@@ -20,17 +20,17 @@
   },
   "results": {
     "mount": {
-      "median": 13.52,
-      "p95": 14.7
+      "median": 13.45,
+      "p95": 13.67
     },
     "typing": {
       "latency": {
         "median": 0.28,
-        "p95": 0.39
+        "p95": 0.41
       },
       "flush": {
-        "median": 0.27,
-        "p95": 0.37
+        "median": 0.26,
+        "p95": 0.39
       },
       "decodesPerEdit": 0,
       "viewsPerEdit": {
@@ -52,7 +52,7 @@
     "withErrors": {
       "latency": {
         "median": 0.72,
-        "p95": 0.96
+        "p95": 0.97
       },
       "flush": {
         "median": 0.41,

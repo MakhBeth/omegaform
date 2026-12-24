@@ -470,6 +470,12 @@ export const acceptsNullish = (ast: AST.AST, value: null | undefined): boolean =
   return members.some(({ ast }) => value === null ? AST.isNull(ast) : AST.isUndefined(ast))
 }
 
+/** Every type of a field that takes several, such as text or a number: a form draws only one of them. */
+export const typesOf = (field: FieldMeta): ReadonlyArray<FieldMeta> => {
+  const source = sourceOf(field.ast)
+  return AST.isUnion(source.ast) ? membersOf(source.ast, source).map((member) => describeLeaf(member, field)) : []
+}
+
 /** Whether the field, or a member of its union, is a secret. */
 export const holdsSecret = (ast: AST.AST): boolean => {
   const source = sourceOf(ast)

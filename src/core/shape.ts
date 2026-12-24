@@ -1,6 +1,6 @@
 import type { Redacted, SchemaAST as AST } from "effect"
 import type { PendingNumber } from "./draft.ts"
-import type { At, Path } from "./path.ts"
+import type { At, Each, Path } from "./path.ts"
 
 export type Initial<E> = E extends Redacted.Redacted<unknown> ? E
   : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Initial<E[K]> }
@@ -46,12 +46,12 @@ export type TagOf<V> = IsUnion<V> extends true ? V extends { readonly _tag: infe
 export type Tagged<E, P extends string> = P extends unknown ? [TagOf<NonNullable<At<E, P>>>] extends [never] ? never : P
   : never
 
-/** The paths of `P` that hold a list people can add to and take from, so no tuple. */
-export type Listed<E, P extends string> = P extends unknown
-  ? NonNullable<At<E, P>> extends infer V
-    ? 0 extends 1 & V ? never
-    : [V] extends [never] ? never
-    : [V] extends [ReadonlyArray<unknown>] ? number extends V["length"] ? P : never
-    : never
-  : never
-  : never
+type IsList<V> = 0 extends 1 & V ? false
+  : [V] extends [never] ? false
+  : [V] extends [ReadonlyArray<unknown>] ? number extends V["length"] ? true : false
+  : false
+
+type ListInBranch<B> = B extends [infer V] ? IsList<NonNullable<V>> : never
+
+/** The paths of `P` that hold a list people can add to and take from, so no tuple, in at least one branch. */
+export type Listed<E, P extends string> = P extends unknown ? true extends ListInBranch<Each<E, P>> ? P : never : never

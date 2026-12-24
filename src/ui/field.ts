@@ -1,7 +1,7 @@
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
-import type { FormState } from "../core/state.ts"
+import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
 import type { FieldError } from "../core/validate.ts"
 import type { Attrs } from "./renderer.ts"
@@ -34,6 +34,8 @@ export interface FieldView {
   readonly value: unknown
   readonly label: string
   readonly required: boolean
+  /** The rows around it, as `rowNumbers` writes them. Only the summary asks. */
+  readonly row: () => string
   readonly errors: ReadonlyArray<string>
 }
 
@@ -62,6 +64,7 @@ export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nN
       node,
       value: get(draft, path),
       label: fieldLabel({ path, node, label: overrides?.label, trans: form.trans, i18nNamespace }),
+      row: () => rowNumbers(root, draft, path),
       required: overrides?.required ?? node?.required === true,
       errors: form.messages.get(path) ?? []
     }

@@ -172,6 +172,19 @@ describe("rows", () => {
     assert.deepStrictEqual(paths(leave(typed, "pets.0.name")), ["pets.0.name"])
   })
 
+  it("show nothing on leaving a field that started again with its branch", () => {
+    const { change, leave, start } = form(Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Cat", { x: Schema.String, name: Schema.NonEmptyString }),
+        Schema.TaggedStruct("Dog", { x: Schema.Literals(["S", "M"]), name: Schema.NonEmptyString })
+      ])
+    }))
+    const typed = change(change(change(start(), "pet.x", "a"), "pet.name", "b"), "pet.name", "")
+    const dog = change(typed, "pet._tag", "Dog")
+    assert.strictEqual(leave(dog, "pet.x"), dog)
+    assert.deepStrictEqual(paths(leave(dog, "pet.name")), ["pet.name"])
+  })
+
   it("show nothing on leaving a new row's field after the whole form changed branch", () => {
     const Root = Schema.Union([
       Schema.TaggedStruct("Solo", { name: Schema.NonEmptyString }),

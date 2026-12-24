@@ -21,6 +21,7 @@ import {
   lookup,
   type Node,
   type StructNode,
+  typesOf,
   type UnionNode
 } from "./meta.ts"
 import { child, get, has, remove, segments, set } from "./path.ts"
@@ -253,7 +254,9 @@ const holds = (node: Node, value: unknown, path: string, wasText: WasText): bool
           return row !== undefined && (item === undefined || holds(row, item, child(path, String(index)), wasText))
         })
     }),
-    Match.orElse((leaf) => leafHolds(leaf, value, path, wasText))
+    Match.orElse((leaf) =>
+      leafHolds(leaf, value, path, wasText) || (!isUnfinished(value)
+        && typesOf(leaf).some((type) => type.type !== "unknown" && leafHolds(type, value, path, wasText))))
   )
 }
 

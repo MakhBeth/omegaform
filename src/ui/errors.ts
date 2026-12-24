@@ -1,7 +1,6 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { isIndex, segments } from "../core/path.ts"
 import { rowPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
 import type { Made } from "./form.ts"
@@ -93,8 +92,9 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const fields = new Map(form.fields.map((field) => [field.path, field]))
       const entries = [...messages].map(([path, [message = ""]]) => {
         const drawn = fields.get(path)
-        const { label, node } = readField(form, path, { label: drawn?.label })
-        const row = segments(path).filter(isIndex).map((index) => Number(index) + 1).join(".")
+        const field = readField(form, path, { label: drawn?.label })
+        const { label, node } = field
+        const row = field.row()
         const list = node?.type === "array" ? addId(h.id("summary"), rowPath(form.state.rowKeys, path)) : undefined
         return {
           path,

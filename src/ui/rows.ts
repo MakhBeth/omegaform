@@ -19,16 +19,20 @@ const within = (form: HTMLFormElement, selector: string): HTMLElement | null =>
   // called `querySelector` would shadow it on the form.
   Element.prototype.querySelector.call(form, selector) as HTMLElement | null
 
-const drawnAt = (form: HTMLFormElement, path: string) => within(form, `[data-path="${CSS.escape(path)}"]`)
+// A row that holds a list of its own has the same path as the `add` of that list.
+const drawnAt = (form: HTMLFormElement, mark: "row" | "row-add", path: string) =>
+  within(form, `[data-omega-form="${mark}"][data-path="${CSS.escape(path)}"]`)
 
 const controls = ["input:not([type='hidden'])", "select", "textarea", "button", "[tabindex]"]
   .map((control) => `${control}:not(:disabled, [tabindex='-1'], [data-omega-form='row-remove'])`)
   .join()
 
-/** Moves the focus to the row or the `add` at `path`, or to the first control of the row. */
-export const focusRow = (form: HTMLFormElement, path: string, control: boolean): void => {
-  const drawn = drawnAt(form, path)
-  const target = control ? drawn?.querySelector<HTMLElement>(controls) : undefined
+export type RowTarget = "row" | "control" | "add"
+
+/** Moves the focus to the row at `path`, to its first control, or to the `add` of the list at `path`. */
+export const focusRow = (form: HTMLFormElement, path: string, to: RowTarget): void => {
+  const drawn = drawnAt(form, to === "add" ? "row-add" : "row", path)
+  const target = to === "control" ? drawn?.querySelector<HTMLElement>(controls) : undefined
   ;(target ?? drawn)?.focus()
 }
 

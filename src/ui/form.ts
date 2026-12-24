@@ -151,10 +151,10 @@ const FocusRejected = Command.make(
 // Taking out a row takes its button too, and the focus with it. A new row is drawn only after the render.
 const FocusRow = Command.make(
   "OmegaForm.focusRow",
-  { args: { path: Schema.String, control: Schema.Boolean } },
-  ({ control, path }) =>
+  { args: { path: Schema.String, to: Schema.Literals(["row", "control", "add"]) } },
+  ({ path, to }) =>
     Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
-      Effect.map(Option.map((form) => "ownerDocument" in form ? focusRow(form, path, control) : undefined)),
+      Effect.map(Option.map((form) => "ownerDocument" in form ? focusRow(form, path, to) : undefined)),
       Effect.as(Component.noop)
     )
 )
@@ -256,7 +256,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         const next = $.evolve({ session, removed: undefined })
         return added === undefined
           ? next
-          : next.run(FocusRow.make({ path: rowPath(session.state.rowKeys, added.path), control: true }))
+          : next.run(FocusRow.make({ path: rowPath(session.state.rowKeys, added.path), to: "control" }))
       },
       RemovedRow: ($, { path }) => {
         const gone = indexIn($.model, path)
@@ -268,7 +268,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         // The row that takes its place, or the one before, or the button that adds one.
         const next = left[index] ?? left.at(-1)
         return $.evolve({ session, removed: { path, row: index + 1, left: left.length } })
-          .run(FocusRow.make({ path: rowPath(session.state.rowKeys, next?.path ?? list), control: false }))
+          .run(FocusRow.make({
+            path: rowPath(session.state.rowKeys, next?.path ?? list),
+            to: next === undefined ? "add" : "row"
+          }))
       },
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model

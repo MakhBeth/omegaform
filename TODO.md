@@ -346,7 +346,7 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and th
 
 Tests translated: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
-At 100 fields the p95 is 0.39 ms while typing and 0.96 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
+At 100 fields the p95 is 0.41 ms while typing and 0.97 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
 
 Known limits:
 
@@ -354,6 +354,7 @@ Known limits:
 - The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
 - A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
 - Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
+- A field called `#1` isn't drawn: a `#` and a number stand for a row.
 - A list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
 
 ## Phase 7. AutoGen

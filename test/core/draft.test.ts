@@ -617,6 +617,22 @@ describe("changing branch", () => {
     assert.deepStrictEqual(moved(before, after, { city: "Rome", code: "1" }).x, { city: "Rome", code: false })
   })
 
+  it("keeps a value both branches take, whichever member of a union of types it is", () => {
+    const TextOrNumber = Schema.Union([Schema.String, Schema.Finite])
+    const Mixed = Schema.Union([Schema.Finite, Schema.String.check(Schema.isMinLength(2))])
+    const held: ReadonlyArray<readonly [Schema.Top, unknown]> = [
+      [TextOrNumber, 3],
+      [Schema.NullOr(TextOrNumber), 3],
+      [Mixed, "x"],
+      [Schema.Union([Schema.String, Schema.Boolean]), true],
+      [Schema.Union([Schema.Literal("auto"), Schema.Finite]), "auto"],
+      [Schema.Array(TextOrNumber), [1, "a"]]
+    ]
+    for (const [schema, x] of held) assert.deepStrictEqual(moved(schema, schema, x).x, x)
+    assert.deepStrictEqual(moved(Schema.Boolean, TextOrNumber, true).x, "")
+    assert.strictEqual(moved(Schema.String, Schema.NullOr(Schema.DateFromString), "hello").x, null)
+  })
+
   it("gives a struct that stays the inner fields it lacks, in rows too", () => {
     const before = Schema.Struct({ city: Schema.String })
     const after = Schema.Struct({ city: Schema.String, code: Schema.NullOr(Schema.String) })

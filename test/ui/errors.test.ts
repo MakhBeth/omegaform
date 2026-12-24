@@ -159,6 +159,37 @@ layer(TestHost.layer(), { buildPerTest: true })("Errors", (it) => {
       yield* play.expect(textbox("Name")).toHaveCount(3)
     }))
 
+  it.effect("takes no field with a number for a name, nor a fixed position, for a row", () =>
+    Effect.gen(function*() {
+      const Sales = form.make(
+        "SalesForm",
+        Schema.Struct({
+          sales: Schema.Struct({ 2024: Schema.NonEmptyString }),
+          range: Schema.Tuple([Schema.Struct({ from: Schema.NonEmptyString })])
+        })
+      )
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Sales.Form(h, {
+            props: { initial: { range: [{ from: "" }] } },
+            onEmit: { Submitted: () => Message.Sent() },
+            view: ({ root, submit }) =>
+              root(h.form).children(
+                Sales.Input(h, "sales.2024"),
+                Sales.Input(h, "range.0.from"),
+                Sales.Errors(h),
+                submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(link("From")).toHaveCount(1)
+      yield* play.expect(link("Sales")).toHaveCount(1)
+    }))
+
   it.effect("translates which row", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(
