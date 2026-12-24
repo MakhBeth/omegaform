@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 6, arrays and unions, is written on the branch `feat/arrays-unions`, not merged yet (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
-**Next step:** the reviews of the code, then the merge when Davide asks, then phase 7.
+**Now:** phase 6, arrays and unions, is done and reviewed on the branch `feat/arrays-unions`, not merged yet (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
+**Next step:** VoiceOver on the rows, tried by a person, and the merge when Davide asks. Then phase 7.
 
 ## Where to pick up
 
@@ -22,7 +22,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
-| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done, on `feat/arrays-unions` |
+| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `feat/arrays-unions` |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
@@ -346,7 +346,7 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and th
 
 Tests translated: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
-At 100 fields the p95 is 0.41 ms while typing and 0.97 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
+At 100 fields the p95 is 0.40 ms while typing and 0.98 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
 
 Known limits:
 
@@ -356,6 +356,8 @@ Known limits:
 - Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
 - A field called `#1` isn't drawn: a `#` and a number stand for a row.
 - A list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
+
+Reviews of the code, 2026-12-24: final reviewer (3 important findings and one page, fixed; 4 minor ones, fixed after Poteto); chicazzotelhachiesto (3 additions, all kept: an optional list goes back to `null` with its last row, one click is enough on the row buttons, a struct that stays on a switch gets the fields it lacks); Poteto (CHANGES REQUIRED, 9 findings: 7 fixed, the one on `#1` is a known limit, the one on the new keys of a completed list follows from what Davide kept); Codex (5 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798145079-99881.md`.
 
 ## Phase 7. AutoGen
 
