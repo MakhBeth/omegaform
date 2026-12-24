@@ -7,18 +7,11 @@ import * as FormStories from "./form/form.stories.ts"
 
 `omega.css` gives every part of a form a neutral look, in light and dark. An app changes it with CSS custom properties, the tokens, and any rule of its own wins.
 
-The form *With errors*, with other tokens on its container:
+This is the default look, with an indigo accent:
 
-<div
-  style={{
-    "--omega-accent": "light-dark(#087f5b, #63e6be)",
-    "--omega-radius": "0",
-    "--omega-errors-border": "0 none",
-    "--omega-errors-border-inline-start": "4px solid var(--omega-danger)"
-  }}
->
-  <Canvas of={FormStories.WithErrors} sourceState="none" />
-</div>
+<Canvas of={FormStories.WithErrors} sourceState="none" />
+
+[Custom theme](?path=/docs/omegaform-form-custom-theme--docs) is the same form in green, with four tokens changed.
 
 ## Import the file
 

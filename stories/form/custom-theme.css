@@ -1,0 +1,6 @@
+.green-theme {
+  --omega-accent: light-dark(#087f5b, #63e6be);
+  --omega-radius: 0;
+  --omega-errors-border: 0 none;
+  --omega-errors-border-inline-start: 4px solid var(--omega-danger);
+}

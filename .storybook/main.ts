@@ -13,7 +13,7 @@ export default defineMain({
         "README",
         "Styling",
         "Form",
-        ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary"],
+        ["Ready", "With errors", "Saving", "Refused", "Clear", "Custom summary", "Custom theme"],
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
         "Translations",
