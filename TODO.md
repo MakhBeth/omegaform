@@ -2,8 +2,8 @@
 
 Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 5.bis, the classes set once in `init`, is done, reviewed and on `main` (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-classes.md) and [design](docs/superpowers/specs/2026-12-24-classes-design.md).
-**Next step:** phase 6, on the branch `feat/arrays-unions`. Its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md) are approved and reviewed, no code is written yet. Start from Task 1.
+**Now:** phase 6, arrays and unions, is written on the branch `feat/arrays-unions`, not merged yet (2026-12-24), following its [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
+**Next step:** the reviews of the code, then the merge when Davide asks, then phase 7.
 
 ## Where to pick up
 
@@ -22,7 +22,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
-| 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
+| 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done, on `feat/arrays-unions` |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
@@ -330,14 +330,31 @@ Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `
 
 ## Phase 6. Arrays and unions
 
-- [ ] `array(path)`: `rows`, `add`, `remove`, with stable keys; position "Add another" above the primary submit button, next to the rows it clones
-- [ ] Wording of `validation.array.minLength` for rows: "Choose at least 2" is about options
-- [ ] Removing a row does not shift a renderer's local state onto the neighboring row
-- [ ] `tag(path)` and branch switching, preserving values from the previous branch, except those of a field that changes type (decision 5)
-- [ ] Root, nested, and nullable unions
-- [ ] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
+Details in the [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and the [design](docs/superpowers/specs/2026-12-24-arrays-unions-design.md).
 
-Tests to translate: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+- [x] `array(path)`: `rows`, `error` and `add`, and for each row `root`, `title` and `remove`, with stable keys. "Add another" goes under the rows, above the submit button
+- [x] Wording for rows: "Add at least 2", "Add 1 more. You need at least 2", "Remove 1. You can have up to 5". "Choose at least 2" stays for options
+- [x] Removing a row does not shift a renderer's local state, the focus or the errors onto the neighboring row
+- [x] The focus after adding and removing, and "Row 2 removed, 2 left" from `Status`
+- [x] The summary says the row: "Name (row 2)"
+- [x] `tag(path)` and branch switching, preserving values from the previous branch, except those of a field that changes type (decision 5)
+- [x] Root, nested, and nullable unions
+- [x] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
+- [x] `row`, `row-title`, `row-remove` and `row-add` in `omega-form.css` and in `classes`
+- [x] The pages [*Arrays*](stories/rows/arrays.mdx) and [*Unions*](stories/rows/unions.mdx), looked at in light and dark, at 320px
+- [ ] VoiceOver on adding and removing a row, tried by a person
+
+Tests translated: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
+
+At 100 fields the p95 is 0.39 ms while typing and 0.96 ms with errors on show, within the 2 ms of decision 7: `bench/results/2026-12-24-rows.json`.
+
+Known limits:
+
+- `Input(h, "delivery.address")` compiles when `address` is text in at least one branch. Drawn outside `Match.tag`, on a branch where it is a struct it shows an empty text input. The oxlint rule `branch-input-in-match` (phase 8) refuses it.
+- The same text field drawn with `kind: "time"` in one branch and as plain text in the other keeps an unfinished `14:` on a switch: the text input looks empty, and the submit says "Enter a time like 14:30". The core doesn't know the `kind`. Typing in the field, or two names, avoids it.
+- A union told apart by another field, such as `first`, keeps every value on a switch, also one whose type changes: decision 5 follows `_tag`.
+- Effect checks the length of a list only when its rows are valid. With 1 empty row out of 2, the first submit says "Enter a value", and the next one "Add 1 more".
+- A list drawn without `add` gets a link in the summary that goes nowhere. The types can't refuse it: what a view requires only adds up, so they can't say that `add` is missing. The oxlint rule `require-add-with-rows` (phase 8) warns about it.
 
 ## Phase 7. AutoGen
 

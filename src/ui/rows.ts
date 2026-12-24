@@ -15,7 +15,8 @@ interface RowMessages<Msg> {
 export const addId = (prefix: string, listPath: string): string => `${prefix}-add-${listPath.replaceAll("#", "")}`
 
 const within = (form: HTMLFormElement, selector: string): HTMLElement | null =>
-  // On the form itself, a control called `querySelector` would shadow the method.
+  // SAFETY: the selectors here match HTML elements only. The method comes from the prototype because a control
+  // called `querySelector` would shadow it on the form.
   Element.prototype.querySelector.call(form, selector) as HTMLElement | null
 
 const drawnAt = (form: HTMLFormElement, path: string) => within(form, `[data-path="${CSS.escape(path)}"]`)
