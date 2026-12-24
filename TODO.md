@@ -363,7 +363,7 @@ Test to translate: `OmegaAutoGen`.
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
   - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
-- [ ] Create the `omega-effect` organization on npm: the scope looked free on 2026-12-24
+- [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [ ] Package build, publishing
 
 ## After v1
