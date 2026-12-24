@@ -260,21 +260,19 @@ const isSecret = (issue: SchemaIssue.Issue): boolean =>
   && isDeclared(issue.ast, "effect/schema/Redacted")
 
 /** The paths where the issue names a secret. Other members of a union got the same value there. */
-const secretPaths = (issue: SchemaIssue.Issue, path: ReadonlyArray<PropertyKey>, found: Set<string>): Set<string> => {
-  if (isSecret(issue)) return found.add(join(path))
-  const inside = (issues: ReadonlyArray<SchemaIssue.Issue>) => {
-    for (const inner of issues) secretPaths(inner, path, found)
-    return found
-  }
+const secretPaths = (issue: SchemaIssue.Issue, path: ReadonlyArray<PropertyKey>): ReadonlyArray<string> => {
+  if (isSecret(issue)) return [join(path)]
+  const inside = ({ issues }: { readonly issues: ReadonlyArray<SchemaIssue.Issue> }) =>
+    issues.flatMap((inner) => secretPaths(inner, path))
   return Match.value(issue).pipe(
     Match.tags({
-      Pointer: (pointer) => secretPaths(pointer.issue, [...path, ...pointer.path], found),
-      Encoding: (encoding) => secretPaths(encoding.issue, path, found),
-      Filter: (filter) => secretPaths(filter.issue, path, found),
-      Composite: ({ issues }) => inside(issues),
-      AnyOf: ({ issues }) => inside(issues)
+      Pointer: (pointer) => secretPaths(pointer.issue, [...path, ...pointer.path]),
+      Encoding: (encoding) => secretPaths(encoding.issue, path),
+      Filter: (filter) => secretPaths(filter.issue, path),
+      Composite: inside,
+      AnyOf: inside
     }),
-    Match.orElse(() => found)
+    Match.orElse(() => [])
   )
 }
 
@@ -378,7 +376,7 @@ export const issuesFor = <T, E>(
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
     const issue = result.failure.issue
-    const secrets = [...secretPaths(issue, [], new Set())]
+    const secrets = secretPaths(issue, [])
     const context: Context = {
       nodeAt: (path) => lookup(root, path, draft),
       openTagAt: (path) => openTag(root, draft, path),

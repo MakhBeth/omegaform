@@ -91,7 +91,7 @@ type Building = ReadonlySet<AST.Objects>
 
 const outside: Building = new Set()
 
-const inside = (building: Building, struct: StructNode): Building => new Set(building).add(struct.objects)
+const inside = (building: Building, struct: StructNode): Building => new Set([...building, struct.objects])
 
 const emptyByType = {
   string: () => "",

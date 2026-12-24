@@ -44,15 +44,10 @@ export interface FieldOverrides {
   readonly required?: boolean | undefined
 }
 
-export const messagesByPath = (errors: ReadonlyArray<FieldError>): ReadonlyMap<string, ReadonlyArray<string>> => {
-  const messages = new Map<string, Array<string>>()
-  for (const { message, path } of errors) {
-    const at = messages.get(path)
-    if (at === undefined) messages.set(path, [message])
-    else at.push(message)
-  }
-  return messages
-}
+export const messagesByPath = (errors: ReadonlyArray<FieldError>): ReadonlyMap<string, ReadonlyArray<string>> =>
+  new Map(
+    Array.from(Map.groupBy(errors, ({ path }) => path), ([path, found]) => [path, found.map(({ message }) => message)])
+  )
 
 export type ReadField = (form: Shared, path: string, overrides?: FieldOverrides) => FieldView
 

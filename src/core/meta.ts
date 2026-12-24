@@ -175,41 +175,45 @@ const isIsoEncoding = (ast: AST.AST, links: AST.Encoding): boolean => {
     && links.every(passesTextOn)
 }
 
-/** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
-const sourceOf = (declared: AST.AST): Source => {
-  let ast = declared
-  let codec = declared
-  let optionalKey: boolean | undefined
-  let title: string | undefined
-  let format: string | undefined
-  let redacted = false
-  let sealed = false
-  let label: string | undefined
-  let date = false
-  let iso: boolean | undefined
-  while (true) {
-    title ??= annotation("title")(ast)
-    format ??= annotation("format")(ast)
-    redacted ||= isDeclared(ast, "effect/schema/Redacted")
-    label ??= labelOf(ast)
-    date ||= isDeclared(ast, "effect/schema/Date")
-    if (ast.encoding !== undefined) {
-      iso = isIsoEncoding(ast, ast.encoding)
-      date ||= iso
-      ast = ast.encoding[ast.encoding.length - 1]!.to
-      continue
-    }
-    optionalKey ??= AST.isOptional(ast)
-    if (AST.isSuspend(ast)) {
-      ast = ast.thunk()
-    } else if (isDeclared(ast, "effect/schema/Redacted")) {
-      ast = codec = ast.typeParameters[0]!
-      sealed = true
-    } else {
-      return { ast, codec, optionalKey, title, format, redacted, sealed, label, date, iso }
-    }
-  }
+interface Followed extends Omit<Source, "ast" | "optionalKey"> {
+  readonly optionalKey: boolean | undefined
 }
+
+const follow = (ast: AST.AST, before: Followed): Source => {
+  const seen: Followed = {
+    ...before,
+    title: before.title ?? annotation("title")(ast),
+    format: before.format ?? annotation("format")(ast),
+    redacted: before.redacted || isDeclared(ast, "effect/schema/Redacted"),
+    label: before.label ?? labelOf(ast),
+    date: before.date || isDeclared(ast, "effect/schema/Date")
+  }
+  if (ast.encoding !== undefined) {
+    const iso = isIsoEncoding(ast, ast.encoding)
+    return follow(ast.encoding[ast.encoding.length - 1]!.to, { ...seen, iso, date: seen.date || iso })
+  }
+  const optionalKey = seen.optionalKey ?? AST.isOptional(ast)
+  if (AST.isSuspend(ast)) return follow(ast.thunk(), { ...seen, optionalKey })
+  if (isDeclared(ast, "effect/schema/Redacted")) {
+    const codec = ast.typeParameters[0]!
+    return follow(codec, { ...seen, optionalKey, codec, sealed: true })
+  }
+  return { ...seen, ast, optionalKey }
+}
+
+/** Follows a schema down to the value a form edits: its encoded side, with `Redacted` and `suspend` opened. */
+const sourceOf = (declared: AST.AST): Source =>
+  follow(declared, {
+    codec: declared,
+    optionalKey: undefined,
+    title: undefined,
+    format: undefined,
+    redacted: false,
+    sealed: false,
+    label: undefined,
+    date: false,
+    iso: undefined
+  })
 
 const isNullish = ({ ast }: Source) => AST.isNull(ast) || AST.isUndefined(ast)
 
