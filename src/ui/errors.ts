@@ -25,17 +25,17 @@ export type SummaryView = (
 ) => View.Content<typeof SummaryMessage.Type>
 
 export const defaultSummary: SummaryView = (h, { entries, focus, general, title }) =>
-  h.div.attr("data-omega", "errors").children(
-    h.p.attr("data-omega", "errors-title").children(title),
-    general.map((message) => h.p.key(message).attr("data-omega", "errors-message").children(message)),
+  h.div.attr("data-omega-form", "errors").children(
+    h.p.attr("data-omega-form", "errors-title").children(title),
+    general.map((message) => h.p.key(message).attr("data-omega-form", "errors-message").children(message)),
     entries.length === 0
       ? null
-      : h.ul.attr("data-omega", "errors-list").children(entries.map(({ id, label, message, path }) =>
+      : h.ul.attr("data-omega-form", "errors-list").children(entries.map(({ id, label, message, path }) =>
           h.li.key(path).children(
             id === undefined
               ? h.span(label)
               : h.a
-                  .attrs({ "data-omega": "errors-link", href: `#${id}` })
+                  .attrs({ "data-omega-form": "errors-link", href: `#${id}` })
                   .on("click", focus(id), { preventDefault: true })
                   .children(label),
             " ",
@@ -76,7 +76,7 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const { form } = h.reads
       // `tabindex` also when empty: removing it from the focused summary would drop the focus.
       const container = h.div.ref(Container).attrs({
-        "data-omega": "summary",
+        "data-omega-form": "summary",
         id: h.id("summary"),
         tabindex: "-1",
         role: "alert",

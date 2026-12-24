@@ -4,11 +4,11 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Rules
 
-Which CSS wins over `omega.css`, and what to keep when you change something.
+Which CSS wins over `omega-form.css`, and what to keep when you change something.
 
 ## 1. CSS outside a layer always wins
 
-Everything in `omega.css` is in `@layer omega-form`, with a specificity of zero. Any selector of yours is enough, and never needs `!important`:
+Everything in `omega-form.css` is in `@layer omega-form`, with a specificity of zero. Any selector of yours is enough, and never needs `!important`:
 
 ```css
 input {
@@ -34,7 +34,7 @@ Put it in a layer that comes before `omega-form`:
 @layer reset, omega-form;
 
 @import "./reset.css" layer(reset);
-@import "omegaform/omega.css";
+@import "omegaform/omega-form.css";
 ```
 
 ## 3. Declare the order before the imports
@@ -92,7 +92,7 @@ The same goes for a theme set by a class on an element other than `<html>`.
 
 Check both light and dark.
 
-## 6. Use `data-omega`, not the tags
+## 6. Use `data-omega-form`, not the tags
 
 The tags inside a part can change, and the attributes stay. Attributes also leave your own elements in the form alone:
 
@@ -103,7 +103,7 @@ form p {
 }
 
 /* Right */
-[data-omega="error"] {
+[data-omega-form="error"] {
   color: crimson;
 }
 ```
@@ -111,13 +111,13 @@ form p {
 States are in the attributes the browser and screen readers use, so there is no class to add:
 
 ```css
-[data-omega="input"][aria-invalid="true"],
-[data-omega="number"]:has([aria-invalid="true"]) {
+[data-omega-form="input"][aria-invalid="true"],
+[data-omega-form="number"]:has([aria-invalid="true"]) {
   border-width: 2px;
 }
 
-[data-omega="input"]:disabled,
-[data-omega="number"]:has(:disabled) {
+[data-omega-form="input"]:disabled,
+[data-omega-form="number"]:has(:disabled) {
   border-style: dashed;
 }
 ```
@@ -146,7 +146,7 @@ On a control made of several elements, the class goes on one of them:
 | \`autocomplete\`, \`autocompletemultiple\` | The \`<input>\`, not the list nor the chips |
 `}</Markdown>
 
-For the rest use `data-omega`. For the same look on every control too: `[data-omega="input"]` is one rule, a class on each `Input` is one to remember every time.
+For the rest use `data-omega-form`. For the same look on every control too: `[data-omega-form="input"]` is one rule, a class on each `Input` is one to remember every time.
 
 ## 8. What to keep
 
@@ -157,7 +157,7 @@ For the rest use `data-omega`. For the same look on every control too: `[data-om
 - **No movement for who asks for less.** Multiply the durations you add by `--omega-speed`, which is `0` for them:
 
 ```css
-[data-omega="label"] {
+[data-omega-form="label"] {
   transition: color calc(200ms * var(--omega-speed));
 }
 ```

@@ -1,6 +1,6 @@
 import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-ui"
 import { Case } from "effect/ui/testing"
-import "../../src/ui/omega.css"
+import "../../src/ui/omega-form.css"
 import "./form.css"
 import { press } from "../press.ts"
 import * as clear from "./clear.ts"

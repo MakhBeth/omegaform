@@ -46,7 +46,7 @@ const button = (name: string) => HtmlLocator.role("button", { name })
 const [save, reset, clear] = [button("Save"), button("Reset"), button("Clear")] as const
 const names = ["day", "month", "year"] as const
 const part = (name: typeof names[number]) => Locator.attr("name", `born.${name}`)
-const group = Locator.attr("data-omega", "date")
+const group = Locator.attr("data-omega-form", "date")
 const sent = (born: unknown) => [Emitted.Sent({ value: { born } })]
 
 layer(TestHost.layer(), { buildPerTest: true })("the date input", (it) => {
@@ -353,7 +353,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the time input", (it) => {
       const play = yield* mount(Schema.String)
       yield* play.expect(time).toHaveAttributes({ type: "text", inputmode: false, placeholder: false })
       yield* play.expect(understood).toHaveText("")
-      yield* play.expect(Locator.attr("data-omega", "time")).toHaveAttribute("role", "status")
+      yield* play.expect(Locator.attr("data-omega-form", "time")).toHaveAttribute("role", "status")
     }))
 
   it.effect("submits the time typed and keeps the text", () =>

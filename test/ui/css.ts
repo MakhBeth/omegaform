@@ -3,7 +3,7 @@ import { Command, type View as Drawn } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { cdp } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
-import css from "../../src/ui/omega.css?inline"
+import css from "../../src/ui/omega-form.css?inline"
 
 /** A save that never ends. */
 export class SaveForever extends Command.Service<SaveForever>()("SaveForever", {

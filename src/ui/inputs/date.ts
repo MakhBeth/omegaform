@@ -95,7 +95,7 @@ const DateFields = Html.component({
     const toFix = attrs["aria-invalid"] === "true" ? dateProblem(parts)?.parts ?? names : []
     const main = toFix[0] ?? "day"
     return h.fieldset
-      .attrs({ "data-omega": "date", "aria-labelledby": labelId })
+      .attrs({ "data-omega-form": "date", "aria-labelledby": labelId })
       .attrs(groupAttrs(attrs))
       .disabled(attrs.disabled !== undefined)
       .on("focusout", ({ within }) => within ? undefined : Edit.Blurred())
@@ -108,7 +108,7 @@ const DateFields = Html.component({
             h.label.attrs({ id: partLabelId, for: id }).children(labels[part]),
             h.input
               .attrs({
-                "data-omega": "input",
+                "data-omega-form": "input",
                 ...inputAttrs(attrs, part),
                 id,
                 // The label of the field points at one of the inputs too, and the group already says it.

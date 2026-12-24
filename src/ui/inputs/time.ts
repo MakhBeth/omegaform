@@ -46,12 +46,12 @@ const TimeText = Html.component({
     const understood = typed && left && text.trim() !== held ? held : ""
     return h.div(
       h.input
-        .attrs({ "data-omega": "input", type: "text", ...typing, ...attrs })
+        .attrs({ "data-omega-form": "input", type: "text", ...typing, ...attrs })
         .value(pendingText ?? (typed ? text : held))
         .on("input", ({ value }) => Edit.Typed({ text: value }))
         .on("blur", Edit.Blurred()),
       // Always on the page: screen readers announce what changes in an element already there.
-      h.span.attrs({ role: "status", "data-omega": "time" }).children(understood)
+      h.span.attrs({ role: "status", "data-omega-form": "time" }).children(understood)
     )
   }
 })

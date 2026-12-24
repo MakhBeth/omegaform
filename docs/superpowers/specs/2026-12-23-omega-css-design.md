@@ -1,6 +1,6 @@
-# `omega.css`: the default stylesheet
+# `omega-form.css`: the default stylesheet
 
-Phase 5 of the [TODO](../../../TODO.md). It details [Wrapper and CSS](2026-12-16-omegaform-effect-ui-design.md#wrapper-and-css) and replaces its `omega-*` classes with `data-omega` attributes.
+Phase 5 of the [TODO](../../../TODO.md). It details [Wrapper and CSS](2026-12-16-omegaform-effect-ui-design.md#wrapper-and-css) and replaces its `omega-*` classes with `data-omega-form` attributes.
 
 **(call)** marks a choice Davide hasn't commented on: the author of this document proposes it.
 
@@ -8,7 +8,7 @@ The stylesheet is optional. We recommend importing it.
 
 ## Goals
 
-- One optional file, `src/ui/omega.css`, that covers every built-in input, the wrapper, the summary, the status and the submit button.
+- One optional file, `src/ui/omega-form.css`, that covers every built-in input, the wrapper, the summary, the status and the submit button.
 - A neutral look, in light and dark, that adapts to the app around it.
 - An app changes the look through tokens, and any rule of its own wins without fighting over specificity.
 - Every state in the [UX principles](../../../README.md#ux-principles) is visible: default, hover, focus, filled, error.
@@ -31,12 +31,12 @@ How the stylesheet finds its elements:
 | | Good | Bad |
 |---|---|---|
 | Classes, `omega-field` | Familiar | `attrs: { class }` on a control replaces ours, and so could a class on `root(h.form)` |
-| **`data-omega` attributes** | Already on the choices, date, time, popups and the step and clear buttons; an app's classes can't remove them | Less usual to write |
+| **`data-omega-form` attributes** | Already on the choices, date, time, popups and the step and clear buttons; an app's classes can't remove them | Less usual to write |
 | Bare elements, `form > div > label` | No change to the DOM | Styles the app's own elements inside the form, and breaks when the DOM changes. It is what the stories do today |
 
-**`data-omega`**, chosen by Davide on 2026-12-23.
+**`data-omega-form`**, chosen by Davide on 2026-12-23 as `data-omega`, and renamed on 2026-12-24 with the file: `omega-form` is what belongs to the form, `--omega-*` what a future `omega-components` can share.
 
-Every selector goes inside `:where()`, states included: `:where([data-omega="input"]:hover)`. Its specificity is zero, so any selector of an app wins, also one written in our own layer. Between our rules only the order counts: states come after the base, and error after hover. A pseudo-element can't go inside `:where()` and stays outside: `:where([data-omega="submit"][data-loading])::after`.
+Every selector goes inside `:where()`, states included: `:where([data-omega-form="input"]:hover)`. Its specificity is zero, so any selector of an app wins, also one written in our own layer. Between our rules only the order counts: states come after the base, and error after hover. A pseudo-element can't go inside `:where()` and stays outside: `:where([data-omega-form="submit"][data-loading])::after`.
 
 ## Hooks
 
@@ -55,7 +55,7 @@ New values, next to the existing `choices`, `date`, `time`, `step`, `clear`, `po
 | `errors-title`, `errors-message`, `errors-list`, `errors-link` | its title, a general message, the list of fields, a link to a field |
 | `status` | the saving status |
 
-- Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega="input"` itself, which is public and documented.
+- Only the built-in renderers mark their controls. A custom renderer stays unstyled unless it writes `data-omega-form="input"` itself, which is public and documented.
 - A custom wrapper or summary writes the same values on its own elements to get the same style, or leaves them out. OmegaForm draws `summary` in any case, so it carries no look that someone would have to undo.
 - Only what a rule needs gets a mark: the `root` part and the `div` around a control have none (Davide, 2026-12-23).
 - States come from what is already in the DOM: `aria-invalid`, `:disabled`, `aria-disabled`, `data-loading`, `:checked`, `data-highlighted`. No new state attributes.
@@ -162,7 +162,7 @@ What `Errors` draws can be restyled whole, one side of the border at a time, wit
 A border token holds the whole border, as the CSS property does. A summary with only a thick line at its start:
 
 ```css
-[data-omega="summary"] {
+[data-omega-form="summary"] {
   --omega-errors-border: 0 none;
   --omega-errors-border-inline-start: 4px solid var(--omega-danger);
   --omega-errors-radius: 0;
@@ -171,7 +171,7 @@ A border token holds the whole border, as the CSS property does. A summary with 
 
 - The example is on the summary itself, not on `:root`, so that its line takes the `--omega-danger` of the form it is in.
 - The links stay underlined: colour alone doesn't say they are links.
-- A custom summary that writes `data-omega="errors"` gets the same look and the same tokens.
+- A custom summary that writes `data-omega-form="errors"` gets the same look and the same tokens.
 - The message under a field uses `--omega-danger` and `--omega-font-size-small`.
 
 ## Motion
@@ -219,7 +219,7 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
    @layer reset, omega-form;
 
    @import "./reset.css" layer(reset);
-   @import "omegaform/omega.css";
+   @import "omegaform/omega-form.css";
    ```
 
 4. **Tailwind 4**: the order to declare, before the imports, and what goes wrong without it. If `omega-form` ends up before `base`, Tailwind's reset wins over our styles. If it ends up after `utilities`, a utility class can't change a control.
@@ -228,7 +228,7 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
    @layer theme, base, omega-form, components, utilities;
 
    @import "tailwindcss";
-   @import "omegaform/omega.css";
+   @import "omegaform/omega-form.css";
    ```
 
    With an example of utilities on one field, through `attrs: { class: "…" }`.
@@ -236,9 +236,9 @@ A Storybook section, *Styling* (`stories/styling`), and a short section in the R
 5. **Dark mode**: `color-scheme`, for the whole app and for one part.
 6. **The error summary**: its tokens, with the example above.
 7. **Motion**: `--omega-speed`, how to turn everything off, and how to change the speed without losing reduced motion.
-8. **`data-omega`**: the list of the hooks, for a custom wrapper, summary or renderer.
+8. **`data-omega-form`**: the list of the hooks, for a custom wrapper, summary or renderer.
 
-The story *Step buttons* stops saying that OmegaForm has no stylesheet. The import path `omegaform/omega.css` starts working with the package, in phase 8.
+The story *Step buttons* stops saying that OmegaForm has no stylesheet. The import path `omegaform/omega-form.css` starts working with the package, in phase 8.
 
 ## Checks
 

@@ -20,7 +20,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 2. Minimal form | `init`, `make`, `Form`, text `Input`, `Errors`, `Status` | ✅ done |
 | 3. Performance | 100-field benchmark and decision on how to share state | ✅ done |
 | 4. Input | All default renderers, registry, wrapper | ✅ done |
-| 5. CSS | Tokens in the Open Props style, `omega.css`, control states | ✅ done, on `main` |
+| 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ⬜ |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ⬜ |
 | 7. AutoGen | Whole form generated from the Schema | ⬜ |
@@ -229,7 +229,7 @@ Known limits:
 
 - [x] `number` (decision 2) accepts `.` and `,` and preserves text on blur and after a failed submit. Avoid forced formatting and blocking while typing
 - [x] `number` keys and −/+ buttons as in decision 2. A value changed by the buttons is announced
-- [x] −/+ buttons: `data-omega="step"`, so that CSS can find and hide them, and one joined control in the stories, with − and + on the right
+- [x] −/+ buttons: `data-omega-form="step"`, so that CSS can find and hide them, and one joined control in the stories, with − and + on the right
 - [x] Opt-in `range` (with its story/docs warning to avoid sliders in favor of numeric inputs or checkboxes/radios)
 - [x] What depends on another field, such as a minimum, reaches the renderer through `Input`'s options (decision 4)
 
@@ -261,7 +261,7 @@ Known limits:
 - An option whose value is `""` gives `null` on a text field that accepts it, as typing nothing does. In a list of literals `""` is kept.
 - `Input` refuses tuples: their length is fixed, and choosing from a list doesn't keep it.
 - `options` with a wrong value is reported on the path of the field, not on the option: checking it there stops TypeScript on a 1000-field schema.
-- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: it is in `omega.css`.
+- `multiple` and the autocompletes need CSS for their popup, which the browser otherwise draws with its own box: it is in `omega-form.css`.
 
 ### Plan 4.4: `date` and `time`
 
@@ -295,8 +295,8 @@ Right after the inputs, before arrays, unions and AutoGen: those phases style th
 
 The default DOM has two extra divs: the wrapper puts the control in its own, and the summary's content sits in one inside the `role="alert"` container. CSS can't treat label, control and error as direct siblings, nor the summary's title as a direct child of the container.
 
-- [x] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega.css` read only tokens
-- [x] Optional `omega.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
+- [x] Tokens as CSS custom properties, in the style of Open Props: sizes, spacing, radii, fonts, colors and borders. Our own, so `effect` stays the only dependency. An app overrides them on `:root` or on a container, and the rules of `omega-form.css` read only tokens
+- [x] Optional `omega-form.css`: input height ≥ 44px; input widths sized to the expected content length, e.g. from `maxLength` when present, instead of making every input `width: 100%`
 - [x] Distinguishable default, hover, focus, filled, and error states, with visible focus on every interactive element
 - [x] `number` −/+ buttons placed by `--omega-step`: `near` by default, `split`, `stacked` or `none`, read with style queries. `none` hides them, also from screen readers, and the keys keep working (decision 2)
 - [x] The section [*Styling*](stories/styling): basics, custom theme, rules, parts, frameworks (Tailwind 4, shadcn/ui, Bootstrap 5, CSS Modules) and Vite, with examples to copy
@@ -321,7 +321,7 @@ For an app that styles with classes, as with Tailwind: set them once in the file
 
 - [ ] Export the built-in renderers as `OmegaForm.builtins`, so that `inputs` can wrap one, add a class and keep its behavior. Tried on `string` and `number`: it compiles, not yet run in a browser
 - [ ] **The documentation is the main deliverable here** (Davide, 2026-12-23): without it nobody finds the pattern. A page of its own, next to layers and Tailwind 4, with a complete `form.ts` to copy, written once per app (`wrapper`, `errors` and the wrapped inputs), two different forms that import it, and a live story. It says that a class given to one `Input` through `attrs` replaces the shared one
-- [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega` attributes of phase 5
+- [ ] Say what the class reaches: the main element only. In `date` it is the group, not its three inputs; in `multiple` and the autocompletes the button or the input, not the popup. The rest goes through the `data-omega-form` attributes of phase 5
 - [ ] The checkbox of `boolean` doesn't go through `wrapper`, so the wrapper's classes don't reach its label, hint, error and tip: say so, or fix it
 
 **Open: what is the best way to set OmegaForm up once?** Only the documentation is written here, the choice comes later (Davide, 2026-12-23). The old OmegaForm had a factory, `createUseFormWithCustomInput(CustomInput)`: an app called it once, exported the `useForm` it returned, and every screen used that one.
@@ -337,7 +337,7 @@ A `Context.Reference`, a service with a default value, has the same limit as a `
 
 Leaning towards the factory, with the documentation showing it as the one file an app writes once. A shared key can be added on top later, without breaking it, if the same form ever needs two looks. For colours and sizes the CSS tokens on a container already do that.
 
-Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
+Proposal: no `classes` option in `init`. It would be a second way to do what wrapping a renderer and `data-omega-form` already do, and the name of every inner part (popup, option, chip, step button) would become public API to keep stable. To reconsider if the documented pattern turns out long or awkward.
 
 ## Phase 6. Arrays and unions
 

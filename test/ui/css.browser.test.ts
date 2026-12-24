@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import type { Html } from "effect/ui/html"
 import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
-import css from "../../src/ui/omega.css?inline"
+import css from "../../src/ui/omega-form.css?inline"
 import { OmegaForm } from "../../src/index.ts"
 import { contrast, mountForm, reducedMotion, SaveForever, useStyles } from "./css.ts"
 
@@ -71,7 +71,7 @@ const rootSize = (size: string) => {
 
 const find = (container: Element, selector: string): HTMLElement =>
   container.querySelector<HTMLElement>(selector) ?? expect.unreachable(`no ${selector}`)
-const mark = (container: Element, value: string) => find(container, `[data-omega="${value}"]`)
+const mark = (container: Element, value: string) => find(container, `[data-omega-form="${value}"]`)
 const height = (element: Element) => element.getBoundingClientRect().height
 const width = (element: Element) => element.getBoundingClientRect().width
 const save = page.getByRole("button", { name: "Save" })
@@ -238,14 +238,14 @@ it("every choice is at least 44px", async () => {
     for (const element of found) expect(height(element), selector).toBeGreaterThanOrEqual(44)
   }
   targets("fieldset label", 4)
-  targets("[data-omega=checkbox] label", 1)
-  targets("button[data-omega=clear]", 2)
-  targets("[data-omega=chip] button", 1)
-  expect(width(find(form, "[data-omega=chip] button"))).toBeGreaterThanOrEqual(44)
+  targets("[data-omega-form=checkbox] label", 1)
+  targets("button[data-omega-form=clear]", 2)
+  targets("[data-omega-form=chip] button", 1)
+  expect(width(find(form, "[data-omega-form=chip] button"))).toBeGreaterThanOrEqual(44)
   for (const name of ["Asked", "Color"]) {
     await page.getByRole("combobox", { name }).click()
     await expect.element(page.getByRole("listbox")).toBeVisible()
-    targets("[data-omega=positioner]:popover-open [role=option]", 2)
+    targets("[data-omega-form=positioner]:popover-open [role=option]", 2)
     await userEvent.keyboard("{Escape}")
     await expect.poll(() => page.getByRole("listbox").all().length).toBe(0)
   }
@@ -255,9 +255,9 @@ it("--omega-step", async () => {
   styles()
   const parts = async (step: string) => {
     const form = await mount([(h) => Input(h, "count")], `--omega-step: ${step}`)
-    const [less, more] = [...form.querySelectorAll("button[data-omega=step]")]
+    const [less, more] = [...form.querySelectorAll("button[data-omega-form=step]")]
     const whole = box(mark(form, "number"))
-    for (const part of form.querySelectorAll("[data-omega=number] > :is(input, button)")) {
+    for (const part of form.querySelectorAll("[data-omega-form=number] > :is(input, button)")) {
       if (step === "none" && part.matches("button")) continue
       expect(box(part).left, step).toBeGreaterThanOrEqual(whole.left)
       expect(box(part).right, step).toBeLessThanOrEqual(whole.right)
@@ -303,12 +303,12 @@ for (const direction of ["ltr", "rtl"]) {
       (h) => Input(h, "terms"),
       (h) => Input(h, "low", { kind: "range" })
     ], `direction: ${direction}`)
-    const groups = [...form.querySelectorAll("[data-omega=choices], [data-omega=checkbox], [data-omega=range]")]
+    const groups = [...form.querySelectorAll("[data-omega-form=choices], [data-omega-form=checkbox], [data-omega-form=range]")]
     expect(groups.length).toBe(4)
     const firsts = () => groups.map((group) => box(find(group, "input")).left)
     const before = firsts()
     await save.click()
-    await expect.poll(() => form.querySelectorAll("[data-omega=error]").length).toBe(4)
+    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]").length).toBe(4)
     expect(firsts()).toEqual(before)
     for (const group of groups) {
       const line = look(group, "::before")
@@ -378,7 +378,7 @@ it("right-to-left", async () => {
   ], "direction: rtl")
   const middle = (element: Element) => box(element).left + width(element) / 2
   expect(middle(mark(form, "clear"))).toBeLessThan(middle(find(form, "select")))
-  for (const step of form.querySelectorAll("[data-omega=step]")) {
+  for (const step of form.querySelectorAll("[data-omega-form=step]")) {
     expect(box(step).right).toBeLessThanOrEqual(box(find(form, "[name=count]")).left)
   }
 })
@@ -525,7 +525,7 @@ it("a custom summary", async () => {
   styles()
   for (const marked of [false, true]) {
     const Own = OmegaForm.init({
-      errors: (h, { title }) => h.div.attrs({ class: "own", "data-omega": marked ? "errors" : undefined }).children(title)
+      errors: (h, { title }) => h.div.attrs({ class: "own", "data-omega-form": marked ? "errors" : undefined }).children(title)
     }).make("OwnForm", Schema.Struct({ text: Schema.NonEmptyString }))
     const { close, element } = await mountForm((h) =>
       Own.Form(h, { view: ({ root, submit }) => root(h.form).children(Own.Errors(h), submit(h.button).children("Save")) })
@@ -587,12 +587,12 @@ it("hover is quick to come and slow to go", async () => {
   const targets = [
     find(form, "[name=text]"),
     mark(form, "number"),
-    find(form, "[data-omega=choices] > label"),
+    find(form, "[data-omega-form=choices] > label"),
     mark(form, "checkbox"),
     mark(form, "submit")
   ]
   for (const target of targets) {
-    const { dataset: { omega } } = target
+    const { dataset: { omegaForm: omega } } = target
     const rest = look(target)
     expect(rest.transitionDuration, omega).toBe("0.3s")
     await userEvent.hover(target)
@@ -710,7 +710,7 @@ it("an error and the summary fade in once", async () => {
   const started: Array<string> = []
   form.addEventListener("animationstart", ({ animationName, target }) => {
     if (animationName !== "omega-appear") return
-    if (target instanceof HTMLElement) started.push(target.dataset.omega ?? "")
+    if (target instanceof HTMLElement) started.push(target.dataset.omegaForm ?? "")
   })
   await save.click()
   const error = mark(form, "error")
@@ -733,7 +733,7 @@ it("an error opens from no height", async () => {
       animation.pause()
       animation.currentTime = 0
     }
-    opened.set(target.dataset.omega ?? "", target.getBoundingClientRect().height)
+    opened.set(target.dataset.omegaForm ?? "", target.getBoundingClientRect().height)
     expect.soft(look(target).overflowY).toBe("clip")
     for (const animation of target.getAnimations()) animation.finish()
   })
@@ -771,7 +771,7 @@ for (const [name, reduced, style] of [
     expect(running()).toEqual([])
     await userEvent.keyboard("{Escape}")
     await save.click()
-    await expect.poll(() => form.querySelectorAll("[data-omega=error]").length).toBe(2)
+    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]").length).toBe(2)
     expect(running()).toEqual([])
     await cleanups.pop()?.()
     const submit = await mountSaving(style)
@@ -793,7 +793,7 @@ it("nothing disabled reacts to the pointer", async () => {
   const targets = [
     mark(form, "number"),
     mark(form, "step"),
-    find(form, "[data-omega=choices] > label"),
+    find(form, "[data-omega-form=choices] > label"),
     mark(form, "clear"),
     mark(form, "checkbox"),
     submit
@@ -806,7 +806,7 @@ it("nothing disabled reacts to the pointer", async () => {
     const before = colors()
     await userEvent.hover(target, { force: true })
     expect(target.matches(":hover")).toBe(true)
-    expect.soft(colors(), target.dataset.omega).toEqual(before)
+    expect.soft(colors(), target.dataset.omegaForm).toEqual(before)
   }
 })
 

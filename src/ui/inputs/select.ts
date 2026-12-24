@@ -40,7 +40,7 @@ const SelectControl = Html.component({
     return h.div(
       h.select
         .ref(Control)
-        .attr("data-omega", "input")
+        .attr("data-omega-form", "input")
         .attrs(attrs)
         // HTML ignores `readonly` on a select.
         .disabled(locked)
@@ -56,7 +56,7 @@ const SelectControl = Html.component({
         ? null
         // Out of the Tab order: from the keyboard the blank option does the same.
         : h.button
-            .attrs({ type: "button", tabindex: "-1", "aria-label": clear, "aria-controls": attrs.id, "data-omega": "clear" })
+            .attrs({ type: "button", tabindex: "-1", "aria-label": clear, "aria-controls": attrs.id, "data-omega-form": "clear" })
             .disabled(locked)
             .on("click", Edit.Emptied())
             .children("×")

@@ -287,7 +287,7 @@ layer(TestHost.layer(), { buildPerTest: true })("stepping a number", (it) => {
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(counterOf(QuantityForm, 5), {})
       for (const button of [increase, decrease]) {
-        yield* play.expect(button).toHaveAttributes({ "data-omega": "step" })
+        yield* play.expect(button).toHaveAttributes({ "data-omega-form": "step" })
         yield* play.expect(button).toHaveAttributes({ type: "button", tabindex: "-1" })
       }
       yield* play.expect(status).toHaveText("")

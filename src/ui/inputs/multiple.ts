@@ -67,12 +67,12 @@ const MultipleControl = Html.component({
         // The popup is part of the field: moving into it is not leaving.
         h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
           // OmegaForm's attributes come last: the part would take out `aria-required`.
-          select.trigger(h.button.attr("data-omega", "input"))
+          select.trigger(h.button.attr("data-omega-form", "input"))
             .attrs(attrs)
             .disabled(locked)
             .children(select.value(h.span), select.icon(h.span).children("▾")),
-          select.positioner(h.div.attr("data-omega", "positioner")).children(
-            select.popup(h.div.attrs({ "aria-labelledby": labelId, "data-omega": "popup" })).children(
+          select.positioner(h.div.attr("data-omega-form", "positioner")).children(
+            select.popup(h.div.attrs({ "aria-labelledby": labelId, "data-omega-form": "popup" })).children(
               options.map(({ key, label }) =>
                 select.item({ element: h.div, value: key }).children(
                   select.itemText(h.div).children(label),

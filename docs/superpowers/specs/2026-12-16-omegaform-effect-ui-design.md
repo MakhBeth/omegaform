@@ -197,7 +197,7 @@ interface Field<V> {
 }
 ```
 
-The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. A time does the same with `pendingTime(text)`, and a date with `pendingDate(parts)` and `pendingParts`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the next integer inside. For decimals it stays as it is, and the Schema refuses it on submit. The −/+ buttons carry `data-omega="step"`: `[data-omega="step"] { display: none }` hides them, and the arrow keys still work. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
+The numeric control sends incomplete text via `pendingNumber(text)`. The form hands it back in `pendingText` with `value: undefined`. A time does the same with `pendingTime(text)`, and a date with `pendingDate(parts)` and `pendingParts`. `change(value)` and `clear()` clear in-progress text. On a number field, `numeric` holds `min`, `max`, `step`, `largeStep`, `integer`, `decimalSeparator`, `increase` and `decrease`. The limits come from `Input`'s options, else from the Schema. An exclusive limit becomes the next integer inside. For decimals it stays as it is, and the Schema refuses it on submit. The −/+ buttons carry `data-omega-form="step"`: `[data-omega-form="step"] { display: none }` hides them, and the arrow keys still work. A `readonly` slider is drawn `disabled`, since HTML ignores `readonly` there. `control(builder)` applies what OmegaForm sets (id, name, ARIA links, `disabled`) and the `attrs` of `Input` to the element that takes the focus. A control drawn inside a component, like `Stars` above, gets the same attributes as the `attrs` prop and names a group with `aria-labelledby={labelId}`. If a renderer needs local state, for instance for a popup, it renders a component and maps its events onto the field messages.
 
 For a path `P`, `Input` extracts `NonNullable<At<Encoded, P>>`. To pick an explicit renderer, the field's value must be assignable to `V` on read and `V` must be assignable to the field on write. Whole types are compared, unions included. A renderer that can write any number is unsafe for a field restricted to `1 | 2 | 3`. Option controls are typed with `Choice`, an opaque value: they can only write one they got from `options`, so they fit every list. An override in `init` must preserve the built-in renderer's contract even when `AutoGen` picks it.
 
@@ -215,7 +215,7 @@ UserForm.Input(h, "score", { kind: "stars" })
 
 Custom renderers also connect the visible label to the control and distinguish default, hover, focus, filled, and error states. Every action must be keyboard-accessible. OmegaForm's CSS applies a consistent focus indicator on its own controls, and the application extends it to every interactive element on the page.
 
-Default CSS lives in a single file, imported separately: `data-omega` attributes, `--omega-*` variables, state driven by ARIA and `data-*` attributes. The [design of `omega.css`](2026-12-23-omega-css-design.md) has the details. Skipping the import yields unstyled but working HTML.
+Default CSS lives in a single file, imported separately: `data-omega-form` attributes, `--omega-*` variables, state driven by ARIA and `data-*` attributes. The [design of `omega-form.css`](2026-12-23-omega-css-design.md) has the details. Skipping the import yields unstyled but working HTML.
 
 ## Automatic labels
 
@@ -279,7 +279,7 @@ ui/
   Status     reader: saving status live region
   AutoGen    reader: field list
   inputs     default renderers, a record typed by Builtins
-  omega.css
+  omega-form.css
 init.ts      registry and make
 ```
 
