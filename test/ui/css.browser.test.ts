@@ -23,6 +23,7 @@ const { Errors, Form, Input, Status } = OmegaForm.init().make("LookForm", Schema
   colors: Schema.Array(Color),
   terms: Schema.Boolean.check(Schema.makeFilter((ticked) => ticked || "Accept the terms")),
   asked: Schema.NonEmptyArray(Color),
+  third: Schema.Finite,
   low: Schema.Finite.check(Schema.isGreaterThan(5)),
   count: Schema.Finite,
   born: Schema.String,
@@ -42,7 +43,7 @@ const styles = (options?: Parameters<typeof useStyles>[0]) => {
   cleanups.push(useStyles(options))
 }
 
-const initial = { long: "x", maybe: "red", second: "red", colors: ["red", "green"], low: 1, count: 1, cities: ["long"] } as const
+const initial = { long: "x", maybe: "red", second: "red", colors: ["red", "green"], low: 1, count: 1, third: 1 / 3, cities: ["long"], city: "long" } as const
 
 const mount = async (draws: ReadonlyArray<Draw>, style?: string) => {
   const mounted = await mountForm(
@@ -405,6 +406,48 @@ it("no kind leaves a narrow page", async () => {
     const form = await mount([draw], "width: 320px")
     expect(form.scrollWidth, `field ${index}`).toBeLessThanOrEqual(form.clientWidth)
   }
+})
+
+it("a slider stays usable beside a long value", async () => {
+  styles()
+  rootSize("32px")
+  const form = await mount([(h) => Input(h, "third", { kind: "range" })], "width: 320px")
+  const slider = find(form, "[name=third]")
+  expect(width(slider)).toBeGreaterThanOrEqual(150)
+  expect(height(slider)).toBeGreaterThanOrEqual(44)
+  expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth)
+})
+
+it("a control keeps its width with the ×, which stays over its end", async () => {
+  const options = optionsOf(["Paris", "Rome"])
+  const kinds: ReadonlyArray<readonly [Draw, string]> = [
+    [(h) => Input(h, "maybe", { kind: "select" }), "select"],
+    [(h) => Input(h, "second", { kind: "radio" }), "fieldset"],
+    [(h) => Input(h, "city", { kind: "autocomplete", options }), "input"]
+  ]
+  styles({ after: ".narrow :is(select, fieldset, input) { width: 200px }" })
+  for (const [name, expected] of [["", 600], ["narrow", 200]] as const) {
+    for (const [draw, selector] of kinds) {
+      const form = await mount([draw], "width: 600px; --omega-width-field: 100%")
+      form.className = name
+      const control = box(find(form, selector))
+      const clear = box(mark(form, "clear"))
+      expect.soft(control.width, `${name} ${selector}`).toBe(expected)
+      expect.soft(clear.right, `${name} ${selector}`).toBeLessThanOrEqual(control.right)
+      expect.soft(clear.right, `${name} ${selector}`).toBeGreaterThanOrEqual(control.right - 30)
+      expect.soft(clear.top, `${name} ${selector}`).toBeGreaterThanOrEqual(control.top)
+      await cleanups.pop()?.()
+    }
+  }
+})
+
+it("a chip has the ring too", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "cities", { kind: "autocompletemultiple", options: optionsOf(["Paris", "Rome"]) })])
+  find(form, "input").focus()
+  await userEvent.keyboard("{ArrowLeft}")
+  await expect.poll(() => document.activeElement).toBe(mark(form, "chip"))
+  expectRing(mark(form, "chip"))
 })
 
 const failed = async (style?: string) => {

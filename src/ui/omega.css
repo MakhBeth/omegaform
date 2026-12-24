@@ -201,13 +201,20 @@
     accent-color: var(--omega-accent);
   }
 
+  :where([data-omega="range"]) {
+    flex-wrap: wrap;
+  }
+
   :where([data-omega="range"] > input) {
     flex: 1;
-    min-width: 0;
+    min-width: 6rem;
+    min-height: var(--omega-size-control);
   }
 
   :where([data-omega="range"] > span) {
     min-width: 3ch;
+    margin-inline-start: auto;
+    overflow-wrap: anywhere;
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
@@ -280,12 +287,10 @@
     padding: var(--omega-space-1);
   }
 
-  /* × over the end of the control it empties, whose width the box around them takes. */
+  /* × over the end of the control it empties: the negative margin leaves the control its whole width. */
 
   :where(div:has(> [data-omega="clear"])) {
-    position: relative;
-    width: fit-content;
-    max-width: 100%;
+    display: flex;
   }
 
   :where([data-omega="clear"], [data-omega="chip"] > button) {
@@ -301,18 +306,20 @@
   }
 
   :where([data-omega="clear"]) {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
+    position: relative;
+    flex: none;
+    width: var(--omega-size-control);
+    margin-inline-start: calc(-1 * var(--omega-size-control));
   }
 
   :where(:has(+ [data-omega="clear"])) {
+    min-width: 0;
     padding-inline-end: var(--omega-size-control);
   }
 
   /* Beside the arrow of the browser. */
   :where(select + [data-omega="clear"]) {
-    inset-inline-end: 24px;
+    margin-inline: calc(-1 * var(--omega-size-control) - 24px) 24px;
   }
 
   :where(select:has(+ [data-omega="clear"])) {
@@ -320,7 +327,7 @@
   }
 
   :where(fieldset + [data-omega="clear"]) {
-    inset-block-end: auto;
+    align-self: start;
     color: inherit;
   }
 
@@ -608,9 +615,9 @@
 
   /* Focus */
 
-  :where([data-omega="input"], [data-omega="submit"], [data-omega="clear"], [data-omega="chip"] > button,
-    [data-omega="range"] > input, [data-omega="checkbox"] > input, [data-omega="choices"] > label > input,
-    [data-omega="errors-link"]):where(:focus-visible),
+  :where([data-omega="input"], [data-omega="submit"], [data-omega="clear"], [data-omega="chip"],
+    [data-omega="chip"] > button, [data-omega="range"] > input, [data-omega="checkbox"] > input,
+    [data-omega="choices"] > label > input, [data-omega="errors-link"]):where(:focus-visible),
   :where([data-omega="number"]:has(> input:focus-visible)),
   :where([data-omega="summary"]:focus, [data-omega="choices"]:focus) {
     outline: 2px solid var(--omega-focus, var(--omega-accent));
