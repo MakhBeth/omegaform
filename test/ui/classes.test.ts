@@ -97,7 +97,7 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
   const mount = (draw: Draw, form = Styled) => HtmlPlay.make(pageOf(form, draw), {})
   type Play = Effect.Success<ReturnType<typeof mount>>
 
-  const classesIn = ({ root }: Play, within: Locator.Locator) => {
+  const classesIn = ({ root }: Pick<Play, "root">, within: Locator.Locator) => {
     const found = root.query(within)
     const all = found === undefined ? [] : Locator.elements(found).flatMap(({ attrs }) => attrs?.["class"] ?? [])
     return [...new Set(all)].sort()
@@ -158,13 +158,24 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
   it.effect("replaced by the class of one field, on its main element only", () =>
     Effect.gen(function*() {
       const attrs = { class: "mine" }
+      const list = ["positioner", "popup", "option"]
       const kinds: ReadonlyArray<readonly [Draw, ReadonlyArray<string>]> = [
         [(h) => Styled.Input(h, "text", { attrs }), []],
+        [(h) => Styled.Input(h, "text", { kind: "textarea", attrs }), []],
         [(h) => Styled.Input(h, "terms", { attrs }), ["checkbox"]],
         [(h) => Styled.Input(h, "color", { kind: "radio", required: true, attrs }), ["choice", "check"]],
+        [(h) => Styled.Input(h, "colors", { kind: "checkboxes", attrs }), ["choice", "check"]],
+        [(h) => Styled.Input(h, "color", { kind: "select", attrs }), ["clear"]],
+        [(h) => Styled.Input(h, "colors", { kind: "multiple", attrs }), list],
+        [(h) => Styled.Input(h, "color", { kind: "autocomplete", attrs }), ["clear", "empty", ...list]],
+        [
+          (h) => Styled.Input(h, "colors", { kind: "autocompletemultiple", attrs }),
+          ["chips", "chip", "chip-remove", "empty", ...list]
+        ],
         [(h) => Styled.Input(h, "count", { attrs }), ["number", "step"]],
         [(h) => Styled.Input(h, "count", { kind: "range", attrs }), ["range"]],
-        [(h) => Styled.Input(h, "born", { kind: "date", attrs }), ["date-label", "input"]]
+        [(h) => Styled.Input(h, "born", { kind: "date", attrs }), ["date-label", "input"]],
+        [(h) => Styled.Input(h, "at", { kind: "time", attrs }), ["time"]]
       ]
       for (const [draw, keys] of kinds) {
         assert.deepStrictEqual(drawn(yield* mount(draw)), [...named("field", "label", ...keys), "mine"])
@@ -204,13 +215,43 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
       assert.deepStrictEqual(drawn(yield* mount((h) => Own.Input(h, "text"), Own)), named("input"))
     }))
 
+  it.effect("are in the field of a custom renderer", () =>
+    Effect.gen(function*() {
+      const plain = OmegaForm.renderer<string>((h, f) => f.wrap(f.control(h.input.attr("class", f.classes.input))))
+      const Own = OmegaForm.init({ classes, inputs: { plain } }).make("OwnForm", All)
+      const Page = Html.component(page).make({
+        ...still,
+        view: (h) => Own.Form(h, { view: ({ root }) => root(h.form).children(Own.Input(h, "text", { kind: "plain" })) })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(Locator.tag("input")).toHaveAttribute("class", "c-input")
+    }))
+
   it.effect("are only of the forms made with them", () =>
     Effect.gen(function*() {
-      const play = yield* mount((h) => Plain.Input(h, "count", { hint: "Before", tip: "Advice" }), Plain)
+      const Other = OmegaForm.init({ classes: { input: "other" } }).make("OtherForm", All)
+      const Page = Html.component(page).make({
+        ...still,
+        view: (h) =>
+          h.div(
+            Plain.Form(h, {
+              view: ({ root, submit }) =>
+                root(h.form.attr("id", "plain")).children(
+                  Plain.Input(h, "count", { hint: "Before", tip: "Advice" }),
+                  Plain.Errors(h),
+                  Plain.Status(h),
+                  submit(h.button).children("Save")
+                )
+            }),
+            Other.Form(h, {
+              view: ({ root }) => root(h.form.attr("id", "other")).children(Other.Input(h, "text"))
+            })
+          )
+      })
+      const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(save)
-      assert.deepStrictEqual(classesIn(play, Locator.tag("form")), [])
-      const Other = OmegaForm.init({ classes: { input: "other" } }).make("AllForm", All)
-      assert.deepStrictEqual(drawn(yield* mount((h) => Other.Input(h, "text"), Other)), ["other"])
-      assert.deepStrictEqual(drawn(yield* mount((h) => Styled.Input(h, "text"))), named("field", "label", "input"))
+      yield* play.expect(mark("errors")).toExist()
+      assert.deepStrictEqual(classesIn(play, Locator.attr("id", "plain")), [])
+      assert.deepStrictEqual(classesIn(play, Locator.attr("id", "other")), ["other"])
     }))
 })

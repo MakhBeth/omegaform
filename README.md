@@ -66,6 +66,8 @@ It lives in the layer `omega-form`, so any CSS outside a layer wins over it. Put
 
 With Vite, add [`cssTarget`](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
 
+An app that styles with classes, as with Tailwind, sets them once in `OmegaForm.init({ classes })`: see [Classes](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-classes--docs).
+
 Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-basics--docs).
 
 ## UX principles
