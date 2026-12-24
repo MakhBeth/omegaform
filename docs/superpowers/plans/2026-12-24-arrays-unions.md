@@ -17,13 +17,17 @@
 - `` `${row.path}.name` `` compiles, nested lists included, and a field that doesn't exist doesn't.
 - `Renderer.Refs.lookup` waits for the render, so a command can focus an element added by the same update.
 - `$` has no `id` in `init` and `update`: only `parts`, `view` and `report` can make one.
-- `Usable` can look at one branch at a time: the types below compile, the 1000-field schema included, and the 533 tests pass. In Chromium an `address` that is text in one branch and a struct in the other is drawn in both.
+- `Usable` can look at one branch at a time, for unions with a `_tag`, the only ones whose branch the form can tell: the types below compile, the 1000-field schema included, and the 533 tests pass. In Chromium an `address` that is text in one branch and a struct in the other is drawn in both.
 
 ```ts
 // path.ts
-export type Each<T, P extends string> = P extends `${infer Head}.${infer Rest}`
-  ? T extends unknown ? Each<Member<T, Head>, Rest> : never
-  : T extends unknown ? [Member<T, P>] : never
+/** The value at `P` in each branch of a union with a `_tag`, one `[value]` per branch. Any other union stays whole. */
+export type Each<T, P extends string> = [NonNullable<T>] extends [{ readonly _tag: unknown }]
+  ? T extends unknown ? EachIn<T, P> : never
+  : EachIn<T, P>
+
+type EachIn<T, P extends string> = P extends `${infer Head}.${infer Rest}` ? Each<Member<T, Head>, Rest>
+  : [Member<T, P>]
 
 // renderer.ts
 type InBranch<B, Reg, T, O> = B extends [infer V]
@@ -95,6 +99,8 @@ export const tagAt: (root: Node, draft: unknown, path: string) => { readonly _ta
 | a list of text that becomes a list of structs | `[]` |
 | `"hello"` from `String` to `DateFromString` | goes; `"2026-03-27"` stays |
 | a `PendingNumber` from number to number | stays |
+| a `PendingNumber`, `1,`, from `Finite` to `Struct({ text: NonEmptyString })` | `{ text: "" }` |
+| a `PendingDate` from `DateFromString` to `Struct({ from: String })`, then `from` is written | `{ from: "" }`, then what was written, in `withoutPending` too |
 | `null` to a field that doesn't take it | the initial value |
 | `[42, undefined]`, a row just added, between two branches with the same `Array(Number)` | stays |
 | `active: true` from Boolean to Boolean, and `"yes"` from String to Boolean | `true` stays; `"yes"` becomes `false` |
@@ -107,12 +113,13 @@ export const tagAt: (root: Node, draft: unknown, path: string) => { readonly _ta
   In `meta.test.ts`, `TaggedUnionLegacyWarning`: `describe` on a union of `Struct({ _tag: Literal("Legacy"), x: String })`, and of a `TaggedStruct`, never calls `console.warn`.
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/core`. Expected: FAIL, except the `meta` ones, which guard what already works.
 - [ ] **Step 3: Implement.** In `settle`, when the tag changed, each field of the new branch keeps its value only if the node can hold it. What a node can hold:
+  - an unfinished number, date or time is an object too: only the three lines below that name it hold it, never a struct, a union, a list or `unknown`
   - structs and unions on a known branch: an object, then field by field. A union also holds `{}`
   - lists: an array whose rows all fit, else the whole list restarts. An empty row, `undefined`, fits: it is one nobody has filled in
   - `select`: one of its options. `number`: a number or a `PendingNumber`
   - `boolean`: a boolean
   - `string`: text. An unfinished date or time only when the branch left behind has a `string` there too, such as one drawn with `kind: "time"`. Else it goes: a text input would show nothing, and the submit would still report it. `date`: a `PendingDate`, or text without a `dateProblem` when `encoded` is `"iso"`, any text for `"string"`, a `Date` for `"Date"`
-  - `null` and `undefined`: when `acceptsNullish` says so. `unknown`: anything
+  - `null` and `undefined`: when `acceptsNullish` says so. `unknown`: anything else
   - A list that fits is the same array as before. In `state`, when a tag changes, a list inside that union that is another array gets new row keys, so no renderer keeps the state of a row that is gone
 - [ ] **Step 4: Run `pnpm verify`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(core): a field the new branch can't hold starts again`.
@@ -192,7 +199,7 @@ formatIssue(issue, trans, asRows?: boolean)   // asRows picks `rows`
 export type TagOf<V> = …
 
 // path.ts
-/** The value at `P` in each branch of `T`, one `[value]` per branch, so two branches don't mix. */
+/** The value at `P` in each branch of a union with a `_tag`, one `[value]` per branch. Any other union stays whole. */
 export type Each<T, P extends string> = …
 // renderer.ts: `Usable` also takes a path that a renderer can edit in at least one branch
 
@@ -206,7 +213,8 @@ tag<const P extends Path<E>>(path: P & …): TagOf<NonNullable<At<E, P>>> | null
   - `TaggedUnionBehavior`, nested and nullable: no branch at the start, then A, then B; the × "Clear Union" takes the value back to `null` and no branch is drawn
   - `IntersectionError`, on `first: "alpha" | "beta"` through `values`: the branches swap; the error on `alpha` leaves the summary after the switch; submit gives `{ first: "beta", beta: "here we go" }`
   - decision 5: from Person, with `contact` typed in its text input, to Company: the inputs `contact.name` and `contact.phone` are empty and `email` keeps its text
-  - types, on `Pickup { address: String, code: String }` and `Home { address: Struct({ street: String }), code: Finite }`: `delivery.address`, `delivery.address.street` and `delivery.code` compile; `delivery` doesn't, nor a field that is `Union([String, Finite])` in both branches
+  - types, on `Pickup { address: String, code: String }` and `Home { address: Struct({ street: String }), code: Finite }`: `delivery.address`, `delivery.address.street` and `delivery.code` compile; `delivery` doesn't, nor a field that is `Union([String, Finite])` in both branches. The same through `NullOr`, `optionalKey`, a row and a union at the root
+  - types: on `{ first: "alpha", field: String } | { first: "beta", field: Finite }`, `field` doesn't compile, and a field of the same type in both does
   - types: a branch with `_tag: Literals(["A", "B"])` next to a `C` takes one case for each of A, B, C and `null`, and compiles: `TagOf` gives one member per literal
   - types: `tag("name")` on a string and `tag()` on a struct without `_tag` don't compile; without `Dog`, and without `null`, `Match.exhaustive` doesn't compile
 - [ ] **Step 2: Run them.** `pnpm vitest run --project node test/ui/union.test.ts` and `pnpm check`. Expected: FAIL.
