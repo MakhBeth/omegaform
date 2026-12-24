@@ -644,7 +644,7 @@ it("the spinner turns while saving", async () => {
   expect(spinners.map(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement)).toEqual(["::after"])
 })
 
-it("an error fades in once", async () => {
+it("an error and the summary fade in once", async () => {
   styles()
   const form = await mount([(h) => Input(h, "echo")])
   const started: Array<string> = []
@@ -654,13 +654,45 @@ it("an error fades in once", async () => {
   })
   await save.click()
   const error = mark(form, "error")
-  await expect.poll(() => started).toEqual(["error"])
+  await expect.poll(() => started).toEqual(["error", "errors"])
   await userEvent.type(find(form, "input"), "ab")
   await expect.poll(() => error.textContent).toBe("Not ab")
   await frame()
   await frame()
   expect(mark(form, "error")).toBe(error)
-  expect(started).toEqual(["error"])
+  expect(started).toEqual(["error", "errors"])
+})
+
+it("an error opens from no height", async () => {
+  styles()
+  const form = await mount([text])
+  const opened = new Map<string, number>()
+  form.addEventListener("animationstart", ({ animationName, target }) => {
+    if (animationName !== "omega-open" || !(target instanceof HTMLElement)) return
+    for (const animation of target.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+    opened.set(target.dataset.omega ?? "", target.getBoundingClientRect().height)
+    for (const animation of target.getAnimations()) animation.finish()
+  })
+  await save.click()
+  await expect.poll(() => Object.fromEntries(opened)).toEqual({ error: 0 })
+  expect(mark(form, "error").getBoundingClientRect().height).toBeGreaterThan(10)
+})
+
+it("the summary is all on the screen once open", async () => {
+  await windowSize(400, 300)
+  styles()
+  const form = await mount([text, (h) => Input(h, "terms"), (h) => Input(h, "asked", { kind: "checkboxes" }), (h) => Input(h, "low")])
+  await save.click()
+  const summary = mark(form, "summary")
+  await expect.poll(() => document.activeElement).toBe(summary)
+  await expect.poll(() => form.getAnimations({ subtree: true })).toEqual([])
+  const { bottom, height, top } = summary.getBoundingClientRect()
+  expect(height).toBeGreaterThan(50)
+  expect(top).toBeGreaterThanOrEqual(0)
+  expect(bottom).toBeLessThanOrEqual(innerHeight)
 })
 
 for (const [name, reduced, style] of [

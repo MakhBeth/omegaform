@@ -195,13 +195,14 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 | Pressing a button | 1px down, almost at once |
 | Popup opening | fades in, moving 4px, 150ms |
 | Popup closing | fades out, 125ms |
-| Error appearing | fades in, 150ms |
+| Error under a field appearing | fades in and opens from no height, 200ms. Where a height can't move to `auto`, today Safari and Firefox, it only fades |
+| Summary appearing | fades in, 200ms. It never opens: it takes the focus at once, and the browser would scroll to a closed box |
 | Loading | spinner, `linear`, 1s a turn |
 | Focus ring | fades in, 200ms, and grows outwards by 2px in the first half; goes away at once |
 
 - With `--omega-speed: 0` everything is immediate, fades included, and the spinner is a still ring. `Status` says in words that the form is saving. This replaces the separate fades for reduced motion.
 - An app that sets a speed other than `0` also overrides the `0` of reduced motion, since its CSS wins over our layer. The documentation says to write it inside `@media (prefers-reduced-motion: no-preference)`.
-- Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours: never a height.
+- Properties are listed one by one, never `all`. Only `transform`, `opacity` and colours, and the height of an error that appears.
 - The error uses a keyframe with only `from`. It fades in when it appears, not every time its text changes.
 - Popups use transitions on `data-starting-style` and `data-ending-style`. Effect UI keeps a closing popup on the page until its transitions end (`kit/internal/transition.ts`). The autocompletes use the same helper (`kit/internal/combobox.ts`). Tried on `multiple` and `autocomplete` on 2026-12-23: the popup is still open while it fades. Afterwards it stays in the DOM as a closed popover.
 

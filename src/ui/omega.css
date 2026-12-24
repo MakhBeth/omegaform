@@ -492,8 +492,34 @@
     transition-timing-function: var(--omega-ease);
   }
 
-  :where([data-omega="error"]) {
-    animation: omega-appear calc(var(--omega-time-enter) * var(--omega-speed)) var(--omega-ease-enter);
+  :where([data-omega="error"], [data-omega="errors"]) {
+    animation: omega-appear calc(200ms * var(--omega-speed)) ease-out;
+  }
+
+  /* Elsewhere a height can't move to `auto`, and it only fades. Never on the summary: it takes the focus
+     while still closed, and the browser wouldn't scroll enough to show it all. */
+  @supports (interpolate-size: allow-keywords) {
+    :where([data-omega="error"]) {
+      interpolate-size: allow-keywords;
+      animation-name: omega-appear, omega-open;
+    }
+
+    /* Room for the errors above it, which open after the browser has scrolled to it. */
+    :where([data-omega="summary"]) {
+      scroll-margin-block-end: 25vh;
+    }
+  }
+
+  @keyframes omega-open {
+    from {
+      height: 0;
+      margin-block-start: 0;
+    }
+
+    from,
+    to {
+      overflow: clip;
+    }
   }
 
   :where([data-omega="submit"][data-loading])::after {
