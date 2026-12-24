@@ -593,7 +593,6 @@
   :where([data-omega="summary"]:focus, [data-omega="choices"]:focus) {
     outline: 2px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
-    /* Linear: browsers round the offset to whole pixels, and a curve would bunch them. */
     animation: omega-ring calc(200ms * var(--omega-speed)) linear;
   }
 
@@ -601,6 +600,11 @@
     from {
       outline-color: transparent;
       outline-offset: 0;
+    }
+
+    /* Browsers round the offset to whole pixels: the last one would jump after the fade. */
+    50% {
+      outline-offset: 2px;
     }
   }
 

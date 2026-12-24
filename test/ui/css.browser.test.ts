@@ -568,6 +568,8 @@ it("the focus ring grows out of its control", async () => {
   ring.pause()
   ring.currentTime = 0
   expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgba(0, 0, 0, 0)", "0px"])
+  ring.currentTime = 110
+  expect(look(input).outlineOffset).toBe("2px")
   expect(ring.effect?.getComputedTiming().duration).toBe(200)
   ring.finish()
   expect([look(input).outlineColor, look(input).outlineOffset]).toEqual(["rgb(0, 0, 0)", "2px"])

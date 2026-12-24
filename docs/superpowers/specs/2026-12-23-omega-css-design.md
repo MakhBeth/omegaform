@@ -197,7 +197,7 @@ An app that wants no motion writes `--omega-speed: 0`, on `:root` or on one form
 | Popup closing | fades out, 125ms |
 | Error appearing | fades in, 150ms |
 | Loading | spinner, `linear`, 1s a turn |
-| Focus ring | fades in and grows from the edge to 2px away, 200ms at a steady pace; goes away at once |
+| Focus ring | fades in, 200ms, and grows from the edge to 2px away in the first half; goes away at once |
 
 - With `--omega-speed: 0` everything is immediate, fades included, and the spinner is a still ring. `Status` says in words that the form is saving. This replaces the separate fades for reduced motion.
 - An app that sets a speed other than `0` also overrides the `0` of reduced motion, since its CSS wins over our layer. The documentation says to write it inside `@media (prefers-reduced-motion: no-preference)`.
