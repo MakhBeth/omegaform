@@ -76,6 +76,8 @@ export const property = (node: Node | undefined, key: string): Node | undefined 
         .at(-1)
     : undefined
 
+export const isUndefined = (node: Node): boolean => node.type === "Identifier" && node.name === "undefined"
+
 export const isFunction = (node: Node | undefined): node is InlineFunction =>
   node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression" || node?.type === "FunctionDeclaration"
 

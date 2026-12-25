@@ -119,6 +119,15 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   }
 }
 
+/** `A.Input(…)`, or `Field(…)` after `const { Input: Field } = form.make(…)`, inside a form or not. */
+export const isInput = (call: ESTree.CallExpression): boolean =>
+  drawnBy(call)?.component === "Input" && nameOf(call.arguments[0]) !== undefined
+  && call.arguments[1] !== undefined && call.arguments[1].type !== "ObjectExpression"
+
+/** The value of an attribute in the `attrs` of an `Input`. */
+export const attributeOf = (call: ESTree.CallExpression, name: string): Node | undefined =>
+  isInput(call) ? property(property(call.arguments[2], "attrs"), name) : undefined
+
 /** A rule that looks at each form of the file. */
 export const formVisitor = (check: (form: DrawnForm) => void) => ({
   CallExpression: (call: ESTree.CallExpression) => {
