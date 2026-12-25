@@ -11,9 +11,14 @@ pnpm exec attw "$tarball" --profile esm-only --exclude-entrypoints omega-form.cs
 
 cp -R test/consumer "$scratch/consumer"
 cd "$scratch/consumer"
+# With its real name, the lint of this repository would read it too.
+mv oxlintrc.json .oxlintrc.json
 npm install --no-audit --no-fund
 npm install --no-audit --no-fund --no-save "$tarball"
 ./node_modules/.bin/tsc
+./node_modules/.bin/oxlint --deny-warnings page.ts
+if ./node_modules/.bin/oxlint lint/bad.ts > lint.txt; then echo "oxlint accepted lint/bad.ts"; exit 1; fi
+grep -q "omega-form(require-root-part)" lint.txt
 node render.ts
 ./node_modules/.bin/vite build
 grep -q "omega-form" dist/assets/*.css

@@ -1,0 +1,6 @@
+{
+  "jsPlugins": ["@omega-effect/form/oxlint"],
+  "rules": {
+    "omega-form/require-root-part": "error"
+  }
+}
