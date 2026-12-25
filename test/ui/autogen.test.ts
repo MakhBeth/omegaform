@@ -641,40 +641,6 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       assert.deepStrictEqual(names(play), ["string", "number"])
     }))
 
-  it.effect("links the summary to a list only when its button is on the page", () =>
-    Effect.gen(function*() {
-      const things = Schema.Array(Schema.Unknown).check(Schema.isMinLength(1))
-      const Things = Schema.Struct({ box: Schema.Struct({ things }) })
-      const undrawn = yield* drawAll(Things)
-      yield* undrawn.click(save)
-      yield* undrawn.expect(summary).toHaveText(/Things Add at least 1/)
-      yield* undrawn.expect(link("Things")).toBeAbsent()
-
-      const { AutoGen, Errors, Form } = formOf(Things)
-      const byHand = (where: "box" | "box.things" | "alone") =>
-        Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
-          init: () => null,
-          update: ($) => $.model,
-          view: (h) =>
-            Form(h, {
-              view: ({ array, root, submit }) => {
-                const add = () => array("box.things").add(h.button).children("Add a thing")
-                return root(h.form).children(
-                  where === "alone" ? add() : AutoGen(h, { draw: { [where]: add } }),
-                  Errors(h),
-                  submit(h.button).children("Save")
-                )
-              }
-            })
-        })
-      for (const where of ["box", "box.things", "alone"] as const) {
-        const play = yield* HtmlPlay.make(byHand(where), {})
-        yield* play.click(save)
-        const id = play.root.query(button("Add a thing"))?.attrs?.["id"] ?? assert.fail("no id")
-        yield* play.expect(link("Things")).toHaveAttribute("href", `#${id}`)
-      }
-    }).pipe(warnings))
-
   it.effect("warns once about a field it can't draw", () =>
     Effect.gen(function*() {
       const texts = yield* warnings(Effect.gen(function*() {
@@ -980,20 +946,6 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         pageOf(Named, (h, { AutoGen }) => AutoGen(h, { omit: ["id"], labelMap: { id: "Code" } }), {
           initial: { name: "Ada" }
         }),
-        {}
-      )
-      yield* play.click(save)
-      yield* play.expect(summary).toHaveText("The form includes errorsCode Enter a value")
-    }))
-
-  it.effect("keeps the label one AutoGen gives when another has it undefined", () =>
-    Effect.gen(function*() {
-      const play = yield* HtmlPlay.make(
-        pageOf(Named, (h, { AutoGen }) => [
-          AutoGen(h, { pick: ["name"], labelMap: { id: "Code" } }),
-          // SAFETY: it compiles in a project without `exactOptionalPropertyTypes`.
-          AutoGen(h, { omit: ["name", "id"], labelMap: { id: undefined } as {} })
-        ], { initial: { name: "Ada" } }),
         {}
       )
       yield* play.click(save)

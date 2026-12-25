@@ -1,11 +1,8 @@
 import { Effect, Match, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { lookup } from "../core/meta.ts"
-import { drawsList, outline } from "../core/outline.ts"
 import { nameOf } from "../core/path.ts"
 import { rowPath } from "../core/state.ts"
-import { drawable } from "./autogen.ts"
 import { type Classes, marked } from "./classes.ts"
 import type { Made } from "./form.ts"
 import { addId } from "./rows.ts"
@@ -68,7 +65,7 @@ const FocusControl = Command.make("OmegaForm.focusControl", { args: { id: Schema
 // On the page also when empty: screen readers announce only what appears in an element already there.
 export const errorsFor = <const Name extends string, T, E, A, R>(
   name: Name,
-  { Form, readField, root }: Made<Name, T, E, A, R>,
+  { Form, readField }: Made<Name, T, E, A, R>,
   view: SummaryView,
   classes: Classes
 ) => {
@@ -94,14 +91,6 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const general = new Set(form.errors.flatMap(({ message, path }) => path === "" ? [message] : []))
       const messages = new Map([...form.messages].filter(([path]) => path !== ""))
       const fields = new Map(form.fields.map((field) => [field.path, field]))
-      const hasList = [...messages.keys()].some((path) =>
-        !fields.has(path) && lookup(root, path, form.state.draft)?.type === "array"
-      )
-      const outlines = hasList
-        ? form.generated.map((options) =>
-            outline(root, form.state, { ...options, drawn: new Set(options.drawn), drawable })
-          )
-        : []
       const entries = [...messages].map(([path, [message = ""]]) => {
         const drawn = fields.get(path)
         const field = readField(form, path, { label: drawn === undefined ? form.labels[nameOf(path)] : drawn.label })
@@ -113,10 +102,8 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
           Match.when("none", () => ""),
           Match.exhaustive
         )
-        const keyed = rowPath(form.state.rowKeys, path)
-        const hasAdd = outlines.length === 0 || outlines.some((blocks) => drawsList(blocks, keyed))
-        const list = node?.type === "array" && node.rest !== undefined && hasAdd
-          ? addId(h.id("summary"), keyed)
+        const list = node?.type === "array" && node.rest !== undefined && !form.isOut(nameOf(path))
+          ? addId(h.id("summary"), rowPath(form.state.rowKeys, path))
           : undefined
         return {
           path,

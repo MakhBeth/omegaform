@@ -67,20 +67,6 @@ const objectsIn = (node: Node): ReadonlyArray<AST.Objects> =>
     Match.orElse(() => [])
   )
 
-/** Whether the list at `path` is on the page, or left to a function in `draw`. */
-export const drawsList = (blocks: Blocks, path: string): boolean =>
-  blocks.some((block) =>
-    Match.value(block).pipe(
-      Match.discriminators("type")({
-        custom: (custom) => contains(custom.path, path),
-        section: (section) => drawsList(section.blocks, path),
-        list: (list) =>
-          list.path === path || (contains(list.path, path) && list.rows.some((row) => drawsList(row.blocks, path)))
-      }),
-      Match.orElse(() => false)
-    )
-  )
-
 /** The blocks a form draws for `root`, with the rows and the branches the draft has now. */
 export const outline = (root: Node, state: FormState, options: OutlineOptions): Blocks => {
   const { drawable, drawn, order = [] } = options
@@ -94,10 +80,10 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
   const positions = new Map(order.map((name, position) => [name, position]))
   const byOrder = Order.mapInput(Order.Number, ({ path }: Place) => positions.get(nameOf(path)) ?? order.length)
 
-  /** What a list holds, through the lists in it. A list that holds itself ends in a list. */
-  const itemsIn = (node: Node, lists: ReadonlySet<Node> = new Set()): ReadonlyArray<Node> =>
-    node.type === "array" && node.rest !== undefined && !drawable(node) && !lists.has(node)
-      ? [...node.elements, node.rest].flatMap((item) => itemsIn(item, new Set([...lists, node])))
+  /** What a list holds, through the lists in it. */
+  const itemsIn = (node: Node): ReadonlyArray<Node> =>
+    node.type === "array" && node.rest !== undefined && !drawable(node)
+      ? [...node.elements, node.rest].flatMap(itemsIn)
       : [node]
 
   const opens = (node: Node): boolean =>

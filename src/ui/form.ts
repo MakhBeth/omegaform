@@ -25,7 +25,7 @@ import { type FormState, indexPath, isDirty, rejections, rowPath, rows, unfilled
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
-import { controlAttrs, fieldReaderFor, type Generated, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
+import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, rowPartsFor, RowTarget } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
@@ -86,8 +86,7 @@ const Report = Schema.Union([
   Schema.TaggedStruct("Generated", {
     pick: Schema.UndefinedOr(Schema.Array(Schema.String)),
     omit: Schema.UndefinedOr(Schema.Array(Schema.String)),
-    labels: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
-    drawn: Schema.Array(Schema.String)
+    labels: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
   })
 ])
 
@@ -104,8 +103,15 @@ const fieldsIn = ({ rowKeys }: FormState, collected: ReadonlyArray<Report>) =>
 
 const generatedIn = (collected: ReadonlyArray<Report>) => collected.filter((report) => report._tag === "Generated")
 
-const mayLeaveOut = (generated: ReadonlyArray<Generated>) =>
-  generated.length > 0 && generated.every(({ omit = [], pick }) => pick !== undefined || omit.length > 0)
+const isOutIn = (collected: ReadonlyArray<Report>) => {
+  const generated = generatedIn(collected)
+  return (name: string) => generated.length > 0 && generated.every((selection) => leavesOut(selection)(name))
+}
+
+const mayLeaveOut = (collected: ReadonlyArray<Report>) => {
+  const generated = generatedIn(collected)
+  return generated.length > 0 && generated.every(({ omit = [], pick }) => pick !== undefined || omit.length > 0)
+}
 
 const Root = Html.ref("OmegaForm", "form")
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
@@ -214,11 +220,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   /** With row keys, the fields every `AutoGen` leaves out, nobody draws and nobody gave a value. */
   const missingIn = (state: FormState, collected: ReadonlyArray<Report>): ReadonlyArray<string> => {
-    const generated = generatedIn(collected)
     // Otherwise every edit of a valid form would walk the whole draft for nothing.
-    if (!mayLeaveOut(generated)) return []
+    if (!mayLeaveOut(collected)) return []
     const fields = fieldsIn(state, collected)
-    return unfilled(root, state, (name) => generated.every((selection) => leavesOut(selection)(name)))
+    return unfilled(root, state, isOutIn(collected))
       .filter((path) => !fields.some((field) => contains(field.path, path)))
       .map((path) => rowPath(state.rowKeys, path))
   }
@@ -271,10 +276,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       trans,
       fields,
       summary: summaryOf(collected),
-      labels: Object.fromEntries(generatedIn(collected).flatMap(({ labels }) =>
-        Object.entries(labels).filter(([, label]) => label !== undefined)
-      )),
-      generated: generatedIn(collected)
+      labels: Object.fromEntries(generatedIn(collected).flatMap(({ labels }) => Object.entries(labels))),
+      isOut: isOutIn(collected)
     }
   }
 

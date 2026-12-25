@@ -22,7 +22,7 @@ const PartMessage = UiSchema.TaggedEnum({
 
 const Names = Schema.UndefinedOr(Schema.Array(Schema.String))
 
-export const drawable = (node: Node): boolean => detect(node) !== "unknown"
+const drawable = (node: Node): boolean => detect(node) !== "unknown"
 
 /** What a function in `draw` may return. */
 type Drawn<M, R> = View.Content<M, R> | string | false | null | View.Children<M, R>
@@ -68,7 +68,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { drawn, labels, omit, pick }) => ({ _tag: "Generated", pick, omit, labels, drawn })
+        report: (_model, { labels, omit, pick }) => ({ _tag: "Generated", pick, omit, labels })
       }
     }
   }).make({

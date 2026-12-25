@@ -106,9 +106,6 @@ const Expr = Schema.Union([
   Schema.TaggedStruct("Add", { left: Schema.suspend((): Schema.Codec<Expr> => Expr) })
 ])
 
-type Nested = ReadonlyArray<Nested>
-const Nested = Schema.Array(Schema.suspend((): Schema.Codec<Nested> => Nested))
-
 describe("outline", () => {
   it("draws the fields of the root in the order of the schema", () => {
     draws(Schema.Struct({ a: Text, b: Finite }), "a b")
@@ -310,10 +307,6 @@ describe("outline", () => {
     draws(Comment, "text", { initial: { replies: [{}] } })
     draws(Grid, "text", { initial: { cells: [[{}]] } })
     draws(Thread, "text !replies")
-  })
-
-  it("leaves a list that holds itself undrawn", () => {
-    draws(Schema.Struct({ nested: Nested }), "!nested")
   })
 
   it("stops at two structs that hold each other", () => {
