@@ -238,6 +238,27 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
       yield* play.expect(Locator.tag("input")).toHaveAttribute("class", "c-input")
     }))
 
+  it.effect("reach the sections and lists of AutoGen", () =>
+    Effect.gen(function*() {
+      const City = Schema.Struct({ city: Schema.String })
+      const Drawn = OmegaForm.init({ classes }).make(
+        "DrawnForm",
+        Schema.Struct({ home: Schema.NullOr(City), work: Schema.NullOr(City), sites: Schema.Array(City) })
+      )
+      const Page = Html.component(page).make({
+        ...still,
+        view: (h) =>
+          Drawn.Form(h, {
+            props: { initial: { home: { city: "" } } },
+            view: ({ root }) => root(h.form).children(Drawn.AutoGen(h))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      for (const key of ["section", "section-title", "section-add", "section-remove", "list-title"]) {
+        yield* play.expect(mark(key)).toHaveAttribute("class", `c-${key}`)
+      }
+    }))
+
   it.effect("are only of the forms made with them", () =>
     Effect.gen(function*() {
       const Other = OmegaForm.init({ classes: { input: "other" } }).make("OtherForm", All)

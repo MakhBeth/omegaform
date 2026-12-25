@@ -928,3 +928,106 @@ it("nothing in a row reacts to the pointer while the form saves", async () => {
     expect(colors(), value).not.toEqual(before)
   }
 })
+
+const City = Schema.Struct({ city: Schema.String })
+const Generated = OmegaForm.init().make("GeneratedForm", Schema.Struct({
+  name: Schema.String,
+  address: Schema.NullOr(City),
+  billing: Schema.NullOr(City),
+  contact: City,
+  people: Schema.Array(Schema.Struct({ home: City })),
+  note: Schema.String
+}))
+
+const mountGenerated = async ({ long = false, style }: { readonly long?: boolean; readonly style?: string } = {}) => {
+  const named = long ? { address: word, billing: word, contact: word, people: word, "people.home": word } : {}
+  const mounted = await mountForm(
+    (h) =>
+      Generated.Form(h, {
+        props: { initial: { address: { city: "" }, contact: { city: "" }, people: [{ home: { city: "" } }] } },
+        view: ({ root }) => root(h.form).children(Generated.AutoGen(h, { labelMap: named }))
+      }),
+    style === undefined ? {} : { style }
+  )
+  cleanups.push(mounted.close)
+  return mounted.element
+}
+
+it("sections and lists don't leave a narrow page", async () => {
+  styles()
+  const form = await mountGenerated({ long: true, style: "width: 320px" })
+  for (const size of ["16px", "32px"]) {
+    rootSize(size)
+    expect(form.scrollWidth, size).toBeLessThanOrEqual(form.clientWidth)
+  }
+})
+
+it("the titles of sections and lists stand out from the labels", async () => {
+  styles()
+  const form = await mountGenerated()
+  const weight = (value: string) => Number(look(mark(form, value)).fontWeight)
+  for (const value of ["section-title", "list-title"]) expect(weight(value), value).toBeGreaterThan(weight("label"))
+})
+
+it("the buttons of sections look like the ones of rows", async () => {
+  styles({ after: ":root { --omega-speed: 0 }" })
+  const form = await mountGenerated()
+  const pairs = [["section-add", "row-add"], ["section-remove", "row-remove"]] as const
+  for (const size of ["8px", "16px"]) {
+    rootSize(size)
+    for (const [own, row] of pairs) {
+      expect(height(mark(form, own)), own).toBeGreaterThanOrEqual(height(mark(form, row)))
+    }
+  }
+  const colors = (element: Element) => {
+    const { backgroundColor, borderBlockStartColor, borderStartStartRadius, color } = look(element)
+    return [backgroundColor, borderBlockStartColor, borderStartStartRadius, color]
+  }
+  await userEvent.keyboard("{Tab}")
+  for (const [own, row] of pairs) {
+    const [one, other] = [mark(form, own), mark(form, row)]
+    expect(colors(one), own).toEqual(colors(other))
+    await userEvent.hover(other)
+    const hovered = colors(other)
+    await userEvent.hover(one)
+    expect(colors(one), `${own} hovered`).toEqual(hovered)
+    await userEvent.unhover(one)
+    other.focus()
+    const ring = look(other).outline
+    one.focus()
+    expectRing(one)
+    expect(look(one).outline, own).toBe(ring)
+    one.toggleAttribute("disabled", true)
+    other.toggleAttribute("disabled", true)
+    expect(colors(one), `${own} disabled`).toEqual(colors(other))
+    await userEvent.hover(one, { force: true })
+    expect(colors(one), `${own} disabled and hovered`).toEqual(colors(other))
+  }
+})
+
+it("a section has the border of a row, and the ring when it takes the focus", async () => {
+  styles()
+  const form = await mountGenerated()
+  const section = find(form, "[data-omega-form=section][tabindex]")
+  const edges = (element: Element) => {
+    const { borderBlockStart, borderStartStartRadius, marginBlockEnd, minWidth, padding } = look(element)
+    return [borderBlockStart, borderStartStartRadius, marginBlockEnd, minWidth, padding]
+  }
+  expect(edges(section)).toEqual(edges(mark(form, "row")))
+  await userEvent.keyboard("{Tab}")
+  section.focus()
+  expectRing(section)
+})
+
+it("generated blocks are as far apart as hand-written fields", async () => {
+  styles()
+  const form = await mountGenerated()
+  const blocks = [...find(form, "form > div").children].flatMap((block) =>
+    block.matches("div:not([data-omega-form])") ? [...block.children] : [block]
+  )
+  const gaps = blocks.slice(1).map((block, index) => Math.round(box(block).top - box(blocks[index]!).bottom))
+  expect(blocks.map((block) => block.getAttribute("data-omega-form"))).toEqual(
+    ["field", "section", "section-add", "section", "list-title", "row", "row-add", "field"]
+  )
+  expect(gaps).toEqual([16, 16, 16, 16, 4, 16, 16])
+})
