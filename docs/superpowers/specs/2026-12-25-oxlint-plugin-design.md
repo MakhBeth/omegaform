@@ -52,7 +52,7 @@ An error is something that breaks for people, or that is lost without a word. A 
 | `no-make-in-view` | error | `make("Name", schema)` inside a `view`, or inside a function whose first parameter is `h` |
 | `require-root-part` (missing) | error | A view that never draws `root` |
 | `no-disabled-submit` | error | `.disabled(…)`, `.attr("disabled", …)` or `.attrs({ disabled })` on `submit(…)`, or on the element given to it |
-| `errors-before-buttons` | warn **(call)** | `Errors` after `submit`, or an `Input` or `AutoGen` after `Errors`. Silent without `submit`, with more than one `Errors` or `submit`, and when `Errors` or `submit` is kept in a variable, because the code no longer says where it is drawn. An `Input` or `AutoGen` in a variable is skipped |
+| `errors-before-buttons` | warn **(call)** | `Errors` after `submit`, or between two `Input` or `AutoGen`. Before the first field is fine (Davide, 2026-12-25): the sources disagree between there and right before the button, and the focus moves to `Errors` anyway. Silent without `submit`, with more than one `Errors` or `submit`, and when `Errors` or `submit` is kept in a variable, because the code no longer says where it is drawn. An `Input` or `AutoGen` in a variable is skipped |
 | `require-errors-on-large-form` (missing) | warn | No `Errors` in a view that draws `submit`, with more than 2 `Input`, or with an `AutoGen` without `pick` |
 | `require-status-with-save` (missing) | error **(call)** | No `Status` when the `make` of the form, in the same file, has `save` |
 
@@ -92,7 +92,7 @@ Each one says what happens to people, then what to write. `{{…}}` is filled in
 | `no-make-in-view` | `make` in a view creates a new form at every render, and what people wrote is lost. Move it to the top level of the module. |
 | `require-root-part` | Without `root` nothing submits this form. Wrap the fields: `root(h.form).children(…)`. |
 | `no-disabled-submit` | A disabled button can't say what is missing, and it loses the focus. Remove `disabled`: OmegaForm ignores further presses while it saves. |
-| `errors-before-buttons` | People look for what went wrong right before the button. Put `Errors(h)` after the last field and before `submit`. |
+| `errors-before-buttons` | People can miss errors after the button, or between two fields. Put `Errors(h)` right before `submit`, or before the first field. |
 | `require-errors-on-large-form` | With this many fields an error can be off screen. Add `Errors(h)` right before `submit`. |
 | `require-status-with-save` | Without `Status` screen readers don't hear that the form is saving. Add `Status(h)` after `submit`. |
 | `annotate-after-check` | An annotation before `.check` is lost, and OmegaForm doesn't see this `{{key}}`. Move `.annotate` after the last `.check`. |

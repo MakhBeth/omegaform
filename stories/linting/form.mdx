@@ -48,14 +48,14 @@ submit(h.button).children("Sign up")
 
 ## errors-before-buttons
 
-Warning. People look for what went wrong right before the button.
+Warning. After the button, or between two fields, people can miss what went wrong.
 
 ```ts
 // Wrong
 root(h.form).children(
-  SignupForm.Errors(h),
   SignupForm.Input(h, "name"),
-  submit(h.button).children("Sign up")
+  submit(h.button).children("Sign up"),
+  SignupForm.Errors(h)
 )
 
 // Right
@@ -65,6 +65,8 @@ root(h.form).children(
   submit(h.button).children("Sign up")
 )
 ```
+
+Before the first field works too: after a failed submit, OmegaForm moves the focus to `Errors` wherever it is.
 
 ## require-errors-on-large-form
 

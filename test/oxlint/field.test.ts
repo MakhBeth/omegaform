@@ -29,9 +29,7 @@ tester.run("no-blur-validation-everywhere", noBlurValidationEverywhere, {
   valid: [
     drawn(onBlur("a", "true")),
     drawn(onBlur("a", "true"), input("b")),
-    drawn(onBlur("a", "guide"), onBlur("b", "guide")),
-    drawn(onBlur("a", "true"), onBlur("b", "true"), "fields(h)"),
-    drawn(onBlur("a", "true"), onBlur("b", "true"), `A.AutoGen(h, { pick: ["c"] })`)
+    drawn(onBlur("a", "guide"), onBlur("b", "guide"))
   ],
   invalid: [
     { code: drawn(onBlur("a", "true"), onBlur("b", "true")), errors: [{ messageId: "everywhere" }] }

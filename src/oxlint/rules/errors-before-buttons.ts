@@ -1,4 +1,5 @@
 import type { Rule } from "@oxlint/plugins"
+import type { Node } from "../ast.ts"
 import { formVisitor } from "../form.ts"
 
 export const errorsBeforeButtons: Rule = {
@@ -6,7 +7,7 @@ export const errorsBeforeButtons: Rule = {
     type: "suggestion",
     messages: {
       misplaced:
-        "People look for what went wrong right before the button. Put `Errors(h)` after the last field and before `submit`."
+        "People can miss errors after the button, or between two fields. Put `Errors(h)` right before `submit`, or before the first field."
     }
   },
   create: ({ report }) =>
@@ -15,8 +16,9 @@ export const errorsBeforeButtons: Rule = {
       const [submit, ...otherSubmits] = part("submit")
       if (errors === undefined || submit === undefined || otherErrors.length + otherSubmits.length > 0) return
       if (isKept(errors) || isKept(submit)) return
-      const fieldAfter = [...drawn("Input"), ...drawn("AutoGen")]
-        .some((field) => !isKept(field) && field.range[0] > errors.range[0])
-      if (fieldAfter || errors.range[0] > submit.range[0]) report({ node: errors, messageId: "misplaced" })
+      const isBefore = (field: Node) => field.range[0] < errors.range[0]
+      const fields = [...drawn("Input"), ...drawn("AutoGen")].filter((field) => !isKept(field))
+      const isBetweenFields = fields.some(isBefore) && !fields.every(isBefore)
+      if (isBetweenFields || isBefore(submit)) report({ node: errors, messageId: "misplaced" })
     })
 }

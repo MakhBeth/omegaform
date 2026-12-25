@@ -84,6 +84,8 @@ tester.run("errors-before-buttons", errorsBeforeButtons, {
   valid: [
     drawn(input("a"), errors, submit),
     drawn(errors, submit, status),
+    drawn(errors, input("a"), submit),
+    drawn(errors, autoGen, submit),
     drawn(submit, errors, submit),
     drawn(submit, errors, errors),
     drawn(errors, input("a")),
@@ -93,8 +95,9 @@ tester.run("errors-before-buttons", errorsBeforeButtons, {
   ],
   invalid: [
     { code: drawn(submit, errors), errors: [{ messageId: "misplaced" }] },
-    { code: drawn(errors, input("a"), submit), errors: [{ messageId: "misplaced" }] },
-    { code: drawn(errors, autoGen, submit), errors: [{ messageId: "misplaced" }] }
+    { code: drawn(input("a"), submit, errors), errors: [{ messageId: "misplaced" }] },
+    { code: drawn(input("a"), errors, input("b"), submit), errors: [{ messageId: "misplaced" }] },
+    { code: drawn(input("a"), errors, autoGen, submit), errors: [{ messageId: "misplaced" }] }
   ]
 })
 
@@ -121,6 +124,11 @@ tester.run("require-errors-on-large-form", requireErrorsOnLargeForm, {
     `const { Form, Input, Errors: Summary } = form.make("A", S)
     const Page = { view: (h) => Form(h, { view: ({ root, submit }) => root(h.form).children(
       Input(h, "a"), Input(h, "b"), Input(h, "c"), Summary(h), submit(h.button)
+    ) }) }`,
+    // A form inside an object isn't checked, or its Errors would look missing here.
+    `const { Form, Input } = forms.signup
+    const Page = { view: (h) => Form(h, { view: ({ root, submit }) => root(h.form).children(
+      Input(h, "a"), Input(h, "b"), Input(h, "c"), forms.signup.Errors(h), submit(h.button)
     ) }) }`,
     `const A = form.make("A", S)
     const { Errors } = A

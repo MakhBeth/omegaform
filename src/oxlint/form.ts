@@ -60,14 +60,15 @@ interface Drawn {
 
 const destructured = (call: ESTree.CallExpression, local: string): Drawn | undefined => {
   const declarator = declarationSeen(call, ({ id }) => id.type === "ObjectPattern" && localNames(id).includes(local))
-  if (declarator === undefined) return undefined
+  const init = declarator?.init
+  if (declarator === undefined || (init?.type !== "Identifier" && init?.type !== "CallExpression")) return undefined
   const component = taken(declarator.id, declarator).named.find((name) => name.local === local)?.key
-  const source = declarator.init?.type === "Identifier" ? declarator.init.name : declarator.id
+  const source = init.type === "Identifier" ? init.name : declarator.id
   return component === undefined || isFromEffect(call, source) ? undefined : { component, source }
 }
 
 const isFromEffect = (node: Node, source: string | Node): boolean =>
-  Predicate.isString(source) && effectImports(node).includes(source.split(".")[0] ?? "")
+  Predicate.isString(source) && effectImports(node).includes(source)
 
 const drawnBy = (call: ESTree.CallExpression): Drawn | undefined => {
   if (call.callee.type === "Identifier") return destructured(call, call.callee.name)

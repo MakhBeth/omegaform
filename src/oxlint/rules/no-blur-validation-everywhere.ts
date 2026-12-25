@@ -11,10 +11,10 @@ export const noBlurValidationEverywhere: Rule = {
     }
   },
   create: ({ report }) =>
-    formVisitor(({ call, drawn, hasUnseenHelper }) => {
+    formVisitor(({ call, drawn }) => {
       const inputs = drawn("Input")
-      if (inputs.length < 2 || hasUnseenHelper || drawn("AutoGen").length > 0) return
-      if (inputs.every(validatesOnBlur)) report({ node: call.callee, messageId: "everywhere" })
+      if (inputs.length < 2 || !inputs.every(validatesOnBlur)) return
+      report({ node: call.callee, messageId: "everywhere" })
     })
 }
 

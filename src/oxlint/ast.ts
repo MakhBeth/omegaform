@@ -33,22 +33,15 @@ const keyOf = (key: Node, computed: boolean): string | undefined => {
   return key.type === "Literal" && Predicate.isString(key.value) ? key.value : undefined
 }
 
-const pathOf = (node: Node): string | undefined => {
-  if (node.type === "Identifier") return node.name
-  if (node.type !== "MemberExpression" || node.computed) return undefined
-  const object = pathOf(node.object)
-  return object === undefined ? undefined : `${object}.${keyOf(node.property, false)}`
-}
-
 /** `A.Form(…)` and `Form(…)` → "Form". */
 export const calledName = ({ callee }: ESTree.CallExpression): string | undefined => {
   if (callee.type === "Identifier") return callee.name
   return callee.type === "MemberExpression" ? keyOf(callee.property, callee.computed) : undefined
 }
 
-/** `A.Form(…)` → "A", `forms.a.Form(…)` → "forms.a", `Form(…)` → undefined. */
+/** `A.Form(…)` → "A", `Form(…)` → undefined. */
 export const calledOn = ({ callee }: ESTree.CallExpression): string | undefined =>
-  callee.type === "MemberExpression" ? pathOf(callee.object) : undefined
+  callee.type === "MemberExpression" && callee.object.type === "Identifier" ? callee.object.name : undefined
 
 /** `form` in `form.a(…).b(…)`. */
 export const chainStart = (node: Node): Node => {
