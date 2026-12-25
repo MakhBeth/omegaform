@@ -1,6 +1,6 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm turns an [Effect](https://effect.website) Schema into a strictly typed, accessible Effect UI form — with validation, error summaries, focus management, saving states and server rejections built in.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
 
 **[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
 
