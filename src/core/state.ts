@@ -201,9 +201,10 @@ export const change = (root: Node, state: FormState, path: string, value: unknow
     ? undefined
     : (list: string, rows: unknown) => contains(around, list) && get(state.draft, list) !== rows
   const draft = write(root, state.draft, path, value)
+  if (draft === state.draft) return state
   // Nobody has written in a field that started again.
   const kept = state.edited.filter((name) => !contains(around, name) || get(draft, name) === get(state.draft, name))
-  return edit(around === path ? state : { ...state, edited: kept }, draft, around, restarted)
+  return edit({ ...state, edited: kept }, draft, around, restarted)
 }
 
 export const clearField = (root: Node, state: FormState, path: string): FormState =>

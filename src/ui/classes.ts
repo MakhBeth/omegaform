@@ -37,6 +37,8 @@ export type Mark =
   | "row-add"
   | "section"
   | "section-title"
+  | "section-add"
+  | "section-remove"
   | "list-title"
   | "submit"
   | "summary"

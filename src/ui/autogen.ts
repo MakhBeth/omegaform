@@ -11,8 +11,14 @@ import { FormMessage, type Made } from "./form.ts"
 import type { inputFor } from "./input.ts"
 import { detect } from "./inputs/index.ts"
 import { addId, rowPartsFor } from "./rows.ts"
+import { sectionPartsFor } from "./sections.ts"
 
-const RowMessage = UiSchema.TaggedEnum({ AddedRow: { path: Schema.String }, RemovedRow: { path: Schema.String } })
+const PartMessage = UiSchema.TaggedEnum({
+  AddedRow: { path: Schema.String },
+  RemovedRow: { path: Schema.String },
+  AddedStruct: { path: Schema.String },
+  RemovedStruct: { path: Schema.String }
+})
 
 const Names = Schema.UndefinedOr(Schema.Array(Schema.String))
 
@@ -58,7 +64,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
       drawn: Schema.Array(Schema.String)
     }),
     model: Schema.Null,
-    message: RowMessage,
+    message: PartMessage,
     reads: {
       form: {
         provider: Form,
@@ -69,7 +75,9 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
     init: () => null,
     update: {
       AddedRow: ($, { path }) => $.send(Form, FormMessage.AddedRow({ path })),
-      RemovedRow: ($, { path }) => $.send(Form, FormMessage.RemovedRow({ path }))
+      RemovedRow: ($, { path }) => $.send(Form, FormMessage.RemovedRow({ path })),
+      AddedStruct: ($, { path }) => $.send(Form, FormMessage.AddedStruct({ path })),
+      RemovedStruct: ($, { path }) => $.send(Form, FormMessage.RemovedStruct({ path }))
     },
     parts: (p) => {
       const { form } = p.reads
@@ -77,9 +85,13 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
       return {
         form,
         array: rowPartsFor(p, form, classes, {
-          added: (path) => RowMessage.AddedRow({ path }),
-          removed: (path) => RowMessage.RemovedRow({ path })
+          added: (path) => PartMessage.AddedRow({ path }),
+          removed: (path) => PartMessage.RemovedRow({ path })
         }, prefix),
+        section: sectionPartsFor(p, form, classes, {
+          added: (path) => PartMessage.AddedStruct({ path }),
+          removed: (path) => PartMessage.RemovedStruct({ path })
+        }),
         id: (part: "list-title" | "add", path: string) => part === "add" ? addId(prefix, path) : p.id(part, path)
       }
     }
@@ -99,8 +111,9 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
       // Two of them need a key each, and it has to last while the options change: no two pick the same field.
       key: pick === undefined ? "" : `pick ${pick[0]}`,
       props: { pick, omit, order, labels, drawn },
-      view: ({ array, form, id }) => {
+      view: ({ array, form, id, section }) => {
         const { state, trans } = form
+        const removeText = trans?.("form.remove_part") ?? "Remove"
         const at = (path: string) => indexPath(state.rowKeys, path) ?? path
         const fieldAt = (path: string) => readField(form, at(path), { label: labels[nameOf(path)] })
 
@@ -124,13 +137,23 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
                 warn(name)
                 return []
               },
-              absent: () => [],
-              section: ({ blocks, path }) => [
-                h.fieldset.key(path).attrs(marked(classes, "section")).children(
-                  h.legend.attrs(marked(classes, "section-title")).children(fieldAt(path).label),
-                  blocks.flatMap(drawBlock)
-                )
-              ],
+              absent: ({ path }) => {
+                const { label } = fieldAt(path)
+                return [
+                  section(path).add(h.button.key(path)).children(trans?.("form.add_section", { label }) ?? `Add ${label}`)
+                ]
+              },
+              section: ({ blocks, optional, path }) => {
+                const parts = section(path)
+                const root = h.fieldset.key(path)
+                return [
+                  (optional ? parts.root(root) : root.attrs(marked(classes, "section"))).children(
+                    parts.title(h.legend).children(fieldAt(path).label),
+                    blocks.flatMap(drawBlock),
+                    optional ? parts.remove(h.button).children(removeText) : null
+                  )
+                ]
+              },
               list: ({ path, rows }) => {
                 const { label } = fieldAt(path)
                 const parts = array(path)
@@ -144,7 +167,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
                       return row.root(h.fieldset).children(
                         row.title(h.legend.attr("hidden", plain ? "" : undefined)).children(title),
                         plain ? drawInput(h, path, { label: title, rowsToAdd: "outer" }) : blocks.flatMap(drawBlock),
-                        row.remove(h.button).children(trans?.("form.remove_part") ?? "Remove")
+                        row.remove(h.button).children(removeText)
                       )
                     }),
                     parts.error(h.p),

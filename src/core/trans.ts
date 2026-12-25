@@ -14,6 +14,7 @@ export interface MessageParams {
   /** How the summary names a field in a row. `row` is `"2.1"` for the first row in the second one. */
   readonly "form.row_label": { readonly label: string; readonly row: string }
   readonly "form.add_row": Record<never, never>
+  readonly "form.add_section": { readonly label: string }
   readonly "form.remove_part": Record<never, never>
   /** `row` counts from 1. */
   readonly "form.row_title": { readonly label: string; readonly row: number }

@@ -24,7 +24,7 @@ import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
-import { focusInvalidList, focusRow, rowPartsFor } from "./rows.ts"
+import { focusInvalidList, focusRow, rowPartsFor, RowTarget } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -52,6 +52,8 @@ export const FormMessage = UiSchema.TaggedEnum({
   LeftField: { path: Schema.String },
   AddedRow: { path: Schema.String },
   RemovedRow: { path: Schema.String },
+  AddedStruct: { path: Schema.String },
+  RemovedStruct: { path: Schema.String },
   SubmittedForm: {},
   ClickedReset: {},
   ClickedClear: {},
@@ -162,7 +164,7 @@ const FocusRejected = Command.make(
 // Taking out a row takes its button too, and the focus with it. A new row is drawn only after the render.
 const FocusRow = Command.make(
   "OmegaForm.focusRow",
-  { args: { path: Schema.String, to: Schema.Literals(["row", "control", "add"]) } },
+  { args: { path: Schema.String, to: RowTarget } },
   ({ path, to }) =>
     Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
       Effect.map(Option.map((form) => "ownerDocument" in form ? focusRow(form, path, to) : undefined)),
@@ -240,7 +242,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     events: Events,
     shares: {
       value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
-      receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow"],
+      receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
     restore: false
@@ -287,6 +289,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             path: rowPath(session.state.rowKeys, next?.path ?? list),
             to: next === undefined ? "add" : "row"
           }))
+      },
+      AddedStruct: ($, { path }) => {
+        const index = indexIn($.model, path)
+        if (index === undefined) return $.model
+        const session = changeField(root, decoder, $.model.session, index, {})
+        return $.evolve({ session, removed: undefined }).run(FocusRow.make({ path, to: "section" }))
+      },
+      RemovedStruct: ($, { path }) => {
+        const index = indexIn($.model, path)
+        if (index === undefined) return $.model
+        const session = changeField(root, decoder, $.model.session, index, undefined)
+        return $.evolve({ session, removed: undefined }).run(FocusRow.make({ path, to: "section-add" }))
       },
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model

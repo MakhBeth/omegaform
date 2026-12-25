@@ -56,6 +56,8 @@ const classes = {
   "row-add": "c-row-add",
   section: "c-section",
   "section-title": "c-section-title",
+  "section-add": "c-section-add",
+  "section-remove": "c-section-remove",
   "list-title": "c-list-title",
   submit: "c-submit",
   summary: "c-summary",

@@ -1,6 +1,6 @@
 import { assert, layer, vi } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
-import { type Component, Renderer, UiSchema, type View } from "effect/ui"
+import { Command, type Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -71,6 +71,14 @@ const People = Schema.Struct({ people: Schema.Array(Person) })
 const Untitled = Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString })) })
 const people = (...given: ReadonlyArray<string>) => ({ people: given.map((name) => ({ name })) })
 
+const Home = Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString })
+const Addressed = Schema.Struct({ address: Schema.NullOr(Home) })
+const home = { street: "Via Roma", city: "Turin" }
+
+class Wait extends Command.Service<Wait>()("Wait", { success: Schema.Void, error: OmegaForm.Rejected }) {
+  static readonly layer = this.toLayer(() => Effect.never)
+}
+
 const Pet = Schema.Union([
   Schema.TaggedStruct("Cat", { lives: Schema.Finite }),
   Schema.TaggedStruct("Dog", { breed: Schema.NonEmptyString })
@@ -97,7 +105,7 @@ const Counting = Renderer.slowPhases({
   }
 })
 
-layer(Layer.mergeAll(TestHost.layer(), Counting), { buildPerTest: true })("AutoGen", (it) => {
+layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: true })("AutoGen", (it) => {
   const warnings = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.suspend(() => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined)
@@ -287,6 +295,156 @@ layer(Layer.mergeAll(TestHost.layer(), Counting), { buildPerTest: true })("AutoG
       yield* play.click(save)
       yield* play.expect(summary).toHaveText(/Team Add at least 2/)
       yield* play.expect(link("Team")).toBeAbsent()
+    }))
+
+  const drawAll = <T, E>(schema: Schema.Codec<T, E>, initial?: unknown) =>
+    HtmlPlay.make(pageOf(schema, (h, { AutoGen }) => AutoGen(h), { initial }), {})
+
+  it.effect("saves null for an optional struct nobody added", () =>
+    Effect.gen(function*() {
+      const play = yield* drawAll(Addressed)
+      yield* play.expect(button("Add Address")).toExist()
+      yield* play.expect(group("Address")).toBeAbsent()
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: null } })])
+    }))
+
+  it.effect("asks for the fields of an optional struct once it is added", () =>
+    Effect.gen(function*() {
+      const play = yield* drawAll(Addressed)
+      yield* play.click(button("Add Address"))
+      yield* play.expect(button("Add Address")).toBeAbsent()
+      yield* play.expect(group("Address")).toExist()
+      yield* play.expect(mark("error")).toBeAbsent()
+      yield* play.click(save)
+      yield* play.expect(link("Street")).toExist()
+      yield* play.expect(link("City")).toExist()
+      yield* play.type(textbox("Street"), home.street)
+      yield* play.type(textbox("City"), home.city)
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: home } })])
+      yield* play.click(button("Remove Address"))
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted.at(-1), Emitted.Sent({ value: { address: null } }))
+    }))
+
+  it.effect("takes the errors of an optional struct away with it, and leaves the others", () =>
+    Effect.gen(function*() {
+      const play = yield* drawAll(Schema.Struct({ name: Schema.NonEmptyString, address: Schema.NullOr(Home) }))
+      yield* play.click(button("Add Address"))
+      yield* play.click(save)
+      yield* play.expect(link("Street")).toExist()
+      yield* play.click(button("Remove Address"))
+      yield* play.expect(HtmlLocator.role("link")).toHaveCount(1)
+      yield* play.expect(link("Name")).toExist()
+      yield* play.click(button("Add Address"))
+      yield* play.expect(HtmlLocator.role("link")).toHaveCount(1)
+    }))
+
+  it.effect("opens at once an optional struct that initial has", () =>
+    Effect.gen(function*() {
+      const play = yield* drawAll(Addressed, { address: { street: "x" } })
+      yield* play.expect(textbox("Street")).toHaveValue("x")
+      yield* play.expect(button("Remove Address")).toHaveText("Remove")
+      yield* play.expect(button("Add Address")).toBeAbsent()
+      yield* play.click(button("Remove Address"))
+      yield* play.click(button("Add Address"))
+      yield* play.expect(textbox("Street")).toHaveValue("")
+    }))
+
+  it.effect("leaves no key for a struct with an optional key that went", () =>
+    Effect.gen(function*() {
+      for (const address of [Schema.optionalKey(Home), Schema.optional(Home)]) {
+        const play = yield* drawAll(Schema.Struct({ address }))
+        yield* play.click(button("Add Address"))
+        yield* play.expect(group("Address")).toExist()
+        yield* play.click(button("Remove Address"))
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: {} })])
+      }
+    }))
+
+  it.effect("draws what an optional struct holds only while it is there", () =>
+    Effect.gen(function*() {
+      const Nested = Schema.Struct({ address: Schema.NullOr(Address) })
+      const play = yield* drawAll(Nested)
+      yield* play.expect(group("Geo")).toBeAbsent()
+      yield* play.click(button("Add Address"))
+      yield* play.expect(group("Geo")).toExist()
+      yield* play.expect(button("Remove Geo")).toBeAbsent()
+      yield* play.click(button("Remove Address"))
+      yield* play.expect(group("Geo")).toBeAbsent()
+    }))
+
+  it.effect("adds and removes an optional struct in its own row, after an earlier one goes", () =>
+    Effect.gen(function*() {
+      const play = yield* drawAll(
+        Schema.Struct({ people: Schema.Array(Schema.Struct({ address: Schema.NullOr(Home) })) }),
+        { people: [{ address: null }, { address: null }, { address: home }] }
+      )
+      const inRow = (row: number, name: string) => button(name).pipe(Locator.inside(group(`People ${row}`)))
+      yield* play.click(button("Remove People 1"))
+      yield* play.click(inRow(1, "Add Address"))
+      yield* play.type(named("people.0.address.street"), "Via Po")
+      yield* play.type(named("people.0.address.city"), "Rome")
+      yield* play.click(inRow(2, "Remove Address"))
+      yield* play.expect(inRow(2, "Add Address")).toExist()
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [
+        Emitted.Sent({ value: { people: [{ address: { street: "Via Po", city: "Rome" } }, { address: null }] } })
+      ])
+    }))
+
+  it.effect("disables the buttons of an optional struct while the form saves", () =>
+    Effect.gen(function*() {
+      const Saving = OmegaForm.init().make(
+        "SavingForm",
+        Schema.Struct({ billing: Schema.NullOr(Home), shipping: Schema.NullOr(Home) }),
+        { save: () => Wait.make() }
+      )
+      const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Saving.Form(h, {
+            props: { initial: { billing: home } },
+            view: ({ root, submit }) => root(h.form).children(Saving.AutoGen(h), submit(h.button).children("Save"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(button("Remove Billing")).toHaveAttribute("disabled", false)
+      yield* play.expect(button("Add Shipping")).toHaveAttribute("disabled", false)
+      yield* play.click(save)
+      yield* play.expect(button("Remove Billing")).toBeDisabled()
+      yield* play.expect(button("Add Shipping")).toBeDisabled()
+    }))
+
+  it.effect("starts anew an optional struct that comes back: nobody has written in it", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(Addressed, (h, { AutoGen, Input }) =>
+          AutoGen(h, { draw: { "address.street": (path) => Input(h, path, { validateOnBlur: true }) } })),
+        {}
+      )
+      yield* play.click(button("Add Address"))
+      yield* play.type(textbox("Street"), "x")
+      yield* play.click(button("Remove Address"))
+      yield* play.click(button("Add Address"))
+      yield* play.focus(textbox("Street"))
+      yield* play.blur(textbox("Street"))
+      yield* play.expect(mark("error")).toBeAbsent()
+    }))
+
+  it.effect("labels the buttons of an optional struct from labelMap and trans", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(Addressed, (h, { AutoGen }) => AutoGen(h, { labelMap: { address: "Casa" } }), {
+          trans: { "form.add_section": ({ label }) => `Aggiungi ${label}`, "form.remove_part": "Togli" }
+        }),
+        {}
+      )
+      yield* play.click(button("Aggiungi Casa"))
+      yield* play.expect(button("Togli Casa")).toExist()
     }))
 
   it.effect("draws a union as radio buttons and the fields of its branch", () =>
@@ -488,19 +646,36 @@ layer(Layer.mergeAll(TestHost.layer(), Counting), { buildPerTest: true })("AutoG
 
   it.effect("takes the classes of its marks", () =>
     Effect.gen(function*() {
-      const classes = { section: "c-section", "section-title": "c-section-title", "list-title": "c-list-title" }
+      const classes = {
+        section: "c-section",
+        "section-title": "c-section-title",
+        "section-add": "c-section-add",
+        "section-remove": "c-section-remove",
+        "list-title": "c-list-title"
+      }
       const Styled = OmegaForm.init({ classes }).make(
         "StyledForm",
-        Schema.Struct({ address: Address, links: Schema.Array(Schema.String) })
+        Schema.Struct({
+          address: Address,
+          billing: Schema.NullOr(Home),
+          shipping: Schema.NullOr(Home),
+          links: Schema.Array(Schema.String)
+        })
       )
       const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
         init: () => null,
         update: ($) => $.model,
-        view: (h) => Styled.Form(h, { view: ({ root }) => root(h.form).children(Styled.AutoGen(h, { omit: ["address.geo"] })) })
+        view: (h) =>
+          Styled.Form(h, {
+            props: { initial: { billing: home } },
+            view: ({ root }) => root(h.form).children(Styled.AutoGen(h, { omit: ["address.geo"] }))
+          })
       })
       const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(mark("section")).toHaveCount(2)
       for (const [name, value] of Object.entries(classes)) {
-        yield* play.expect(mark(name)).toHaveAttribute("class", value)
+        yield* play.expect(mark(name)).toExist()
+        yield* play.expect(mark(name).pipe(Locator.and(Locator.not(Locator.className(value))))).toBeAbsent()
       }
     }))
 

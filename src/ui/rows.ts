@@ -1,8 +1,9 @@
+import { Schema } from "effect"
 import { type Component, View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { child } from "../core/path.ts"
 import { indexPath, type Row, rowPath, rows } from "../core/state.ts"
-import { type Classes, marked, replaceable } from "./classes.ts"
+import { type Classes, type Mark, marked, replaceable } from "./classes.ts"
 import type { Shared } from "./field.ts"
 
 /** Adds and takes out rows. `added` gets the path of the list, `removed` the one of the row, both with row keys. */
@@ -19,20 +20,34 @@ const within = (form: HTMLFormElement, selector: string): HTMLElement | null =>
   // called `querySelector` would shadow it on the form.
   Element.prototype.querySelector.call(form, selector) as HTMLElement | null
 
+export const RowTarget = Schema.Literals(["row", "control", "add", "section", "section-add"])
+export type RowTarget = typeof RowTarget.Type
+
+const targetMarks = {
+  row: "row",
+  control: "row",
+  add: "row-add",
+  section: "section",
+  "section-add": "section-add"
+} as const satisfies Record<RowTarget, Mark>
+
 // A row that holds a list of its own has the same path as the `add` of that list.
-const drawnAt = (form: HTMLFormElement, mark: "row" | "row-add", path: string) =>
-  within(form, `[data-omega-form="${mark}"][data-path="${CSS.escape(path)}"]`)
+const drawnAt = (form: HTMLFormElement, to: RowTarget, path: string) =>
+  within(form, `[data-omega-form="${targetMarks[to]}"][data-path="${CSS.escape(path)}"]`)
 
 const controls = ["input:not([type='hidden'])", "select", "textarea", "button", "[tabindex]"]
-  .map((control) => `${control}:not(:disabled, [tabindex='-1'], [data-omega-form='row-remove'])`)
+  .map((control) =>
+    `${control}:not(:disabled, [tabindex='-1'], [data-omega-form='row-remove'], [data-omega-form='section-remove'])`
+  )
   .join()
 
-export type RowTarget = "row" | "control" | "add"
-
-/** Moves the focus to the row at `path`, to its first control, or to the `add` of the list at `path`. */
+/**
+ * Moves the focus to the row at `path`, to its first control, to the `add` of the list at `path`, to the first
+ * control of the section at `path`, or to the button that adds it. Without a control, the row or the section gets it.
+ */
 export const focusRow = (form: HTMLFormElement, path: string, to: RowTarget): void => {
-  const drawn = drawnAt(form, to === "add" ? "row-add" : "row", path)
-  const target = to === "control" ? drawn?.querySelector<HTMLElement>(controls) : undefined
+  const drawn = drawnAt(form, to, path)
+  const target = to === "control" || to === "section" ? drawn?.querySelector<HTMLElement>(controls) : undefined
   ;(target ?? drawn)?.focus()
 }
 
@@ -49,17 +64,15 @@ const withKey = <R>(part: View.Part<string, [], R>, key: string) =>
     return (View.isElementBuilder(built) ? built.key(key) : built) as ReturnType<B["attr"]>
   })
 
-export const rowPartsFor = <Msg>(
-  p: Pick<Component.PartsHelper<Msg, unknown, Html.Elements>, "id" | "part">,
-  { messages, saving, state }: Pick<Shared, "messages" | "saving" | "state">,
-  classes: Classes,
-  { added, removed }: RowMessages<Msg>,
-  /** The start of the ids of `add`. */
-  prefix: string
-) => {
-  const { rowKeys } = state
+type OwnAttrs = Readonly<Record<string, string | undefined>>
 
-  const button = (mark: "row-add" | "row-remove", message: Msg, attrs: Readonly<Record<string, string | undefined>>) => {
+/** The buttons and the elements that rows and sections are made of. */
+export const markedPartsFor = <Msg>(
+  p: Pick<Component.PartsHelper<Msg, unknown, Html.Elements>, "part">,
+  saving: boolean,
+  classes: Classes
+) => ({
+  button: (mark: "row-add" | "row-remove" | "section-add" | "section-remove", message: Msg, attrs: OwnAttrs) => {
     const { class: shared, ...own } = marked(classes, mark)
     return replaceable(
       p.part("button", (b) =>
@@ -70,12 +83,24 @@ export const rowPartsFor = <Msg>(
           .on("click", message)),
       shared
     )
-  }
-
-  const element = (mark: "row" | "row-title", attrs: Readonly<Record<string, string | undefined>>) => {
+  },
+  element: (mark: "row" | "row-title" | "section" | "section-title", attrs: OwnAttrs) => {
     const { class: shared, ...own } = marked(classes, mark)
     return replaceable(p.part((b) => b.attrs({ ...own, ...attrs })), shared)
   }
+})
+
+export const rowPartsFor = <Msg>(
+  p: Pick<Component.PartsHelper<Msg, unknown, Html.Elements>, "id" | "part">,
+  { messages, saving, state }: Pick<Shared, "messages" | "saving" | "state">,
+  classes: Classes,
+  { added, removed }: RowMessages<Msg>,
+  /** The start of the ids of `add`. */
+  prefix: string
+) => {
+  const { rowKeys } = state
+
+  const { button, element } = markedPartsFor(p, saving, classes)
 
   const rowParts = (listPath: string, { index, key }: Row) => {
     const path = child(listPath, `#${key}`)
