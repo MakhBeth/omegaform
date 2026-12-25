@@ -17,6 +17,7 @@ export default defineMain({
         ["Text types", "Numbers", "Step buttons", "Choices", "Hints and tips", "Custom renderer", "Custom wrapper"],
         "Rows and branches",
         ["Arrays", "Unions"],
+        "AutoGen",
         "Styling",
         ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Classes", "Vite"],
         "Translations",

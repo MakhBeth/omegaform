@@ -1,9 +1,9 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md) written and reviewed, no code yet (2026-12-24).
-**Next step:** the 7 tasks of the plan, in another session, starting from Task 1. From phase 6, VoiceOver on the rows is still to be tried by a person.
+**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested and documented (2026-12-25).
+**Next step:** the reviews of the whole branch, then the merge, which waits for Davide. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
 
 ## Where to pick up
 
@@ -23,7 +23,7 @@ Updated on 2026-12-24. The [UX principles](README.md#ux-principles) guide the ch
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
-| 7. AutoGen | Whole form generated from the Schema | 🔄 plan |
+| 7. AutoGen | Whole form generated from the Schema | 🔄 built, reviews and merge left |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
@@ -363,23 +363,46 @@ Reviews of the code, 2026-12-24: final reviewer (3 important findings and one pa
 
 Details in the [plan](docs/superpowers/plans/2026-12-24-autogen.md) and the [design](docs/superpowers/specs/2026-12-24-autogen-design.md).
 
-- [ ] `pick`, `omit`, `order`, `labelMap`. `sort` and `filterMap` after v1, if someone brings a case
-- [ ] Arrays with add/remove, unions with radio buttons for the tag
-- [ ] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
-- [ ] Same label rules as `Input`
-- [ ] Custom rendering of a single field with `draw` (decision 4)
-- [ ] A recursive Schema stops before it draws a struct inside itself
-- [ ] An optional struct opens with "Add" and goes with "Remove"
-- [ ] A field left out without a value stops the submit
+- [x] `pick`, `omit`, `order`, `labelMap`. `sort` and `filterMap` after v1, if someone brings a case
+- [x] Arrays with add/remove, unions with radio buttons for the tag
+- [x] Render nested structs and unions as sibling sections rather than nested `<fieldset>` elements
+- [x] Same label rules as `Input`
+- [x] Custom rendering of a single field with `draw` (decision 4)
+- [x] A recursive Schema stops before it draws a struct inside itself
+- [x] An optional struct opens with "Add" and goes with "Remove"
+- [x] A field left out without a value stops the submit
+- [x] `section`, `section-title`, `section-add`, `section-remove` and `list-title` in `omega-form.css` and in `classes`
+- [x] The page [*AutoGen*](stories/autogen/autogen.mdx), looked at in light and dark, at 320px and at full width, with the keyboard
+- [ ] VoiceOver on the sections, and on adding and removing a struct, tried by a person
 
-Test to translate: `OmegaAutoGen`.
+Test translated: `OmegaAutoGen`, except `sort`.
+
+`pnpm bench autogen 100 auto` draws the 100 fields with `AutoGen`, `pnpm bench rows-again` with an `Input` each, both on 2026-12-25. Event → DOM, median / p95, all within the 2 ms of decision 7:
+
+| 100 fields | Mount | Typing | With errors | Results |
+|---|---|---|---|---|
+| `Input` | 14.66 / 14.91 ms | 0.34 / 0.50 ms | 0.81 / 1.08 ms | `bench/results/2026-12-25-rows-again.json` |
+| `AutoGen` | 14.55 / 15.34 ms | 0.43 / 0.57 ms | 0.88 / 1.15 ms | `bench/results/2026-12-25-autogen.json` |
+
+Known limits:
+
+- Two `AutoGen` in one form are told apart by the first name in `pick`, or by having none. `omit: ["a", "b"]` beside `omit: ["c", "d"]` fails when the form opens: use `pick: ["c", "d"]` in one of the two. If that first name changes while people type, as in `pick: values.a === "" ? ["a"] : ["b", "a"]`, the fields are created again and lose the focus.
+- Two `AutoGen` that split one optional struct, `address.street` in one and `address.city` in the other, both draw "Add Address". Give the whole `address` to one.
+- The `field` and `array` parts can't tell the form that they are on the page. With `omit: ["id"]`, `field("id")` and no `id` in `initial`, an empty `id` stops the submit. `draw: { id: (path) => … }` in place of `omit` avoids it.
+- `initial: { id: "42" }`, with `id` in `omit` and drawn by the `field` part, then emptied by hand: it counts as missing. With `initial: { id: "" }`, written and erased, it still counts as given.
+- A list in `omit` drawn by the `array` part, when it is `Schema.optional` or has a default: a row added and left empty is saved, `{ links: [""] }`. With `Schema.NullOr` the submit stops, "Links (row 1) Enter a value". `Schema.NonEmptyString` in the list refuses the empty row in both.
+- A default that fails counts as given on a field left out. `Schema.String.check(Schema.isMaxLength(1))` with the default `"42"` starts from `""`, and saves it. The Schema is what to fix.
+- `Schema.Array(Schema.NullOr(Address))` with `initial: { stops: [null] }`: the row is drawn as if the struct were there, with an empty Street and City. Untouched, it is saved as `null`.
+- `AutoGen` ignores the translation `general.fields.pet._tag` of a union in a named field, and uses the label of the union, `general.fields.pet`. `Input(h, "pet._tag")` reads it.
+- The `title` of a row isn't translated: with `.annotate({ title: "Person" })` and `"general.fields.people": "Persone"` the row is still "Person 1". Without the `title` it is "Persone 1".
+- Two functions of one `draw` that need two different services want them written down: `Form.AutoGen<Message, SearchCity | SearchPerson>(h, { draw: … })`. With one service, or none, TypeScript finds it alone.
 
 Review of the plan, 2026-12-24: Codex, 3 rounds, 12 findings: 11 fixed, 1 (F4, a default that fails) written as a known limit; approved. Codex log: `/tmp/codex-review-chat-1798151268-98577.md`.
 
 ## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
-- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). The toolbar switches theme: system (default), light or dark. Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary, custom theme), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
+- [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). The toolbar switches theme: system (default), light or dark. Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary, custom theme), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), rows and unions (`stories/rows`), and AutoGen (`stories/autogen`), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types

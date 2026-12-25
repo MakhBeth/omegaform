@@ -1,0 +1,443 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen" />
+
+# AutoGen
+
+`AutoGen` draws a form from its schema: the fields, the lists, the unions and the structs in it. You write by hand only the fields that need it.
+
+<Canvas of={AutoGenStories.Backoffice} sourceState="none" />
+
+## The first form
+
+```ts
+const Supplier = Schema.Struct({
+  id: Schema.String,
+  name: Schema.NonEmptyString,
+  status: Schema.Literals(["Active", "On hold"]),
+  contacts: Schema.Array(Contact).check(Schema.isMinLength(1)),
+  payment: Payment,
+  address: Schema.NullOr(Address),
+  notes: Schema.String
+})
+
+const SupplierForm = form.make("SupplierForm", Supplier)
+```
+
+```ts
+SupplierForm.Form(h, {
+  props: { initial: { id: "42" } },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      SupplierForm.AutoGen(h, {
+        omit: ["id"],
+        draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
+      }),
+      SupplierForm.Errors(h),
+      submit(h.button).children("Save"),
+      SupplierForm.Status(h)
+    )
+})
+```
+
+`root`, `Errors`, `submit` and `Status` are yours, as in any other form. `SupplierForm.AutoGen(h)` alone is enough when no field needs anything special.
+
+## What it draws
+
+<Markdown>{`
+| In the schema | On the page |
+|---|---|
+| A field \`Input\` can draw, such as a text or a list of literals | The same input, with the same label |
+| \`Schema.Struct\` | A section with a title |
+| A struct that can be missing, such as one in \`Schema.NullOr\` | "Add Address", then the section with "Remove" |
+| A list of structs or of texts | A title, the rows, and "Add another" |
+| A union with a \`_tag\` | The radio buttons of the tag, then the fields of the branch |
+| A union without a \`_tag\`, a tuple, a record, \`Schema.Unknown\`, \`Schema.Date\` | Nothing, with a warning in the console |
+`}</Markdown>
+
+Here `imported` is a record, so it isn't on the page. Press **Save**: the value from `initial` is still there.
+
+<Canvas of={AutoGenStories.Drawn} sourceState="none" />
+
+```ts
+const Product = Schema.Struct({
+  name: Schema.NonEmptyString,
+  size: Schema.Literals(["Small", "Large"]),
+  onSale: Schema.Boolean,
+  links: Schema.Array(Schema.NonEmptyString),
+  stock: Schema.Struct({
+    shelf: Schema.NonEmptyString,
+    supplier: Schema.Struct({ city: Schema.NonEmptyString }),
+    quantity: Schema.Int
+  }),
+  imported: Schema.Record(Schema.String, Schema.String)
+})
+```
+
+```ts
+// In the console:
+// OmegaForm ProductForm: AutoGen can't draw "imported". Give it a function in `draw`
+```
+
+A section never goes inside another, because some screen readers read every title around a field. So *Supplier* comes after *Stock*, and *Quantity* before it:
+
+```ts
+// Stock: Shelf, Quantity
+// Supplier: City
+```
+
+Inside a row it's different: a section there stays in its row.
+
+A list in which a struct can be `null` draws a `null` row as if the struct were there:
+
+```ts
+const Trip = Schema.Struct({ stops: Schema.Array(Schema.NullOr(Address)) })
+
+// With initial: { stops: [null] }, the first row shows Street and City, empty.
+// Left as it is, it is saved as null.
+```
+
+## Names of fields
+
+Every option takes the names of the schema, without the number of a row:
+
+```ts
+omit: ["people.role"]   // the role of every person
+omit: ["people.0.role"] // doesn't compile
+omit: ["people.rol"]    // doesn't compile
+```
+
+The next examples all start from this schema:
+
+```ts
+const Customer = Schema.Struct({
+  name: Schema.NonEmptyString,
+  notes: Schema.String,
+  address: Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString }),
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NonEmptyString }))
+})
+```
+
+## `pick`
+
+Draws only these fields. `"address"` takes all of it, `"address.city"` the section with the city alone:
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["name", "address.city"] })
+```
+
+<Canvas of={AutoGenStories.Pick} sourceState="none" />
+
+The other fields are still in the schema. Here `initial` gives them, so **Save** sends them too.
+
+## `omit`
+
+Leaves these out, and wins over `pick`:
+
+```ts
+CustomerForm.AutoGen(h, { omit: ["notes", "address", "people.role"] })
+```
+
+<Canvas of={AutoGenStories.Omit} sourceState="none" />
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["address"], omit: ["address.city"] })
+// Only the street
+```
+
+## `order`
+
+These come first, each inside its own section or row. The others follow, in the order of the schema:
+
+```ts
+CustomerForm.AutoGen(h, { order: ["people", "people.role", "address.city"] })
+```
+
+<Canvas of={AutoGenStories.Order} sourceState="none" />
+
+## `labelMap`
+
+Labels for this `AutoGen`, titles of sections and lists included. The error summary uses them too: empty a name and press **Save**.
+
+```ts
+CustomerForm.AutoGen(h, {
+  labelMap: { name: "Company", address: "Head office", people: "Team", "people.name": "Full name" }
+})
+```
+
+<Canvas of={AutoGenStories.LabelMap} sourceState="none" />
+
+Without `labelMap`, a label comes from the same places as in `Input`: a translation, the `title` in the schema, or the name of the field.
+
+A row takes the `title` of its struct, and without one the label of the list:
+
+```ts
+people: Schema.Array(Schema.Struct({ name: Schema.String }).annotate({ title: "Person" }))
+// Person 1
+
+people: Schema.Array(Schema.Struct({ name: Schema.String }))
+// People 1
+```
+
+That `title` isn't translated. For a form in several languages leave it out, and the rows take the translated label of the list:
+
+```ts
+trans: { "general.fields.people": "Persone" }
+// Persone 1
+```
+
+The radio buttons of a union take the label of the union. `AutoGen` doesn't read the translation of its tag, which `Input` does:
+
+```ts
+trans: { "general.fields.pet": "Animale" }      // AutoGen writes "Animale"
+trans: { "general.fields.pet._tag": "Animale" } // AutoGen writes "Pet"
+```
+
+A union at the root, or one that is a row, has no such name. There the label is "Type", and `_tag` changes it:
+
+```ts
+labelMap: { _tag: "Delivery" }       // a union at the root
+labelMap: { "stops._tag": "Kind" }   // a union in each row of stops
+```
+
+## `draw`
+
+Draws a field by hand, or a whole section, list or union. The others stay automatic:
+
+```ts
+CustomerForm.AutoGen(h, {
+  draw: {
+    notes: (path) => CustomerForm.Input(h, path, { kind: "textarea", hint: "Only we read them" }),
+    address: () => h.p("To change the address, call us"),
+    "people.role": (path) => CustomerForm.Input(h, path, { label: "Job", tip: "As it is on the contract" })
+  }
+})
+```
+
+<Canvas of={AutoGenStories.Draw} sourceState="none" />
+
+- Give `path` to `Input`. In a list it's the one of the right row, also after another row goes
+- The label is yours too: `labelMap` doesn't reach a field drawn by hand
+- `draw` doesn't bring back a field that `omit` or `pick` left out
+
+The question of a union is a field called `_tag`. To draw it as a select, and leave the fields of the branch as they are:
+
+```ts
+draw: { "payment._tag": (path) => SupplierForm.Input(h, path, { kind: "select" }) }
+```
+
+When two functions draw components that need two different services, TypeScript wants both written down:
+
+```ts
+// Needs SearchCity and SearchPerson, the services of the two components
+CustomerForm.AutoGen<Message, SearchCity | SearchPerson>(h, {
+  draw: {
+    "address.city": () => CityPicker(h, {}),
+    "people.name": () => PersonPicker(h, {})
+  }
+})
+```
+
+## A struct that can be missing
+
+```ts
+const Parcel = Schema.Struct({
+  code: Schema.NonEmptyString,
+  address: Schema.NullOr(Address)
+})
+```
+
+<Canvas of={AutoGenStories.Optional} sourceState="none" />
+
+"Add Address" opens the section, and the focus goes to its first field. "Remove" takes it away with what people wrote in it, and the focus goes back to "Add Address". While it's missing, **Save** sends `null`:
+
+```ts
+{ code: "A1", address: null }
+```
+
+The section is open from the start when `initial` has it:
+
+```ts
+props: { initial: { address: { street: "Via Roma 1", city: "Turin" } } }
+```
+
+## A field left out without a value
+
+The form starts a text at `""`, and people see it on the page. Off the page nobody does, so `AutoGen` asks for a value that somebody gave. Press **Save** here:
+
+```ts
+TicketForm.AutoGen(h, { omit: ["id"] })
+```
+
+<Canvas of={AutoGenStories.LeftOut} sourceState="none" />
+
+```ts
+// In the console:
+// OmegaForm TicketForm: "id" isn't on the page and nobody gave it a value.
+// Put it in `initial`, or give it a default in the schema
+```
+
+Any of these is enough:
+
+```ts
+props: { initial: { id: "42" } }
+props: { initial: { id: "" } } // empty on purpose
+
+// A default in the schema
+id: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("new")))
+
+// The field drawn somewhere else in the form
+TicketForm.AutoGen(h, { omit: ["id"] }),
+TicketForm.Input(h, "id")
+```
+
+In a list, `initial` can't reach a row that people add. Give the field a default, or draw it.
+
+The default has to be right for its own schema. When it isn't, the form starts from `""` and saves that:
+
+```ts
+code: Schema.String.check(Schema.isMaxLength(1)).pipe(Schema.withConstructorDefault(Effect.succeed("42")))
+// Two characters where one is allowed: saves ""
+```
+
+### With `field` and `array`
+
+These two parts of `Form` don't tell it that they are on the page. A field in `omit` that you draw with one of them counts as left out:
+
+```ts
+view: ({ field, root }) => {
+  const id = field("id")
+  return root(h.form).children(
+    TicketForm.AutoGen(h, { omit: ["id"] }),
+    h.label.attr("for", id.id).children("Id"),
+    id.input(h.input)
+  )
+}
+```
+
+<Markdown>{`
+| \`id\` in \`initial\` | What people do | On submit |
+|---|---|---|
+| Missing | Leave it empty | "Id Enter a value" |
+| \`"42"\` | Empty it | "Id Enter a value" |
+| \`""\` | Leave it empty, or write and erase | Saves \`""\` |
+`}</Markdown>
+
+Use `draw` in place of `omit`, and the field counts as on the page. Left empty, it saves `""`:
+
+```ts
+TicketForm.AutoGen(h, { draw: { id: (path) => TicketForm.Input(h, path) } })
+```
+
+A list that is `Schema.optional`, or has a default, doesn't stop the submit. A row added with `array` and left empty is saved:
+
+```ts
+links: Schema.optional(Schema.Array(Schema.String))
+
+// omit: ["links"], drawn with array("links"), one row added and left empty
+{ links: [""] }
+```
+
+To refuse it, say so in the schema: `Schema.Array(Schema.NonEmptyString)`.
+
+## A struct that holds itself
+
+`AutoGen` draws it once, and stops there:
+
+```ts
+interface Person {
+  readonly name: string
+  readonly manager: Person | null
+}
+const Person = Schema.Struct({
+  name: Schema.NonEmptyString,
+  manager: Schema.NullOr(Schema.suspend((): Schema.Codec<Person> => Person))
+})
+```
+
+<Canvas of={AutoGenStories.Recursion} sourceState="none" />
+
+Only the name is there, and the manager is saved as `null`. To ask for it, use `draw`:
+
+```ts
+PersonForm.AutoGen(h, {
+  draw: { manager: () => PersonForm.Input(h, "manager.name", { label: "Manager", required: false }) }
+})
+```
+
+## Two columns
+
+Two `AutoGen` in the same form split it. A field that one leaves out and the other draws needs nothing in `initial`:
+
+```ts
+h.div.attr("class", "columns").children(
+  h.div(CustomerForm.AutoGen(h, { pick: ["name", "notes"] })),
+  h.div(CustomerForm.AutoGen(h, { omit: ["name", "notes"] }))
+)
+```
+
+```css
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 1.5rem;
+}
+```
+
+<Canvas of={AutoGenStories.Columns} sourceState="none" />
+
+The form tells them apart by the first name in `pick`. Only one can do without:
+
+```ts
+// Fails when the form opens
+CustomerForm.AutoGen(h, { omit: ["name", "notes"] }),
+CustomerForm.AutoGen(h, { omit: ["address", "people"] })
+
+// Works
+CustomerForm.AutoGen(h, { pick: ["address", "people"] }),
+CustomerForm.AutoGen(h, { omit: ["address", "people"] })
+```
+
+Keep that first name the same while people type. When it changes, the fields are created again and lose the focus:
+
+```ts
+pick: values.name === "" ? ["name"] : ["notes", "name"] // loses the focus
+pick: values.name === "" ? ["name"] : ["name", "notes"] // keeps it
+```
+
+A struct that can be missing goes whole in one of the two. Split, it has two "Add Address":
+
+```ts
+ParcelForm.AutoGen(h, { pick: ["address.street"] }),
+ParcelForm.AutoGen(h, { omit: ["address.street"] })
+```
+
+## Its texts
+
+```ts
+OmegaForm.init({
+  trans: {
+    "form.add_section": ({ label }) => `Aggiungi ${label}`,
+    "form.add_row": "Aggiungi",
+    "form.remove_part": "Rimuovi",
+    "form.row_title": ({ label, row }) => `${label} n. ${row}`
+  }
+})
+```
+
+## Look
+
+`section`, `section-title`, `section-add`, `section-remove` and `list-title` are the names, for [CSS](?path=/docs/omegaform-styling-parts--docs) and for [classes](?path=/docs/omegaform-styling-classes--docs). Rows keep the ones of [Arrays](?path=/docs/omegaform-rows-and-branches-arrays--docs).
+
+```css
+[data-omega-form="section"] {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+```
+
+## Full code
+
+<Source of={AutoGenStories.Backoffice} />

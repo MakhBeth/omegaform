@@ -52,6 +52,24 @@ SignupForm.Form(h, {
 
 Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
 
+For a form with nothing special, such as one in a backoffice, `AutoGen` draws every field of the schema, lists, unions and nested structs included. You write by hand only what differs:
+
+```ts
+SignupForm.Form(h, {
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      SignupForm.AutoGen(h, {
+        order: ["email"],
+        draw: { nickname: (path) => SignupForm.Input(h, path, { hint: "Everybody can see it" }) }
+      }),
+      SignupForm.Errors(h),
+      submit(h.button).children("Sign up")
+    )
+})
+```
+
+The options, each with an example, are in [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen--docs).
+
 ## Styling
 
 OmegaForm has an optional stylesheet, and we recommend it: a neutral look in light and dark, which an app changes with CSS custom properties. Without it, a form works the same and looks like plain HTML.

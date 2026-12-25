@@ -91,7 +91,7 @@ UserForm.Form(h, {
 | `Input(h, path, { label?, hint?, tip?, kind?, options?, required?, validateOnBlur?, attrs?, min?, max?, step? })` | one field, picked from the registry; `min`, `max` and `step` are for number fields |
 | `Errors(h)` | error summary |
 | `Status(h)` | `role="status"` with "Saving…" while saving |
-| `AutoGen(h, { pick?, omit?, order?, sort?, filterMap?, labelMap? })` | all fields from the Schema |
+| `AutoGen(h, { pick?, omit?, order?, labelMap?, draw? })` | all fields from the Schema, with lists, unions and nested structs. `draw` draws one by hand: `draw: { notes: (path) => UserForm.Input(h, path, { kind: "textarea" }) }`. Details in the [design](2026-12-24-autogen-design.md) |
 
 Parts passed to `Form`'s `view`:
 
@@ -367,7 +367,7 @@ The [35 existing test files](../../../../effect-app/libs/packages/vue-components
 ## Left to the implementer
 
 - Package name and build setup.
-- How `AutoGen` renders arrays and unions: proposal is rows with add/remove ("Add another" above submit) and radio buttons for the tag followed by the branch's fields, using sibling sections rather than nested `<fieldset>` elements.
+- How `AutoGen` renders arrays and unions: decided on 2026-12-24, in the [design of AutoGen](2026-12-24-autogen-design.md#what-it-draws). A list becomes rows with "Remove" and "Add another", a union the radio buttons of its tag followed by the fields of the branch, and sections are siblings rather than nested `<fieldset>` elements.
 
 ## To remember for later
 

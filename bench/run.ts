@@ -12,6 +12,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const outDir = join(here, "..", "dist", "bench")
 const label = process.argv[2] ?? "run"
 const fields = Number(process.argv[3] ?? 100)
+const auto = process.argv[4] === "auto"
+const query = `fields=${fields}${auto ? "&auto" : ""}`
 const runs = 10
 const warmup = 20
 const edits = 100
@@ -102,10 +104,10 @@ if (url === undefined) throw new Error("vite preview gave no local URL")
 const browser = await chromium.launch()
 try {
   const [before, after] = [phase(), phase()]
-  for (let run = 0; run < runs; run++) await once(browser, `${url}?fields=${fields}`, before, after)
+  for (let run = 0; run < runs; run++) await once(browser, `${url}?${query}`, before, after)
   // Timing every view slows the edits down: views are counted on a run of their own.
   const [counted, countedAfter] = [phase(), phase()]
-  const submit = await once(browser, `${url}?fields=${fields}&count`, counted, countedAfter)
+  const submit = await once(browser, `${url}?${query}&count`, counted, countedAfter)
   const results = {
     mount: summary(before.mounts),
     typing: { ...report(before, runs * edits), viewsPerEdit: viewsPerEdit(counted.views, edits) },
@@ -122,7 +124,7 @@ try {
   const output = {
     label,
     date: new Date().toISOString(),
-    command: `pnpm bench ${label} ${fields}`,
+    command: `pnpm bench ${label} ${fields}${auto ? " auto" : ""}`,
     browser: `Chromium ${browser.version()} headless, cross-origin isolated`,
     machine: `${cpus()[0]?.model ?? "unknown"}, ${cpus().length} cores, ${Math.round(totalmem() / 2 ** 30)} GB`,
     os,

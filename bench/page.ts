@@ -65,7 +65,7 @@ const Page = Html.component({ name: "BenchPage", model: Schema.Null, message: Sc
       view: ({ isValid, root, submit, values }) =>
         root(h.form).children(
           // SAFETY: every name is a string field like `f0`. Checking the union of 1000 is too deep for TypeScript.
-          names.map((name) => Bench.Input(h, name as "f0")),
+          params.has("auto") ? Bench.AutoGen(h) : names.map((name) => Bench.Input(h, name as "f0")),
           Bench.Errors(h),
           h.output.attr("id", "probe").children(`${values.f0 ?? ""}|${String(isValid)}`),
           submit(h.button).children("Save")
