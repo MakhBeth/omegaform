@@ -200,7 +200,8 @@ export const initDraft = (root: Node, initial?: unknown): unknown => {
   return value === absent ? undefined : value
 }
 
-const structAt = (node: Node, value: Fields): StructNode | undefined =>
+/** The struct whose fields `value` has: the node itself, or the branch a union is on. */
+export const structAt = (node: Node, value: Fields): StructNode | undefined =>
   Match.value(node).pipe(
     Match.discriminators("type")({ struct: (struct) => struct, union: (union) => branchOf(union, value)?.node }),
     Match.orElse(() => undefined)

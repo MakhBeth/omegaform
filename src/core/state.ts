@@ -1,7 +1,7 @@
-import { Array as Arr, Equal, Option, pipe, Predicate } from "effect"
-import { clear, initDraft, write } from "./draft.ts"
+import { Array as Arr, Equal, Match, Option, pipe, Predicate } from "effect"
+import { clear, initDraft, structAt, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { child, contains, get, isIndex, isRowKey, remove, segments } from "./path.ts"
+import { child, contains, get, has, isIndex, isRowKey, nameOf, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -20,6 +20,10 @@ export interface FormState {
   readonly rowKeys: RowKeys
   /** The next row key to hand out. A key is never used twice. */
   readonly nextKey: number
+  /** Where `initial` holds `""`, `false` or `[]` on purpose, with row keys. */
+  readonly blanks: ReadonlyArray<string>
+  /** The same at startup, with indexes, for `reset`. */
+  readonly startBlanks: ReadonlyArray<string>
 }
 
 export interface Row {
@@ -120,9 +124,50 @@ const reconcile = (
   return same ? { rowKeys: before, nextKey } : { rowKeys: Object.fromEntries(found), nextKey: next }
 }
 
+const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
+
+const isBlank = (value: unknown): boolean => value === "" || value === false || isEmptyList(value)
+
+// The values come from the draft, where a `Redacted` of `initial` is already open.
+const blanksIn = (draft: unknown, initial: unknown): ReadonlyArray<string> => {
+  const visit = (value: unknown, path: string): ReadonlyArray<string> => {
+    if (isBlank(value)) return has(initial, path) ? [path] : []
+    return Predicate.isObjectOrArray(value)
+      ? Object.entries(value).flatMap(([name, inside]) => visit(inside, child(path, name)))
+      : []
+  }
+  return initial === undefined ? [] : visit(draft, "")
+}
+
+const startFrom = (baseline: unknown, startBlanks: ReadonlyArray<string>, nextKey: number): FormState => {
+  const keys = reconcile(baseline, {}, nextKey)
+  return {
+    draft: baseline,
+    baseline,
+    submitted: false,
+    edited: [],
+    ...keys,
+    blanks: startBlanks.map((path) => rowPath(keys.rowKeys, path)),
+    startBlanks
+  }
+}
+
 export const init = (root: Node, initial?: unknown): FormState => {
   const draft = initDraft(root, initial)
-  return { draft, baseline: draft, submitted: false, edited: [], ...reconcile(draft, {}, 0) }
+  return startFrom(draft, blanksIn(draft, initial), 0)
+}
+
+/** The blanks still there, with the same value, after an edit at `path`. The edit can't reach any other. */
+const keptBlanks = (state: FormState, path: string, draft: unknown, rowKeys: RowKeys): ReadonlyArray<string> => {
+  const changed = rowPath(state.rowKeys, path)
+  const valueIn = (draft: unknown, rowKeys: RowKeys, blank: string): unknown => {
+    const at = indexPath(rowKeys, blank)
+    return at === undefined ? undefined : get(draft, at)
+  }
+  return state.blanks.filter((blank) =>
+    !(contains(changed, blank) || contains(blank, changed))
+    || Equal.equals(valueIn(draft, rowKeys, blank), valueIn(state.draft, state.rowKeys, blank))
+  )
 }
 
 const edited = (state: FormState, path: string): ReadonlyArray<string> =>
@@ -133,10 +178,17 @@ const edit = (
   draft: unknown,
   path: string,
   restarted?: (path: string, rows: unknown) => boolean
-): FormState =>
-  draft === state.draft
-    ? state
-    : { ...state, draft, edited: edited(state, path), ...reconcile(draft, state.rowKeys, state.nextKey, restarted) }
+): FormState => {
+  if (draft === state.draft) return state
+  const keys = reconcile(draft, state.rowKeys, state.nextKey, restarted)
+  return {
+    ...state,
+    draft,
+    edited: edited(state, path),
+    ...keys,
+    blanks: keptBlanks(state, path, draft, keys.rowKeys)
+  }
+}
 
 // Changing or emptying the tag of a union changes the whole union: its old fields go or lose their meaning.
 const editedPath = (root: Node, draft: unknown, path: string): string => {
@@ -163,13 +215,8 @@ export const clearField = (root: Node, state: FormState, path: string): FormStat
 export const submit = (state: FormState): FormState => ({ ...state, submitted: true, edited: [] })
 
 /** Back to the starting draft. Its rows get new keys, so nothing a renderer kept for a row survives. */
-export const reset = (state: FormState): FormState => ({
-  ...state,
-  draft: state.baseline,
-  submitted: false,
-  edited: [],
-  ...reconcile(state.baseline, {}, state.nextKey)
-})
+export const reset = ({ baseline, nextKey, startBlanks }: FormState): FormState =>
+  startFrom(baseline, startBlanks, nextKey)
 
 /** Adds a row at the end of the array at `path`: `value` completed with initial values, or a fresh row. */
 export const addRow = (root: Node, state: FormState, path: string, value?: unknown): FormState => {
@@ -197,7 +244,7 @@ export const removeRow = (root: Node, state: FormState, path: string, index: num
   const draft = current.length === 1 && optional
     ? clear(root, state.draft, path)
     : remove(state.draft, child(path, String(index)))
-  return { ...moved, draft, edited: edited(moved, path), rowKeys }
+  return { ...moved, draft, edited: edited(moved, path), rowKeys, blanks: keptBlanks(state, path, draft, rowKeys) }
 }
 
 /** The rows around a path, counted from 1: `"2.1"` for `users.1.phones.0.number`, and `""` outside any list. */
@@ -223,3 +270,35 @@ export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>
   )
 
 export const isDirty = (state: FormState): boolean => !Equal.equals(state.draft, state.baseline)
+
+const isMadeUp = (node: Node, value: unknown): boolean =>
+  node.nullable === false && !node.optionalKey && node.ast.context?.constructorDefault === undefined
+  && Match.value(node).pipe(
+    Match.discriminators("type")({
+      string: () => value === "",
+      boolean: () => value === false,
+      array: () => isEmptyList(value)
+    }),
+    Match.orElse(() => false)
+  )
+
+/** The paths, with the index, whose name `isOut` picks and whose value the form made up: `""`, `false` or `[]`. */
+export const unfilled = (root: Node, state: FormState, isOut: (name: string) => boolean): ReadonlyArray<string> => {
+  const blanks = new Set(state.blanks)
+  const visit = (node: Node, value: unknown, path: string): ReadonlyArray<string> => {
+    if (isMadeUp(node, value)) return isOut(nameOf(path)) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
+    if (node.type === "array") {
+      return Array.isArray(value)
+        ? value.flatMap((row: unknown, index) => {
+            const item = node.elements[index] ?? node.rest
+            return item === undefined ? [] : visit(item, row, child(path, String(index)))
+          })
+        : []
+    }
+    const struct = Predicate.isObject(value) ? structAt(node, value) : undefined
+    return Object.entries(struct?.fields ?? {}).flatMap(([name, field]) =>
+      visit(field, get(value, name), child(path, name))
+    )
+  }
+  return visit(root, state.draft, "")
+}

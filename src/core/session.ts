@@ -132,21 +132,25 @@ export const leaveField = <E extends { readonly path: string }>(
     ? recheck(decoder, session, around(new Set([...shownPaths(session), path]), path))
     : session
 
-// A submit the schema stops keeps `edited`: the server's errors on those fields are still out of date.
+// A submit that is stopped keeps `edited`: the server's errors on those fields are still out of date.
 export const trySubmit = <T, E extends { readonly path: string }>(
   decoder: Decoder<T, E>,
-  session: Session<E>
-): { readonly session: Session<E>; readonly value: Option.Option<T> } =>
-  Result.match(decoder.take(session.state.draft), {
-    onSuccess: (value) => ({
-      session: { state: submit(session.state), shown: [], isValid: true },
-      value: Option.some(value)
-    }),
-    onFailure: (shown) => ({
-      session: { ...session, state: { ...session.state, submitted: true }, shown, isValid: false },
-      value: Option.none()
-    })
+  session: Session<E>,
+  stopped = false
+): { readonly session: Session<E>; readonly value: Option.Option<T> } => {
+  const stop = (shown: ReadonlyArray<E>) => ({
+    session: { ...session, state: { ...session.state, submitted: true }, shown, isValid: false },
+    value: Option.none()
   })
+  const { draft } = session.state
+  return Result.match(stopped ? decoder.check(draft) : decoder.take(draft), {
+    onSuccess: (value) =>
+      stopped
+        ? stop([])
+        : { session: { state: submit(session.state), shown: [], isValid: true }, value: Option.some(value) },
+    onFailure: stop
+  })
+}
 
 export const resetSession = <E extends { readonly path: string }>(session: Session<E>): Session<E> => ({
   state: reset(session.state),

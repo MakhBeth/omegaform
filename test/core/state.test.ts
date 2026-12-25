@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { pendingNumber } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
@@ -14,7 +14,8 @@ import {
   reset,
   rowPath,
   rows,
-  submit
+  submit,
+  unfilled
 } from "../../src/core/state.ts"
 
 const Users = Schema.Struct({
@@ -246,5 +247,136 @@ describe("transitions", () => {
     assert.strictEqual(change(root, state, "name", "Ada"), state)
     assert.strictEqual(clearField(root, state, "score"), state)
     assert.strictEqual(removeRow(root, state, "users", 9), state)
+  })
+})
+
+describe("values nobody gave", () => {
+  const out = (...names: ReadonlyArray<string>) => (name: string) => names.includes(name)
+  const missing = (schema: Schema.Top, initial: unknown, ...names: ReadonlyArray<string>) => {
+    const root = describeSchema(schema)
+    return unfilled(root, init(root, initial), out(...names))
+  }
+  const Id = Schema.Struct({ id: Schema.String })
+
+  it("are the ones the form made up, not the ones in initial", () => {
+    assert.deepStrictEqual(missing(Id, undefined, "id"), ["id"])
+    assert.deepStrictEqual(missing(Id, {}, "id"), ["id"])
+    assert.deepStrictEqual(missing(Id, { id: "42" }, "id"), [])
+    assert.deepStrictEqual(missing(Id, { id: "" }, "id"), [])
+    const Both = Schema.Struct({ on: Schema.Boolean, tags: Schema.Array(Schema.String) })
+    assert.deepStrictEqual(missing(Both, {}, "on", "tags"), ["on", "tags"])
+    assert.deepStrictEqual(missing(Both, { on: false, tags: [] }, "on", "tags"), [])
+  })
+
+  it("leave alone the fields that aren't out", () => {
+    const Two = Schema.Struct({ id: Schema.String, name: Schema.String })
+    assert.deepStrictEqual(missing(Two, {}, "id"), ["id"])
+    assert.deepStrictEqual(missing(Two, {}), [])
+  })
+
+  it("come in the order of the schema", () => {
+    const schema = Schema.Struct({ id: Schema.String, address: Id })
+    assert.deepStrictEqual(missing(schema, { address: {} }, "id", "address.id"), ["id", "address.id"])
+  })
+
+  it("are a list itself at the root, when initial has none", () => {
+    const list = Schema.Array(Schema.String)
+    assert.deepStrictEqual(missing(list, undefined, ""), [""])
+    assert.deepStrictEqual(missing(list, [], ""), [])
+  })
+
+  it("don't count a default on the field itself, but do count one on the struct around it", () => {
+    const constructed = Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("")))
+    const decoded = Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("")))
+    for (const id of [constructed, decoded]) assert.deepStrictEqual(missing(Schema.Struct({ id }), {}, "id"), [])
+    const address = Id.pipe(Schema.withConstructorDefault(Effect.succeed({ id: "" })))
+    for (const initial of [{}, { address: {} }]) {
+      assert.deepStrictEqual(missing(Schema.Struct({ address }), initial, "address.id"), ["address.id"])
+    }
+  })
+
+  it("don't count a field that can be missing", () => {
+    const text = Schema.String
+    for (const id of [Schema.NullOr(text), Schema.optionalKey(text), Schema.optional(text)]) {
+      assert.deepStrictEqual(missing(Schema.Struct({ id }), {}, "id"), [])
+    }
+  })
+
+  it("don't count what the form didn't make up", () => {
+    const schema = Schema.Struct({ id: Schema.NonEmptyString, n: Schema.Finite })
+    assert.deepStrictEqual(missing(schema, {}, "id", "n"), ["id"])
+    const Choice = Schema.Struct({ size: Schema.Literals(["", "a"]) })
+    assert.deepStrictEqual(missing(Choice, {}, "size"), [])
+    assert.deepStrictEqual(missing(Choice, { size: "" }, "size"), [])
+  })
+
+  it("are inside a struct that is out, and only on the current branch of a union", () => {
+    const Address = Schema.Struct({ address: Schema.Struct({ id: Schema.String, zip: Schema.String }) })
+    assert.deepStrictEqual(missing(Address, {}, "address", "address.id", "address.zip"), ["address.id", "address.zip"])
+    const Pet = Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Dog", { name: Schema.String }),
+        Schema.TaggedStruct("Cat", { lives: Schema.String })
+      ])
+    })
+    assert.deepStrictEqual(missing(Pet, { pet: { _tag: "Dog" } }, "pet.lives"), [])
+    assert.deepStrictEqual(missing(Pet, { pet: { _tag: "Cat" } }, "pet.lives"), ["pet.lives"])
+  })
+
+  it("don't count a secret that initial gives as an empty Redacted", () => {
+    const Pin = Schema.Struct({ pin: Schema.RedactedFromValue(Schema.String) })
+    assert.deepStrictEqual(missing(Pin, {}, "pin"), ["pin"])
+    assert.deepStrictEqual(missing(Pin, { pin: Redacted.make("") }, "pin"), [])
+  })
+
+  describe("in rows", () => {
+    const people = describeSchema(Schema.Struct({ people: Schema.Array(Id) }))
+    const state = init(people, { people: [{ id: "" }, { id: "" }] })
+    const ids = (state: ReturnType<typeof init>) => unfilled(people, state, out("people.id"))
+
+    it("follow the rows that stay", () => {
+      const removed = removeRow(people, state, "people", 0)
+      assert.deepStrictEqual(ids(removed), [])
+      assert.deepStrictEqual(ids(addRow(people, state, "people")), ["people.2.id"])
+      const replaced = addRow(people, removed, "people")
+      assert.deepStrictEqual(ids(replaced), ["people.1.id"])
+      assert.deepStrictEqual(ids(reset(replaced)), [])
+    })
+
+    it("are in a new row that takes the place of one from initial", () => {
+      const one = init(people, { people: [{ id: "" }] })
+      const replaced = addRow(people, removeRow(people, one, "people", 0), "people")
+      assert.deepStrictEqual(ids(replaced), ["people.0.id"])
+    })
+
+    it("are still tracked by row after a reset", () => {
+      const back = reset(removeRow(people, state, "people", 0))
+      assert.deepStrictEqual(ids(removeRow(people, back, "people", 0)), [])
+    })
+
+    it("are the empty rows of a list of text", () => {
+      const tags = describeSchema(Schema.Struct({ tags: Schema.Array(Schema.String) }))
+      const given = init(tags, { tags: [""] })
+      assert.deepStrictEqual(unfilled(tags, addRow(tags, given, "tags"), out("tags")), ["tags.1"])
+    })
+  })
+
+  it("are all those of a struct that went and came back, until a reset", () => {
+    const schema = describeSchema(Schema.Struct({
+      address: Schema.NullOr(
+        Schema.Struct({ id: Schema.String, on: Schema.Boolean, tags: Schema.Array(Schema.String) })
+      ),
+      name: Schema.String
+    }))
+    const all = ["address.id", "address.on", "address.tags"]
+    const found = (state: ReturnType<typeof init>) => unfilled(schema, state, out(...all))
+    const given = init(schema, { address: { id: "", on: false, tags: [] } })
+    assert.deepStrictEqual(found(given), [])
+    assert.deepStrictEqual(found(change(schema, given, "name", "Ada")), [])
+    const emptied = clearField(schema, given, "address")
+    assert.deepStrictEqual(found(emptied), [])
+    const back = change(schema, emptied, "address", {})
+    assert.deepStrictEqual(found(back), all)
+    assert.deepStrictEqual(found(reset(back)), [])
   })
 })

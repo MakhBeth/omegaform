@@ -14,6 +14,7 @@ import {
   trySubmit,
   visibleErrors
 } from "../../src/core/session.ts"
+import { unfilled } from "../../src/core/state.ts"
 import { type FieldError, validatorFor } from "../../src/core/validate.ts"
 
 const Text = Schema.String.check(Schema.isMinLength(2))
@@ -35,7 +36,7 @@ const form = <T, E>(schema: Schema.Codec<T, E>) => {
     leave: (session: Session, path: string) => leaveField(decoder, session, path),
     add: (session: Session, path: string) => addRowTo(root, decoder, session, path),
     remove: (session: Session, path: string, index: number) => removeRowFrom(root, decoder, session, path, index),
-    submit: (session: Session) => trySubmit(decoder, session)
+    submit: (session: Session, stopped?: boolean) => trySubmit(decoder, session, stopped)
   }
 }
 
@@ -133,6 +134,38 @@ describe("validation", () => {
     const used = [...keys(started), ...keys(cleared), ...keys(again)]
     assert.lengthOf(used, 7)
     assert.strictEqual(new Set(used).size, 7)
+  })
+})
+
+describe("a stopped submit", () => {
+  it("hands nothing out of a valid draft, and doesn't decode it again when it goes", () => {
+    const { change, runs, start, submit } = form(Pair)
+    const typed = change(start({ a: "ok", b: "" }), "b", "ok")
+    const { session, value } = submit(typed, true)
+    assert.isTrue(Option.isNone(value))
+    assert.deepStrictEqual([session.shown, session.isValid], [[], false])
+    assert.deepStrictEqual([session.state.submitted, session.state.edited], [true, ["b"]])
+    assert.deepStrictEqual(submit(session).value, Option.some({ a: "ok", b: "ok" }))
+    assert.strictEqual(runs(), 1)
+  })
+
+  it("shows the errors of an invalid draft as any other", () => {
+    const { change, start, submit } = form(Pair)
+    const typed = change(start({ a: "ok" }), "b", "x")
+    assert.deepStrictEqual(paths(submit(typed, true).session), ["b"])
+    assert.deepStrictEqual(submit(typed, true), submit(typed))
+  })
+})
+
+describe("values nobody gave", () => {
+  it("are the ones only initial gave after a clear, and after the reset that follows", () => {
+    const root = describeSchema(Schema.Struct({ id: Schema.String }))
+    for (const id of ["42", ""]) {
+      const cleared = clearSession(root, startSession(root, { id }))
+      for (const { state } of [cleared, resetSession(cleared)]) {
+        assert.deepStrictEqual(unfilled(root, state, (name) => name === "id"), ["id"])
+      }
+    }
   })
 })
 

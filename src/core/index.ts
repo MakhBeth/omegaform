@@ -89,7 +89,8 @@ export {
   type RowKeys,
   rowPath,
   rows,
-  submit
+  submit,
+  unfilled
 } from "./state.ts"
 export { parseTime } from "./time.ts"
 export {
