@@ -90,7 +90,8 @@ export const changeField = <E extends { readonly path: string }>(
   return session.shown.length === 0 ? next : recheck(decoder, next, around(shownPaths(session), path))
 }
 
-const withRows = <E extends { readonly path: string }>(
+// Fields that come with a new row or struct show their errors only on submit.
+const keepingShown = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
   state: FormState
@@ -107,7 +108,14 @@ export const addRowTo = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
   path: string
-): Session<E> => withRows(decoder, session, addRow(root, session.state, path))
+): Session<E> => keepingShown(decoder, session, addRow(root, session.state, path))
+
+export const addStructTo = <E extends { readonly path: string }>(
+  root: Node,
+  decoder: Decoder<unknown, E>,
+  session: Session<E>,
+  path: string
+): Session<E> => keepingShown(decoder, session, change(root, session.state, path, {}))
 
 export const removeRowFrom = <E extends { readonly path: string }>(
   root: Node,
@@ -115,7 +123,7 @@ export const removeRowFrom = <E extends { readonly path: string }>(
   session: Session<E>,
   path: string,
   index: number
-): Session<E> => withRows(decoder, session, removeRow(root, session.state, path, index))
+): Session<E> => keepingShown(decoder, session, removeRow(root, session.state, path, index))
 
 // A change around the field, such as a new row, isn't one people made in it. The one of a tag counts on its union.
 const isTouched = ({ edited }: FormState, path: string): boolean => {

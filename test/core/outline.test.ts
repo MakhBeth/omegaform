@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { describe as describeSchema, type Node } from "../../src/core/meta.ts"
 import { type Block, leavesOut, outline, type OutlineOptions } from "../../src/core/outline.ts"
 import { init } from "../../src/core/state.ts"
@@ -148,6 +148,26 @@ describe("outline", () => {
     assert.strictEqual(brief(blocks), "address(address.street)")
     assert.containSubset(blocks, [{ type: "section", optional: true }])
     assert.containSubset(blocksOf(Address, { pick: ["address.zip"] }), [{ type: "section", optional: false }])
+  })
+
+  it("draws a struct with a decoding default as one that is always there", () => {
+    const Street = Schema.Struct({ street: Text })
+    const given = Effect.succeed({ street: "Via Roma" })
+    const always = [
+      Street.pipe(Schema.withDecodingDefaultKey(given)),
+      Street.pipe(Schema.withDecodingDefault(given))
+    ]
+    for (const address of always) {
+      assert.containSubset(blocksOf(Schema.Struct({ address })), [{ type: "section", optional: false }])
+    }
+    const maybe = [
+      Schema.NullOr(Street).pipe(Schema.withDecodingDefaultKey(given)),
+      Schema.NullOr(Street).pipe(Schema.withDecodingDefault(given)),
+      Schema.optionalKey(Street).pipe(Schema.withConstructorDefault(given))
+    ]
+    for (const address of maybe) {
+      assert.containSubset(blocksOf(Schema.Struct({ address })), [{ type: "section", optional: true }])
+    }
   })
 
   it("keeps an optional section without fields of its own", () => {

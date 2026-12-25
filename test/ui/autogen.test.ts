@@ -314,6 +314,29 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: null } })])
     }))
 
+  it.effect("never lets people remove a struct that a default would bring back", () =>
+    Effect.gen(function*() {
+      const other = { street: "Via Po", city: "Rome" }
+      const given = Effect.succeed(home)
+      const always = [Home.pipe(Schema.withDecodingDefaultKey(given)), Home.pipe(Schema.withDecodingDefault(given))]
+      for (const address of always) {
+        const play = yield* drawAll(Schema.Struct({ address }), { address: other })
+        yield* play.expect(group("Address")).toExist()
+        yield* play.expect(button("Remove Address")).toBeAbsent()
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: other } })])
+      }
+      const maybe = Schema.NullOr(Home)
+      const nullable = [maybe.pipe(Schema.withDecodingDefaultKey(given)), maybe.pipe(Schema.withDecodingDefault(given))]
+      for (const address of nullable) {
+        const play = yield* drawAll(Schema.Struct({ address }))
+        yield* play.click(button("Remove Address"))
+        yield* play.expect(button("Add Address")).toExist()
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: null } })])
+      }
+    }))
+
   it.effect("asks for the fields of an optional struct once it is added", () =>
     Effect.gen(function*() {
       const play = yield* drawAll(Addressed)
@@ -344,6 +367,22 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       yield* play.expect(link("Name")).toExist()
       yield* play.click(button("Add Address"))
       yield* play.expect(HtmlLocator.role("link")).toHaveCount(1)
+    }))
+
+  it.effect("shows no error on the fields of a struct added after an error on the struct itself", () =>
+    Effect.gen(function*() {
+      const Needed = Addressed.check(
+        Schema.makeFilter(({ address }) => address !== null || { path: ["address"], issue: "Give an address" })
+      )
+      const play = yield* drawAll(Needed)
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Address Give an address/)
+      yield* play.click(button("Add Address"))
+      yield* play.expect(group("Address")).toExist()
+      yield* play.expect(summary).toHaveText("")
+      yield* play.expect(valid).toHaveText("false")
+      yield* play.click(save)
+      yield* play.expect(link("Street")).toExist()
     }))
 
   it.effect("opens at once an optional struct that initial has", () =>
@@ -592,6 +631,50 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
   })
   const withMeta = { initial: { people: [{ name: "Ada", meta: {} }, { name: "Bob", meta: {} }] } }
 
+  it.effect("draws by itself a field whose function in draw is undefined", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        // SAFETY: it compiles in a project without `exactOptionalPropertyTypes`.
+        pageOf(Flat, (h, { AutoGen }) => AutoGen(h, { draw: { string: undefined } as {} })),
+        {}
+      )
+      assert.deepStrictEqual(names(play), ["string", "number"])
+    }))
+
+  it.effect("links the summary to a list only when its button is on the page", () =>
+    Effect.gen(function*() {
+      const things = Schema.Array(Schema.Unknown).check(Schema.isMinLength(1))
+      const Things = Schema.Struct({ box: Schema.Struct({ things }) })
+      const undrawn = yield* drawAll(Things)
+      yield* undrawn.click(save)
+      yield* undrawn.expect(summary).toHaveText(/Things Add at least 1/)
+      yield* undrawn.expect(link("Things")).toBeAbsent()
+
+      const { AutoGen, Errors, Form } = formOf(Things)
+      const byHand = (where: "box" | "box.things" | "alone") =>
+        Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+          init: () => null,
+          update: ($) => $.model,
+          view: (h) =>
+            Form(h, {
+              view: ({ array, root, submit }) => {
+                const add = () => array("box.things").add(h.button).children("Add a thing")
+                return root(h.form).children(
+                  where === "alone" ? add() : AutoGen(h, { draw: { [where]: add } }),
+                  Errors(h),
+                  submit(h.button).children("Save")
+                )
+              }
+            })
+        })
+      for (const where of ["box", "box.things", "alone"] as const) {
+        const play = yield* HtmlPlay.make(byHand(where), {})
+        yield* play.click(save)
+        const id = play.root.query(button("Add a thing"))?.attrs?.["id"] ?? assert.fail("no id")
+        yield* play.expect(link("Things")).toHaveAttribute("href", `#${id}`)
+      }
+    }).pipe(warnings))
+
   it.effect("warns once about a field it can't draw", () =>
     Effect.gen(function*() {
       const texts = yield* warnings(Effect.gen(function*() {
@@ -646,6 +729,77 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         assert.deepStrictEqual(play.root.emitted, [])
       }
       assert.deepStrictEqual(yield* TestConsole.errorLines, [isMissing("id"), isMissing("id")])
+    }))
+
+  it.effect("isn't valid while a field left out would stop the submit, before one too", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(
+          Named,
+          (h, { AutoGen, Input }) =>
+            AutoGen(h, { omit: ["id"], draw: { name: (path) => Input(h, path, { validateOnBlur: true }) } }),
+          { initial: {} }
+        ),
+        {}
+      )
+      yield* play.expect(valid).toHaveText("undefined")
+      yield* play.type(textbox("Name"), "Ada")
+      yield* play.focus(textbox("Name"))
+      yield* play.blur(textbox("Name"))
+      yield* play.expect(valid).toHaveText("false")
+      yield* play.expect(summary).toHaveText("")
+    }))
+
+  it.effect("isn't valid once a new row lacks a field left out, and says so only on submit", () =>
+    Effect.gen(function*() {
+      const Rows = Schema.Struct({
+        title: Schema.NonEmptyString,
+        people: Schema.Array(Schema.Struct({ id: Schema.String, note: Schema.String }))
+      })
+      const play = yield* HtmlPlay.make(
+        pageOf(Rows, (h, { AutoGen }) => AutoGen(h, { omit: ["people.id"] }), { initial: {} }),
+        {}
+      )
+      yield* play.click(save)
+      yield* play.click(button("Add another People"))
+      yield* play.type(textbox("Title"), "Team")
+      yield* play.expect(valid).toHaveText("false")
+      yield* play.expect(summary).toHaveText("")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsId (row 1) Enter a value")
+    }))
+
+  it.effect("forgets the error on a field left out when its struct or its branch goes", () =>
+    Effect.gen(function*() {
+      const Place = Schema.Struct({ address: Schema.NullOr(Schema.Struct({ id: Schema.String, zip: Schema.String })) })
+      const play = yield* HtmlPlay.make(
+        pageOf(Place, (h, { AutoGen }) => AutoGen(h, { omit: ["address.id"] })),
+        {}
+      )
+      yield* play.click(button("Add Address"))
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Id Enter a value/)
+      yield* play.click(button("Remove Address"))
+      yield* play.click(button("Add Address"))
+      yield* play.expect(summary).toHaveText("")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Id Enter a value/)
+
+      const Tagged = Schema.Union([
+        Schema.TaggedStruct("Cat", { id: Schema.String }),
+        Schema.TaggedStruct("Dog", { breed: Schema.String })
+      ])
+      const pets = yield* HtmlPlay.make(
+        pageOf(Schema.Struct({ pet: Tagged }), (h, { AutoGen }) => AutoGen(h, { omit: ["pet.id"] }), {
+          initial: { pet: { _tag: "Cat" } }
+        }),
+        {}
+      )
+      yield* pets.click(save)
+      yield* pets.expect(summary).toHaveText(/Id Enter a value/)
+      yield* pets.click(radio("Dog"))
+      yield* pets.click(radio("Cat"))
+      yield* pets.expect(summary).toHaveText("")
     }))
 
   it.effect("keeps the error on a field left out while the others are filled in", () =>
@@ -826,6 +980,20 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         pageOf(Named, (h, { AutoGen }) => AutoGen(h, { omit: ["id"], labelMap: { id: "Code" } }), {
           initial: { name: "Ada" }
         }),
+        {}
+      )
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsCode Enter a value")
+    }))
+
+  it.effect("keeps the label one AutoGen gives when another has it undefined", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(Named, (h, { AutoGen }) => [
+          AutoGen(h, { pick: ["name"], labelMap: { id: "Code" } }),
+          // SAFETY: it compiles in a project without `exactOptionalPropertyTypes`.
+          AutoGen(h, { omit: ["name", "id"], labelMap: { id: undefined } as {} })
+        ], { initial: { name: "Ada" } }),
         {}
       )
       yield* play.click(save)

@@ -336,6 +336,19 @@ describe("values nobody gave", () => {
     assert.deepStrictEqual(missing(Choice, { size: "" }, "size"), [])
   })
 
+  it("don't count the plain rows of a list that can be missing, but do count the fields of its structs", () => {
+    const tags = Schema.Array(Schema.String)
+    for (const list of [Schema.optional(tags), Schema.NullOr(tags), Schema.UndefinedOr(tags)]) {
+      const root = describeSchema(Schema.Struct({ list }))
+      assert.deepStrictEqual(unfilled(root, addRow(root, init(root), "list"), out("list")), [])
+    }
+    const people = describeSchema(Schema.Struct({ people: Schema.NullOr(Schema.Array(Id)) }))
+    assert.deepStrictEqual(
+      unfilled(people, addRow(people, init(people), "people"), out("people", "people.id")),
+      ["people.0.id"]
+    )
+  })
+
   it("are inside a struct that is out, and only on the current branch of a union", () => {
     const Address = Schema.Struct({ address: Schema.Struct({ id: Schema.String, zip: Schema.String }) })
     assert.deepStrictEqual(missing(Address, {}, "address", "address.id", "address.zip"), ["address.id", "address.zip"])

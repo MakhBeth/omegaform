@@ -41,10 +41,7 @@ const controls = ["input:not([type='hidden'])", "select", "textarea", "button", 
   )
   .join()
 
-/**
- * Moves the focus to the row at `path`, to its first control, to the `add` of the list at `path`, to the first
- * control of the section at `path`, or to the button that adds it. Without a control, the row or the section gets it.
- */
+// Without a control to take it, the row or the section itself gets the focus.
 export const focusRow = (form: HTMLFormElement, path: string, to: RowTarget): void => {
   const drawn = drawnAt(form, to, path)
   const target = to === "control" || to === "section" ? drawn?.querySelector<HTMLElement>(controls) : undefined

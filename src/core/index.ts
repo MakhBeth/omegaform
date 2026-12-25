@@ -59,6 +59,7 @@ export {
 } from "./path.ts"
 export {
   addRowTo,
+  addStructTo,
   changeField,
   clearSession,
   type Decoder,

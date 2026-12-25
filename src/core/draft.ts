@@ -3,6 +3,7 @@ import {
   Effect,
   Equal,
   Exit,
+  Function,
   Match,
   pipe,
   Predicate,
@@ -53,6 +54,16 @@ const encoded = (codec: Codec, value: unknown): { readonly value: unknown } | un
   return Exit.isSuccess(exit) ? { value: exit.value } : undefined
 }
 
+// A decoding default fills a missing key, so decoding one and encoding the result back finds it.
+const decodingDefault = (node: Node): { readonly value: unknown } | undefined => {
+  if (!node.optionalKey) return undefined
+  const holder = Schema.Struct({ value: Schema.make<Codec>(node.ast) })
+  const decoded = Schema.decodeUnknownExit(holder)({})
+  if (Exit.isFailure(decoded) || !Object.hasOwn(decoded.value, "value")) return undefined
+  const found = encoded(holder, decoded.value)?.value
+  return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
+}
+
 /**
  * The default the schema declares for a node, on the side a form edits. One that is asynchronous or needs a
  * service ends in a failed `Exit`, and counts as none.
@@ -64,13 +75,7 @@ const declaredDefault = (node: Node): { readonly value: unknown } | undefined =>
     const found = Exit.isSuccess(exit) ? encoded(Schema.make<Codec>(node.ast), exit.value) : undefined
     if (found !== undefined) return found
   }
-  if (!node.optionalKey) return undefined
-  // A decoding default fills a missing key, so decoding one and encoding the result back finds it.
-  const holder = Schema.Struct({ value: Schema.make<Codec>(node.ast) })
-  const decoded = Schema.decodeUnknownExit(holder)({})
-  if (Exit.isFailure(decoded) || !Object.hasOwn(decoded.value, "value")) return undefined
-  const found = encoded(holder, decoded.value)?.value
-  return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
+  return decodingDefault(node)
 }
 
 /** The first branch whose `_tag` the schema fills by itself, as `TaggedStruct` does. */
@@ -313,14 +318,25 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
   return next === draft ? draft : settle(root, draft, next, segments(path))
 }
 
+// Memoized: an outline asks at every edit, and finding the default decodes.
+const comesBack = Function.memoize((struct: StructNode): boolean => Predicate.isObject(decodingDefault(struct)?.value))
+
+const needsNull = (node: Node | undefined): node is StructNode =>
+  node?.type === "struct" && node.nullable === "undefined" && acceptsNullish(node.ast, null) && comesBack(node)
+
 // Clearing an optional nullable key explicitly writes null. A fresh draft omits it.
 export const emptyValue = Match.type<Node | undefined>().pipe(
+  Match.when(needsNull, () => null),
   Match.when({ nullable: "null" }, () => null),
   Match.when({ optionalKey: true }, () => absent),
   Match.when({ nullable: "undefined" }, () => undefined),
   Match.discriminators("type")(emptyByType),
   Match.orElse(() => absent)
 )
+
+/** Whether a struct can be taken out. Without its key, one with a decoding default would be saved as that default. */
+export const canGo = (struct: StructNode): boolean =>
+  emptyValue(struct) !== absent || (struct.optionalKey && !comesBack(struct))
 
 /**
  * Empties a field: `null` when the schema takes it, no key when it is optional, `undefined` when the schema

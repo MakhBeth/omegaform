@@ -1,4 +1,5 @@
 import { Array as Arr, Match, Order, pipe, Predicate, type SchemaAST as AST } from "effect"
+import { canGo } from "./draft.ts"
 import type { ArrayNode, Node, StructNode, UnionNode } from "./meta.ts"
 import { child, contains, get, nameOf } from "./path.ts"
 import { type FormState, rowPath, rows } from "./state.ts"
@@ -66,6 +67,20 @@ const objectsIn = (node: Node): ReadonlyArray<AST.Objects> =>
     Match.orElse(() => [])
   )
 
+/** Whether the list at `path` is on the page, or left to a function in `draw`. */
+export const drawsList = (blocks: Blocks, path: string): boolean =>
+  blocks.some((block) =>
+    Match.value(block).pipe(
+      Match.discriminators("type")({
+        custom: (custom) => contains(custom.path, path),
+        section: (section) => drawsList(section.blocks, path),
+        list: (list) =>
+          list.path === path || (contains(list.path, path) && list.rows.some((row) => drawsList(row.blocks, path)))
+      }),
+      Match.orElse(() => false)
+    )
+  )
+
 /** The blocks a form draws for `root`, with the rows and the branches the draft has now. */
 export const outline = (root: Node, state: FormState, options: OutlineOptions): Blocks => {
   const { drawable, drawn, order = [] } = options
@@ -104,7 +119,7 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
 
   const section = (place: Place<StructNode>): Blocks => {
     const { node, path } = place
-    const optional = node.nullable !== false || node.optionalKey
+    const optional = canGo(node)
     if (optional && !Predicate.isObject(get(state.draft, path))) return [{ ...at(path), type: "absent" }]
     const fields = fieldsOf(place)
     const blocks = fields.filter(isOwn).flatMap(draw)

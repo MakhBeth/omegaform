@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Schema } from "effect"
+import { Array as Arr, Match, Predicate, Schema } from "effect"
 import { type Component, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { typeLabel } from "../core/label.ts"
@@ -22,7 +22,7 @@ const PartMessage = UiSchema.TaggedEnum({
 
 const Names = Schema.UndefinedOr(Schema.Array(Schema.String))
 
-const drawable = (node: Node): boolean => detect(node) !== "unknown"
+export const drawable = (node: Node): boolean => detect(node) !== "unknown"
 
 /** What a function in `draw` may return. */
 type Drawn<M, R> = View.Content<M, R> | string | false | null | View.Children<M, R>
@@ -68,7 +68,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { labels, omit, pick }) => ({ _tag: "Generated", pick, omit, labels })
+        report: (_model, { drawn, labels, omit, pick }) => ({ _tag: "Generated", pick, omit, labels, drawn })
       }
     }
   }).make({
@@ -105,7 +105,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
     // SAFETY: the keys of both are names, and `outline` pairs the name of a function with a path that has it.
     const custom = draw as Readonly<Record<string, ((path: string) => Drawn<M, D | FormShared>) | undefined>>
     const labels = labelMap as Readonly<Record<string, string | undefined>>
-    const drawn = Object.keys(custom)
+    const drawn = Object.keys(custom).filter((field) => Predicate.isFunction(custom[field]))
 
     return AutoGen(h, {
       // Two of them need a key each, and it has to last while the options change: no two pick the same field.

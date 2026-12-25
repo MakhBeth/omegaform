@@ -452,7 +452,7 @@
     margin-block-end: var(--omega-space-4);
   }
 
-  :where([data-omega-form="error"] + [data-omega-form="row-add"], [data-omega-form="error"] + [data-omega-form="section-add"]) {
+  :where([data-omega-form="error"] + [data-omega-form="row-add"]) {
     margin-block-start: var(--omega-space-2);
   }
 

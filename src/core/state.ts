@@ -202,8 +202,10 @@ export const change = (root: Node, state: FormState, path: string, value: unknow
     : (list: string, rows: unknown) => contains(around, list) && get(state.draft, list) !== rows
   const draft = write(root, state.draft, path, value)
   if (draft === state.draft) return state
-  // Nobody has written in a field that started again.
-  const kept = state.edited.filter((name) => !contains(around, name) || get(draft, name) === get(state.draft, name))
+  // Nobody has written in a field that started again. Only a new branch keeps some of its fields.
+  const kept = state.edited.filter((name) =>
+    !contains(around, name) || (around !== path && get(draft, name) === get(state.draft, name))
+  )
   return edit({ ...state, edited: kept }, draft, around, restarted)
 }
 
@@ -287,9 +289,9 @@ const isMadeUp = (node: Node, value: unknown): boolean =>
 /** The paths, with the index, whose name `isOut` picks and whose value the form made up: `""`, `false` or `[]`. */
 export const unfilled = (root: Node, state: FormState, isOut: (name: string) => boolean): ReadonlyArray<string> => {
   const blanks = new Set(state.blanks)
-  // The default of a list covers its plain items: they have no name of their own, as the fields of a struct do.
+  // A list with a default, or that can be missing, covers its plain items: they have no name of their own.
   const visit = (node: Node, value: unknown, path: string, covered: boolean): ReadonlyArray<string> => {
-    const given = covered || hasDefault(node)
+    const given = covered || hasDefault(node) || node.nullable !== false
     if (isMadeUp(node, value)) {
       return !given && isOut(nameOf(path)) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
     }

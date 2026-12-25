@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
+import type { Selection } from "../core/outline.ts"
 import { get, segments } from "../core/path.ts"
 import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
@@ -10,6 +11,11 @@ import type { Attrs } from "./renderer.ts"
 export interface Texts {
   readonly trans?: TransInput | undefined
   readonly i18nNamespace?: string | undefined
+}
+
+/** What one `AutoGen` was asked to draw. `drawn` holds the names with a function in `draw`. */
+export interface Generated extends Selection {
+  readonly drawn: ReadonlyArray<string>
 }
 
 /** The last row taken out, until the next change. `path` has its key, so no two are the same. */
@@ -43,8 +49,8 @@ export interface Shared {
   readonly summary: string | undefined
   /** The `labelMap` of every `AutoGen`, by name. */
   readonly labels: Readonly<Record<string, string | undefined>>
-  /** Whether every `AutoGen` of the form leaves a name out. `false` without any. */
-  readonly isOut: (name: string) => boolean
+  /** Every `AutoGen` of the form. */
+  readonly generated: ReadonlyArray<Generated>
 }
 
 export interface FieldView {

@@ -218,6 +218,16 @@ describe("rows", () => {
     assert.deepStrictEqual(paths(leave(dog, "pet.name")), ["pet.name"])
   })
 
+  it("show nothing on leaving a field that started again with its struct", () => {
+    const Place = Schema.Struct({ lat: Schema.Finite, name: Schema.NonEmptyString })
+    const { change, leave, start } = form(Schema.Struct({ place: Schema.NullOr(Place) }))
+    const typed = change(change(change(start(), "place", {}), "place.lat", 5), "place.lat", "")
+    assert.deepStrictEqual(typed.state.edited, ["place", "place.lat"])
+    const back = change(change(typed, "place", undefined), "place", {})
+    assert.deepStrictEqual(back.state.edited, ["place"])
+    assert.strictEqual(leave(back, "place.lat"), back)
+  })
+
   it("show nothing on leaving a new row's field after the whole form changed branch", () => {
     const Root = Schema.Union([
       Schema.TaggedStruct("Solo", { name: Schema.NonEmptyString }),
