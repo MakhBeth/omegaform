@@ -1,0 +1,68 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Linting/Fields and schemas" />
+
+# Fields and schemas
+
+The rules on the schema and on the options of `Input`.
+
+## annotate-after-check
+
+Error. An annotation before `.check` is lost: here OmegaForm wouldn't know that the field is an email.
+
+```ts
+// Wrong
+Schema.String.annotate({ format: "email" }).check(Schema.isPattern(/@/))
+
+// Right
+Schema.String.check(Schema.isPattern(/@/)).annotate({ format: "email" })
+```
+
+## no-blur-validation-everywhere
+
+Warning. Errors on every field interrupt people while they fill in the form. Keep `validateOnBlur` only on fields that change something else on the page.
+
+```ts
+// Wrong
+BookingForm.Input(h, "country", { validateOnBlur: true }),
+BookingForm.Input(h, "name", { validateOnBlur: true })
+
+// Right: the country changes the fields below it
+BookingForm.Input(h, "country", { validateOnBlur: true }),
+BookingForm.Input(h, "name")
+```
+
+## no-placeholder
+
+Warning. A placeholder goes away as soon as people type. A hint stays.
+
+```ts
+// Wrong
+SignupForm.Input(h, "code", { attrs: { placeholder: "ABC-123" } })
+
+// Right
+SignupForm.Input(h, "code", { hint: "Such as ABC-123" })
+```
+
+## owned-attrs
+
+Warning. OmegaForm takes care of these attributes, and writing them in `attrs` breaks something.
+
+```ts
+// Wrong
+SignupForm.Input(h, "website", { attrs: { type: "url", required: "" } })
+
+// Right
+SignupForm.Input(h, "website", { kind: "url", required: true })
+```
+
+<Markdown>{`
+| Attribute | What it breaks | Instead |
+|---|---|---|
+| \`type\` | Changes the control, not how OmegaForm reads it | \`kind\` |
+| \`form\` | Enter no longer submits this form | Remove it |
+| \`required\` | Some screen readers call an empty field invalid before any submit | The \`required\` option |
+| \`disabled\` | Overrides the one OmegaForm sets while it saves | Text instead of a field |
+| \`aria-required\` | Overrides the one from the schema | The \`required\` option |
+| \`aria-invalid\` | OmegaForm moves the focus by it | Remove it |
+`}</Markdown>

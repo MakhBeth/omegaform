@@ -1,0 +1,101 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Linting/Form" />
+
+# Form
+
+The rules on `make` and on what a form draws.
+
+## no-make-in-view
+
+Error. `make` in a view creates a new form at every render, and what people wrote is lost.
+
+```ts
+// Wrong
+view: (h) => {
+  const SignupForm = form.make("SignupForm", Signup)
+  return SignupForm.Form(h, { /* … */ })
+}
+
+// Right: at the top level of the module
+const SignupForm = form.make("SignupForm", Signup)
+```
+
+## require-root-part
+
+Error. Without `root` nothing submits the form.
+
+```ts
+// Wrong
+view: ({ submit }) => h.div(SignupForm.Input(h, "name"), submit(h.button).children("Sign up"))
+
+// Right
+view: ({ root, submit }) =>
+  root(h.form).children(SignupForm.Input(h, "name"), submit(h.button).children("Sign up"))
+```
+
+## no-disabled-submit
+
+Error. A disabled button can't say what is missing, and it loses the focus. OmegaForm already ignores further presses while it saves.
+
+```ts
+// Wrong
+submit(h.button).disabled(values.name === "").children("Sign up")
+
+// Right
+submit(h.button).children("Sign up")
+```
+
+## errors-before-buttons
+
+Warning. People look for what went wrong right before the button.
+
+```ts
+// Wrong
+root(h.form).children(
+  SignupForm.Errors(h),
+  SignupForm.Input(h, "name"),
+  submit(h.button).children("Sign up")
+)
+
+// Right
+root(h.form).children(
+  SignupForm.Input(h, "name"),
+  SignupForm.Errors(h),
+  submit(h.button).children("Sign up")
+)
+```
+
+## require-errors-on-large-form
+
+Warning. With more than 2 fields, or an `AutoGen` without `pick`, an error can be off screen.
+
+```ts
+// Wrong
+root(h.form).children(SignupForm.AutoGen(h), submit(h.button).children("Sign up"))
+
+// Right
+root(h.form).children(
+  SignupForm.AutoGen(h),
+  SignupForm.Errors(h),
+  submit(h.button).children("Sign up")
+)
+```
+
+## require-status-with-save
+
+Error. Without `Status` screen readers don't hear that the form is saving. The rule needs the `make` in the same file.
+
+```ts
+const SignupForm = form.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
+
+// Wrong
+root(h.form).children(SignupForm.Input(h, "name"), submit(h.button).children("Sign up"))
+
+// Right
+root(h.form).children(
+  SignupForm.Input(h, "name"),
+  submit(h.button).children("Sign up"),
+  SignupForm.Status(h)
+)
+```

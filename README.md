@@ -135,6 +135,16 @@ An app that styles with classes, as with Tailwind, sets them once in `OmegaForm.
 
 Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-basics--docs).
 
+## Linting
+
+Some mistakes compile and still hurt people who fill in the form, such as a disabled submit button. The package has an oxlint plugin with 16 rules that find them and say what to write instead. One line in `.oxlintrc.json` turns them on:
+
+```json
+{ "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
+```
+
+The rules, each with an example, start from [Setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-linting-setup--docs).
+
 ## UX principles
 
 These principles guide both built-in controls and custom renderers. The Effect UI components are still in development. The [roadmap](TODO.md) tracks what’s implemented.

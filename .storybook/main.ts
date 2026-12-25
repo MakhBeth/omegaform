@@ -34,7 +34,9 @@ export default defineMain({
         "Styling",
         ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Classes", "Vite"],
         "Translations",
-        ["Custom copy", "Translated", "Live switch", "External i18n"]
+        ["Custom copy", "Translated", "Live switch", "External i18n"],
+        "Linting",
+        ["Setup", "Form", "Fields and schemas", "Rows and unions", "Wrappers and renderers"]
       ]
     ]
   }],

@@ -1,0 +1,68 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Linting/Rows and unions" />
+
+# Rows and unions
+
+The rules on lists and on fields that change with a branch. In the examples, `people` is `array("people")`.
+
+## require-status-with-rows
+
+Error. Without `Status` screen readers don't hear that the row is gone.
+
+```ts
+// Wrong
+root(h.form).children(
+  people.rows.map((person) => person.remove(h.button).children("Remove")),
+  people.add(h.button).children("Add a person"),
+  submit(h.button).children("Save")
+)
+
+// Right
+root(h.form).children(
+  people.rows.map((person) => person.remove(h.button).children("Remove")),
+  people.add(h.button).children("Add a person"),
+  submit(h.button).children("Save"),
+  TeamForm.Status(h)
+)
+```
+
+## require-add-with-rows
+
+Warning. When the last row goes, OmegaForm moves the focus to the `add` button. It can also use it to show people a list with an error.
+
+```ts
+// Wrong
+people.rows.map((person) => TeamForm.Input(h, `${person.path}.name`))
+
+// Right
+people.rows.map((person) => TeamForm.Input(h, `${person.path}.name`)),
+people.add(h.button).children("Add a person")
+```
+
+If the list has a fixed length, say so in a comment:
+
+```ts
+// oxlint-disable-next-line omega-form/require-add-with-rows -- always two teams
+const teams = array("teams")
+```
+
+## branch-input-in-match
+
+Error. When `address` is text in one branch and a struct in another, each input belongs only to its own branch. Outside it, people see an empty field that isn't theirs.
+
+```ts
+// Wrong
+DeliveryForm.Input(h, "address"),
+DeliveryForm.Input(h, "address.street")
+
+// Right
+Match.value(tag()).pipe(
+  Match.tag("Pickup", () => DeliveryForm.Input(h, "address")),
+  Match.tag("Home", () => DeliveryForm.Input(h, "address.street")),
+  Match.when(null, () => null),
+  Match.exhaustive
+)
+```
+
+A ternary, `&&`, `if` and `switch` work too.
