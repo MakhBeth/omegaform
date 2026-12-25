@@ -42,6 +42,7 @@ tester.run("require-add-with-rows", requireAddWithRows, {
     people(rows, "drawAdd(people)"),
     people(rows, "fields(h)"),
     people("people.error(h.p)"),
+    people("h.h2(`People: ${people.rows.length}`)", `A.AutoGen(h, { pick: ["people"] })`),
     page(`{ const { rows, add } = array("people")
       return root(h.form).children(rows.map((p) => p.root(h.div)), add(h.button)) }`),
     drawn(direct, `array("people").add(h.button)`)
@@ -62,11 +63,14 @@ tester.run("require-add-with-rows", requireAddWithRows, {
 
 const address = input("address")
 const street = input("address.street")
+const matched = `M.value(tag()).pipe(M.tag("Pickup", () => ${address}), M.tag("Home", () => ${street}))`
 const at = (path: string) => `A.Input(h, \`${path}\`)`
 
 tester.run("branch-input-in-match", branchInputInMatch, {
   valid: [
     drawn(`Match.value(tag()).pipe(Match.tag("Pickup", () => ${address}), Match.tag("Home", () => ${street}))`),
+    page(`root(h.form).children(${matched})`, { before: `import { Match as M } from "effect"` }),
+    page(`root(h.form).children(${matched})`, { before: `import * as M from "effect/Match"` }),
     drawn(`Boolean.match(home, { onFalse: () => ${address}, onTrue: () => ${street} })`),
     drawn(`home ? ${street} : ${address}`),
     drawn(`home && ${street}`, `pickup && ${address}`),

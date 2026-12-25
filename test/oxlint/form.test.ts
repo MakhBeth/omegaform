@@ -115,6 +115,7 @@ tester.run("require-errors-on-large-form", requireErrorsOnLargeForm, {
     drawn(...three, "fields(h)", submit),
     drawn(`A.AutoGen(h, { pick: ["a"] })`, submit),
     drawn("A.AutoGen(h, options)", submit),
+    drawn(`A.AutoGen(h, { ...selection, labelMap: { email: "Contact" } })`, submit),
     `const Page = { view: (h) => {
       const errors = A.Errors(h)
       return A.Form(h, { view: ({ root, submit }) => root(h.form).children(${threeInputs}, errors, submit(h.button)) })
@@ -158,6 +159,9 @@ tester.run("require-status-with-save", requireStatusWithSave, {
   valid: [
     page("root(h.form).children(submit(h.button), A.Status(h))", { before: saving }),
     page("root(h.form).children(submit(h.button))", { before: `const A = form.make("A", S)` }),
+    page("root(h.form).children(submit(h.button))", {
+      before: `const A = form.make("A", S, { ...defaults, save: undefined })`
+    }),
     // The `A` of the function, not the one after it.
     `const pageOf = () => {
       const A = form.make("A", S)

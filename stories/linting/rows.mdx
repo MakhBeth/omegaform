@@ -13,14 +13,24 @@ Error. Without `Status` screen readers don't hear that the row is gone.
 ```ts
 // Wrong
 root(h.form).children(
-  people.rows.map((person) => person.remove(h.button).children("Remove")),
+  people.rows.map((person) =>
+    person.root(h.fieldset).children(
+      person.title(h.legend).children("Person"),
+      person.remove(h.button).children("Remove")
+    )
+  ),
   people.add(h.button).children("Add a person"),
   submit(h.button).children("Save")
 )
 
 // Right
 root(h.form).children(
-  people.rows.map((person) => person.remove(h.button).children("Remove")),
+  people.rows.map((person) =>
+    person.root(h.fieldset).children(
+      person.title(h.legend).children("Person"),
+      person.remove(h.button).children("Remove")
+    )
+  ),
   people.add(h.button).children("Add a person"),
   submit(h.button).children("Save"),
   TeamForm.Status(h)

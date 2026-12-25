@@ -32,7 +32,7 @@ OmegaForm.init({
 
 ## no-control-in-paragraph
 
-Error. OmegaForm hands over the control in a `div`, which can't be in a paragraph. On pages rendered by the server, the browser closes the paragraph early.
+Error. OmegaForm hands over the control in a `div`, except with `labelBeside`, and a `div` can't be in a paragraph. On pages rendered by the server, the browser closes the paragraph early.
 
 ```ts
 // Wrong
@@ -44,7 +44,7 @@ h.div.class("control").children(control)
 
 ## renderer-complete
 
-Error. Without `f.control` the control has no name, no error and no disabled state.
+Error. Without `f.control` or `f.attrs` the control has no name, no error and no disabled state.
 
 ```ts
 // Wrong

@@ -1,4 +1,5 @@
 import type { Rule } from "@oxlint/plugins"
+import { memberKey } from "../ast.ts"
 import { formVisitor, type List } from "../form.ts"
 
 export const requireAddWithRows: Rule = {
@@ -17,7 +18,7 @@ export const requireAddWithRows: Rule = {
         .map(pathOf)
       if (hasUnseenHelper) return
       lists
-        .filter((list) => list.uses("rows").length > 0 && !complete.includes(pathOf(list)))
+        .filter((list) => list.uses("rows").some((rows) => memberKey(rows) !== "length") && !complete.includes(pathOf(list)))
         .forEach(({ call, name }) =>
           report({ node: call, messageId: "missing", data: { list: name ?? sourceCode.getText(call) } })
         )

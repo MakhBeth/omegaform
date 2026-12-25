@@ -1,5 +1,5 @@
 import type { Rule } from "@oxlint/plugins"
-import { property } from "../ast.ts"
+import { isUndefined, property } from "../ast.ts"
 import { formVisitor } from "../form.ts"
 
 export const requireStatusWithSave: Rule = {
@@ -11,7 +11,8 @@ export const requireStatusWithSave: Rule = {
   },
   create: ({ report }) =>
     formVisitor(({ call, drawn, hasUnseenHelper, made }) => {
-      const saves = property(made?.arguments[2], "save") !== undefined
-      if (saves && !hasUnseenHelper && drawn("Status").length === 0) report({ node: call.callee, messageId: "missing" })
+      const save = property(made?.arguments[2], "save")
+      if (save === undefined || isUndefined(save)) return
+      if (!hasUnseenHelper && drawn("Status").length === 0) report({ node: call.callee, messageId: "missing" })
     })
 }

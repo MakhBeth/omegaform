@@ -19,4 +19,8 @@ export const requireErrorsOnLargeForm: Rule = {
 }
 
 const drawsEverything = ({ arguments: [, options] }: ESTree.CallExpression): boolean =>
-  options === undefined || (options.type === "ObjectExpression" && property(options, "pick") === undefined)
+  options === undefined || (
+    options.type === "ObjectExpression"
+    && options.properties.every(({ type }) => type === "Property")
+    && property(options, "pick") === undefined
+  )

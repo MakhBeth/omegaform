@@ -87,6 +87,18 @@ const importsOf: (program: Node) => ReadonlyArray<string> = Function.memoize((pr
 /** Local names imported from `effect` or `effect/…`. */
 export const effectImports = (node: Node): ReadonlyArray<string> => importsOf(programOf(node))
 
+/** Whether a call is on Effect's `Match`, also as `M` after `import { Match as M }`. */
+export const isOnMatch = (call: ESTree.CallExpression): boolean => {
+  const name = calledOn(call)
+  return name === "Match" || descendants(programOf(call)).some((node) => {
+    if (node.type === "ImportSpecifier") {
+      return node.local.name === name && node.imported.type === "Identifier" && node.imported.name === "Match"
+    }
+    return node.type === "ImportDeclaration" && node.source.value === "effect/Match"
+      && node.specifiers.some(({ local }) => local.name === name)
+  })
+}
+
 /** What a pattern takes from a value: `{ submit: send }` names a part of it, `parts` and `...rest` hold it whole. */
 export interface Taken {
   readonly scope: Node
