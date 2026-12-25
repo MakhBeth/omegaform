@@ -81,7 +81,7 @@ const mapIndexPathToRowKey = (
   if (match === null) return path
   const rowKey = rowKeys[Number(match[1])]
   if (rowKey === undefined) return "contacts"
-  return match[2] === undefined ? `contacts.${rowKey}` : `contacts.${rowKey}.${match[2]}`
+  return match[2] === undefined ? `contacts.${rowKey}.name` : `contacts.${rowKey}.${match[2]}`
 }
 
 const schemaErrors = (state: State): ReadonlyArray<{ readonly path: string; readonly message: string }> => {
@@ -186,7 +186,9 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
       const removedIndex = $.model.contacts.findIndex((row) => row.key === key)
       const contacts = $.model.contacts.filter((row) => row.key !== key)
       const shownPaths = $.model.shownPaths.filter((path) => !path.startsWith(`contacts.${key}.`))
-      const serverErrors = $.model.serverErrors.filter((error) => !error.path.startsWith(`contacts.${key}.`))
+      const serverErrors = $.model.serverErrors.filter((error) =>
+        error.path !== "" && error.path !== "contacts" && !error.path.startsWith(`contacts.${key}.`)
+      )
       const nextTarget = contacts[removedIndex] ?? contacts[removedIndex - 1]
       const focusTargetId = nextTarget !== undefined ? fieldId(`contacts.${nextTarget.key}.name`) : fieldId("contacts")
       return $.set({ ...$.model, contacts, shownPaths, serverErrors, status: `Row removed, ${contacts.length} left` })
@@ -196,7 +198,8 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
       $.set(pruneAfterEdit({
         ...$.model,
         payoutTag: value,
-        shownPaths: $.model.shownPaths.filter((path) => !path.startsWith("payout."))
+        shownPaths: $.model.shownPaths.filter((path) => !path.startsWith("payout.")),
+        serverErrors: $.model.serverErrors.filter((error) => error.path !== "payout" && !error.path.startsWith("payout."))
       }, "payout._tag")),
     ChangedHolder: ($, { value }) => $.set(pruneAfterEdit({ ...$.model, holder: value }, "payout.holder")),
     ChangedIban: ($, { value }) => $.set(pruneAfterEdit({ ...$.model, iban: value }, "payout.iban")),

@@ -21,7 +21,7 @@
       "lines": 32,
       "loc": 29,
       "bytes": 1175,
-      "tsTokens": 292
+      "tsTokens": 283
     },
     {
       "label": "OmegaForm (explicit Input)",
@@ -29,15 +29,15 @@
       "lines": 54,
       "loc": 51,
       "bytes": 2202,
-      "tsTokens": 529
+      "tsTokens": 516
     },
     {
       "label": "Manual Effect UI",
       "file": "manual.ts",
-      "lines": 400,
-      "loc": 381,
-      "bytes": 16146,
-      "tsTokens": 3924
+      "lines": 403,
+      "loc": 384,
+      "bytes": 16340,
+      "tsTokens": 3734
     }
   ],
   "summary": {
@@ -60,7 +60,7 @@
         561,
         686
       ],
-      "medianTsTokens": 3579,
+      "medianTsTokens": 3390,
       "medianTscErrors": 4,
       "totalTscErrors": 16,
       "medianCorePassed": 7,
@@ -93,7 +93,7 @@
         45,
         45
       ],
-      "medianTsTokens": 332,
+      "medianTsTokens": 323,
       "medianTscErrors": 0,
       "totalTscErrors": 0,
       "medianCorePassed": 7,
@@ -125,23 +125,23 @@
       "reasoningOutputTokens": 550,
       "totalTokens": 19490,
       "loc": 561,
-      "lines": 643,
-      "tsTokens": 3579,
+      "lines": 642,
+      "tsTokens": 3390,
       "tscExitCode": 1,
       "tscErrors": 12,
       "tscOutput": [
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(274,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(291,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(298,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(301,44): error TS7006: Parameter 'row' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(311,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(330,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(333,47): error TS7006: Parameter 'row' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(341,16): error TS7006: Parameter 'error' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(350,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(362,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(404,14): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r1-uB6qiK/candidate.ts(411,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'."
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(274,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(291,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(298,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(301,44): error TS7006: Parameter 'row' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(311,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(330,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(333,47): error TS7006: Parameter 'row' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(341,16): error TS7006: Parameter 'error' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(350,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(362,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(404,14): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(411,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'."
       ],
       "testsPassed": 2,
       "testsFailed": 11,
@@ -154,12 +154,12 @@
         {
           "title": "2. [core] shows inline ARIA errors linked via aria-invalid and aria-describedby on invalid submit",
           "category": "core",
-          "message": "Error: Submit button not found |     at findSubmitButton (http://localhost:23315/bench/agent/suite.ts:50:8) |     at http://localhost:23315/bench/agent/suite.ts:102:26 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Submit button not found |     at findSubmitButton (http://localhost:23315/bench/agent/suite.ts:49:8) |     at http://localhost:23315/bench/agent/suite.ts:101:26 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "3. [core] adds and removes contact rows preserving DOM identity and enforces minLength(1)",
           "category": "core",
-          "message": "Error: expected +0 to be 2 // Object.is equality |     at Proxy.__VITEST_POLL_CHAIN__ (http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/index.D5jWOaqm-CnEoWiZ1.js?v=84512181:5963:47) |     at http://localhost:23315/bench/agent/suite.ts:113:121 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: expected +0 to be 2 // Object.is equality |     at Proxy.__VITEST_POLL_CHAIN__ (http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/index.D5jWOaqm-CnEoWiZ1.js?v=84512181:5963:47) |     at http://localhost:23315/bench/agent/suite.ts:112:121 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "4. [core] switches tagged union payout branches between Card and Transfer",
@@ -169,17 +169,17 @@
         {
           "title": "5. [core] displays server rejections and clears stale confirmation and edited field errors",
           "category": "core",
-          "message": "Error: Radio matching /standard/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:41:33) |     at http://localhost:23315/bench/agent/suite.ts:163:31 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Radio matching /standard/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:40:33) |     at http://localhost:23315/bench/agent/suite.ts:163:31 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "6. [core] decodes and submits modified Supplier payloads across Transfer and Card branches",
           "category": "core",
-          "message": "Error: Radio matching /priority/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:41:33) |     at http://localhost:23315/bench/agent/suite.ts:192:31 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Radio matching /priority/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:40:33) |     at http://localhost:23315/bench/agent/suite.ts:192:31 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "7. [core] submits on Enter from a single-line input",
           "category": "core",
-          "message": "Error: Textbox matching /email/i (index 0) not found |     at findByLabel (http://localhost:23315/bench/agent/suite.ts:35:33) |     at http://localhost:23315/bench/agent/suite.ts:256:18 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Textbox matching /email/i (index 0) not found |     at findByLabel (http://localhost:23315/bench/agent/suite.ts:34:33) |     at http://localhost:23315/bench/agent/suite.ts:256:18 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "9. [ux] validates on submit rather than while typing or blurring before first submit",
@@ -189,25 +189,30 @@
         {
           "title": "10. [ux] renders visible radio buttons rather than a select for tier",
           "category": "ux",
-          "message": "AssertionError: expected false to be true // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:285:29 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "AssertionError: expected false to be true // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:286:29 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
-          "title": "11. [ux] shows an error summary before submit, moves focus to it, and navigates via keyboard",
+          "title": "11. [ux] shows an error summary immediately before submit, moves focus to it, and navigates via keyboard",
           "category": "ux",
-          "message": "Error: Textbox matching /email/i (index 0) not found |     at findByLabel (http://localhost:23315/bench/agent/suite.ts:35:33) |     at http://localhost:23315/bench/agent/suite.ts:292:18 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Textbox matching /email/i (index 0) not found |     at findByLabel (http://localhost:23315/bench/agent/suite.ts:34:33) |     at http://localhost:23315/bench/agent/suite.ts:295:18 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "12. [ux] clears a visible error live as soon as the field is fixed",
           "category": "ux",
-          "message": "Error: expected null to be 'true' // Object.is equality |     at Proxy.__VITEST_POLL_CHAIN__ (http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/index.D5jWOaqm-CnEoWiZ1.js?v=84512181:5963:47) |     at http://localhost:23315/bench/agent/suite.ts:308:64 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: expected null to be 'true' // Object.is equality |     at Proxy.__VITEST_POLL_CHAIN__ (http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/index.D5jWOaqm-CnEoWiZ1.js?v=84512181:5963:47) |     at http://localhost:23315/bench/agent/suite.ts:317:64 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         },
         {
           "title": "13. [ux] keeps submit focusable with aria-disabled while disabling fields, blocks double submit, and announces saving",
           "category": "ux",
-          "message": "Error: Radio matching /priority/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:41:33) |     at http://localhost:23315/bench/agent/suite.ts:323:26 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "Error: Radio matching /priority/i not found |     at findRadio (http://localhost:23315/bench/agent/suite.ts:40:33) |     at http://localhost:23315/bench/agent/suite.ts:332:26 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         }
       ],
-      "fullPass": false
+      "fullPass": false,
+      "candidateSha256": "439def3215f93615b9ec12a4ba610f836d6b381cca35f66024268d06114d8e76",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 1,
+      "vitestSuccess": false
     },
     {
       "arm": "omegaform",
@@ -225,8 +230,8 @@
       "reasoningOutputTokens": 12,
       "totalTokens": 15753,
       "loc": 45,
-      "lines": 50,
-      "tsTokens": 332,
+      "lines": 49,
+      "tsTokens": 323,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -238,7 +243,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "d3b37d10a14121388ab59947ec5eaeee576078f64ab2d17e0e085b301d561d8b",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "manual",
@@ -256,15 +266,15 @@
       "reasoningOutputTokens": 325,
       "totalTokens": 19088,
       "loc": 568,
-      "lines": 640,
-      "tsTokens": 3429,
+      "lines": 639,
+      "tsTokens": 3263,
       "tscExitCode": 1,
       "tscErrors": 4,
       "tscOutput": [
-        "bench/agent/.tmp/replay-T5gOpl/manual-r2-JeoJxn/candidate.ts(474,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r2-JeoJxn/candidate.ts(496,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r2-JeoJxn/candidate.ts(524,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-T5gOpl/manual-r2-JeoJxn/candidate.ts(602,20): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'."
+        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(474,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(496,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(524,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(602,20): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'."
       ],
       "testsPassed": 13,
       "testsFailed": 0,
@@ -274,7 +284,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": false
+      "fullPass": false,
+      "candidateSha256": "ae186cd8c9ec4de1dda851452110b1abd4a8813b65a45697a46719fd8f0da9bf",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "omegaform",
@@ -292,8 +307,8 @@
       "reasoningOutputTokens": 29,
       "totalTokens": 15772,
       "loc": 45,
-      "lines": 52,
-      "tsTokens": 332,
+      "lines": 51,
+      "tsTokens": 323,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -305,7 +320,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "bbfa8fad2338e23e306a4d083748633a4dea8c65078838e5e99f1977cdfc7ff2",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "manual",
@@ -323,8 +343,8 @@
       "reasoningOutputTokens": 922,
       "totalTokens": 20366,
       "loc": 686,
-      "lines": 759,
-      "tsTokens": 3863,
+      "lines": 758,
+      "tsTokens": 3653,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -336,7 +356,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "faa0e0b9d9ba7b57a735d2315b1032c9f0177a1e6e35312b70b7035eb3f36ec0",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "omegaform",
@@ -354,8 +379,8 @@
       "reasoningOutputTokens": 33,
       "totalTokens": 15770,
       "loc": 45,
-      "lines": 50,
-      "tsTokens": 330,
+      "lines": 49,
+      "tsTokens": 321,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -367,7 +392,22 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "dd1ddbbe6ddde539c984bdc781b5b4baf94f78a35336d33e4556b163d89d384c",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     }
-  ]
+  ],
+  "verifiedAtCommit": "d8c9dc7",
+  "verifiedDirty": true,
+  "harnessHashes": {
+    "contract.ts": "877a14e231763e773e0b090e82c057c9c83357da4113748f3a2855462cfdf002",
+    "harness.ts": "ab4151e23d96b04b7ed7e0bf99ac51dd22cea065a9f0a80fcf94452af5b22376",
+    "suite.ts": "173309ce1ff7871d6ff3573e5a8a5901ffe428c82d7210c07e3fc8aa4909a3cd",
+    "prompts.ts": "a5e9a774380d7c6b8b6f1047fdacc6beb343608db4793fdd2da5a13297f7f6c4",
+    "metrics.ts": "5a7311d8c0c2b296b950681de7f07427a6c97d947071b6929ce154a52fa22bbc",
+    "eval.ts": "522ef475c8d938ac76acf79af4772b7a03b889dc248c23c9a95893d0295c4949"
+  }
 }

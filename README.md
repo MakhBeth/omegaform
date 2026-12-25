@@ -191,7 +191,7 @@ Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeat
 
 | Comparison (same 13 Chromium checks) | Manual Effect UI | OmegaForm | Difference |
 | --- | ---: | ---: | --- |
-| **Reference file (`AutoGen` / explicit `Input`)** | 381 LOC (3,924 TS tokens) | **29 / 51 LOC** (**292 / 529** TS tokens) | **13.1× / 7.5× fewer LOC** |
+| **Reference file (`AutoGen` / explicit `Input`)** | 384 LOC (3,734 lexical units) | **29 / 51 LOC** (**283 / 516** lexical units) | **13.2× / 7.5× fewer LOC** |
 | **AI agent (detailed spec) — output tokens** | 4,506 [4,106–5,382] | **369** [352–369] | **12.2× fewer** (-91.8%) |
 | **AI agent (detailed spec) — total tokens** | 19,490 (14,984 in) | **15,770** (15,401 in) | **-19.1%** |
 | **AI agent (detailed spec) — generated LOC** | 568 [561–686] | **45** [45–45] | **12.6× fewer** (-92.1%) |
@@ -199,4 +199,4 @@ Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeat
 | **AI agent (detailed spec) — full pass (0 TS err & 13/13)** | 1 / 3 | **3 / 3** | **100% vs 33%** |
 | **AI agent (detailed spec) — generation time** | 95.1 s | **12.0 s** | **7.9× faster** |
 
-On a shorter natural product prompt (without enumerating OmegaForm's 12 UX rules), the manual arm passed 7/7 core functionality/a11y checks on all 3 runs, but averaged 5/6 UX checks (using native `disabled` on the saving button), produced 19 TypeScript errors across 2 of 3 runs (0/3 full pass), and used **13.8× more output tokens** (5,350 vs 389) and **13.8× more LOC** (660 vs 48), while OmegaForm passed 0 TS errors and 13/13 checks on 3/3 runs.
+On a shorter natural product prompt (without enumerating OmegaForm's 12 UX rules), the manual arm passed 7/7 core functionality/a11y checks on all 3 runs, but scored 4/6 on OmegaForm UX checks (placing the error summary at the top/outside the form and using native `disabled` on the saving button), produced 19 TypeScript errors across 2 of 3 runs (0/3 full pass), and used **13.8× more output tokens** (5,350 vs 389) and **13.8× more LOC** (660 vs 48), while OmegaForm passed 0 TS errors and 13/13 checks on 3/3 runs.

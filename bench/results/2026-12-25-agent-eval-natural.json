@@ -21,7 +21,7 @@
       "lines": 32,
       "loc": 29,
       "bytes": 1175,
-      "tsTokens": 292
+      "tsTokens": 283
     },
     {
       "label": "OmegaForm (explicit Input)",
@@ -29,15 +29,15 @@
       "lines": 54,
       "loc": 51,
       "bytes": 2202,
-      "tsTokens": 529
+      "tsTokens": 516
     },
     {
       "label": "Manual Effect UI",
       "file": "manual.ts",
-      "lines": 400,
-      "loc": 381,
-      "bytes": 16146,
-      "tsTokens": 3924
+      "lines": 403,
+      "loc": 384,
+      "bytes": 16340,
+      "tsTokens": 3734
     }
   ],
   "summary": {
@@ -60,13 +60,13 @@
         539,
         665
       ],
-      "medianTsTokens": 3968,
+      "medianTsTokens": 3784,
       "medianTscErrors": 9,
       "totalTscErrors": 19,
       "medianCorePassed": 7,
-      "medianUxPassed": 5,
-      "medianTestsPassed": 12,
-      "medianTestsFailed": 1,
+      "medianUxPassed": 4,
+      "medianTestsPassed": 11,
+      "medianTestsFailed": 2,
       "fullPassRuns": 0,
       "medianDurationMs": 111223,
       "durationMsRange": [
@@ -93,7 +93,7 @@
         48,
         50
       ],
-      "medianTsTokens": 346,
+      "medianTsTokens": 337,
       "medianTscErrors": 0,
       "totalTscErrors": 0,
       "medianCorePassed": 7,
@@ -125,26 +125,36 @@
       "reasoningOutputTokens": 387,
       "totalTokens": 19126,
       "loc": 539,
-      "lines": 606,
-      "tsTokens": 3703,
+      "lines": 605,
+      "tsTokens": 3507,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
-      "testsPassed": 12,
-      "testsFailed": 1,
+      "testsPassed": 11,
+      "testsFailed": 2,
       "testsTotal": 13,
       "corePassed": 7,
       "coreTotal": 7,
-      "uxPassed": 5,
+      "uxPassed": 4,
       "uxTotal": 6,
       "failedTests": [
         {
+          "title": "11. [ux] shows an error summary immediately before submit, moves focus to it, and navigates via keyboard",
+          "category": "ux",
+          "message": "AssertionError: expected false to be true // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:304:35 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+        },
+        {
           "title": "13. [ux] keeps submit focusable with aria-disabled while disabling fields, blocks double submit, and announces saving",
           "category": "ux",
-          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:334:28 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:343:40 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         }
       ],
-      "fullPass": false
+      "fullPass": false,
+      "candidateSha256": "e3d8948b276dd05013df7b4a2c6a87bfe7145a0f72d35841a62bda644d753a00",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 1,
+      "vitestSuccess": false
     },
     {
       "arm": "omegaform",
@@ -162,8 +172,8 @@
       "reasoningOutputTokens": 20,
       "totalTokens": 15369,
       "loc": 48,
-      "lines": 53,
-      "tsTokens": 346,
+      "lines": 52,
+      "tsTokens": 337,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -175,7 +185,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "343906d1b0c5fcce715bf20d00401b11e6d10557331eb77e37c25d8b6c77b68c",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "manual",
@@ -193,37 +208,47 @@
       "reasoningOutputTokens": 445,
       "totalTokens": 19919,
       "loc": 665,
-      "lines": 761,
-      "tsTokens": 4440,
+      "lines": 760,
+      "tsTokens": 4222,
       "tscExitCode": 1,
       "tscErrors": 10,
       "tscOutput": [
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(520,24): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(536,24): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(556,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Priority\" | \"Standard\"; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(587,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(611,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(642,22): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(660,26): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Card\" | \"Transfer\"; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(683,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(705,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; spellcheck: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r2-ybIOqd/candidate.ts(727,22): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; name: string; rows: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'."
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(520,24): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(536,24): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(556,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Priority\" | \"Standard\"; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Priority\" | \"Standard\"; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(587,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(611,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(642,22): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(660,26): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Card\" | \"Transfer\"; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: string; value: \"Card\" | \"Transfer\"; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(683,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(705,28): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; spellcheck: string; \"aria-required\": \"true\"; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; type: string; name: string; autocomplete: string; spellcheck: string; \"aria-required\": \"true\"; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r2-Haf1ln/candidate.ts(727,22): error TS2345: Argument of type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; name: string; rows: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ id: string; \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; name: string; rows: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'."
       ],
-      "testsPassed": 12,
-      "testsFailed": 1,
+      "testsPassed": 11,
+      "testsFailed": 2,
       "testsTotal": 13,
       "corePassed": 7,
       "coreTotal": 7,
-      "uxPassed": 5,
+      "uxPassed": 4,
       "uxTotal": 6,
       "failedTests": [
         {
+          "title": "11. [ux] shows an error summary immediately before submit, moves focus to it, and navigates via keyboard",
+          "category": "ux",
+          "message": "AssertionError: expected false to be true // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:304:35 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+        },
+        {
           "title": "13. [ux] keeps submit focusable with aria-disabled while disabling fields, blocks double submit, and announces saving",
           "category": "ux",
-          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:334:28 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:343:40 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         }
       ],
-      "fullPass": false
+      "fullPass": false,
+      "candidateSha256": "fe20af92d3b5eab3ce49a709b3e698d9d2d7a46b82876f14e01825e06ccbb6f4",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 1,
+      "vitestSuccess": false
     },
     {
       "arm": "omegaform",
@@ -241,8 +266,8 @@
       "reasoningOutputTokens": 34,
       "totalTokens": 15381,
       "loc": 48,
-      "lines": 55,
-      "tsTokens": 346,
+      "lines": 54,
+      "tsTokens": 337,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -254,7 +279,12 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "95525a50c6ed49d2586276a485cd7959cc94cb887ca01475ff6ef1ea59679107",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     },
     {
       "arm": "manual",
@@ -272,36 +302,46 @@
       "reasoningOutputTokens": 1324,
       "totalTokens": 20823,
       "loc": 660,
-      "lines": 742,
-      "tsTokens": 3968,
+      "lines": 741,
+      "tsTokens": 3784,
       "tscExitCode": 1,
       "tscErrors": 9,
       "tscOutput": [
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(484,23): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(512,23): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(599,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(628,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(637,57): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(662,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(673,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(680,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.",
-        "bench/agent/.tmp/replay-4hv59s/manual-r3-pyVL4R/candidate.ts(715,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; rows: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'."
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(484,23): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(512,23): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; autocomplete: string; required: string; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(599,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(628,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(637,57): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(662,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(673,28): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(680,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-cKPl3y/manual-r3-ZSaQH2/candidate.ts(715,30): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; rows: string; style: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; rows: string; style: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'."
       ],
-      "testsPassed": 12,
-      "testsFailed": 1,
+      "testsPassed": 11,
+      "testsFailed": 2,
       "testsTotal": 13,
       "corePassed": 7,
       "coreTotal": 7,
-      "uxPassed": 5,
+      "uxPassed": 4,
       "uxTotal": 6,
       "failedTests": [
         {
+          "title": "11. [ux] shows an error summary immediately before submit, moves focus to it, and navigates via keyboard",
+          "category": "ux",
+          "message": "AssertionError: expected 10 to be +0 // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:308:31 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+        },
+        {
           "title": "13. [ux] keeps submit focusable with aria-disabled while disabling fields, blocks double submit, and announces saving",
           "category": "ux",
-          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:334:28 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
+          "message": "AssertionError: expected true to be false // Object.is equality |     at http://localhost:23315/bench/agent/suite.ts:343:40 |     at async http://localhost:23315/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/plugins.BPruPOR8-DZNM189a.js?v=84512181:5308:20"
         }
       ],
-      "fullPass": false
+      "fullPass": false,
+      "candidateSha256": "e541bf9cace8f15928b373a61113b770b3e1e9a3c499660aa85fd1982fc6a85c",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 1,
+      "vitestSuccess": false
     },
     {
       "arm": "omegaform",
@@ -319,8 +359,8 @@
       "reasoningOutputTokens": 21,
       "totalTokens": 15383,
       "loc": 50,
-      "lines": 55,
-      "tsTokens": 354,
+      "lines": 54,
+      "tsTokens": 345,
       "tscExitCode": 0,
       "tscErrors": 0,
       "tscOutput": [],
@@ -332,7 +372,22 @@
       "uxPassed": 6,
       "uxTotal": 6,
       "failedTests": [],
-      "fullPass": true
+      "fullPass": true,
+      "candidateSha256": "8f9af5b90f4ae71306c39484d3fe9324a54cc70c2ae69f956eb7fc4901f8ab4e",
+      "genInfraError": null,
+      "verifyInfraError": null,
+      "vitestExitCode": 0,
+      "vitestSuccess": true
     }
-  ]
+  ],
+  "verifiedAtCommit": "d8c9dc7",
+  "verifiedDirty": true,
+  "harnessHashes": {
+    "contract.ts": "877a14e231763e773e0b090e82c057c9c83357da4113748f3a2855462cfdf002",
+    "harness.ts": "ab4151e23d96b04b7ed7e0bf99ac51dd22cea065a9f0a80fcf94452af5b22376",
+    "suite.ts": "173309ce1ff7871d6ff3573e5a8a5901ffe428c82d7210c07e3fc8aa4909a3cd",
+    "prompts.ts": "a5e9a774380d7c6b8b6f1047fdacc6beb343608db4793fdd2da5a13297f7f6c4",
+    "metrics.ts": "5a7311d8c0c2b296b950681de7f07427a6c97d947071b6929ce154a52fa22bbc",
+    "eval.ts": "522ef475c8d938ac76acf79af4772b7a03b889dc248c23c9a95893d0295c4949"
+  }
 }

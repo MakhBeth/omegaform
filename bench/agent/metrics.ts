@@ -44,14 +44,79 @@ const REGEX_PREV_KEYWORDS = new Set([
   "await"
 ])
 
-const REGEX_PREV_PUNCT = new Set(["(", "[", "{", ",", ";", ":", "=", "!", "?", "&", "|", "^", "~", "+", "-", "*", "%", "<", ">"])
+const REGEX_PREV_PUNCT = new Set([
+  "(",
+  "[",
+  "{",
+  ",",
+  ";",
+  ":",
+  "=",
+  "!",
+  "?",
+  "&",
+  "|",
+  "^",
+  "~",
+  "+",
+  "-",
+  "*",
+  "%",
+  "<",
+  ">",
+  "=>",
+  "==",
+  "===",
+  "!=",
+  "!==",
+  "&&",
+  "||",
+  "??"
+])
+
+const MULTI_CHAR_OPS = [
+  ">>>=",
+  "===",
+  "!==",
+  ">>>",
+  "...",
+  "&&=",
+  "||=",
+  "??=",
+  "**=",
+  "<<=",
+  ">>=",
+  "=>",
+  "<=",
+  ">=",
+  "==",
+  "!=",
+  "&&",
+  "||",
+  "??",
+  "?.",
+  "++",
+  "--",
+  "**",
+  "<<",
+  ">>",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "&=",
+  "|=",
+  "^=",
+  "::"
+] as const
 
 const canStartRegex = (prev: LexToken | undefined): boolean =>
   prev === undefined
   || (prev.kind === "punct" && REGEX_PREV_PUNCT.has(prev.value))
   || (prev.kind === "ident" && REGEX_PREV_KEYWORDS.has(prev.value))
 
-/** Tokenizes TypeScript source, skipping comments and scanning template `${...}` expressions properly. */
+/** Tokenizes TypeScript source, skipping comments and handling templates, regexes, and compound operators. */
 export const lexTypeScript = (source: string): ReadonlyArray<LexToken> => {
   const tokens: Array<LexToken> = []
   const templateBraceDepths: Array<number> = []
@@ -183,6 +248,12 @@ export const lexTypeScript = (source: string): ReadonlyArray<LexToken> => {
       tokens.push({ kind: "number", value: source.slice(start, i), line })
       continue
     }
+    const matchedOp = MULTI_CHAR_OPS.find((op) => source.startsWith(op, i))
+    if (matchedOp !== undefined) {
+      tokens.push({ kind: "punct", value: matchedOp, line })
+      i += matchedOp.length
+      continue
+    }
     if (ch === "{") braceDepth++
     else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1)
     tokens.push({ kind: "punct", value: ch, line })
@@ -197,38 +268,60 @@ const unquote = (literal: string): string =>
     ? literal.slice(1, -1)
     : literal
 
-/** Extracts static and dynamic module specifiers from tokenized TypeScript source (ignoring comments/strings). */
+/** Extracts static and dynamic module specifiers (flags non-literal dynamic imports as "<dynamic>"). */
 export const extractImportSpecifiers = (source: string): ReadonlyArray<string> => {
   const tokens = lexTypeScript(source)
   const specifiers: Array<string> = []
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!
-    // Static `import ... from "x"` or `export ... from "x"`
+    const prev = tokens[i - 1]
+    // Ignore property accesses like `foo.import` or `foo.export`
+    if (prev?.kind === "punct" && prev.value === ".") continue
     if (tok.kind === "ident" && (tok.value === "import" || tok.value === "export")) {
       const next = tokens[i + 1]
-      // Side-effect import: `import "x"`
       if (tok.value === "import" && next?.kind === "string") {
         specifiers.push(unquote(next.value))
         continue
       }
-      // Dynamic import: `import("x")`
       if (tok.value === "import" && next?.kind === "punct" && next.value === "(") {
         const arg = tokens[i + 2]
-        if (arg?.kind === "string") specifiers.push(unquote(arg.value))
+        const close = tokens[i + 3]
+        if (arg?.kind === "string" && close?.kind === "punct" && close.value === ")") {
+          specifiers.push(unquote(arg.value))
+        } else {
+          specifiers.push("<dynamic>")
+        }
         continue
       }
-      // Walk forward to `from "x"` before hitting a statement terminator
+      // Walk forward to `from "x"` tracking brace depth so inline `type` in `import { type X, y }` never aborts.
+      let depth = 0
       for (let j = i + 1; j < tokens.length; j++) {
         const cur = tokens[j]!
-        if (cur.kind === "punct" && cur.value === ";") break
-        if (cur.kind === "ident" && cur.value === "from" && tokens[j + 1]?.kind === "string") {
+        if (cur.kind === "punct" && cur.value === "{") {
+          depth++
+          continue
+        }
+        if (cur.kind === "punct" && cur.value === "}") {
+          depth = Math.max(0, depth - 1)
+          continue
+        }
+        if (depth === 0 && cur.kind === "punct" && cur.value === ";") break
+        if (depth === 0 && cur.kind === "ident" && cur.value === "from" && tokens[j + 1]?.kind === "string") {
           specifiers.push(unquote(tokens[j + 1]!.value))
           i = j + 1
           break
         }
-        if (cur.kind === "ident" && (cur.value === "const" || cur.value === "function" || cur.value === "class" || cur.value === "interface" || cur.value === "type") && j > i + 1) {
+        if (
+          depth === 0
+          && j > i + 1
+          && cur.kind === "ident"
+          && (cur.value === "const" || cur.value === "let" || cur.value === "function" || cur.value === "class"
+            || cur.value === "interface" || cur.value === "enum" || cur.value === "import" || cur.value === "export")
+        ) {
           break
         }
+        // `export type Foo = ...` vs `import type { A } from "x"` — stop only if `=` appears at depth 0
+        if (depth === 0 && cur.kind === "punct" && cur.value === "=") break
       }
     }
   }

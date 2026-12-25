@@ -9,7 +9,7 @@ import {
   EXPECTED_TEST_COUNT,
   extractImportSpecifiers,
   measureReferenceFiles,
-  scanTypeScript,
+  measureSource,
   UX_TEST_COUNT
 } from "./metrics.ts"
 import { type Arm, buildPrompt, type Scenario } from "./prompts.ts"
@@ -50,14 +50,17 @@ const parseArgs = (argv: ReadonlyArray<string>): CliOptions => {
   let update = false
   let overwrite = false
 
+  // Accept a leading `--` forwarded by `pnpm bench:agent -- ...`.
+  const args = argv[0] === "--" ? argv.slice(1) : argv
+
   const nextValue = (index: number, flag: string): string => {
-    const value = argv[index]
+    const value = args[index]
     if (value === undefined || value.startsWith("-")) return die(`Missing value for ${flag}`)
     return value
   }
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
     if (arg === "--runs") {
       const parsed = Number(nextValue(++i, "--runs"))
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > 20) die("--runs must be an integer between 1 and 20")
@@ -102,8 +105,11 @@ interface TrialResult {
   readonly run: number
   readonly orderIndex: number
   readonly candidateFile: string
+  readonly candidateSha256: string
   readonly durationMs: number
   readonly exitCode: number | null
+  readonly genInfraError: string | null
+  readonly verifyInfraError: string | null
   readonly infraError: string | null
   readonly armValid: boolean
   readonly armViolations: ReadonlyArray<string>
@@ -118,6 +124,8 @@ interface TrialResult {
   readonly tscExitCode: number | null
   readonly tscErrors: number
   readonly tscOutput: ReadonlyArray<string>
+  readonly vitestExitCode: number | null
+  readonly vitestSuccess: boolean
   readonly testsPassed: number
   readonly testsFailed: number
   readonly testsTotal: number
@@ -130,6 +138,17 @@ interface TrialResult {
 }
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
+
+const harnessHashes = () => {
+  const files = ["contract.ts", "harness.ts", "suite.ts", "prompts.ts", "metrics.ts", "eval.ts"] as const
+  return Object.fromEntries(files.map((file) => [file, sha256(readFileSync(join(here, file), "utf8"))]))
+}
+
+const gitProvenance = () => {
+  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim()
+  const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: repoRoot, encoding: "utf8" }).trim().length > 0
+  return { commit, dirty }
+}
 
 const resolveModel = (requested: string | undefined): string => {
   if (requested !== undefined) return requested
@@ -145,8 +164,7 @@ const resolveModel = (requested: string | undefined): string => {
   const plain = spawnSync("codex", ["doctor"], { encoding: "utf8" })
   const match = /^\s*model\s+([^\s·]+)/m.exec(plain.stdout ?? "")
   if (match?.[1] !== undefined) return match[1]
-  die("Could not determine active Codex model; pass --model <id> explicitly")
-  return ""
+  return die("Could not determine active Codex model; pass --model <id> explicitly")
 }
 
 const extractCode = (raw: string): string => {
@@ -174,6 +192,25 @@ const inspectImports = (
     violations.push('Manual arm must not import "@omega-effect/form"')
   }
   return { valid: violations.length === 0, violations }
+}
+
+/** Groups multiline TypeScript diagnostics (indented continuation lines attached to each `error TS` line). */
+const parseTscDiagnostics = (output: string): ReadonlyArray<string> => {
+  const diagnostics: Array<string> = []
+  let current: Array<string> | null = null
+  for (const line of output.split("\n")) {
+    if (line.includes("error TS")) {
+      if (current !== null) diagnostics.push(current.join("\n"))
+      current = [line.trimEnd()]
+    } else if (current !== null && /^\s+\S/.test(line)) {
+      current.push(line.trimEnd())
+    } else if (current !== null) {
+      diagnostics.push(current.join("\n"))
+      current = null
+    }
+  }
+  if (current !== null) diagnostics.push(current.join("\n"))
+  return diagnostics
 }
 
 const parseCodexStream = (jsonl: string) => {
@@ -222,19 +259,77 @@ const parseCodexStream = (jsonl: string) => {
   }
 }
 
+const computeFullPass = (fields: {
+  readonly exitCode: number | null
+  readonly genInfraError: string | null
+  readonly verifyInfraError: string | null
+  readonly armValid: boolean
+  readonly tscExitCode: number | null
+  readonly tscErrors: number
+  readonly vitestExitCode: number | null
+  readonly vitestSuccess: boolean
+  readonly testsPassed: number
+  readonly testsFailed: number
+  readonly corePassed: number
+  readonly uxPassed: number
+}): boolean =>
+  fields.exitCode === 0
+  && fields.genInfraError === null
+  && fields.verifyInfraError === null
+  && fields.armValid
+  && fields.tscExitCode === 0
+  && fields.tscErrors === 0
+  && fields.vitestExitCode === 0
+  && fields.vitestSuccess
+  && fields.testsPassed === EXPECTED_TEST_COUNT
+  && fields.testsFailed === 0
+  && fields.corePassed === CORE_TEST_COUNT
+  && fields.uxPassed === UX_TEST_COUNT
+
 const evaluateCandidate = (
   invocationDir: string,
   arm: Arm,
   run: number,
   code: string
 ) => {
+  const metrics = measureSource("candidate.ts", code)
+  const importCheck = inspectImports(arm, code)
+
+  // Enforce arm imports BEFORE executing candidate code in TypeScript or Chromium.
+  if (!importCheck.valid) {
+    return {
+      verifyInfraError: null,
+      armValid: false,
+      armViolations: importCheck.violations,
+      loc: metrics.loc,
+      lines: metrics.lines,
+      tsTokens: metrics.tsTokens,
+      tscExitCode: null,
+      tscErrors: 0,
+      tscOutput: [] as ReadonlyArray<string>,
+      vitestExitCode: null,
+      vitestSuccess: false,
+      testsPassed: 0,
+      testsFailed: EXPECTED_TEST_COUNT,
+      testsTotal: EXPECTED_TEST_COUNT,
+      corePassed: 0,
+      coreTotal: CORE_TEST_COUNT,
+      uxPassed: 0,
+      uxTotal: UX_TEST_COUNT,
+      failedTests: [{
+        title: "Arm import policy",
+        category: "other" as const,
+        message: importCheck.violations.join("; ")
+      }]
+    }
+  }
+
   const trialDir = mkdtempSync(join(invocationDir, `${arm}-r${run}-`))
   try {
-    // Copy public contract next to candidate so `./contract.ts` resolves identically without source rewriting.
     const contractText = readFileSync(join(here, "contract.ts"), "utf8")
       .replace('from "../../src/index.ts"', 'from "@omega-effect/form"')
     writeFileSync(join(trialDir, "contract.ts"), contractText)
-    writeFileSync(join(trialDir, "candidate.ts"), `${code}\n`)
+    writeFileSync(join(trialDir, "candidate.ts"), `${code.trimEnd()}\n`)
 
     const suiteRel = relative(trialDir, join(here, "suite.ts")).replaceAll("\\", "/")
     const testPath = join(trialDir, "candidate.browser.test.ts")
@@ -250,7 +345,6 @@ const evaluateCandidate = (
       ].join("\n")
     )
 
-    // Verify full typecheck including the mounting integration file.
     const tsconfigPath = join(trialDir, "tsconfig.eval.json")
     const baseRel = relative(trialDir, join(repoRoot, "tsconfig.json")).replaceAll("\\", "/")
     const omegaRel = relative(trialDir, join(repoRoot, "src/index.ts")).replaceAll("\\", "/")
@@ -272,12 +366,11 @@ const evaluateCandidate = (
       timeout: 60_000
     })
     const tscCombined = `${tscRes.stdout ?? ""}\n${tscRes.stderr ?? ""}`
-    const candidateDiagnostics = tscCombined
-      .split("\n")
-      .filter((line) => line.includes("error TS") && (line.includes("candidate.ts") || line.includes("candidate.browser.test.ts")))
-    const allDiagnostics = candidateDiagnostics.length > 0
-      ? candidateDiagnostics
-      : tscCombined.split("\n").filter((line) => line.includes("error TS"))
+    const parsedDiags = parseTscDiagnostics(tscCombined)
+    const candidateDiags = parsedDiags.filter((diag) =>
+      diag.includes("candidate.ts") || diag.includes("candidate.browser.test.ts")
+    )
+    const allDiagnostics = candidateDiags.length > 0 ? candidateDiags : parsedDiags
     const tscInfraError = tscRes.error !== undefined
       ? `tsc failed to run: ${tscRes.error.message}`
       : tscRes.status !== 0 && allDiagnostics.length === 0
@@ -285,7 +378,6 @@ const evaluateCandidate = (
         : null
     const tscErrors = tscRes.status === 0 ? 0 : Math.max(allDiagnostics.length, 1)
 
-    // Run hidden 13-test browser suite with a unique report file per trial.
     const reportPath = join(trialDir, "vitest-report.json")
     rmSync(reportPath, { force: true })
     const testRelFromRoot = relative(repoRoot, testPath).replaceAll("\\", "/")
@@ -315,13 +407,17 @@ const evaluateCandidate = (
 
     let passed = 0
     let corePassed = 0
+    let coreSeen = 0
     let uxPassed = 0
+    let uxSeen = 0
+    let vitestSuccess = false
     const failedTests: Array<FailedAssertion> = []
     let assertionsTotal = 0
 
     if (browserInfraError === null) {
       try {
         const parsed = JSON.parse(readFileSync(reportPath, "utf8")) as {
+          readonly success?: boolean
           readonly testResults?: ReadonlyArray<{
             readonly status?: string
             readonly message?: string
@@ -332,59 +428,63 @@ const evaluateCandidate = (
             }>
           }>
         }
+        vitestSuccess = parsed.success === true
         const assertions = parsed.testResults?.flatMap((file) => file.assertionResults ?? []) ?? []
         assertionsTotal = assertions.length
-        if (assertions.length !== EXPECTED_TEST_COUNT) {
+        for (const assertion of assertions) {
+          const category = assertion.title.includes("[core]")
+            ? "core"
+            : assertion.title.includes("[ux]")
+              ? "ux"
+              : "other"
+          if (category === "core") coreSeen++
+          else if (category === "ux") uxSeen++
+          if (assertion.status === "passed") {
+            passed++
+            if (category === "core") corePassed++
+            if (category === "ux") uxPassed++
+          } else {
+            failedTests.push({
+              title: assertion.title,
+              category,
+              message: (assertion.failureMessages?.[0] ?? "Assertion failed").split("\n").slice(0, 4).join(" | ")
+            })
+          }
+        }
+        if (assertionsTotal !== EXPECTED_TEST_COUNT || coreSeen !== CORE_TEST_COUNT || uxSeen !== UX_TEST_COUNT) {
           const loadError = parsed.testResults?.map((f) => f.message ?? "").filter((m) => m.length > 0).join("; ")
           failedTests.push({
             title: "Module load/execution",
             category: "other",
-            message: loadError || `Expected ${EXPECTED_TEST_COUNT} assertions, got ${assertions.length}`
+            message: loadError
+              || `Expected ${EXPECTED_TEST_COUNT} assertions (${CORE_TEST_COUNT} core, ${UX_TEST_COUNT} ux), got ${assertionsTotal} (${coreSeen} core, ${uxSeen} ux)`
           })
-        } else {
-          for (const assertion of assertions) {
-            const category = assertion.title.includes("[core]")
-              ? "core"
-              : assertion.title.includes("[ux]")
-                ? "ux"
-                : "other"
-            if (assertion.status === "passed") {
-              passed++
-              if (category === "core") corePassed++
-              if (category === "ux") uxPassed++
-            } else {
-              failedTests.push({
-                title: assertion.title,
-                category,
-                message: (assertion.failureMessages?.[0] ?? "Assertion failed").split("\n").slice(0, 4).join(" | ")
-              })
-            }
-          }
+        } else if (passed === EXPECTED_TEST_COUNT && (vitestRes.status !== 0 || !vitestSuccess)) {
+          browserInfraError = `vitest reported ${passed}/${EXPECTED_TEST_COUNT} passed but exited with status=${String(vitestRes.status)}, success=${String(vitestSuccess)}`
         }
       } catch (err) {
         browserInfraError = `Could not parse Vitest JSON report: ${String(err)}`
       }
     }
 
-    const importCheck = inspectImports(arm, code)
-    const { loc, tsTokens } = scanTypeScript(code)
-    const lines = code === "" ? 0 : code.split("\n").length
-    const infraError = tscInfraError ?? browserInfraError
+    const verifyInfraError = tscInfraError ?? browserInfraError
     const testsFailed = EXPECTED_TEST_COUNT - passed
 
     return {
-      infraError,
-      armValid: importCheck.valid,
-      armViolations: importCheck.violations,
-      loc,
-      lines,
-      tsTokens,
+      verifyInfraError,
+      armValid: true,
+      armViolations: [] as ReadonlyArray<string>,
+      loc: metrics.loc,
+      lines: metrics.lines,
+      tsTokens: metrics.tsTokens,
       tscExitCode: tscRes.status,
       tscErrors,
       tscOutput: allDiagnostics.slice(0, 12),
+      vitestExitCode: vitestRes.status,
+      vitestSuccess,
       testsPassed: passed,
       testsFailed,
-      testsTotal: assertionsTotal === EXPECTED_TEST_COUNT ? assertionsTotal : EXPECTED_TEST_COUNT,
+      testsTotal: EXPECTED_TEST_COUNT,
       corePassed,
       coreTotal: CORE_TEST_COUNT,
       uxPassed,
@@ -473,24 +573,36 @@ const runTrial = (
 
   mkdirSync(candidatesDir, { recursive: true })
   const candidateRel = relative(repoRoot, join(candidatesDir, `${arm}-run${run}.ts`)).replaceAll("\\", "/")
-  writeFileSync(join(repoRoot, candidateRel), `${code}\n`)
+  const normalizedCode = `${code.trimEnd()}\n`
+  writeFileSync(join(repoRoot, candidateRel), normalizedCode)
 
-  const evaluated = evaluateCandidate(invocationDir, arm, run, code)
-  const infraError = genInfraError ?? evaluated.infraError
-  const fullPass = infraError === null
-    && evaluated.armValid
-    && evaluated.tscExitCode === 0
-    && evaluated.tscErrors === 0
-    && evaluated.testsPassed === EXPECTED_TEST_COUNT
-    && evaluated.testsFailed === 0
+  const evaluated = evaluateCandidate(invocationDir, arm, run, normalizedCode)
+  const infraError = genInfraError ?? evaluated.verifyInfraError
+  const fullPass = computeFullPass({
+    exitCode,
+    genInfraError,
+    verifyInfraError: evaluated.verifyInfraError,
+    armValid: evaluated.armValid,
+    tscExitCode: evaluated.tscExitCode,
+    tscErrors: evaluated.tscErrors,
+    vitestExitCode: evaluated.vitestExitCode,
+    vitestSuccess: evaluated.vitestSuccess,
+    testsPassed: evaluated.testsPassed,
+    testsFailed: evaluated.testsFailed,
+    corePassed: evaluated.corePassed,
+    uxPassed: evaluated.uxPassed
+  })
 
   return {
     arm,
     run,
     orderIndex,
     candidateFile: candidateRel,
+    candidateSha256: sha256(normalizedCode),
     durationMs,
     exitCode,
+    genInfraError,
+    verifyInfraError: evaluated.verifyInfraError,
     infraError,
     armValid: evaluated.armValid,
     armViolations: evaluated.armViolations,
@@ -505,6 +617,8 @@ const runTrial = (
     tscExitCode: evaluated.tscExitCode,
     tscErrors: evaluated.tscErrors,
     tscOutput: evaluated.tscOutput,
+    vitestExitCode: evaluated.vitestExitCode,
+    vitestSuccess: evaluated.vitestSuccess,
     testsPassed: evaluated.testsPassed,
     testsFailed: evaluated.testsFailed,
     testsTotal: evaluated.testsTotal,
@@ -530,12 +644,13 @@ const range = (values: ReadonlyArray<number>): readonly [number, number] =>
   values.length === 0 ? [0, 0] : [Math.min(...values), Math.max(...values)]
 
 const summarizeArm = (trials: ReadonlyArray<TrialResult>) => {
-  const valid = trials.filter((t) => t.infraError === null)
+  const noInfra = trials.filter((t) => t.infraError === null)
+  const valid = noInfra.filter((t) => t.armValid)
   return {
     runs: trials.length,
     validRuns: valid.length,
-    infraErrors: trials.length - valid.length,
-    armViolations: valid.filter((t) => !t.armValid).length,
+    infraErrors: trials.length - noInfra.length,
+    armViolations: noInfra.length - valid.length,
     medianInputTokens: median(valid.map((t) => t.inputTokens)),
     medianCachedInputTokens: median(valid.map((t) => t.cachedInputTokens)),
     medianOutputTokens: median(valid.map((t) => t.outputTokens)),
@@ -557,6 +672,9 @@ const summarizeArm = (trials: ReadonlyArray<TrialResult>) => {
   }
 }
 
+const sameTitles = (a: ReadonlyArray<FailedAssertion>, b: ReadonlyArray<FailedAssertion>): boolean =>
+  a.length === b.length && a.every((item, i) => item.title === b[i]?.title)
+
 const replayResults = (jsonPath: string, update: boolean) => {
   const saved = JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, unknown> & {
     readonly trials: ReadonlyArray<TrialResult>
@@ -567,14 +685,20 @@ const replayResults = (jsonPath: string, update: boolean) => {
   const replayed: Array<{
     readonly arm: Arm
     readonly run: number
-    readonly recorded: { readonly tscErrors: number; readonly testsPassed: number; readonly fullPass: boolean }
+    readonly recorded: {
+      readonly tscErrors: number
+      readonly corePassed: number
+      readonly uxPassed: number
+      readonly fullPass: boolean
+      readonly infraError: string | null
+    }
     readonly replayed: {
       readonly tscErrors: number
-      readonly testsPassed: number
       readonly corePassed: number
       readonly uxPassed: number
       readonly fullPass: boolean
       readonly armValid: boolean
+      readonly infraError: string | null
     }
     readonly match: boolean
   }> = []
@@ -582,15 +706,29 @@ const replayResults = (jsonPath: string, update: boolean) => {
     for (const trial of saved.trials) {
       const code = readFileSync(join(repoRoot, trial.candidateFile), "utf8")
       const check = evaluateCandidate(invocationDir, trial.arm, trial.run, code)
-      const fullPass = check.infraError === null
-        && check.armValid
-        && check.tscExitCode === 0
-        && check.tscErrors === 0
-        && check.testsPassed === EXPECTED_TEST_COUNT
-        && check.testsFailed === 0
+      // Preserve generation-time failure status: replay can never turn a failed generation into a pass.
+      const genInfraError = trial.genInfraError ?? (trial.exitCode !== 0 ? `codex exited with status ${String(trial.exitCode)}` : null)
+      const infraError = genInfraError ?? check.verifyInfraError
+      const fullPass = computeFullPass({
+        exitCode: trial.exitCode,
+        genInfraError,
+        verifyInfraError: check.verifyInfraError,
+        armValid: check.armValid,
+        tscExitCode: check.tscExitCode,
+        tscErrors: check.tscErrors,
+        vitestExitCode: check.vitestExitCode,
+        vitestSuccess: check.vitestSuccess,
+        testsPassed: check.testsPassed,
+        testsFailed: check.testsFailed,
+        corePassed: check.corePassed,
+        uxPassed: check.uxPassed
+      })
       updatedTrials.push({
         ...trial,
-        infraError: check.infraError,
+        candidateSha256: sha256(code),
+        genInfraError,
+        verifyInfraError: check.verifyInfraError,
+        infraError,
         armValid: check.armValid,
         armViolations: check.armViolations,
         loc: check.loc,
@@ -599,6 +737,8 @@ const replayResults = (jsonPath: string, update: boolean) => {
         tscExitCode: check.tscExitCode,
         tscErrors: check.tscErrors,
         tscOutput: check.tscOutput,
+        vitestExitCode: check.vitestExitCode,
+        vitestSuccess: check.vitestSuccess,
         testsPassed: check.testsPassed,
         testsFailed: check.testsFailed,
         testsTotal: check.testsTotal,
@@ -609,29 +749,45 @@ const replayResults = (jsonPath: string, update: boolean) => {
         failedTests: check.failedTests,
         fullPass
       })
+      const match = check.tscErrors === trial.tscErrors
+        && check.corePassed === trial.corePassed
+        && check.uxPassed === trial.uxPassed
+        && check.testsPassed === trial.testsPassed
+        && check.armValid === trial.armValid
+        && infraError === trial.infraError
+        && fullPass === trial.fullPass
+        && sameTitles(check.failedTests, trial.failedTests)
       replayed.push({
         arm: trial.arm,
         run: trial.run,
-        recorded: { tscErrors: trial.tscErrors, testsPassed: trial.testsPassed, fullPass: trial.fullPass },
+        recorded: {
+          tscErrors: trial.tscErrors,
+          corePassed: trial.corePassed,
+          uxPassed: trial.uxPassed,
+          fullPass: trial.fullPass,
+          infraError: trial.infraError
+        },
         replayed: {
           tscErrors: check.tscErrors,
-          testsPassed: check.testsPassed,
           corePassed: check.corePassed,
           uxPassed: check.uxPassed,
           fullPass,
-          armValid: check.armValid
+          armValid: check.armValid,
+          infraError
         },
-        match: check.tscErrors === trial.tscErrors
-          && check.testsPassed === trial.testsPassed
-          && fullPass === trial.fullPass
+        match
       })
     }
   } finally {
     rmSync(invocationDir, { recursive: true, force: true })
   }
   if (update) {
+    const prov = gitProvenance()
     const next = {
       ...saved,
+      verifiedAtCommit: prov.commit,
+      verifiedDirty: prov.dirty,
+      harnessHashes: harnessHashes(),
       reference: measureReferenceFiles(),
       summary: {
         manual: summarizeArm(updatedTrials.filter((t) => t.arm === "manual")),
@@ -655,7 +811,7 @@ if (options.replay !== undefined) {
 const reference = measureReferenceFiles()
 const contractSource = readFileSync(join(here, "contract.ts"), "utf8")
 const effectVersion = (JSON.parse(readFileSync(join(repoRoot, "node_modules/effect/package.json"), "utf8")) as { readonly version: string }).version
-const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim()
+const prov = gitProvenance()
 const date = new Date().toISOString()
 const datePrefix = date.slice(0, 10)
 
@@ -667,7 +823,16 @@ if (!options.overwrite && existsSync(outPath)) {
 const candidatesDir = join(resultsDir, `${datePrefix}-${options.label}.candidates`)
 
 if (options.staticOnly) {
-  const output = { label: options.label, date, commit, effectVersion, nodeVersion: process.version, reference }
+  const output = {
+    label: options.label,
+    date,
+    commit: prov.commit,
+    dirty: prov.dirty,
+    effectVersion,
+    nodeVersion: process.version,
+    harnessHashes: harnessHashes(),
+    reference
+  }
   writeFileSync(outPath, `${JSON.stringify(output, null, 2)}\n`)
   process.stdout.write(`${JSON.stringify({ reference, file: outPath }, null, 2)}\n`)
   process.exit(0)
@@ -707,7 +872,10 @@ try {
 const output = {
   label: options.label,
   date,
-  commit,
+  commit: prov.commit,
+  dirty: prov.dirty,
+  verifiedAtCommit: prov.commit,
+  verifiedDirty: prov.dirty,
   effectVersion,
   nodeVersion: process.version,
   codexVersion,
@@ -716,6 +884,7 @@ const output = {
   scenario: options.scenario,
   runsPerArm: options.runs,
   order: "interleaved",
+  harnessHashes: harnessHashes(),
   prompts: {
     manualSha256: sha256(manualPrompt),
     omegaformSha256: sha256(omegaPrompt)

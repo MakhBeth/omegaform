@@ -194,8 +194,9 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
 
       await expect.poll(() => {
         const errorNodes = [...container.querySelectorAll('[role="alert"], [id*="error"], [data-omega-form="error"]')]
-        return errorNodes.map((n) => n.textContent ?? "").join(" ").trim().length
-      }).toBeGreaterThan(0)
+        const text = errorNodes.map((n) => n.textContent ?? "").join(" ")
+        return /contact|at least|1|add/i.test(text) && text.trim().length > 0
+      }).toBe(true)
       expect(harness.calls()).toBe(0)
     })
 
@@ -334,11 +335,12 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
       const { container } = await open()
       const email = findByLabel(container, /email/i)
       const notes = findByLabel(container, /notes/i)
+      const initialDescribedBy = email.getAttribute("aria-describedby") ?? ""
       await setInput(email, "not-an-email")
       await userEvent.click(notes)
 
       expect(container.querySelectorAll('[aria-invalid="true"]').length).toBe(0)
-      expect(email.getAttribute("aria-describedby") ?? "").toBe("")
+      expect(email.getAttribute("aria-describedby") ?? "").toBe(initialDescribedBy)
     })
 
     it("10. [ux] renders visible radio buttons rather than a select for tier", async () => {
@@ -351,15 +353,16 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
       expect(standard.checked).toBe(false)
     })
 
-    it("11. [ux] shows an error summary before submit, moves focus to it, and navigates via keyboard", async () => {
+    it("11. [ux] shows an error summary immediately before submit, moves focus to it, and navigates via keyboard", async () => {
       const { container } = await open()
+      const form = container.querySelector("form")
+      expect(form).not.toBeNull()
       const submit = findSubmitButton(container)
       await userEvent.click(submit)
 
       const email = findByLabel(container, /email/i)
       await expect.poll(() => container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(email.id)}"]`)).not.toBeNull()
       const link = container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(email.id)}"]`)!
-      expect(Boolean(link.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
 
       await expect.poll(() => {
         const active = document.activeElement
@@ -370,6 +373,17 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
           && active !== submit
           && active.contains(link)
       }).toBe(true)
+
+      const summary = document.activeElement as HTMLElement
+      // Summary must live inside the form, precede submit, and have no editable form controls between it and submit.
+      expect(form!.contains(summary)).toBe(true)
+      expect(Boolean(summary.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+      const controls = [...form!.querySelectorAll<HTMLElement>("input, textarea, select")]
+      const intervening = controls.filter((ctrl) =>
+        Boolean(summary.compareDocumentPosition(ctrl) & Node.DOCUMENT_POSITION_FOLLOWING)
+        && Boolean(ctrl.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING)
+      )
+      expect(intervening.length).toBe(0)
 
       link.focus()
       await userEvent.keyboard("{Enter}")
@@ -404,10 +418,10 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
       await userEvent.click(submit)
       await harness.waitForCall(1)
 
-      await expect.poll(() => email.disabled).toBe(true)
-      expect(name.disabled).toBe(true)
+      await expect.poll(() => email.matches(":disabled")).toBe(true)
+      expect(name.matches(":disabled")).toBe(true)
       expect(submit.getAttribute("aria-disabled")).toBe("true")
-      expect(submit.disabled).toBe(false)
+      expect(submit.matches(":disabled")).toBe(false)
       submit.focus()
       expect(document.activeElement).toBe(submit)
 
@@ -416,12 +430,13 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
         return statuses.map((el) => el.textContent ?? "").join(" ")
       }).toMatch(/saving/i)
 
-      // Forced click while saving does not trigger a second request.
+      // Forced click while saving must not trigger a second request (checked both before and after release).
       submit.click()
       expect(harness.calls()).toBe(1)
 
       harness.release()
       await expect.poll(() => container.textContent ?? "").toContain("HoldOK: Ada")
+      expect(harness.calls()).toBe(1)
     })
   })
 }

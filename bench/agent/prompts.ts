@@ -43,7 +43,7 @@ const EFFECT_UI_REFERENCE = `Effect 4.2.1 / Effect UI API reference (example usi
   - \`import { Html, HtmlCommand } from "effect/ui/html"\`
   - \`import { Field, Fieldset, Form, FormFocusInvalid } from "effect/ui/kit"\`
   - \`const Message = UiSchema.TaggedEnum({ ChangedEmail: { value: Schema.String }, Submitted: {} })\`
-  - \`export const SignupPage = Html.component({ name: "SignupPage", model: Model, message: Message }).make({ init: () => ..., update: { ChangedEmail: ($, { value }) => $.set(...), ... }, view: (h, state) => ... })\`
+  - \`export const SignupPage = Html.component({ name: "SignupPage", model: Model, message: Message }).make({ init: () => ..., update: { ChangedEmail: ($, { value }) => $.set({ ...$.model, email: value }), ... }, view: (h, state) => ... })\`
   - Commands: \`$.set(next).run(cmd1, cmd2)\`, \`Command.match(SaveSignup.make({ signup }), { onSuccess: (res) => Message.Saved({ res }), onFailure: ({ errors }) => Message.Refused({ errors }) })\`
   - Refs & focus: \`const SummaryRef = Html.ref("SummaryRef", "div")\`, \`HtmlCommand.focus(SummaryRef, () => Component.noop)\`, \`FormFocusInvalid.make({ ref: FormRef })\`
   - Custom DOM command: \`Command.make("FocusById", { args: { id: Schema.String } }, ({ id }) => Renderer.Refs.use((refs) => refs.lookup(SummaryRef)).pipe(Effect.map(Option.map((el) => { ... })), Effect.as(Component.noop)))\`
