@@ -2,8 +2,8 @@
 
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** the merge, which waits for Davide. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
+**Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
+**Next step:** phase 8, the release. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
 
 ## Where to pick up
 
@@ -23,7 +23,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
-| 7. AutoGen | Whole form generated from the Schema | 🔄 built and reviewed, merge left |
+| 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
