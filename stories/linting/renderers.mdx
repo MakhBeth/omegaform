@@ -1,0 +1,63 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Linting/Wrappers and renderers" />
+
+# Wrappers and renderers
+
+The rules on what you draw in place of OmegaForm. They check that each piece is used, not that it ends up on the right element.
+
+## wrapper-complete
+
+Error. A piece that the wrapper doesn't use is a part of the field that people miss: here, the hint, the error and the tip.
+
+```ts
+// Wrong
+OmegaForm.init({
+  wrapper: (h, { id, label, labelId, optional }, control) =>
+    h.div(h.label.attrs({ id: labelId, for: id }).children(label, optional), control)
+})
+
+// Right
+OmegaForm.init({
+  wrapper: (h, { error, errorId, hint, hintId, id, label, labelId, optional, tip, tipId }, control) =>
+    h.div(
+      h.label.attrs({ id: labelId, for: id }).children(label, optional),
+      hint === undefined ? null : h.p.attr("id", hintId).children(hint),
+      control,
+      error === undefined ? null : h.p.attr("id", errorId).children(error),
+      tip === undefined ? null : h.p.attr("id", tipId).children(tip)
+    )
+})
+```
+
+## no-control-in-paragraph
+
+Error. OmegaForm hands over the control in a `div`, except with `labelBeside`, and a `div` can't be in a paragraph. On pages rendered by the server, the browser closes the paragraph early.
+
+```ts
+// Wrong
+h.p.class("control").children(control)
+
+// Right
+h.div.class("control").children(control)
+```
+
+## renderer-complete
+
+Error. Without `f.control` or `f.attrs` the control has no name, no error and no disabled state.
+
+```ts
+// Wrong
+OmegaForm.renderer<string>((h, f) => f.wrap(h.input))
+
+// Right
+OmegaForm.renderer<string>((h, f) => f.wrap(f.control(h.input)))
+```
+
+When the control is inside a component, pass it `f.attrs`:
+
+```ts
+OmegaForm.renderer<number>((h, f) => f.wrap(Stars(h, { props: { attrs: f.attrs } })))
+```
+
+A renderer without `f.wrap` has to use `f.label`, `f.id`, `f.hintId`, `f.errorId` and `f.tipId`: nobody else draws the label, the hint, the error and the tip.

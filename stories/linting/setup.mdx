@@ -1,0 +1,59 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Linting/Setup" />
+
+# Setup
+
+A form without its `Status` compiles, but screen readers don't hear that it is saving. The oxlint plugin finds 16 mistakes like this one, and says what to write instead.
+
+## Turn it on
+
+Add one line to `.oxlintrc.json`, and every rule is on, at its own level:
+
+```json
+{ "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
+```
+
+Ten rules are errors: something breaks for people, or is lost without a word. Six are warnings: advice you can decline.
+
+## Change a level
+
+```json
+{
+  "extends": ["./node_modules/@omega-effect/form/oxlint.json"],
+  "rules": {
+    "omega-form/errors-before-buttons": "error",
+    "omega-form/require-add-with-rows": "off"
+  }
+}
+```
+
+## Decline a rule once
+
+Use a comment, with the reason after `--`:
+
+```ts
+// oxlint-disable-next-line omega-form/no-placeholder -- the brand guide asks for it
+SignupForm.Input(h, "code", { attrs: { placeholder: "ABC-123" } })
+```
+
+## What it checks
+
+The rules read forms whose `view` is written inline. When a rule can't see enough, it stays silent. Here `fields` may draw the errors and the status, so no rule says that they are missing:
+
+```ts
+SignupForm.Form(h, {
+  view: ({ root, submit }) => root(h.form).children(fields(h), submit(h.button).children("Sign up"))
+})
+```
+
+## The version of oxlint
+
+Plugins written in JavaScript are in alpha in oxlint, and can break in any release. We test this one with oxlint 1.97.0. If an update breaks it, go back to that version.
+
+## The rules
+
+- [Form](?path=/docs/omegaform-linting-form--docs)
+- [Fields and schemas](?path=/docs/omegaform-linting-fields-and-schemas--docs)
+- [Rows and unions](?path=/docs/omegaform-linting-rows-and-unions--docs)
+- [Wrappers and renderers](?path=/docs/omegaform-linting-wrappers-and-renderers--docs)

@@ -10,7 +10,7 @@ import type { Path } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
 import { controlAttrs, guides, RowsToAdd, withAttrs } from "./field.ts"
-import { FormMessage, type Made } from "./form.ts"
+import { FormMessage, type Made, Report } from "./form.ts"
 import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
 import { ChoiceTextsProps, OptionProps } from "./options.ts"
@@ -196,13 +196,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { label, path, rowsToAdd = "none" }, id) => ({
-          _tag: "Field",
-          path,
-          label,
-          rowsToAdd,
-          id: id("control")
-        })
+        report: (_model, { label, path, rowsToAdd = "none" }, id) =>
+          Report.Field({ path, label, rowsToAdd, id: id("control") })
       }
     }
   }).make({

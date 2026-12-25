@@ -3,7 +3,7 @@
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** phase 8, the release. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Next step:** phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). The branch `feat/oxlint-plugin`, which starts from `chore/anti-slop-in-verify`, isn't on `main` yet. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -11,6 +11,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
+- Review of the `feat/oxlint-plugin` branch, 2026-12-25: final reviewer (3 fixes), chicazzotelhachiesto (2 of 11 additions removed), Poteto (PASS WITH FOLLOW UPS, all done), Codex (10 findings: 8 fixed, 2 withdrawn). Davide had `errors-before-buttons` accept `Errors` before the first field too. Codex log: `/tmp/codex-review-chat-1798230803-49497.md`.
 - [Decision 9](#9-when-to-use-effect-ui-kit) is closed: the built-in inputs stay as they are.
 - The package builds with `pnpm build` into `dist/package`. `pnpm verify:package` installs the tarball in an empty project, checks its types, renders a form and builds it with Vite. `private` stays in `package.json` until the release.
 
@@ -27,7 +28,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
-Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
+Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` is part of `verify` since 2026-12-25, so an error there stops the CI too. It skips `bench/agent` and `bench/results`: the published results record the hashes of those scripts. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
 
 ## Open decisions
 
@@ -454,13 +455,12 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
 - [x] [UX principles in the README](README.md#ux-principles)
 - [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
-- [ ] Oxlint plugin in the package (`@omega-effect/form/oxlint`) for structural rules checkable on the AST, with messages guiding toward the fix:
-  - `no-make-in-view` (`make` only at module level), `no-disabled-submit` (never `.disabled(...)` on the `submit` part), `require-root-part` (the `root` part required), `errors-before-buttons` (`Errors(h)` right before the buttons), `require-status-with-save` (`Status(h)` when `save` is present), `annotate-after-check` (`.annotate` after `.check`), `no-blur-validation-everywhere` (`validateOnBlur` only on fields that drive other UI), `no-placeholder` (warn: persistent `hint` instead, decision 4), `wrapper-complete` (error: a `wrapper` given to `init` draws `label#labelId[for=id]` with `label` and `optional`, the hint with `hintId`, the error with `errorId`, the tip with `tipId`, and the control, so nothing gets lost), `no-control-in-paragraph` (error: a wrapper never puts `control` inside an `h.p`, directly or through other elements: OmegaForm hands it over in a `div`, so the HTML parser closes the paragraph early on server-rendered pages. Use an `h.div`), `renderer-complete` (error: a renderer calls `f.control` or passes `f.attrs` to the component that draws its control, and one that skips `f.wrap` draws its own label for `f.id`, hint with `f.hintId`, error with `f.errorId` and tip with `f.tipId`), `owned-attrs` (warn: `attrs` overrides `type`, `form`, `required`, `disabled`, `aria-required` or `aria-invalid`, saying what each one breaks)
-  - rules for rows and unions (phase 6):
-    - `require-status-with-rows` (error): a view draws the `remove` of a row without `Status(h)`, so nobody hears that the row is gone
-    - `require-add-with-rows` (warn): a view draws the `rows` of an `array` and never its `add`, so the "Add at least 2" of the summary links to nothing. A list of fixed length says so in a disable comment. A list handed whole to a helper isn't checked
-    - `branch-input-in-match` (error): a view draws both `delivery.address` and `delivery.address.street`, so `address` is text in one branch and a struct in another, and one of the two is outside a `Match` or a condition. A view that draws only `delivery.address` isn't caught: the rule sees the code and not the types
-  - statically checkable decision trees (warn, unless the user asks otherwise): `require-errors-on-large-form` (warn when `Errors(h)` is missing on a form with more than 2 fields), and more to add over time
+- [x] Oxlint plugin in the package (`@omega-effect/form/oxlint`, 2026-12-25): 16 rules, 10 errors and 6 warnings, turned on by one `extends` line. The rules and their messages are in the [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md), the examples in the [docs](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-linting-setup--docs). `pnpm lint` runs them on the stories. Known limits:
+  - `require-status-with-save` doesn't see a `make` in another file
+  - `branch-input-in-match` doesn't see a view that draws only `address`: the rule reads the code and not the types
+  - `require-status-with-rows` doesn't know that an `AutoGen` draws a list, and doesn't see a row drawn by a function defined elsewhere, `people.rows.map(drawPerson)`
+  - `errors-before-buttons` reads the order in the code: when `Errors` and a field are on two branches of a ternary, as in a form with steps, it can warn for nothing
+  - `wrapper-complete` and `renderer-complete` check that each piece is used, not that it ends up on the right element
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
   - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)

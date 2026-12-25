@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { nameOf } from "../core/path.ts"
 import { rowPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
-import type { Made } from "./form.ts"
+import { type Made, Report } from "./form.ts"
 import { addId } from "./rows.ts"
 
 export const SummaryMessage = UiSchema.TaggedEnum({ ClickedField: { id: Schema.String } })
@@ -83,7 +83,7 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
     name: `${name}Errors`,
     model: Schema.Null,
     message: SummaryMessage,
-    reads: { form: { provider: Form, report: (_model, _props, id) => ({ _tag: "Summary", id: id("summary") }) } }
+    reads: { form: { provider: Form, report: (_model, _props, id) => Report.Summary({ id: id("summary") }) } }
   }).make({
     init: () => null,
     update: ($, { id }) => $.run(FocusControl.make({ id })),
