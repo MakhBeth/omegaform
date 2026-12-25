@@ -9,7 +9,7 @@ import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
-import { controlAttrs, guides, withAttrs } from "./field.ts"
+import { controlAttrs, guides, RowsToAdd, withAttrs } from "./field.ts"
 import { FormMessage, type Made } from "./form.ts"
 import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
@@ -180,8 +180,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       path: Schema.String,
       kind: Schema.optional(Schema.String),
       label: Schema.optional(Schema.String),
-      /** The label names the field in every row, so the summary adds the row. */
-      everyRow: Schema.optional(Schema.Boolean),
+      rowsToAdd: Schema.optional(RowsToAdd),
       required: Schema.optional(Schema.Boolean),
       validateOnBlur: Schema.optional(Schema.Boolean),
       hint: Schema.optional(Schema.String),
@@ -197,11 +196,11 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { everyRow = false, label, path }, id) => ({
+        report: (_model, { label, path, rowsToAdd = "none" }, id) => ({
           _tag: "Field",
           path,
           label,
-          everyRow,
+          rowsToAdd,
           id: id("control")
         })
       }
@@ -269,7 +268,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
 
   type DrawOptions = Omit<Options, "label"> & {
     readonly label?: string | undefined
-    readonly everyRow?: boolean
+    readonly rowsToAdd?: RowsToAdd
   }
 
   const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: DrawOptions = {}) =>

@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect"
+import { Effect, Match, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { nameOf } from "../core/path.ts"
@@ -95,13 +95,19 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
         const drawn = fields.get(path)
         const field = readField(form, path, { label: drawn === undefined ? form.labels[nameOf(path)] : drawn.label })
         const { label, node } = field
-        const row = field.row()
+        const rows = field.row()
+        const row = Match.value(drawn?.label === undefined ? "all" : drawn.rowsToAdd).pipe(
+          Match.when("all", () => rows),
+          Match.when("outer", () => rows.split(".").slice(0, -1).join(".")),
+          Match.when("none", () => ""),
+          Match.exhaustive
+        )
         const list = node?.type === "array" && node.rest !== undefined && !form.isOut(nameOf(path))
           ? addId(h.id("summary"), rowPath(form.state.rowKeys, path))
           : undefined
         return {
           path,
-          label: row === "" || (drawn?.label !== undefined && !drawn.everyRow)
+          label: row === ""
             ? label
             : form.trans?.("form.row_label", { label, row }) ?? `${label} (row ${row})`,
           message,

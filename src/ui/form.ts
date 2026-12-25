@@ -23,7 +23,7 @@ import { indexPath, isDirty, rejections, rowPath, rows } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
-import { controlAttrs, fieldReaderFor, guides, messagesByPath, type Shared, type Texts } from "./field.ts"
+import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, rowPartsFor } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
@@ -73,7 +73,7 @@ const Report = Schema.Union([
   Schema.TaggedStruct("Field", {
     path: Schema.String,
     label: Schema.UndefinedOr(Schema.String),
-    everyRow: Schema.Boolean,
+    rowsToAdd: RowsToAdd,
     id: Schema.String
   }),
   Schema.TaggedStruct("Summary", { id: Schema.String }),

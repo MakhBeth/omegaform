@@ -231,6 +231,21 @@ layer(Layer.mergeAll(TestHost.layer(), Counting), { buildPerTest: true })("AutoG
       yield* play.expect(summary).toHaveText(/^(?!.*row 1)/)
     }))
 
+  it.effect("tells apart in the summary the plain rows of nested lists", () =>
+    Effect.gen(function*() {
+      const Owners = Schema.Struct({
+        owners: Schema.Array(Schema.Struct({ links: Schema.Array(Schema.NonEmptyString) }))
+      })
+      const play = yield* HtmlPlay.make(
+        pageOf(Owners, (h, { AutoGen }) => AutoGen(h), { initial: { owners: [{ links: [""] }, { links: [""] }] } }),
+        {}
+      )
+      yield* play.expect(textbox("Links 1")).toHaveCount(2)
+      yield* play.click(save)
+      yield* play.expect(link("Links 1 (row 1)")).toHaveCount(1)
+      yield* play.expect(link("Links 1 (row 2)")).toHaveCount(1)
+    }))
+
   it.effect("says that a list is too short, on the page and in the summary", () =>
     Effect.gen(function*() {
       const Two = Schema.Struct({ people: Schema.Array(Person).check(Schema.isMinLength(2)) })

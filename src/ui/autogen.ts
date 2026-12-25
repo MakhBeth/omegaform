@@ -117,8 +117,8 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
         const drawBlock = (block: Block): ReadonlyArray<Content> =>
           Match.value(block).pipe(
             Match.discriminatorsExhaustive("type")({
-              field: ({ name, path }) => [drawInput(h, path, { label: labels[name], everyRow: true })],
-              tag: ({ path }) => [drawInput(h, path, { label: tagLabel(path), everyRow: true })],
+              field: ({ name, path }) => [drawInput(h, path, { label: labels[name], rowsToAdd: "all" })],
+              tag: ({ path }) => [drawInput(h, path, { label: tagLabel(path), rowsToAdd: "all" })],
               custom: ({ name, path }) => [h.div.key(path).children(custom[name]?.(path))],
               undrawn: ({ name }) => {
                 warn(name)
@@ -143,7 +143,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
                       const title = trans?.("form.row_title", params) ?? `${params.label} ${params.row}`
                       return row.root(h.fieldset).children(
                         row.title(h.legend.attr("hidden", plain ? "" : undefined)).children(title),
-                        plain ? drawInput(h, path, { label: title }) : blocks.flatMap(drawBlock),
+                        plain ? drawInput(h, path, { label: title, rowsToAdd: "outer" }) : blocks.flatMap(drawBlock),
                         row.remove(h.button).children(trans?.("form.remove_part") ?? "Remove")
                       )
                     }),

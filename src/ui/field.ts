@@ -1,3 +1,4 @@
+import { Schema } from "effect"
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
@@ -18,6 +19,10 @@ export interface Removed {
   readonly left: number
 }
 
+/** The row numbers the summary adds to a given `label`. `"outer"` when the label holds the innermost one. */
+export const RowsToAdd = Schema.Literals(["all", "outer", "none"])
+export type RowsToAdd = typeof RowsToAdd.Type
+
 export interface Shared {
   readonly state: FormState
   readonly errors: ReadonlyArray<FieldError>
@@ -29,8 +34,7 @@ export interface Shared {
   readonly fields: ReadonlyArray<{
     readonly path: string
     readonly label: string | undefined
-    /** The label names the field in every row, so the summary adds the row. */
-    readonly everyRow: boolean
+    readonly rowsToAdd: RowsToAdd
     readonly id: string
   }>
   /** The start of the ids of `add`: the id of the summary, when there is one. */
