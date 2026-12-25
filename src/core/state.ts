@@ -157,17 +157,14 @@ export const init = (root: Node, initial?: unknown): FormState => {
   return startFrom(draft, blanksIn(draft, initial), 0)
 }
 
-/** The blanks still there, with the same value, after an edit at `path`. The edit can't reach any other. */
+/** The blanks whose path is still there after an edit at `path`, whatever they hold now. */
 const keptBlanks = (state: FormState, path: string, draft: unknown, rowKeys: RowKeys): ReadonlyArray<string> => {
   const changed = rowPath(state.rowKeys, path)
-  const valueIn = (draft: unknown, rowKeys: RowKeys, blank: string): unknown => {
+  return state.blanks.filter((blank) => {
+    if (!contains(changed, blank)) return true
     const at = indexPath(rowKeys, blank)
-    return at === undefined ? undefined : get(draft, at)
-  }
-  return state.blanks.filter((blank) =>
-    !(contains(changed, blank) || contains(blank, changed))
-    || Equal.equals(valueIn(draft, rowKeys, blank), valueIn(state.draft, state.rowKeys, blank))
-  )
+    return at !== undefined && has(draft, at)
+  })
 }
 
 const edited = (state: FormState, path: string): ReadonlyArray<string> =>
@@ -235,7 +232,7 @@ export const removeRow = (root: Node, state: FormState, path: string, index: num
   const gone = child(keyPath, `#${keys[index]}`)
   const rowKeys = Object.fromEntries(
     Object.entries(state.rowKeys)
-      .filter(([name]) => name !== gone && !name.startsWith(`${gone}.`))
+      .filter(([name]) => !contains(gone, name))
       .map(([name, rows]) => [name, name === keyPath ? rows.filter((_, row) => row !== index) : rows])
   )
   const moved = { ...state, edited: followRows(state.rowKeys, rowKeys, state.edited) }
@@ -244,7 +241,8 @@ export const removeRow = (root: Node, state: FormState, path: string, index: num
   const draft = current.length === 1 && optional
     ? clear(root, state.draft, path)
     : remove(state.draft, child(path, String(index)))
-  return { ...moved, draft, edited: edited(moved, path), rowKeys, blanks: keptBlanks(state, path, draft, rowKeys) }
+  const blanks = state.blanks.filter((blank) => !contains(gone, blank))
+  return { ...moved, draft, edited: edited(moved, path), rowKeys, blanks }
 }
 
 /** The rows around a path, counted from 1: `"2.1"` for `users.1.phones.0.number`, and `""` outside any list. */
@@ -271,8 +269,11 @@ export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>
 
 export const isDirty = (state: FormState): boolean => !Equal.equals(state.draft, state.baseline)
 
+// A decoding default makes the key optional.
+const hasDefault = (node: Node): boolean => node.optionalKey || node.ast.context?.constructorDefault !== undefined
+
 const isMadeUp = (node: Node, value: unknown): boolean =>
-  node.nullable === false && !node.optionalKey && node.ast.context?.constructorDefault === undefined
+  node.nullable === false
   && Match.value(node).pipe(
     Match.discriminators("type")({
       string: () => value === "",
@@ -285,20 +286,24 @@ const isMadeUp = (node: Node, value: unknown): boolean =>
 /** The paths, with the index, whose name `isOut` picks and whose value the form made up: `""`, `false` or `[]`. */
 export const unfilled = (root: Node, state: FormState, isOut: (name: string) => boolean): ReadonlyArray<string> => {
   const blanks = new Set(state.blanks)
-  const visit = (node: Node, value: unknown, path: string): ReadonlyArray<string> => {
-    if (isMadeUp(node, value)) return isOut(nameOf(path)) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
+  // The default of a list covers its plain items: they have no name of their own, as the fields of a struct do.
+  const visit = (node: Node, value: unknown, path: string, covered: boolean): ReadonlyArray<string> => {
+    const given = covered || hasDefault(node)
+    if (isMadeUp(node, value)) {
+      return !given && isOut(nameOf(path)) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
+    }
     if (node.type === "array") {
       return Array.isArray(value)
         ? value.flatMap((row: unknown, index) => {
             const item = node.elements[index] ?? node.rest
-            return item === undefined ? [] : visit(item, row, child(path, String(index)))
+            return item === undefined ? [] : visit(item, row, child(path, String(index)), given)
           })
         : []
     }
     const struct = Predicate.isObject(value) ? structAt(node, value) : undefined
     return Object.entries(struct?.fields ?? {}).flatMap(([name, field]) =>
-      visit(field, get(value, name), child(path, name))
+      visit(field, get(value, name), child(path, name), false)
     )
   }
-  return visit(root, state.draft, "")
+  return visit(root, state.draft, "", false)
 }

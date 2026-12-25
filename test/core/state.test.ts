@@ -295,6 +295,32 @@ describe("values nobody gave", () => {
     }
   })
 
+  it("don't count the plain items of a list with a default, but do count the fields of its structs", () => {
+    const days = Schema.Array(Schema.Boolean)
+    const some = Effect.succeed([true, false])
+    const nested = Schema.Array(days).pipe(Schema.withConstructorDefault(Effect.succeed([[false], []])))
+    const pair = Schema.Tuple([Schema.String, Schema.Boolean])
+    const lists = [
+      days.pipe(Schema.withConstructorDefault(some)),
+      days.pipe(Schema.withDecodingDefault(some)),
+      days.pipe(Schema.withDecodingDefaultKey(some)),
+      nested,
+      pair.pipe(Schema.withConstructorDefault(Effect.succeed(["", false] as const)))
+    ]
+    for (const list of lists) assert.deepStrictEqual(missing(Schema.Struct({ list }), {}, "list"), [])
+    const people = Schema.Array(Id).pipe(Schema.withConstructorDefault(Effect.succeed([{ id: "" }])))
+    assert.deepStrictEqual(missing(Schema.Struct({ people }), {}, "people", "people.id"), ["people.0.id"])
+  })
+
+  it("don't count what initial gave, once written and emptied again", () => {
+    const schema = describeSchema(Schema.Struct({ id: Schema.String, tags: Schema.Array(Schema.String) }))
+    const given = init(schema, { id: "", tags: [] })
+    const typed = clearField(schema, change(schema, given, "id", "x"), "id")
+    const listed = removeRow(schema, addRow(schema, typed, "tags", "a"), "tags", 0)
+    assert.deepStrictEqual(listed.draft, given.draft)
+    assert.deepStrictEqual(unfilled(schema, listed, out("id", "tags")), [])
+  })
+
   it("don't count a field that can be missing", () => {
     const text = Schema.String
     for (const id of [Schema.NullOr(text), Schema.optionalKey(text), Schema.optional(text)]) {
