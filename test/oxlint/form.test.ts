@@ -1,3 +1,6 @@
+import { expect, it } from "vitest"
+import config from "../../oxlint.json" with { type: "json" }
+import plugin from "../../src/oxlint/index.ts"
 import { errorsBeforeButtons } from "../../src/oxlint/rules/errors-before-buttons.ts"
 import { noDisabledSubmit } from "../../src/oxlint/rules/no-disabled-submit.ts"
 import { noMakeInView } from "../../src/oxlint/rules/no-make-in-view.ts"
@@ -158,4 +161,26 @@ tester.run("require-status-with-save", requireStatusWithSave, {
       errors: [{ messageId: "missing", line: 4 }]
     }
   ]
+})
+
+it("the published config turns on every rule, at the level of the spec", () => {
+  expect(Object.keys(config.rules)).toEqual(Object.keys(plugin.rules).map((rule) => `omega-form/${rule}`))
+  expect(config.rules).toEqual({
+    "omega-form/annotate-after-check": "error",
+    "omega-form/branch-input-in-match": "error",
+    "omega-form/errors-before-buttons": "warn",
+    "omega-form/no-blur-validation-everywhere": "warn",
+    "omega-form/no-control-in-paragraph": "error",
+    "omega-form/no-disabled-submit": "error",
+    "omega-form/no-make-in-view": "error",
+    "omega-form/no-placeholder": "warn",
+    "omega-form/owned-attrs": "warn",
+    "omega-form/renderer-complete": "error",
+    "omega-form/require-add-with-rows": "warn",
+    "omega-form/require-errors-on-large-form": "warn",
+    "omega-form/require-root-part": "error",
+    "omega-form/require-status-with-rows": "error",
+    "omega-form/require-status-with-save": "error",
+    "omega-form/wrapper-complete": "error"
+  })
 })

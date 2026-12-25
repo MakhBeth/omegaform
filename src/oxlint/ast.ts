@@ -143,7 +143,7 @@ export const isRead = (node: Node): boolean => {
   return parent?.type !== "VariableDeclarator" || parent.id !== node
 }
 
-const reads = (scope: Node, local: string): ReadonlyArray<Node> =>
+export const reads = (scope: Node, local: string): ReadonlyArray<Node> =>
   descendants(scope).filter((node) =>
     node.type === "Identifier" && node.name === local && isRead(node)
     && !ancestors(node, scope).some((around) => isFunction(around) && around.params.flatMap(localNames).includes(local))
