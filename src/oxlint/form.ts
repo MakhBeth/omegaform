@@ -90,6 +90,12 @@ const madeBy = (call: ESTree.CallExpression, source: string | Node | undefined):
   return init?.type === "CallExpression" && calledName(init) === "make" ? init : undefined
 }
 
+/** Follows `const rows = people.rows`. */
+const readsOf = (node: Node): ReadonlyArray<Node> => {
+  const name = node.parent?.type === "VariableDeclarator" ? nameOf(node.parent.id) : undefined
+  return name === undefined ? [node] : reads(blockOf(node), name)
+}
+
 const listAt = (call: ESTree.CallExpression): List => {
   const { parent } = call
   const declared = parent.type === "VariableDeclarator" ? parent : undefined
@@ -98,19 +104,13 @@ const listAt = (call: ESTree.CallExpression): List => {
   return {
     call,
     name: nameOf(declared?.id),
-    uses: (key) => member === key ? [parent] : uses(list, key),
+    uses: (key) => (member === key ? [parent] : uses(list, key)).flatMap(readsOf),
     isGivenWhole: declared === undefined ? member === undefined : givenWhole(list)
   }
 }
 
-/** Follows `const rows = people.rows`. */
-const readsOf = (node: Node): ReadonlyArray<Node> => {
-  const name = node.parent?.type === "VariableDeclarator" ? nameOf(node.parent.id) : undefined
-  return name === undefined ? [node] : reads(blockOf(node), name)
-}
-
 const rowsOf = (list: List): ReadonlyArray<InlineFunction> =>
-  list.uses("rows").flatMap(readsOf).flatMap(({ parent }) =>
+  list.uses("rows").flatMap(({ parent }) =>
     parent?.type === "MemberExpression" && parent.parent.type === "CallExpression" && parent.parent.callee === parent
       ? parent.parent.arguments.filter(isFunction)
       : []

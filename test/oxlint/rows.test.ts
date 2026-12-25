@@ -46,6 +46,8 @@ tester.run("require-add-with-rows", requireAddWithRows, {
     people(rows, "drawAdd(people)"),
     people(rows, "fields(h)"),
     people("people.error(h.p)"),
+    page(`{ const rows = array("people").rows
+      return root(h.form).children(rows.length === 0 ? "Nobody" : null, A.AutoGen(h, { pick: ["people"] })) }`),
     people("h.h2(`People: ${people.rows.length}`)", `A.AutoGen(h, { pick: ["people"] })`),
     page(`{ const { rows, add } = array("people")
       return root(h.form).children(rows.map((p) => p.root(h.div)), add(h.button)) }`),
