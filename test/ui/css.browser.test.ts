@@ -962,11 +962,11 @@ it("sections and lists don't leave a narrow page", async () => {
   }
 })
 
-it("the titles of sections and lists stand out from the labels", async () => {
+it("the titles of rows, sections and lists stand out from the labels", async () => {
   styles()
   const form = await mountGenerated()
   const weight = (value: string) => Number(look(mark(form, value)).fontWeight)
-  for (const value of ["section-title", "list-title"]) expect(weight(value), value).toBeGreaterThan(weight("label"))
+  for (const value of ["row-title", "section-title", "list-title"]) expect(weight(value), value).toBeGreaterThan(weight("label"))
 })
 
 it("the buttons of sections look like the ones of rows", async () => {
@@ -1017,6 +1017,16 @@ it("a section has the border of a row, and the ring when it takes the focus", as
   await userEvent.keyboard("{Tab}")
   section.focus()
   expectRing(section)
+})
+
+it("a box has the same room under its last child as at its sides", async () => {
+  styles()
+  const form = await mountGenerated()
+  const boxes = [...form.querySelectorAll("[data-omega-form=section], [data-omega-form=row]")]
+  const under = boxes.map((around) => Math.round(box(around).bottom - box(around.lastElementChild!).bottom))
+  const beside = boxes.map((around) => Math.round(box(around.lastElementChild!).left - box(around).left))
+  expect(boxes.map((around) => around.lastElementChild!.getAttribute("data-omega-form"))).toContain("field")
+  expect(under).toEqual(beside)
 })
 
 it("generated blocks are as far apart as hand-written fields", async () => {
