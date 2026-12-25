@@ -130,18 +130,18 @@
       "tscExitCode": 1,
       "tscErrors": 12,
       "tscOutput": [
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(274,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(291,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(298,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(301,44): error TS7006: Parameter 'row' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(311,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(330,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(333,47): error TS7006: Parameter 'row' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(341,16): error TS7006: Parameter 'error' implicitly has an 'any' type.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(350,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(362,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(404,14): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r1-CjhKR1/candidate.ts(411,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'."
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(274,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(291,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(298,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(301,44): error TS7006: Parameter 'row' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(311,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(330,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(333,47): error TS7006: Parameter 'row' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(341,16): error TS7006: Parameter 'error' implicitly has an 'any' type.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(350,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(362,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(404,14): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r1-Smyiwb/candidate.ts(411,23): error TS2339: Property 'state' does not exist on type 'UpdateBase<{ readonly name: string; readonly email: string; readonly tier: \"Priority\" | \"Standard\"; readonly contacts: readonly { readonly key: number; readonly name: string; readonly phone: string; }[]; ... 7 more ...; readonly confirmation: string | null; }, ... 6 more ..., never>'."
       ],
       "testsPassed": 2,
       "testsFailed": 11,
@@ -212,7 +212,10 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 1,
-      "vitestSuccess": false
+      "vitestSuccess": false,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     },
     {
       "arm": "omegaform",
@@ -248,7 +251,10 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 0,
-      "vitestSuccess": true
+      "vitestSuccess": true,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     },
     {
       "arm": "manual",
@@ -271,10 +277,10 @@
       "tscExitCode": 1,
       "tscErrors": 4,
       "tscOutput": [
-        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(474,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(496,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(524,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
-        "bench/agent/.tmp/replay-MJCMWG/manual-r2-6xi88Y/candidate.ts(602,20): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'."
+        "bench/agent/.tmp/replay-k2u7gH/manual-r2-khVOT0/candidate.ts(474,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r2-khVOT0/candidate.ts(496,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; name: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r2-khVOT0/candidate.ts(524,18): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; name: \"payout\" | \"tier\"; value: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.",
+        "bench/agent/.tmp/replay-k2u7gH/manual-r2-khVOT0/candidate.ts(602,20): error TS2345: Argument of type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to parameter of type 'Attributes & UnknownAria<Attributes>'.\n  Type '{ \"aria-invalid\": string | undefined; \"aria-describedby\": string | undefined; id: string; type: string; }' is not assignable to type 'Attributes'.\n    Types of property '\"aria-invalid\"' are incompatible.\n      Type 'string | undefined' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'.\n        Type 'string' is not assignable to type '\"grammar\" | \"spelling\" | AriaBoolean | undefined'."
       ],
       "testsPassed": 13,
       "testsFailed": 0,
@@ -289,7 +295,10 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 0,
-      "vitestSuccess": true
+      "vitestSuccess": true,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     },
     {
       "arm": "omegaform",
@@ -325,7 +334,10 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 0,
-      "vitestSuccess": true
+      "vitestSuccess": true,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     },
     {
       "arm": "manual",
@@ -361,7 +373,10 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 0,
-      "vitestSuccess": true
+      "vitestSuccess": true,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     },
     {
       "arm": "omegaform",
@@ -397,17 +412,23 @@
       "genInfraError": null,
       "verifyInfraError": null,
       "vitestExitCode": 0,
-      "vitestSuccess": true
+      "vitestSuccess": true,
+      "observedTotal": 13,
+      "observedCore": 7,
+      "observedUx": 6
     }
   ],
-  "verifiedAtCommit": "d8c9dc7",
-  "verifiedDirty": true,
+  "verifiedAtCommit": "d13777c",
+  "verifiedDirty": false,
   "harnessHashes": {
     "contract.ts": "877a14e231763e773e0b090e82c057c9c83357da4113748f3a2855462cfdf002",
     "harness.ts": "ab4151e23d96b04b7ed7e0bf99ac51dd22cea065a9f0a80fcf94452af5b22376",
     "suite.ts": "173309ce1ff7871d6ff3573e5a8a5901ffe428c82d7210c07e3fc8aa4909a3cd",
     "prompts.ts": "a5e9a774380d7c6b8b6f1047fdacc6beb343608db4793fdd2da5a13297f7f6c4",
     "metrics.ts": "5a7311d8c0c2b296b950681de7f07427a6c97d947071b6929ce154a52fa22bbc",
-    "eval.ts": "522ef475c8d938ac76acf79af4772b7a03b889dc248c23c9a95893d0295c4949"
-  }
+    "scoring.ts": "e9b62879faab75304c71500ca3e0511fa9cbb577c987d1dcb905df9822731597",
+    "eval.ts": "cf52fdc98165a4d2c0f9bf4fd7db653a4c7d46391c4901b4d065bcbefc68fc96"
+  },
+  "dirty": "unknown",
+  "promptSourceCommit": "d8c9dc7"
 }
