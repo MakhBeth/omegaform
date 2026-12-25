@@ -67,6 +67,7 @@ const at = (path: string) => `A.Input(h, \`${path}\`)`
 tester.run("branch-input-in-match", branchInputInMatch, {
   valid: [
     drawn(`Match.value(tag()).pipe(Match.tag("Pickup", () => ${address}), Match.tag("Home", () => ${street}))`),
+    drawn(`Boolean.match(home, { onFalse: () => ${address}, onTrue: () => ${street} })`),
     drawn(`home ? ${street} : ${address}`),
     drawn(`home && ${street}`, `pickup && ${address}`),
     page(`{ if (home) { return root(h.form).children(${street}) } else { return root(h.form).children(${address}) } }`),

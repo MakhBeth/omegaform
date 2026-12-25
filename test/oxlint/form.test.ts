@@ -18,6 +18,8 @@ tester.run("require-root-part", requireRootPart, {
     page("h.div(fields(h))"),
     page("draw(parts)", { parts: "parts" }),
     page("frame(root)"),
+    page("frame(parts.root).children()", { parts: "parts" }),
+    page("frame({ root: parts.root })", { parts: "parts" }),
     `import { Form } from "effect/ui/kit"\nForm(h, { view: () => h.div() })`,
     `import * as Kit from "effect/ui/kit"\nKit.Form(h, { view: () => h.div() })`,
     `import * as Kit from "effect/ui/kit"\nconst { Form } = Kit\nForm(h, { view: () => h.div() })`,

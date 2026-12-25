@@ -110,14 +110,12 @@ const rowsOf = (list: List): ReadonlyArray<InlineFunction> =>
 
 const nameOf = (node: Node | undefined): string | undefined => node?.type === "Identifier" ? node.name : undefined
 
-const gives = (call: ESTree.CallExpression, names: ReadonlyArray<string>): boolean =>
-  call.arguments
-    .flatMap((argument): ReadonlyArray<Node> =>
-      argument.type === "ObjectExpression"
-        ? argument.properties.map((entry) => entry.type === "Property" ? entry.value : entry.argument)
-        : [argument]
-    )
-    .some((argument) => names.includes(nameOf(argument) ?? ""))
+const given = (call: ESTree.CallExpression): ReadonlyArray<Node> =>
+  call.arguments.flatMap((argument): ReadonlyArray<Node> =>
+    argument.type === "ObjectExpression"
+      ? argument.properties.map((entry) => entry.type === "Property" ? entry.value : entry.argument)
+      : [argument]
+  )
 
 export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   const view = viewOf(call)
@@ -134,7 +132,7 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   const parts = taken(view.params[0], view)
   const part = (name: "root" | "submit" | "array") => callsOf(parts, name).filter(isOurs)
   const lists = part("array").map(listAt)
-  const root = parts.named.flatMap(({ key, local }) => key === "root" ? [local] : [])
+  const roots = uses(parts, "root")
 
   return {
     call,
@@ -152,7 +150,7 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
     made: madeBy(call, source),
     hasUnseenHelper: callsIn(region).some((candidate) =>
       /^[a-z]/.test(calledName(candidate) ?? "")
-      && gives(candidate, [h, ...parts.whole, ...root])
+      && given(candidate).some((node) => [h, ...parts.whole].includes(nameOf(node) ?? "") || roots.includes(node))
       && isOurs(candidate)
       && (isInside(candidate, view) || isInVariable(candidate, region))
     )
@@ -165,8 +163,11 @@ export const isInput = (call: ESTree.CallExpression): boolean =>
   && call.arguments[1] !== undefined && call.arguments[1].type !== "ObjectExpression"
 
 /** The value of an attribute in the `attrs` of an `Input`. */
-export const attributeOf = (call: ESTree.CallExpression, name: string): Node | undefined =>
-  isInput(call) ? property(property(call.arguments[2], "attrs"), name) : undefined
+export const attributeOf = (call: ESTree.CallExpression, name: string): Node | undefined => {
+  const value = property(property(call.arguments[2], "attrs"), name)
+  // Last, because it goes through the whole file.
+  return value !== undefined && isInput(call) ? value : undefined
+}
 
 /** A rule that looks at each form of the file. */
 export const formVisitor = (check: (form: DrawnForm) => void) => ({

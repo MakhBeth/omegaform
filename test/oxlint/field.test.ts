@@ -1,3 +1,4 @@
+import { describe } from "vitest"
 import { annotateAfterCheck } from "../../src/oxlint/rules/annotate-after-check.ts"
 import { noBlurValidationEverywhere } from "../../src/oxlint/rules/no-blur-validation-everywhere.ts"
 import { noPlaceholder } from "../../src/oxlint/rules/no-placeholder.ts"
@@ -89,4 +90,10 @@ tester.run("owned-attrs", ownedAttrs, {
       errors: [{ messageId: "type" }, { messageId: "disabled" }]
     }
   ]
+})
+
+// It took 12 seconds when every call looked for its declaration.
+describe("a long file without forms", { timeout: 2000 }, () => {
+  const line = "it('one', () => { const { value, other } = run(1); const r = other(1); expect(value(r)).toEqual({}) })"
+  tester.run("owned-attrs", ownedAttrs, { valid: [{ name: "1,000 lines", code: `${line}\n`.repeat(1000) }], invalid: [] })
 })

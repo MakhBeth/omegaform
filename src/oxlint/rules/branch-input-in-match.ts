@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins"
 import { Array as Arr, Predicate } from "effect"
-import { ancestors, calledOn, descendants, isFunction, isRead, localNames, type Node } from "../ast.ts"
+import { ancestors, calledName, calledOn, descendants, isFunction, isRead, localNames, type Node } from "../ast.ts"
 import { formVisitor } from "../form.ts"
 
 export const branchInputInMatch: Rule = {
@@ -53,7 +53,7 @@ const isUnder = (path: Path, container: Path): boolean =>
 
 const isOnBranch = (call: Node, view: Node): boolean =>
   ancestors(call, view).some((around) => {
-    if (around.type === "CallExpression") return calledOn(around) === "Match"
+    if (around.type === "CallExpression") return calledOn(around) === "Match" || calledName(around) === "match"
     if (around.type === "LogicalExpression") return around.operator === "&&"
     if (around.type === "BlockStatement") return around.body.some((statement) => leavesBefore(statement, call))
     return ["ConditionalExpression", "IfStatement", "SwitchStatement"].includes(around.type)
