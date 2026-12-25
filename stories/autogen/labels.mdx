@@ -1,0 +1,81 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Labels" />
+
+# Labels
+
+`AutoGen` labels a field as `Input` does: with a translation, the `title` in the schema, or the name of the field. `labelMap` comes before all of them.
+
+The examples start from this schema:
+
+```ts
+const Customer = Schema.Struct({
+  name: Schema.NonEmptyString,
+  notes: Schema.String,
+  address: Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString }),
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NullOr(Schema.String) }))
+})
+```
+
+## `labelMap`
+
+It changes the labels of this `AutoGen`, titles of sections and lists included. The error summary uses them too: empty a name and press **Save**.
+
+```ts
+CustomerForm.AutoGen(h, {
+  labelMap: { name: "Company", address: "Head office", people: "Team", "people.name": "Full name" }
+})
+```
+
+<Canvas of={AutoGenStories.LabelMap} sourceState="none" />
+
+## Rows
+
+A row takes the `title` of its struct, and without one the label of the list:
+
+```ts
+people: Schema.Array(Schema.Struct({ name: Schema.String }).annotate({ title: "Person" }))
+// Person 1
+
+people: Schema.Array(Schema.Struct({ name: Schema.String }))
+// People 1
+```
+
+That `title` isn't translated. For a form in several languages leave it out, and the rows take the translated label of the list:
+
+```ts
+trans: { "general.fields.people": "Persone" }
+// Persone 1
+```
+
+## Unions
+
+The radio buttons of a union take the label of the union. `AutoGen` doesn't read the translation of its tag, which `Input` does:
+
+```ts
+trans: { "general.fields.pet": "Animale" }      // AutoGen writes "Animale"
+trans: { "general.fields.pet._tag": "Animale" } // AutoGen writes "Pet"
+```
+
+A union at the root, or one that is a row, has no such name. There the label is "Type", and `_tag` changes it:
+
+```ts
+labelMap: { _tag: "Delivery" }       // a union at the root
+labelMap: { "stops._tag": "Kind" }   // a union in each row of stops
+```
+
+## Buttons and titles
+
+`trans` changes the texts that `AutoGen` writes by itself:
+
+```ts
+OmegaForm.init({
+  trans: {
+    "form.add_section": ({ label }) => `Aggiungi ${label}`,
+    "form.add_row": "Aggiungi",
+    "form.remove_part": "Rimuovi",
+    "form.row_title": ({ label, row }) => `${label} n. ${row}`
+  }
+})
+```

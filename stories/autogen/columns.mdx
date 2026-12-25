@@ -1,0 +1,62 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Two columns" />
+
+# Two columns
+
+Two `AutoGen` in the same form split it. A field that one leaves out and the other draws needs nothing in `initial`:
+
+```ts
+h.div.attr("class", "columns").children(
+  h.div(CustomerForm.AutoGen(h, { pick: ["name", "notes"] })),
+  h.div(CustomerForm.AutoGen(h, { omit: ["name", "notes"] }))
+)
+```
+
+```css
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 1.5rem;
+}
+```
+
+<Canvas of={AutoGenStories.Columns} sourceState="none" />
+
+## How to split the fields
+
+The form tells them apart by the first name in `pick`. Only one of them can be without `pick`, and two `pick` can't start with the same name:
+
+```ts
+// Fails when the form opens
+CustomerForm.AutoGen(h, { omit: ["name", "notes"] }),
+CustomerForm.AutoGen(h, { omit: ["address", "people"] })
+
+// Works
+CustomerForm.AutoGen(h, { pick: ["address", "people"] }),
+CustomerForm.AutoGen(h, { omit: ["address", "people"] })
+```
+
+```ts
+// Fails when the form opens: both start with name
+CustomerForm.AutoGen(h, { pick: ["name", "notes"] }),
+CustomerForm.AutoGen(h, { pick: ["name", "people"] })
+```
+
+Keep that first name the same while people type. When it changes, the fields are created again and lose the focus:
+
+```ts
+pick: values.name === "" ? ["name"] : ["notes", "name"] // loses the focus
+pick: values.name === "" ? ["name"] : ["name", "notes"] // keeps it
+```
+
+## A struct that can be missing
+
+A [struct that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be-missing--docs) goes whole in one of the two. Split, it has two "Add Address":
+
+```ts
+// address: Schema.NullOr(Address)
+ParcelForm.AutoGen(h, { pick: ["address.street"] }),
+ParcelForm.AutoGen(h, { omit: ["address.street"] })
+```

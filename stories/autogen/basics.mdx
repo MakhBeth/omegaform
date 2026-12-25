@@ -1,0 +1,135 @@
+import { Canvas, Markdown, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Basics" />
+
+# Basics
+
+`AutoGen` draws a form from its schema: the fields, the lists, the unions and the structs in it. You write by hand only the fields that need it.
+
+<Canvas of={AutoGenStories.Backoffice} sourceState="none" />
+
+## The first form
+
+```ts
+const Supplier = Schema.Struct({
+  id: Schema.String,
+  name: Schema.NonEmptyString,
+  status: Schema.Literals(["Active", "On hold"]),
+  contacts: Schema.Array(Contact).check(Schema.isMinLength(1)),
+  payment: Payment,
+  address: Schema.NullOr(Address),
+  notes: Schema.String
+})
+
+const SupplierForm = form.make("SupplierForm", Supplier)
+```
+
+```ts
+SupplierForm.Form(h, {
+  props: { initial: { id: "42" } },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      SupplierForm.AutoGen(h, {
+        omit: ["id"],
+        draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
+      }),
+      SupplierForm.Errors(h),
+      submit(h.button).children("Save"),
+      SupplierForm.Status(h)
+    )
+})
+```
+
+`root`, `Errors`, `submit` and `Status` are yours, as in any other form. `SupplierForm.AutoGen(h)` alone is enough when no field needs anything special.
+
+## What it draws
+
+<Markdown>{`
+| In the schema | On the page |
+|---|---|
+| A field \`Input\` can draw, such as a text or a list of literals | The same input, with the same label |
+| \`Schema.Struct\` | A section with a title |
+| A struct that can be missing, such as one in \`Schema.NullOr\` | "Add Address", then the section with "Remove" |
+| A list of structs or of texts | A title, the rows, and "Add another" |
+| A union with a \`_tag\` | The radio buttons of the tag, then the fields of the branch |
+| A union in which a branch has no \`_tag\`, a tuple, a record, \`Schema.Unknown\`, \`Schema.Date\` | Nothing, with a warning in the console |
+`}</Markdown>
+
+Here `imported` is a record, so it isn't on the page. Press **Save**: the value from `initial` is still there.
+
+<Canvas of={AutoGenStories.Drawn} sourceState="none" />
+
+```ts
+// Saved, with the rest
+{ imported: { from: "csv" } }
+```
+
+```ts
+const Product = Schema.Struct({
+  name: Schema.NonEmptyString,
+  size: Schema.Literals(["Small", "Large"]),
+  onSale: Schema.Boolean,
+  links: Schema.Array(Schema.NonEmptyString),
+  stock: Schema.Struct({
+    shelf: Schema.NonEmptyString,
+    supplier: Schema.Struct({ city: Schema.NonEmptyString }),
+    quantity: Schema.Int
+  }),
+  imported: Schema.Record(Schema.String, Schema.String)
+})
+```
+
+```ts
+// In the console:
+// OmegaForm ProductForm: AutoGen can't draw "imported". Give it a function in `draw`
+```
+
+A section never goes inside another, because some screen readers read every title around a field. So *Supplier* comes after *Stock*, and *Quantity* before it:
+
+```ts
+// Stock: Shelf, Quantity
+// Supplier: City
+```
+
+Inside a row it's different: a section there stays in its row.
+
+## Names of fields
+
+Every option takes the names of the schema, without the number of a row:
+
+```ts
+omit: ["people.role"]   // the role of every person
+omit: ["people.0.role"] // doesn't compile
+omit: ["people.rol"]    // doesn't compile
+```
+
+## The other pages
+
+<Markdown>{`
+| Page | What it answers |
+|---|---|
+| [Pick, omit and order](?path=/docs/omegaform-autogen-pick-omit-and-order--docs) | Which fields, and in which order |
+| [Labels](?path=/docs/omegaform-autogen-labels--docs) | What the fields, the sections and the rows are called |
+| [Draw by hand](?path=/docs/omegaform-autogen-draw-by-hand--docs) | One field of your own, the others automatic |
+| [Structs that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be-missing--docs) | "Add Address" and "Remove" |
+| [Fields left out](?path=/docs/omegaform-autogen-fields-left-out--docs) | An \`id\` that isn't on the page |
+| [Recursion](?path=/docs/omegaform-autogen-recursion--docs) | A comment with replies |
+| [Two columns](?path=/docs/omegaform-autogen-two-columns--docs) | Two \`AutoGen\` in one form |
+`}</Markdown>
+
+## Look
+
+`section`, `section-title`, `section-add`, `section-remove` and `list-title` are the names, for [CSS](?path=/docs/omegaform-styling-parts--docs) and for [classes](?path=/docs/omegaform-styling-classes--docs). Rows keep the ones of [Arrays](?path=/docs/omegaform-rows-and-branches-arrays--docs).
+
+```css
+[data-omega-form="section"] {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+```
+
+## Full code
+
+<Source of={AutoGenStories.Backoffice} />

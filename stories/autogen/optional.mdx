@@ -1,0 +1,56 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Structs that can be missing" />
+
+# Structs that can be missing
+
+A struct that can be `null`, `undefined` or without its key has two buttons: one adds it, one takes it away.
+
+```ts
+const Parcel = Schema.Struct({
+  code: Schema.NonEmptyString,
+  address: Schema.NullOr(Address)
+})
+```
+
+<Canvas of={AutoGenStories.Optional} sourceState="none" />
+
+"Add Address" opens the section, and the focus goes to its first field. "Remove" takes it away with what people wrote in it, and the focus goes back to "Add Address". Press **Save** while it's missing, and it's `null`:
+
+```ts
+{ code: "A1", address: null }
+```
+
+## Open from the start
+
+The section is open from the start when `initial` has it:
+
+```ts
+props: { initial: { address: { street: "Via Roma 1", city: "Turin" } } }
+```
+
+## With a default
+
+A struct with a decoding default is always there, so its section has no "Remove". Without the struct, the schema would save the default:
+
+```ts
+const home = Effect.succeed({ street: "Via Roma 1", city: "Turin" })
+
+address: Address.pipe(Schema.withDecodingDefaultKey(home))
+// No "Remove"
+
+address: Schema.NullOr(Address).pipe(Schema.withDecodingDefaultKey(home))
+// "Remove", and it's saved as null
+```
+
+## In a list
+
+A list in which a struct can be `null` draws a `null` row as if the struct were there:
+
+```ts
+const Trip = Schema.Struct({ stops: Schema.Array(Schema.NullOr(Address)) })
+
+// With initial: { stops: [null] }, the first row shows Street and City, empty.
+// Left as it is, it is saved as null.
+```

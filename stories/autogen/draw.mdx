@@ -1,0 +1,57 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Draw by hand" />
+
+# Draw by hand
+
+`draw` draws a field by hand, or a whole section, list or union. The others stay automatic.
+
+The examples start from this schema:
+
+```ts
+const Customer = Schema.Struct({
+  name: Schema.NonEmptyString,
+  notes: Schema.String,
+  address: Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString }),
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NullOr(Schema.String) }))
+})
+```
+
+```ts
+CustomerForm.AutoGen(h, {
+  draw: {
+    notes: (path) => CustomerForm.Input(h, path, { kind: "textarea", hint: "Only we read them" }),
+    address: () => h.p("To change the address, call us"),
+    "people.role": (path) => CustomerForm.Input(h, path, { label: "Job", tip: "As it is on the contract" })
+  }
+})
+```
+
+<Canvas of={AutoGenStories.Draw} sourceState="none" />
+
+- Give `path` to `Input`. In a list it's the one of the right row, also after another row goes
+- The label is yours too: `labelMap` doesn't reach a field drawn by hand
+- `draw` doesn't bring back a field that `omit` or `pick` left out
+
+## The choice of a union
+
+The question of a union is a field called `_tag`. To draw it as a select, and leave the fields of the branch as they are:
+
+```ts
+draw: { "payment._tag": (path) => SupplierForm.Input(h, path, { kind: "select" }) }
+```
+
+## Components with services
+
+When two functions draw components that need two different services, TypeScript wants both written down:
+
+```ts
+// Needs SearchCity and SearchPerson, the services of the two components
+CustomerForm.AutoGen<Message, SearchCity | SearchPerson>(h, {
+  draw: {
+    "address.city": () => CityPicker(h, {}),
+    "people.name": () => PersonPicker(h, {})
+  }
+})
+```

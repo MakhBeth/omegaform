@@ -1,0 +1,79 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Pick, omit and order" />
+
+# Pick, omit and order
+
+These three options choose the fields that `AutoGen` draws, and their order. They change the page and not the schema: a field left out is still saved.
+
+The examples start from this schema:
+
+```ts
+const Customer = Schema.Struct({
+  name: Schema.NonEmptyString,
+  notes: Schema.String,
+  address: Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString }),
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NullOr(Schema.String) }))
+})
+```
+
+## `pick`
+
+Draws only these fields. `"address"` takes all of it, `"address.city"` the section with the city alone:
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["name", "address.city"] })
+```
+
+<Canvas of={AutoGenStories.Pick} sourceState="none" />
+
+The other fields are still in the schema. Here `initial` gives them, so **Save** sends them too.
+
+## `omit`
+
+Leaves these out, and wins over `pick`:
+
+```ts
+CustomerForm.AutoGen(h, { omit: ["notes", "address", "people.role"] })
+```
+
+<Canvas of={AutoGenStories.Omit} sourceState="none" />
+
+An optional field needs nothing more: `role` can be `null`, so in a row people add it's saved as `null`. Any other field needs [a value](?path=/docs/omegaform-autogen-fields-left-out--docs).
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["address"], omit: ["address.city"] })
+// Only the street
+```
+
+## `order`
+
+These come first, each inside its own section or row. The others follow, in the order of the schema:
+
+```ts
+CustomerForm.AutoGen(h, { order: ["people", "people.role", "address.city"] })
+```
+
+<Canvas of={AutoGenStories.Order} sourceState="none" />
+
+In a section, its own fields and the sections it holds are sorted apart, because those sections come [after it](?path=/docs/omegaform-autogen-basics--docs):
+
+```ts
+const Product = Schema.Struct({
+  stock: Schema.Struct({
+    shelf: Schema.NonEmptyString,
+    supplier: Schema.Struct({ city: Schema.NonEmptyString }),
+    quantity: Schema.Int
+  })
+})
+```
+
+```ts
+order: ["stock.supplier"]
+// Stock: Shelf, Quantity
+// Supplier: City. Still after Stock
+
+order: ["stock.quantity"]
+// Stock: Quantity, Shelf
+```

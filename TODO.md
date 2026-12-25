@@ -374,7 +374,7 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-autogen.md) and the [des
 - [x] An optional struct opens with "Add" and goes with "Remove"
 - [x] A field left out without a value stops the submit
 - [x] `section`, `section-title`, `section-add`, `section-remove` and `list-title` in `omega-form.css` and in `classes`
-- [x] The page [*AutoGen*](stories/autogen/autogen.mdx), looked at in light and dark, at 320px and at full width, with the keyboard
+- [x] The pages of [*AutoGen*](stories/autogen), looked at in light and dark, at 320px and at full width, with the keyboard
 - [ ] VoiceOver on the sections, and on adding and removing a struct, tried by a person
 
 Test translated: `OmegaAutoGen`, except `sort`.

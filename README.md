@@ -70,7 +70,7 @@ SignupForm.Form(h, {
 })
 ```
 
-The options, each with an example, are in [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen--docs).
+The options, each with an example, are in [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen-basics--docs).
 
 ## Styling
 

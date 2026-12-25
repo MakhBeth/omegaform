@@ -1,0 +1,139 @@
+import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Fields left out" />
+
+# Fields left out
+
+The form starts a text at `""`, and people see it on the page. Off the page nobody does, so `AutoGen` asks for a value that somebody gave. Press **Save** here:
+
+```ts
+TicketForm.AutoGen(h, { omit: ["id"] })
+```
+
+<Canvas of={AutoGenStories.LeftOut} sourceState="none" />
+
+```ts
+// In the console:
+// OmegaForm TicketForm: "id" isn't on the page and nobody gave it a value.
+// Put it in `initial`, or give it a default in the schema
+```
+
+## Ways to give a value
+
+Any of these is enough:
+
+```ts
+props: { initial: { id: "42" } }
+props: { initial: { id: "" } } // empty on purpose
+
+// A default in the schema
+id: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("new")))
+
+// The field drawn somewhere else in the form
+TicketForm.AutoGen(h, { omit: ["id"] }),
+TicketForm.Input(h, "id")
+```
+
+The default has to be on the field. A `""` that comes from one on the struct around it doesn't count:
+
+```ts
+// omit: ["address.id"] stops the submit
+address: Schema.Struct({ id: Schema.String, city: Schema.String }).pipe(
+  Schema.withConstructorDefault(Effect.succeed({ id: "", city: "Turin" }))
+)
+
+// Saves ""
+address: Schema.Struct({
+  id: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(""))),
+  city: Schema.String
+})
+```
+
+The default has to be right for its own schema. When it isn't, the form starts from `""` and saves that:
+
+```ts
+code: Schema.String.check(Schema.isMaxLength(1)).pipe(Schema.withConstructorDefault(Effect.succeed("42")))
+// Two characters where one is allowed: saves ""
+```
+
+## When `initial` isn't enough
+
+`initial` can't reach a row or a struct that people add. Give the field a default, or draw it:
+
+```ts
+// address: Schema.NullOr(Schema.Struct({ id: Schema.String, city: Schema.String }))
+AutoGen(h, { omit: ["address.id"] })
+// "Add Address", then Save: "Id Enter a value"
+```
+
+A struct or a row that goes takes along what `initial` gave it:
+
+```ts
+props: { initial: { address: { id: "42", city: "Turin" } } }
+// Save: id is "42"
+// "Remove Address", "Add Address", then Save: "Id Enter a value"
+```
+
+The `clear` part of the form ignores `initial`:
+
+```ts
+props: { initial: { id: "42" } }
+// Save: id is "42"
+// Clear, then Save: "Id Enter a value"
+```
+
+## A form in steps
+
+When `pick` changes from step to step, a text people saw and left empty is off the page at the last one, and stops the submit. Put it in `initial`:
+
+```ts
+AutoGen(h, { pick: step === 1 ? ["name", "notes"] : ["address"] })
+
+props: { initial: {} }            // Save at step 2: "Notes Enter a value"
+props: { initial: { notes: "" } } // Save at step 2: notes is ""
+```
+
+## Drawn with `field` or `array`
+
+These two parts of `Form` don't tell it that they are on the page. A field in `omit` that you draw with one of them counts as left out:
+
+```ts
+view: ({ field, root }) => {
+  const id = field("id")
+  return root(h.form).children(
+    TicketForm.AutoGen(h, { omit: ["id"] }),
+    h.label.attr("for", id.id).children("Id"),
+    id.input(h.input)
+  )
+}
+```
+
+<Markdown>{`
+| \`id\` in \`initial\` | What people do | On submit |
+|---|---|---|
+| Missing | Leave it empty | "Id Enter a value" |
+| \`"42"\` | Empty it | "Id Enter a value" |
+| \`""\` | Leave it empty, or write and erase | Saves \`""\` |
+`}</Markdown>
+
+Use `draw` in place of `omit`, and the field counts as on the page. Left empty, it saves `""`:
+
+```ts
+TicketForm.AutoGen(h, { draw: { id: (path) => TicketForm.Input(h, path) } })
+```
+
+A list that can be missing, such as one in `Schema.optional` or `Schema.NullOr`, or that has a default, doesn't stop the submit. A row added with `array` and left empty is saved:
+
+```ts
+links: Schema.optional(Schema.Array(Schema.String))
+
+// omit: ["links"], drawn with array("links"), one row added and left empty
+{ links: [""] }
+```
+
+To refuse it, say so in the schema:
+
+```ts
+links: Schema.optional(Schema.Array(Schema.NonEmptyString))
+```

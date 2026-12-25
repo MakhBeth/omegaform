@@ -1,0 +1,58 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import * as AutoGenStories from "./autogen.stories.ts"
+
+<Meta title="OmegaForm/AutoGen/Recursion" />
+
+# Recursion
+
+`AutoGen` draws a struct that holds itself once, and stops there:
+
+```ts
+interface Comment {
+  readonly text: string
+  readonly replies: ReadonlyArray<Comment>
+}
+const Comment = Schema.Struct({
+  text: Schema.NonEmptyString,
+  replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
+})
+```
+
+<Canvas of={AutoGenStories.Recursion} sourceState="none" />
+
+Only the text is there, and **Save** sends no replies:
+
+```ts
+{ text: "Nice lamp", replies: [] }
+```
+
+## Draw the next level
+
+To ask for them, draw the list by hand with the [`array`](?path=/docs/omegaform-rows-and-branches-arrays--docs) part of the form:
+
+```ts
+view: ({ array, root, submit }) => {
+  const replies = array("replies")
+  return root(h.form).children(
+    CommentForm.AutoGen(h, {
+      draw: {
+        replies: () =>
+          h.div(
+            replies.rows.map((reply) =>
+              reply.root(h.fieldset).children(
+                reply.title(h.legend).children(`Reply ${reply.index + 1}`),
+                CommentForm.Input(h, `${reply.path}.text`),
+                reply.remove(h.button).children("Remove")
+              )
+            ),
+            replies.error(h.p),
+            replies.add(h.button).children("Add a reply")
+          )
+      }
+    }),
+    CommentForm.Errors(h),
+    submit(h.button).children("Save"),
+    CommentForm.Status(h)
+  )
+}
+```

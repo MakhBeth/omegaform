@@ -18,6 +18,16 @@ export default defineMain({
         "Rows and branches",
         ["Arrays", "Unions"],
         "AutoGen",
+        [
+          "Basics",
+          "Pick, omit and order",
+          "Labels",
+          "Draw by hand",
+          "Structs that can be missing",
+          "Fields left out",
+          "Recursion",
+          "Two columns"
+        ],
         "Customization",
         ["Custom UI", "Effect UI", "Wrapper", "Summary", "Custom kind", "Override kind"],
         "Styling",
