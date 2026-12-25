@@ -32,6 +32,8 @@ jobs:
 
       - run: pnpm verify
 
+      - run: pnpm verify:package
+
       - run: pnpm build-storybook
 
       - name: Upload Storybook for GitHub Pages

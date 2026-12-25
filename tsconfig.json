@@ -17,5 +17,5 @@
     "types": ["node", "vite/client"]
   },
   "include": ["src", "test", "stories", "bench", ".storybook"],
-  "exclude": ["bench/agent/.tmp", "bench/results"]
+  "exclude": ["test/consumer", "bench/agent/.tmp", "bench/results"]
 }
