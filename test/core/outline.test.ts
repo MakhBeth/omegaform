@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
-import { describe as describeSchema, type Node } from "../../src/core/meta.ts"
-import { type Block, leavesOut, outline, type OutlineOptions } from "../../src/core/outline.ts"
+import { describe as describeSchema, lookup, type Node } from "../../src/core/meta.ts"
+import { type Block, leavesOut, outline, type OutlineOptions, type Selection } from "../../src/core/outline.ts"
 import { init } from "../../src/core/state.ts"
 
 const drawable = (node: Node): boolean =>
@@ -157,6 +157,16 @@ describe("outline", () => {
     for (const address of always) {
       assert.containSubset(blocksOf(Schema.Struct({ address })), [{ type: "section", optional: false }])
     }
+    const omitted = { encodingStrategy: "omit" } as const
+    for (const address of [
+      Street.pipe(Schema.withDecodingDefaultKey(given, omitted)),
+      Street.pipe(Schema.withDecodingDefault(given, omitted))
+    ]) {
+      assert.containSubset(blocksOf(Schema.Struct({ address })), [{ type: "section", optional: false }])
+    }
+    draws(Schema.Struct({ address: Schema.OptionFromOptionalKey(Street) }), "+address")
+    draws(Schema.Struct({ address: Schema.OptionFromOptional(Street) }), "+address")
+    draws(Schema.Struct({ address: Schema.OptionFromOptionalNullOr(Street) }), "+address")
     const maybe = [
       Schema.NullOr(Street).pipe(Schema.withDecodingDefaultKey(given)),
       Schema.NullOr(Street).pipe(Schema.withDecodingDefault(given)),
@@ -287,6 +297,11 @@ describe("outline", () => {
     unknown: Schema.Unknown,
     date: Schema.Date,
     tuple: Schema.Tuple([Text, Finite]),
+    list: Schema.TupleWithRest(Schema.Tuple([Text]), [Finite]),
+    choices: Schema.TupleWithRest(Schema.Tuple([Finite]), [Schema.Literals(["x", "y"])]),
+    lists: Schema.Array(Schema.TupleWithRest(Schema.Tuple([Finite]), [Schema.Literals(["x", "y"])])),
+    half: Schema.Union([Cat, Schema.Struct({ b: Text })]),
+    twice: Schema.Union([Cat, Schema.TaggedStruct("Cat", { b: Text })]),
     untagged: Schema.Union([Schema.Struct({ x: Text }), Schema.Struct({ y: Text })]),
     mixed: Schema.Union([Text, Cat]),
     records: Schema.Array(Schema.Record(Text, Text))
@@ -295,6 +310,32 @@ describe("outline", () => {
   it.each(Object.entries(odd))("leaves %s undrawn, unless it is drawn by hand", (_, field) => {
     draws(Schema.Struct({ field }), "!field")
     draws(Schema.Struct({ field }), "*field", { drawn: ["field"] })
+  })
+
+  it("draws a non-empty array as any other list", () => {
+    const numbers = Schema.NonEmptyArray(Schema.FiniteFromString)
+    const rows = Schema.NonEmptyArray(Schema.Struct({ x: Text }))
+    const given = Schema.withDecodingDefault(Effect.succeed(["1"] as const))
+    draws(Schema.Struct({ list: numbers }), "list[]")
+    draws(Schema.Struct({ list: numbers.pipe(given) }), "list[#0(list.#0)]")
+    draws(Schema.Struct({ list: Schema.NullOr(rows) }), "list[#0(list.#0.x)]", { initial: { list: [{}] } })
+    draws(Schema.Struct({ list: Schema.NonEmptyArray(Schema.Literals(["x", "y"])) }), "list")
+  })
+
+  it("picks what is around a picked field only on a branch that holds it", () => {
+    const City = Schema.Struct({ city: Text })
+    const others = { text: Text, list: Schema.Array(Text), struct: Schema.NullOr(Schema.Struct({ zip: Text })) }
+    const pick = ["pet._tag", "pet.contact.city"]
+    for (const contact of Object.values(others)) {
+      const schema = Schema.Struct({
+        pet: Schema.Union([
+          Schema.TaggedStruct("Cat", { contact: Schema.Array(City) }),
+          Schema.TaggedStruct("Dog", { contact })
+        ])
+      })
+      draws(schema, "tag pet._tag", { pick, initial: { pet: { _tag: "Dog" } } })
+      draws(schema, "tag pet._tag pet.contact[]", { pick, initial: { pet: { _tag: "Cat" } } })
+    }
   })
 
   it("doesn't draw a struct inside itself", () => {
@@ -332,13 +373,25 @@ describe("outline", () => {
 })
 
 describe("leavesOut", () => {
+  const Inner = Schema.Struct({ b: Schema.Struct({ c: Text }), d: Text })
+  const root = describeSchema(Schema.Struct({
+    a: Inner,
+    e: Text,
+    rows: Schema.Array(Inner),
+    address: Schema.Struct({ id: Text }),
+    addressee: Text
+  }))
+  const left = (selection: Selection, names: ReadonlyArray<string>) =>
+    names.map((name) => leavesOut(selection)(name, lookup(root, name) ?? assert.fail(name)))
+
   it("covers what a name holds", () => {
-    const left = leavesOut({ omit: ["address"] })
-    assert.deepStrictEqual(["address", "address.id", "addressee"].map(left), [true, true, false])
+    assert.deepStrictEqual(left({ omit: ["address"] }, ["address", "address.id", "addressee"]), [true, true, false])
   })
 
   it("keeps what is picked, inside it and around it", () => {
-    const left = leavesOut({ pick: ["a.b"] })
-    assert.deepStrictEqual(["a", "a.b", "a.b.c", "a.d", "e"].map(left), [false, false, false, true, true])
+    assert.deepStrictEqual(
+      left({ pick: ["a.b", "rows.d"] }, ["a", "a.b", "a.b.c", "a.d", "e", "rows"]),
+      [false, false, false, true, true, false]
+    )
   })
 })

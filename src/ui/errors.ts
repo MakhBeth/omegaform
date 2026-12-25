@@ -112,7 +112,7 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
           Match.when("none", () => ""),
           Match.exhaustive
         )
-        const list = node?.type === "array" && node.rest !== undefined && !form.isOut(nameOf(path))
+        const list = node?.type === "array" && node.rest !== undefined && !form.isOut(nameOf(path), node)
           ? addId(h.id("summary"), rowPath(form.state.rowKeys, path))
           : undefined
         return {

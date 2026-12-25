@@ -337,6 +337,17 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       }
     }))
 
+  it.effect("saves null for a struct that went, when its default is only for decoding", () =>
+    Effect.gen(function*() {
+      const address = Schema.NullOr(Home).pipe(
+        Schema.withDecodingDefault(Effect.succeed(home), { encodingStrategy: "omit" })
+      )
+      const play = yield* drawAll(Schema.Struct({ address }), { address: { street: "Via Po", city: "Rome" } })
+      yield* play.click(button("Remove Address"))
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: null } })])
+    }))
+
   it.effect("asks for the fields of an optional struct once it is added", () =>
     Effect.gen(function*() {
       const play = yield* drawAll(Addressed)
@@ -695,6 +706,29 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         assert.deepStrictEqual(play.root.emitted, [])
       }
       assert.deepStrictEqual(yield* TestConsole.errorLines, [isMissing("id"), isMissing("id")])
+    }))
+
+  it.effect("stops the submit on a branch where a field around a picked one is a value of its own", () =>
+    Effect.gen(function*() {
+      const Reached = Schema.Struct({
+        pet: Schema.Union([
+          Schema.TaggedStruct("Cat", { contact: Schema.Struct({ city: Schema.String }) }),
+          Schema.TaggedStruct("Dog", { contact: Schema.String })
+        ])
+      })
+      const play = yield* HtmlPlay.make(
+        pageOf(Reached, (h, { AutoGen }) => AutoGen(h, { pick: ["pet._tag", "pet.contact.city"] }), {
+          initial: { pet: { _tag: "Cat" } }
+        }),
+        {}
+      )
+      yield* play.expect(textbox("City (optional)")).toExist()
+      yield* play.click(radio("Dog"))
+      yield* play.expect(HtmlLocator.role("textbox")).toBeAbsent()
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsContact Enter a value")
+      assert.deepStrictEqual(play.root.emitted, [])
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [isMissing("pet.contact")])
     }))
 
   it.effect("isn't valid while a field left out would stop the submit, before one too", () =>

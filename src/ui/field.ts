@@ -44,7 +44,7 @@ export interface Shared {
   /** The `labelMap` of every `AutoGen`, by name. */
   readonly labels: Readonly<Record<string, string | undefined>>
   /** Whether every `AutoGen` of the form leaves a name out. `false` without any. */
-  readonly isOut: (name: string) => boolean
+  readonly isOut: (name: string, node: Node) => boolean
 }
 
 export interface FieldView {

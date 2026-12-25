@@ -3,7 +3,7 @@ import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
-import { describe, lookup } from "../core/meta.ts"
+import { describe, lookup, type Node as MetaNode } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
 import { type At, contains, nameOf, type Path, segments } from "../core/path.ts"
 import {
@@ -105,7 +105,8 @@ const generatedIn = (collected: ReadonlyArray<Report>) => collected.filter((repo
 
 const isOutIn = (collected: ReadonlyArray<Report>) => {
   const generated = generatedIn(collected)
-  return (name: string) => generated.length > 0 && generated.every((selection) => leavesOut(selection)(name))
+  return (name: string, node: MetaNode) =>
+    generated.length > 0 && generated.every((selection) => leavesOut(selection)(name, node))
 }
 
 const mayLeaveOut = (collected: ReadonlyArray<Report>) => {

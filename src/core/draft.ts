@@ -5,6 +5,7 @@ import {
   Exit,
   Function,
   Match,
+  Option,
   pipe,
   Predicate,
   Record,
@@ -54,13 +55,18 @@ const encoded = (codec: Codec, value: unknown): { readonly value: unknown } | un
   return Exit.isSuccess(exit) ? { value: exit.value } : undefined
 }
 
+const holderOf = (node: Node) => Schema.Struct({ value: Schema.make<Codec>(node.ast) })
+
+const decodedMissing = (node: Node): { readonly value: unknown } | undefined => {
+  if (!node.optionalKey) return undefined
+  const decoded = Schema.decodeUnknownExit(holderOf(node))({})
+  return Exit.isSuccess(decoded) && Object.hasOwn(decoded.value, "value") ? decoded.value : undefined
+}
+
 // A decoding default fills a missing key, so decoding one and encoding the result back finds it.
 const decodingDefault = (node: Node): { readonly value: unknown } | undefined => {
-  if (!node.optionalKey) return undefined
-  const holder = Schema.Struct({ value: Schema.make<Codec>(node.ast) })
-  const decoded = Schema.decodeUnknownExit(holder)({})
-  if (Exit.isFailure(decoded) || !Object.hasOwn(decoded.value, "value")) return undefined
-  const found = encoded(holder, decoded.value)?.value
+  const decoded = decodedMissing(node)
+  const found = decoded === undefined ? undefined : encoded(holderOf(node), decoded)?.value
   return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
 }
 
@@ -319,7 +325,11 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
 }
 
 // Memoized: an outline asks at every edit, and finding the default decodes.
-const comesBack = Function.memoize((struct: StructNode): boolean => Predicate.isObject(decodingDefault(struct)?.value))
+const comesBack = Function.memoize((struct: StructNode): boolean => {
+  const value = decodedMissing(struct)?.value
+  // `OptionFromOptionalKey` decodes a missing key as `None`: nothing came back.
+  return value !== undefined && value !== null && !(Option.isOption(value) && Option.isNone(value))
+})
 
 const needsNull = (node: Node | undefined): node is StructNode =>
   node?.type === "struct" && node.nullable === "undefined" && acceptsNullish(node.ast, null) && comesBack(node)

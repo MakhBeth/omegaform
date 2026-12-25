@@ -390,6 +390,9 @@ Known limits:
 
 - Two `AutoGen` in one form are told apart by the first name in `pick`, or by having none. `omit: ["a", "b"]` beside `omit: ["c", "d"]` fails when the form opens: use `pick: ["c", "d"]` in one of the two. If that first name changes while people type, as in `pick: values.a === "" ? ["a"] : ["b", "a"]`, the fields are created again and lose the focus.
 - Two `AutoGen` that split one optional struct, `address.street` in one and `address.city` in the other, both draw "Add Address". Give the whole `address` to one.
+- Two `AutoGen` that split the fields of one list, `pick: ["people.a"]` in one and `omit: ["people.a"]` in the other, both draw its rows and its "Add another", with the same id, and the focus goes to the first. Give the whole `people` to one.
+- Two `AutoGen` with different labels for one name, `labelMap: { people: "Employees" }` in the one that draws `people` and `labelMap: { people: "Clients" }` in the one after it: the summary says "Clients". It takes the last one.
+- A struct key that is a number, `Schema.Struct({ "2025": Schema.String, name: Schema.String })`, is read as the number of a row, so no option can name it. `pick: ["name"]` leaves it out, and the submit stops without a `"2025"` in `initial`. `omit` can't take it off the page.
 - The `field` and `array` parts can't tell the form that they are on the page. With `omit: ["id"]`, `field("id")` and no `id` in `initial`, an empty `id` stops the submit. `draw: { id: (path) => … }` in place of `omit` avoids it.
 - `initial: { id: "42" }`, with `id` in `omit` and drawn by the `field` part, then emptied by hand: it counts as missing. With `initial: { id: "" }`, written and erased, it still counts as given.
 - A list in `omit` drawn by the `array` part, when it is `Schema.optional` or `Schema.NullOr`, or has a default: a row added and left empty is saved, `{ links: [""] }`. `Schema.NonEmptyString` in the list refuses the empty row.

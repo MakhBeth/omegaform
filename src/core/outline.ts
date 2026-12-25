@@ -1,7 +1,7 @@
 import { Array as Arr, Match, Order, pipe, Predicate, type SchemaAST as AST } from "effect"
 import { canGo } from "./draft.ts"
 import type { ArrayNode, Node, StructNode, UnionNode } from "./meta.ts"
-import { child, contains, get, nameOf } from "./path.ts"
+import { child, contains, get, nameOf, segments } from "./path.ts"
 import { type FormState, rowPath, rows } from "./state.ts"
 
 export interface Selection {
@@ -53,10 +53,36 @@ interface Place<N extends Node = Node> {
   readonly around: ReadonlySet<AST.Objects>
 }
 
-/** Whether a field with this name stays off the page. */
-export const leavesOut = ({ omit = [], pick }: Selection) => (name: string): boolean =>
+/** Whether the names in `keys` lead somewhere in `node`, on any branch and through its rows. */
+const reaches = (node: Node, keys: ReadonlyArray<string>): boolean => {
+  const [key, ...rest] = keys
+  if (key === undefined) return true
+  return Match.value(node).pipe(
+    Match.discriminators("type")({
+      struct: ({ fields }) => Object.hasOwn(fields, key) && reaches(fields[key]!, rest),
+      union: ({ branches }) => branches.some((branch) => reaches(branch.node, keys)),
+      array: (array) => [...array.elements, ...Arr.fromNullishOr(array.rest)].some((row) => reaches(row, keys))
+    }),
+    Match.orElse(() => false)
+  )
+}
+
+/** Whether a field stays off the page. */
+export const leavesOut = ({ omit = [], pick }: Selection) => (name: string, node: Node): boolean =>
   omit.some((left) => contains(left, name))
-  || (pick !== undefined && !pick.some((picked) => contains(picked, name) || contains(name, picked)))
+  || (pick !== undefined && !pick.some((picked) =>
+    contains(picked, name)
+    || (contains(name, picked) && reaches(node, segments(picked).slice(segments(name).length)))
+  ))
+
+/** Whether the first rows of a list differ from the others, as in a tuple with a rest. */
+const isMixed = (node: Node): boolean =>
+  node.type === "array" && node.elements.some(({ ast }) => ast !== node.rest?.ast)
+
+const hasOwnTags = ({ branches }: UnionNode): boolean => {
+  const tags = branches.flatMap((branch) => branch.tags)
+  return branches.every((branch) => branch.tags.length > 0) && new Set(tags).size === tags.length
+}
 
 const objectsIn = (node: Node): ReadonlyArray<AST.Objects> =>
   Match.value(node).pipe(
@@ -69,7 +95,8 @@ const objectsIn = (node: Node): ReadonlyArray<AST.Objects> =>
 
 /** The blocks a form draws for `root`, with the rows and the branches the draft has now. */
 export const outline = (root: Node, state: FormState, options: OutlineOptions): Blocks => {
-  const { drawable, drawn, order = [] } = options
+  const { drawn, order = [] } = options
+  const drawable = (node: Node): boolean => !isMixed(node) && options.drawable(node)
   const isLeftOut = leavesOut(options)
 
   const at = (path: string): At => {
@@ -82,13 +109,13 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
 
   /** What a list holds, through the lists in it. */
   const itemsIn = (node: Node): ReadonlyArray<Node> =>
-    node.type === "array" && node.rest !== undefined && !drawable(node)
+    node.type === "array" && node.rest !== undefined && !isMixed(node) && !drawable(node)
       ? [...node.elements, node.rest].flatMap(itemsIn)
       : [node]
 
   const opens = (node: Node): boolean =>
     drawable(node) || node.type === "struct"
-    || (node.type === "union" && node.tag !== undefined && node.leaf === undefined)
+    || (node.type === "union" && node.leaf === undefined && hasOwnTags(node))
 
   const isOwn = ({ node }: Place): boolean =>
     drawable(node) || (node.type !== "struct" && node.type !== "array" && node.type !== "union")
@@ -121,7 +148,7 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
     const held = get(state.draft, tagPath)
     const branch = node.branches.find(({ tags }) => tags.some((known) => known === held))
     return [
-      ...(isLeftOut(tag.name) ? [] : [{ ...tag, type: drawn.has(tag.name) ? "custom" : "tag" } as const]),
+      ...(isLeftOut(tag.name, node.tag ?? node) ? [] : [{ ...tag, type: drawn.has(tag.name) ? "custom" : "tag" } as const]),
       ...(branch === undefined ? [] : fieldsOf({ node: branch.node, path, around }).flatMap(draw))
     ]
   }
@@ -140,7 +167,7 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
   const draw = (place: Place): Blocks => {
     const { around, node, path } = place
     const here = at(path)
-    if (isLeftOut(here.name)) return []
+    if (isLeftOut(here.name, node)) return []
     if (drawn.has(here.name)) return [{ ...here, type: "custom" }]
     const items = itemsIn(node)
     if (items.some((item) => objectsIn(item).some((objects) => around.has(objects)))) {

@@ -157,13 +157,21 @@ export const init = (root: Node, initial?: unknown): FormState => {
   return startFrom(draft, blanksIn(draft, initial), 0)
 }
 
-/** The blanks whose path is still there after an edit at `path`, whatever they hold now. */
+/** Whether a union around `path` is on another branch. */
+const isSwitched = (before: unknown, after: unknown, path: string): boolean =>
+  segments(path).some((_, depth, keys) => {
+    const tag = child(keys.slice(0, depth).join("."), "_tag")
+    return get(before, tag) !== get(after, tag)
+  })
+
+/** The blanks still there after an edit at `path`, whatever they hold now, but not those another branch changed. */
 const keptBlanks = (state: FormState, path: string, draft: unknown, rowKeys: RowKeys): ReadonlyArray<string> => {
   const changed = rowPath(state.rowKeys, path)
   return state.blanks.filter((blank) => {
     if (!contains(changed, blank)) return true
     const at = indexPath(rowKeys, blank)
     return at !== undefined && has(draft, at)
+      && (get(draft, at) === get(state.draft, at) || !isSwitched(state.draft, draft, at))
   })
 }
 
@@ -287,13 +295,17 @@ const isMadeUp = (node: Node, value: unknown): boolean =>
   )
 
 /** The paths, with the index, whose name `isOut` picks and whose value the form made up: `""`, `false` or `[]`. */
-export const unfilled = (root: Node, state: FormState, isOut: (name: string) => boolean): ReadonlyArray<string> => {
+export const unfilled = (
+  root: Node,
+  state: FormState,
+  isOut: (name: string, node: Node) => boolean
+): ReadonlyArray<string> => {
   const blanks = new Set(state.blanks)
   // A list with a default, or that can be missing, covers its plain items: they have no name of their own.
   const visit = (node: Node, value: unknown, path: string, covered: boolean): ReadonlyArray<string> => {
     const given = covered || hasDefault(node) || node.nullable !== false
     if (isMadeUp(node, value)) {
-      return !given && isOut(nameOf(path)) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
+      return !given && isOut(nameOf(path), node) && !blanks.has(rowPath(state.rowKeys, path)) ? [path] : []
     }
     if (node.type === "array") {
       return Array.isArray(value)

@@ -362,6 +362,23 @@ describe("values nobody gave", () => {
     assert.deepStrictEqual(missing(Pet, { pet: { _tag: "Cat" } }, "pet.lives"), ["pet.lives"])
   })
 
+  it("are the ones of a field that another branch starts again", () => {
+    const Pet = Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Cat", { id: Schema.Boolean, name: Schema.String }),
+        Schema.TaggedStruct("Dog", { id: Schema.String, name: Schema.String })
+      ])
+    })
+    const root = describeSchema(Pet)
+    const given = init(root, { pet: { _tag: "Cat", id: false, name: "" } })
+    const found = (state: ReturnType<typeof init>) => unfilled(root, state, out("pet.id", "pet.name"))
+    assert.deepStrictEqual(found(given), [])
+    assert.deepStrictEqual(found(change(root, given, "pet._tag", "Dog")), ["pet.id"])
+    assert.deepStrictEqual(found(change(root, given, "pet", { _tag: "Dog", name: "" })), ["pet.id"])
+    const typed = change(root, change(root, given, "pet.name", "Rex"), "pet._tag", "Dog")
+    assert.deepStrictEqual(found(clearField(root, typed, "pet.name")), ["pet.id"])
+  })
+
   it("don't count a secret that initial gives as an empty Redacted", () => {
     const Pin = Schema.Struct({ pin: Schema.RedactedFromValue(Schema.String) })
     assert.deepStrictEqual(missing(Pin, {}, "pin"), ["pin"])
