@@ -1,6 +1,6 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It turns an Effect Schema into a strictly typed form with validation, error summaries, focus management, saving states and server rejections built in. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
 
 **[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
 
@@ -49,7 +49,7 @@ Full runnable component (including `SaveInvite` and `Message`): [stories/intro/i
 
 Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
 
-- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer generated tokens and lines of code for coding agents.
+- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer generated tokens and lines of code for coding agents (see the [benchmark](#ai-agent-and-code-benchmark)).
 - **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by browser tests. Instead of leaving subtle interaction and accessibility details to non-deterministic AI output, OmegaForm turns them into deterministic, reusable behaviour.
 - **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring.
 
