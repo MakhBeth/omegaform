@@ -1,0 +1,46 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Submit outside" />
+
+# Submit outside
+
+**Publish** is in the header of the page, outside the form.
+
+<Canvas of={FormStories.SubmitOutside} sourceState="none" />
+
+## Link the button to the form
+
+It is plain HTML: give the form an `id`, and the button a `form` attribute with the same value.
+
+```ts
+h.button.attrs({ type: "submit", form: "article" }).children("Publish")
+```
+
+```ts
+root(h.form.attr("id", "article")).children(
+  // …
+)
+```
+
+It works like a button inside the form: it validates, takes people to the errors, and Enter in a field presses it.
+
+## A form that saves
+
+With `save`, draw the button with the `submit` part. It can stay outside the `<form>`, as long as it is in the `view` of `Form`:
+
+```ts
+view: ({ root, submit }) =>
+  h.div(
+    h.header(submit(h.button.attr("form", "article")).children("Publish")),
+    root(h.form.attr("id", "article")).children(
+      // …
+    )
+  )
+```
+
+The part shows that the form is saving, and takes the focus from the fields, which are disabled in the meantime. With a plain button, people who press Enter in a field lose the focus.
+
+## Full code
+
+<Source of={FormStories.SubmitOutside} />

@@ -7,6 +7,7 @@ import * as clear from "./clear.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
+import * as submitOutside from "./submit-outside.ts"
 import * as withErrors from "./with-errors.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
@@ -57,4 +58,9 @@ export const Refused = withCode(
 export const Clear = withCode(
   caseStory(Case.make(clear.TicketPage, { story: {} }).story),
   "./clear.ts"
+)
+
+export const SubmitOutside = withCode(
+  caseStory(Case.make(submitOutside.ArticlePage, { story: {} }).story),
+  "./submit-outside.ts"
 )
