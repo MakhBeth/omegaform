@@ -1,5 +1,6 @@
 import { assert, layer, vi } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
+import { TestConsole } from "effect/testing"
 import { Command, type Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -30,11 +31,14 @@ const pageOf = <T, E>(
         // SAFETY: each test gives the `initial` of its own schema.
         props: { initial: initial as never },
         onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-        view: ({ root, submit }) =>
+        view: ({ clear, isValid, reset, root, submit }) =>
           root(h.form).children(
             h.div.attr("id", "drawn").children(draw(h, made)),
             Errors(h),
             Status(h),
+            h.span.attr("data-testid", "valid").children(String(isValid)),
+            reset(h.button).children("Reset"),
+            clear(h.button).children("Clear"),
             submit(h.button).children("Save")
           )
       })
@@ -48,6 +52,7 @@ const group = (name: string) => HtmlLocator.role("group", { name })
 const radios = (name: string) => HtmlLocator.role("radiogroup", { name })
 const radio = (name: string) => HtmlLocator.role("radio", { name })
 const link = (name: string) => HtmlLocator.role("link", { name })
+const valid = Locator.attr("data-testid", "valid")
 const mark = (value: string) => Locator.attr("data-omega-form", value)
 const [save, summary, status] = [button("Save"), HtmlLocator.role("alert"), HtmlLocator.role("status")] as const
 
@@ -612,6 +617,237 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         yield* HtmlPlay.make(pageOf(Meta, (h, { AutoGen }) => AutoGen(h, { omit: ["people.meta"] }), withMeta), {})
       }))
       assert.deepStrictEqual(texts, [])
+    }))
+
+  const isMissing = (name: string) =>
+    `OmegaForm TeamForm: "${name}" isn't on the page and nobody gave it a value. `
+    + "Put it in `initial`, or give it a default in the schema"
+  const Named = Schema.Struct({ id: Schema.String, name: Schema.NonEmptyString })
+  const withoutId = <E extends { readonly id: string }>(schema: Schema.Codec<E, E>, initial: unknown) =>
+    HtmlPlay.make(
+      // SAFETY: `E` has an `id`, but the paths of a generic type stay unresolved.
+      pageOf(schema, (h, { AutoGen }) => AutoGen(h, { omit: ["id" as never] }), { initial }),
+      {}
+    )
+
+  it.effect("stops the submit when a field left out has no value", () =>
+    Effect.gen(function*() {
+      for (const options of [{ omit: ["id"] }, { pick: ["name"] }] as const) {
+        const play = yield* HtmlPlay.make(
+          pageOf(Named, (h, { AutoGen }) => AutoGen(h, options), { initial: {} }),
+          {}
+        )
+        yield* play.type(textbox("Name"), "Ada")
+        yield* play.expect(summary).toHaveText("")
+        yield* play.click(save)
+        yield* play.expect(summary).toHaveText("The form includes errorsId Enter a value")
+        yield* play.expect(HtmlLocator.role("link")).toBeAbsent()
+        yield* play.expect(valid).toHaveText("false")
+        assert.deepStrictEqual(play.root.emitted, [])
+      }
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [isMissing("id"), isMissing("id")])
+    }))
+
+  it.effect("keeps the error on a field left out while the others are filled in", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(
+          Named,
+          (h, { AutoGen, Input }) =>
+            AutoGen(h, { omit: ["id"], draw: { name: (path) => Input(h, path, { validateOnBlur: true }) } }),
+          { initial: {} }
+        ),
+        {}
+      )
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Name Enter a value/)
+      yield* play.expect(summary).toHaveText(/Id Enter a value/)
+      yield* play.type(textbox("Name"), "Ada")
+      yield* play.expect(summary).toHaveText("The form includes errorsId Enter a value")
+      yield* play.expect(valid).toHaveText("false")
+      yield* play.click(save)
+      yield* play.type(textbox("Name"), "Bob")
+      yield* play.focus(textbox("Name"))
+      yield* play.blur(textbox("Name"))
+      yield* play.expect(summary).toHaveText("The form includes errorsId Enter a value")
+      yield* play.expect(valid).toHaveText("false")
+    }))
+
+  it.effect("saves a field left out with the value of initial or of the schema", () =>
+    Effect.gen(function*() {
+      const WithDefault = Schema.Struct({
+        id: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("7"))),
+        name: Schema.NonEmptyString
+      })
+      const given = [
+        [yield* withoutId(Named, { id: "42" }), "42"],
+        [yield* withoutId(Named, { id: "" }), ""],
+        [yield* withoutId(WithDefault, {}), "7"]
+      ] as const
+      for (const [play, id] of given) {
+        yield* play.type(textbox("Name"), "Ada")
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { id, name: "Ada" } })])
+        yield* play.expect(valid).toHaveText("true")
+      }
+    }))
+
+  it.effect("shows one error on a field left out that the schema refuses too", () =>
+    Effect.gen(function*() {
+      const { AutoGen, Errors, Form } = formOf(Schema.Struct({ id: Schema.NonEmptyString }))
+      const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Form(h, {
+            props: { initial: {} },
+            view: ({ field, root, submit }) =>
+              root(h.form).children(
+                AutoGen(h, { omit: ["id"] }),
+                Errors(h),
+                h.span.attr("data-testid", "errors").children(field("id").errors.join(", ")),
+                submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsId Enter a value")
+      yield* play.expect(Locator.attr("data-testid", "errors")).toHaveText("Enter a value")
+    }))
+
+  it.effect("saves a field left out that is drawn elsewhere", () =>
+    Effect.gen(function*() {
+      const byInput = yield* HtmlPlay.make(
+        pageOf(Named, (h, { AutoGen, Input }) => [AutoGen(h, { omit: ["id"] }), Input(h, "id")], { initial: {} }),
+        {}
+      )
+      const byAutoGen = yield* HtmlPlay.make(
+        pageOf(Named, (h, { AutoGen }) => [AutoGen(h, { omit: ["id"] }), AutoGen(h, { pick: ["id"] })], {
+          initial: {}
+        }),
+        {}
+      )
+      const byNobody = yield* HtmlPlay.make(pageOf(Named, (h, { Input }) => Input(h, "name"), { initial: {} }), {})
+      for (const play of [byInput, byAutoGen, byNobody]) {
+        yield* play.type(textbox("Name"), "Ada")
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { id: "", name: "Ada" } })])
+      }
+    }))
+
+  it.effect("misses after a clear what only initial gave, and forgets the error on a reset or a clear", () =>
+    Effect.gen(function*() {
+      const play = yield* withoutId(Named, { id: "42" })
+      for (const start of ["Reset", "Clear"]) {
+        yield* play.click(button("Clear"))
+        yield* play.type(textbox("Name"), "Ada")
+        yield* play.click(save)
+        yield* play.expect(summary).toHaveText(/Id Enter a value/)
+        yield* play.click(button(start))
+        yield* play.expect(summary).toHaveText("")
+        yield* play.expect(valid).toHaveText("undefined")
+      }
+      assert.deepStrictEqual(play.root.emitted, [])
+    }))
+
+  it.effect("misses a field left out in a new row, not in the ones of initial", () =>
+    Effect.gen(function*() {
+      const Rows = Schema.Struct({ people: Schema.Array(Named) })
+      const play = yield* HtmlPlay.make(
+        pageOf(Rows, (h, { AutoGen }) => AutoGen(h, { omit: ["people.id"] }), {
+          initial: { people: [{ id: "1", name: "Ada" }, { id: "", name: "Bob" }] }
+        }),
+        {}
+      )
+      yield* play.click(button("Remove People 1"))
+      yield* play.click(save)
+      const bob = { id: "", name: "Bob" }
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { people: [bob] } })])
+      yield* play.click(button("Add another People"))
+      yield* play.type(named("people.1.name"), "Cy")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsId (row 2) Enter a value")
+      yield* play.click(button("Remove People 1"))
+      yield* play.expect(summary).toHaveText("The form includes errorsId (row 1) Enter a value")
+      yield* play.click(button("Add another People"))
+      yield* play.type(named("people.1.name"), "Di")
+      yield* play.expect(summary).toHaveText("The form includes errorsId (row 1) Enter a value")
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText(/Id \(row 1\) Enter a value.*Id \(row 2\) Enter a value/)
+      assert.lengthOf(play.root.emitted, 1)
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [isMissing("people.id"), isMissing("people.id")])
+    }))
+
+  it.effect("saves a recursive list that AutoGen doesn't draw", () =>
+    Effect.gen(function*() {
+      interface Comment {
+        readonly text: string
+        readonly replies: ReadonlyArray<Comment>
+      }
+      const Comment = Schema.Struct({
+        text: Schema.String,
+        replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
+      })
+      const play = yield* drawAll(Comment)
+      yield* play.type(textbox("Text (optional)"), "Hi")
+      yield* play.click(save)
+      assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { text: "Hi", replies: [] } })])
+    }).pipe(warnings))
+
+  it.effect("doesn't save when a field left out has no value", () =>
+    Effect.gen(function*() {
+      const saved = vi.fn(() => Wait.make())
+      const Saving = OmegaForm.init().make("SavingForm", Named, { save: saved })
+      const pageWith = (initial: { readonly id?: string; readonly name: string }) =>
+        Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+          init: () => null,
+          update: ($) => $.model,
+          view: (h) =>
+            Saving.Form(h, {
+              props: { initial },
+              view: ({ root, submit }) =>
+                root(h.form).children(Saving.AutoGen(h, { omit: ["id"] }), submit(h.button).children("Save"))
+            })
+        })
+      const stopped = yield* HtmlPlay.make(pageWith({ name: "Ada" }), {})
+      yield* stopped.click(save)
+      yield* stopped.expect(save).toHaveAttribute("aria-disabled", false)
+      assert.strictEqual(saved.mock.calls.length, 0)
+      const given = yield* HtmlPlay.make(pageWith({ id: "42", name: "Ada" }), {})
+      yield* given.click(save)
+      yield* given.expect(save).toHaveAttribute("aria-disabled", "true")
+      assert.strictEqual(saved.mock.calls.length, 1)
+    }))
+
+  it.effect("names a field left out as labelMap does", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf(Named, (h, { AutoGen }) => AutoGen(h, { omit: ["id"], labelMap: { id: "Code" } }), {
+          initial: { name: "Ada" }
+        }),
+        {}
+      )
+      yield* play.click(save)
+      yield* play.expect(summary).toHaveText("The form includes errorsCode Enter a value")
+    }))
+
+  it.effect("stops on a list left out, and lets the schema speak first", () =>
+    Effect.gen(function*() {
+      const lists = [
+        [Schema.Array(Schema.String), "Enter a value"],
+        [Schema.Array(Schema.String).check(Schema.isMinLength(2)), "Add at least 2"]
+      ] as const
+      for (const [tags, message] of lists) {
+        const play = yield* HtmlPlay.make(
+          pageOf(Schema.Struct({ tags }), (h, { AutoGen }) => AutoGen(h, { omit: ["tags"] }), { initial: {} }),
+          {}
+        )
+        yield* play.click(save)
+        yield* play.expect(summary).toHaveText(`The form includes errorsTags ${message}`)
+        yield* play.expect(HtmlLocator.role("link")).toBeAbsent()
+        assert.deepStrictEqual(play.root.emitted, [])
+      }
     }))
 
   it.effect("splits a form in two", () =>

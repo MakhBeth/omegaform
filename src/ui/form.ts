@@ -1,11 +1,11 @@
-import { Effect, Option, Predicate, Schema } from "effect"
+import { Array as Arr, Console, Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
-import { type At, contains, type Path, segments } from "../core/path.ts"
+import { type At, contains, nameOf, type Path, segments } from "../core/path.ts"
 import {
   addRowTo,
   changeField,
@@ -19,7 +19,7 @@ import {
   trySubmit
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
-import { indexPath, isDirty, rejections, rowPath, rows } from "../core/state.ts"
+import { type FormState, indexPath, isDirty, rejections, rowPath, rows, unfilled } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
@@ -68,6 +68,8 @@ const FormModel = Schema.Struct({
   /** Reset or cleared while it saved: a refusal is about a draft that is gone. */
   outdated: Schema.Boolean,
   rejected: Errors,
+  /** The paths, with row keys, left out without a value when the last submit stopped. */
+  missing: Schema.Array(Schema.String),
   removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite }))
 })
 
@@ -90,6 +92,19 @@ type Report = typeof Report.Type
 
 const summaryOf = (collected: ReadonlyArray<Report>) =>
   collected.find((report) => report._tag === "Summary")?.id
+
+const fieldsIn = ({ rowKeys }: FormState, collected: ReadonlyArray<Report>) =>
+  collected.flatMap((report) => {
+    const path = report._tag === "Field" ? indexPath(rowKeys, report.path) : undefined
+    return report._tag === "Field" && path !== undefined ? [{ ...report, path }] : []
+  })
+
+const generatedIn = (collected: ReadonlyArray<Report>) => collected.filter((report) => report._tag === "Generated")
+
+const isOutIn = (collected: ReadonlyArray<Report>) => {
+  const generated = generatedIn(collected)
+  return (name: string) => generated.length > 0 && generated.every((selection) => leavesOut(selection)(name))
+}
 
 const Root = Html.ref("OmegaForm", "form")
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
@@ -147,6 +162,17 @@ const FocusErrors = Command.make(
         )
 )
 
+const LogMissing = Command.make(
+  "OmegaForm.logMissing",
+  { args: { form: Schema.String, names: Schema.Array(Schema.String) } },
+  ({ form, names }) =>
+    Effect.forEach(names, (name) =>
+      Console.error(
+        `OmegaForm ${form}: "${name}" isn't on the page and nobody gave it a value. `
+        + "Put it in `initial`, or give it a default in the schema"
+      ), { discard: true }).pipe(Effect.as(Component.noop))
+)
+
 // The browser drops the focus of a field it disables.
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   withFocus(({ button, lost, stranded }) => lost || stranded ? Effect.sync(() => button.focus()) : Effect.void))
@@ -185,21 +211,35 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   const readField = fieldReaderFor(root, options)
   const Events = UiSchema.TaggedEnum({ Submitted: { value: Schema.declare((_): _ is A => true) } })
 
+  /** With row keys, the fields every `AutoGen` leaves out, nobody draws and nobody gave a value. */
+  const missingIn = (state: FormState, collected: ReadonlyArray<Report>): ReadonlyArray<string> => {
+    const fields = fieldsIn(state, collected)
+    return unfilled(root, state, isOutIn(collected))
+      .filter((path) => !fields.some((field) => contains(field.path, path)))
+      .map((path) => rowPath(state.rowKeys, path))
+  }
+
   const share = (
-    { rejected, removed, saving, session }: typeof FormModel.Type,
+    { missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
     override?: TransInput
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
-    const fields = collected.flatMap((report) => {
-      const path = report._tag === "Field" ? indexPath(session.state.rowKeys, report.path) : undefined
-      return report._tag === "Field" && path !== undefined ? [{ ...report, path }] : []
-    })
-    const generated = collected.filter((report) => report._tag === "Generated")
+    const fields = fieldsIn(session.state, collected)
     const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
-    const found = [
+    const known = [
       ...session.shown.map((issue) => formatIssue(issue, trans, !whole.has(issue.path))),
       ...rejections(session.state, rejected)
+    ]
+    const stillMissing = missing.length === 0
+      ? []
+      : Arr.intersection(missingIn(session.state, collected), missing)
+          .flatMap((path) => indexPath(session.state.rowKeys, path) ?? [])
+    const found = [
+      ...known,
+      ...stillMissing
+        .filter((path) => !known.some((error) => error.path === path))
+        .map((path) => formatIssue({ path, key: "validation.empty" }, trans))
     ]
     // A field that draws a whole list shows what is wrong with its items too.
     const lists = found.length === 0
@@ -215,13 +255,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       state: session.state,
       errors,
       messages: messagesByPath(errors),
+      isValid: stillMissing.length > 0 ? false : session.isValid,
       saving,
       removed,
       trans,
       fields,
       summary: summaryOf(collected),
-      labels: Object.fromEntries(generated.flatMap(({ labels }) => Object.entries(labels))),
-      isOut: (name) => generated.length > 0 && generated.every((selection) => leavesOut(selection)(name))
+      labels: Object.fromEntries(generatedIn(collected).flatMap(({ labels }) => Object.entries(labels))),
+      isOut: isOutIn(collected)
     }
   }
 
@@ -252,6 +293,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       saving: false,
       outdated: false,
       rejected: [],
+      missing: [],
       removed: undefined
     }),
     update: {
@@ -304,11 +346,17 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       },
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model
-        const { session, value } = trySubmit(decoder, $.model.session)
-        const next = $.evolve({ session, removed: undefined })
-        if (Option.isNone(value)) return next.run(FocusErrors.make({ summary: summaryOf($.collected) }))
+        const missing = missingIn($.model.session.state, $.collected)
+        const { session, value } = trySubmit(decoder, $.model.session, missing.length > 0)
+        const next = $.evolve({ session, missing, removed: undefined })
+        if (Option.isNone(value)) {
+          return next.run(
+            FocusErrors.make({ summary: summaryOf($.collected) }),
+            LogMissing.make({ form: name, names: Arr.dedupe(missing.map(nameOf)) })
+          )
+        }
         if (save === undefined) return next.emit(submitted({ result: value.value }))
-        return $.evolve({ session, saving: true, outdated: false, rejected: [], removed: undefined })
+        return $.evolve({ session, saving: true, outdated: false, rejected: [], missing, removed: undefined })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
       // Saves only now, so even an immediate refusal finds the focus on the button.
@@ -323,6 +371,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           session: resetSession($.model.session),
           outdated: $.model.saving,
           rejected: [],
+          missing: [],
           removed: undefined
         }),
       ClickedClear: ($) =>
@@ -330,6 +379,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           session: clearSession(root, $.model.session),
           outdated: $.model.saving,
           rejected: [],
+          missing: [],
           removed: undefined
         }),
       Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
@@ -398,7 +448,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
         values: withoutPending(session.state.draft) as RootDraft<T, E>,
         isDirty: isDirty(session.state),
-        isValid: session.isValid,
+        isValid: form.isValid,
         submitted: session.state.submitted,
         saving
       }

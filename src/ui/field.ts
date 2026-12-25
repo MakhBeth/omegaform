@@ -28,6 +28,8 @@ export interface Shared {
   readonly errors: ReadonlyArray<FieldError>
   /** `errors` by path: each field reads its own without going through every other one. */
   readonly messages: ReadonlyMap<string, ReadonlyArray<string>>
+  /** `false` also while a field left out has no value, which the schema may accept. */
+  readonly isValid: boolean | undefined
   readonly saving: boolean
   readonly removed: Removed | undefined
   readonly trans: Trans | undefined
