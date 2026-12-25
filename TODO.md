@@ -390,7 +390,10 @@ Known limits:
 - Two `AutoGen` that split one optional struct, `address.street` in one and `address.city` in the other, both draw "Add Address". Give the whole `address` to one.
 - The `field` and `array` parts can't tell the form that they are on the page. With `omit: ["id"]`, `field("id")` and no `id` in `initial`, an empty `id` stops the submit. `draw: { id: (path) => … }` in place of `omit` avoids it.
 - `initial: { id: "42" }`, with `id` in `omit` and drawn by the `field` part, then emptied by hand: it counts as missing. With `initial: { id: "" }`, written and erased, it still counts as given.
-- A list in `omit` drawn by the `array` part, when it is `Schema.optional` or has a default: a row added and left empty is saved, `{ links: [""] }`. With `Schema.NullOr` the submit stops, "Links (row 1) Enter a value". `Schema.NonEmptyString` in the list refuses the empty row in both.
+- A list in `omit` drawn by the `array` part, when it is `Schema.optional` or `Schema.NullOr`, or has a default: a row added and left empty is saved, `{ links: [""] }`. `Schema.NonEmptyString` in the list refuses the empty row.
+- A list `AutoGen` can't draw, such as `things: Schema.Array(Schema.Unknown).check(Schema.isMinLength(1))`, drawn beside it with `array("things")`: the summary doesn't link to its `add`. `draw: { things: () => … }` brings the link back.
+- `_tag: Schema.Literal("A")` without a default, in a struct outside a union, is neither drawn nor warned about, and the form can't be submitted. Use `_tag: Schema.tag("A")`, which fills itself.
+- After a stopped submit, a missing field that the page starts drawing leaves `isValid` at `false` until the next edit. With `omit: showId ? [] : ["id"]`, the error goes when `showId` turns `true`, and `isValid` changes when people type.
 - A default that fails counts as given on a field left out. `Schema.String.check(Schema.isMaxLength(1))` with the default `"42"` starts from `""`, and saves it. The Schema is what to fix.
 - `Schema.Array(Schema.NullOr(Address))` with `initial: { stops: [null] }`: the row is drawn as if the struct were there, with an empty Street and City. Untouched, it is saved as `null`.
 - `AutoGen` ignores the translation `general.fields.pet._tag` of a union in a named field, and uses the label of the union, `general.fields.pet`. `Input(h, "pet._tag")` reads it.

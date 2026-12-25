@@ -163,6 +163,17 @@ CustomerForm.AutoGen(h, { order: ["people", "people.role", "address.city"] })
 
 <Canvas of={AutoGenStories.Order} sourceState="none" />
 
+In a section, its own fields and the sections it holds are sorted apart, because those sections come [after it](#what-it-draws). With the `Product` above:
+
+```ts
+order: ["stock.supplier"]
+// Stock: Shelf, Quantity
+// Supplier: City. Still after Stock
+
+order: ["stock.quantity"]
+// Stock: Quantity, Shelf
+```
+
 ## `labelMap`
 
 Labels for this `AutoGen`, titles of sections and lists included. The error summary uses them too: empty a name and press **Save**.
@@ -269,6 +280,18 @@ The section is open from the start when `initial` has it:
 props: { initial: { address: { street: "Via Roma 1", city: "Turin" } } }
 ```
 
+A struct with a decoding default is always there, so its section has no "Remove". Without the struct, the schema would save the default:
+
+```ts
+const home = Effect.succeed({ street: "Via Roma 1", city: "Turin" })
+
+address: Address.pipe(Schema.withDecodingDefaultKey(home))
+// No "Remove"
+
+address: Schema.NullOr(Address).pipe(Schema.withDecodingDefaultKey(home))
+// "Remove", and it's saved as null
+```
+
 ## A field left out without a value
 
 The form starts a text at `""`, and people see it on the page. Off the page nobody does, so `AutoGen` asks for a value that somebody gave. Press **Save** here:
@@ -299,7 +322,53 @@ TicketForm.AutoGen(h, { omit: ["id"] }),
 TicketForm.Input(h, "id")
 ```
 
-In a list, `initial` can't reach a row that people add. Give the field a default, or draw it.
+A `""` that comes from a default on the struct around the field doesn't count. Put the default on the field:
+
+```ts
+// omit: ["address.id"] stops the submit
+address: Schema.Struct({ id: Schema.String, city: Schema.String }).pipe(
+  Schema.withConstructorDefault(Effect.succeed({ id: "", city: "Turin" }))
+)
+
+// Saves ""
+address: Schema.Struct({
+  id: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(""))),
+  city: Schema.String
+})
+```
+
+`initial` can't reach a row or a struct that people add. Give the field a default, or draw it:
+
+```ts
+// address: Schema.NullOr(Schema.Struct({ id: Schema.String, city: Schema.String }))
+AutoGen(h, { omit: ["address.id"] })
+// "Add Address", then Save: "Id Enter a value"
+```
+
+A struct or a row that goes takes along what `initial` gave it:
+
+```ts
+props: { initial: { address: { id: "42", city: "Turin" } } }
+// Save: id is "42"
+// "Remove Address", "Add Address", then Save: "Id Enter a value"
+```
+
+The `clear` part of the form ignores `initial`:
+
+```ts
+props: { initial: { id: "42" } }
+// Save: id is "42"
+// Clear, then Save: "Id Enter a value"
+```
+
+When `pick` changes from step to step, a text people saw and left empty is off the page at the last one, and stops the submit. Put it in `initial`:
+
+```ts
+AutoGen(h, { pick: step === 1 ? ["name", "notes"] : ["address"] })
+
+props: { initial: {} }            // Save at step 2: "Notes Enter a value"
+props: { initial: { notes: "" } } // Save at step 2: notes is ""
+```
 
 The default has to be right for its own schema. When it isn't, the form starts from `""` and saves that:
 
@@ -337,7 +406,7 @@ Use `draw` in place of `omit`, and the field counts as on the page. Left empty, 
 TicketForm.AutoGen(h, { draw: { id: (path) => TicketForm.Input(h, path) } })
 ```
 
-A list that is `Schema.optional`, or has a default, doesn't stop the submit. A row added with `array` and left empty is saved:
+A list that can be missing, such as one in `Schema.optional` or `Schema.NullOr`, or that has a default, doesn't stop the submit. A row added with `array` and left empty is saved:
 
 ```ts
 links: Schema.optional(Schema.Array(Schema.String))
@@ -369,7 +438,7 @@ const Comment = Schema.Struct({
 
 <Canvas of={AutoGenStories.Recursion} sourceState="none" />
 
-Only the text is there, with a warning in the console, and **Save** sends no replies:
+Only the text is there, and **Save** sends no replies:
 
 ```ts
 { text: "Nice lamp", replies: [] }
@@ -425,7 +494,7 @@ h.div.attr("class", "columns").children(
 
 <Canvas of={AutoGenStories.Columns} sourceState="none" />
 
-The form tells them apart by the first name in `pick`. Only one can do without:
+The form tells them apart by the first name in `pick`. Only one of them can be without `pick`, and two `pick` can't start with the same name:
 
 ```ts
 // Fails when the form opens
@@ -435,6 +504,12 @@ CustomerForm.AutoGen(h, { omit: ["address", "people"] })
 // Works
 CustomerForm.AutoGen(h, { pick: ["address", "people"] }),
 CustomerForm.AutoGen(h, { omit: ["address", "people"] })
+```
+
+```ts
+// Fails when the form opens: both start with name
+CustomerForm.AutoGen(h, { pick: ["name", "notes"] }),
+CustomerForm.AutoGen(h, { pick: ["name", "people"] })
 ```
 
 Keep that first name the same while people type. When it changes, the fields are created again and lose the focus:
