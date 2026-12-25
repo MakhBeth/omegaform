@@ -348,6 +348,30 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: null } })])
     }))
 
+  it.effect("shows from the start a struct whose default is only for decoding", () =>
+    Effect.gen(function*() {
+      const omit = { encodingStrategy: "omit" } as const
+      const given = Effect.succeed(home)
+      const nullable = Schema.NullOr(Home)
+      const all = [
+        Home.pipe(Schema.withDecodingDefault(given, omit)),
+        Home.pipe(Schema.withDecodingDefaultKey(given, omit)),
+        Home.pipe(Schema.withDecodingDefaultType(given, omit)),
+        Home.pipe(Schema.withDecodingDefaultTypeKey(given, omit)),
+        nullable.pipe(Schema.withDecodingDefault(given, omit)),
+        nullable.pipe(Schema.withDecodingDefaultKey(given, omit)),
+        nullable.pipe(Schema.withDecodingDefaultType(given, omit)),
+        nullable.pipe(Schema.withDecodingDefaultTypeKey(given, omit))
+      ]
+      for (const address of all) {
+        const play = yield* drawAll(Schema.Struct({ address }))
+        yield* play.expect(button("Add Address")).toBeAbsent()
+        yield* play.expect(textbox("Street")).toHaveValue(home.street)
+        yield* play.click(save)
+        assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: home } })])
+      }
+    }))
+
   it.effect("asks for the fields of an optional struct once it is added", () =>
     Effect.gen(function*() {
       const play = yield* drawAll(Addressed)

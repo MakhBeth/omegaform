@@ -400,6 +400,7 @@ Known limits:
 - A decoding default comes back when people empty a nullable text, list or union that has one. With `note: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed("Hi")))`, an emptied Note is saved as "Hi". It was so before `AutoGen`; an optional struct goes to `null` instead.
 - `address: Home.pipe(Schema.withDecodingDefault(…))` with `initial: { address: undefined }`: the section opens empty, and saved untouched it gives the default.
 - A field named as something every JavaScript object has, such as `constructor` or `toString`, stops `AutoGen` when the form opens. `Input` draws it.
+- A default with `{ encodingStrategy: "omit" }` shows from the start on a struct whose fields read as they are written. With a transformation in it, such as `Schema.FiniteFromString`, and on a text, a list or a union, its value isn't on the page: left untouched, it can still be saved. Without `encodingStrategy` it shows.
 - `_tag: Schema.Literal("A")` without a default, in a struct outside a union, is neither drawn nor warned about, and the form can't be submitted. Use `_tag: Schema.tag("A")`, which fills itself.
 - After a stopped submit, a missing field that the page starts drawing leaves `isValid` at `false` until the next edit. With `omit: showId ? [] : ["id"]`, the error goes when `showId` turns `true`, and `isValid` changes when people type.
 - A default that fails counts as given on a field left out. `Schema.String.check(Schema.isMaxLength(1))` with the default `"42"` starts from `""`, and saves it. The Schema is what to fix.

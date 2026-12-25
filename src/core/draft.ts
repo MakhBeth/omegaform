@@ -67,7 +67,11 @@ const decodedMissing = (node: Node): { readonly value: unknown } | undefined => 
 const decodingDefault = (node: Node): { readonly value: unknown } | undefined => {
   const decoded = decodedMissing(node)
   const found = decoded === undefined ? undefined : encoded(holderOf(node), decoded)?.value
-  return Predicate.isObject(found) && Object.hasOwn(found, "value") ? { value: found["value"] } : undefined
+  if (Predicate.isObject(found) && Object.hasOwn(found, "value")) return { value: found["value"] }
+  // `encodingStrategy: "omit"` drops the key. The value itself will do, when it decodes to the same one.
+  if (decoded === undefined || node.type !== "struct") return undefined
+  const again = Schema.decodeExit(holderOf(node))(decoded)
+  return Exit.isSuccess(again) && Equal.equals(again.value, decoded) ? decoded : undefined
 }
 
 /**
