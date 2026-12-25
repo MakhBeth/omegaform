@@ -3,7 +3,7 @@
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** phase 8, the release. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
+**Next step:** phase 8, the release. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -11,7 +11,8 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 - The public API of the core lives in `src/core/index.ts`.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
-- [Decision 9](#9-when-to-use-effect-ui-kit) is open. Review which controls would benefit from Effect UI Kit.
+- [Decision 9](#9-when-to-use-effect-ui-kit) is closed: the built-in inputs stay as they are.
+- The package builds with `pnpm build` into `dist/package`. `pnpm verify:package` installs the tarball in an empty project, checks its types, renders a form and builds it with Vite. `private` stays in `package.json` until the release.
 
 | Phase | Deliverables | Status |
 |---|---|---|
@@ -49,22 +50,34 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
 
 ### 9. When to use Effect UI Kit
 
-- [ ] Review the proposed choices against the [UX principles](README.md#ux-principles). Start with `Field` and `Fieldset`. Before changing a default, check keyboard navigation, focus after errors, custom renderers and the benchmarks from decision 7.
+- [x] On 2026-12-25 Davide decided to keep the inputs as they are, after a throwaway trial that drew as many of them as possible with the kit (Effect 4.2.1, Chromium, no screen reader).
 
-| Component | Proposed choice | Why |
+With the kit's number, date and time fields, a form can send something other than what people wrote:
+
+| What people do | OmegaForm | Kit |
 | --- | --- | --- |
-| `Checkbox` | Keep native | The browser handles toggling a boolean with a click or the Space key. |
-| `CheckboxGroup` | Keep native | Individual checkboxes are enough today. The kit would help if we add “Select all” with a mixed state. |
-| `RadioGroup` | Keep native | The browser handles Tab, arrow keys and selection. OmegaForm handles clearing an optional choice and returning focus to the group. |
-| `Select` (single) | Keep native | People can use their phone’s built-in picker. |
-| `Select` (multiple) | Keep the kit | The existing renderer already uses its popup and multiple selection. |
-| `Combobox` | Keep the kit | Both autocomplete renderers use its keyboard navigation and popup. |
-| `Field` | Evaluate | It could link labels, descriptions and errors to controls. Check that hints, tips and errors on individual date parts still work and the summary is announced only once. |
-| `Fieldset` | Evaluate for [AutoGen](src/ui/autogen.ts) | Check whether passing the disabled state to nested kit fields adds anything to native `fieldset` behaviour. |
-| `FileDrop` | Use the kit for the upload example | It supports drag and drop and a keyboard-accessible file picker. |
-| `SortableList` | Use the kit if we add row reordering | It supports dragging and keyboard controls and can keep focus on the moved row. |
-| `Slider` | Use the kit for intervals | Two handles let people adjust both ends. Keep the native range input for a single value. |
-| `Calendar` | Use the kit for a calendar renderer | The [custom renderer example](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-effect-ui--docs) already uses its month view and keyboard navigation. |
+| Type `-` over `5`, then Enter | "Enter a number" | Shows `-`, sends `5` |
+| Type `1,5`, with `.` as the separator | Sends `1.5` | Sends `1` |
+| Change 4 March to 31 February, then save | "Enter a day from 1 to 28" | Goes back to 4 March and sends it |
+| Leave the year out of an optional date, then save | "Enter the year" | Empties the date and sends `null` |
+| Type `9pm` over `09:30`, then save | Sends `21:00` | Sends `09:30` (24-hour format) |
+
+With everything on the kit, the benchmark page goes from 136 to 158 kB gzipped and 100 fields mount in 17.2 ms instead of 14.5. Typing takes the same time.
+
+| Component | Choice | Why |
+| --- | --- | --- |
+| `NumberField`, `DateField`, `TimeField` | Keep ours | See the table above. |
+| `Checkbox`, `CheckboxGroup`, `RadioGroup` | Keep native | On the kit's buttons Enter no longer submits the form, and the mark has to be drawn by hand. `CheckboxGroup` would help with a "Select all" in a mixed state. |
+| `Select` (single) | Keep native | People can use their phone's built-in picker and the blank option. |
+| `Select` (multiple), `Combobox` | Keep the kit | Already in use for the popup and the keyboard. |
+| `Input`, `Button` | Keep native | The kit changes nothing for people. |
+| `Field` | Keep ours | It makes each error a `role="alert"` next to the summary, and doesn't return the ids that a control inside a component needs. |
+| `Fieldset` | Keep native | Its id takes the place of ours, so "Remove Address" is read as "Remove". Fixing that adds nothing for people. |
+| `Form` | Keep ours, not tried | It focuses the first invalid field, OmegaForm the summary. `FormFocusInvalid` stays for forms without one. |
+| `Slider` | Kit for intervals only | Two handles let people adjust both ends. For one value it has no empty state. |
+| `FileDrop` | Kit for the upload example | It supports drag and drop and a keyboard-accessible file picker. |
+| `SortableList` | Kit if we add row reordering | It supports dragging and keyboard controls and can keep focus on the moved row. |
+| `Calendar` | Kit for a calendar renderer | The [custom renderer example](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-effect-ui--docs) already uses its month view and keyboard navigation. |
 
 Keep the order of the options when saving checkbox values. With options A, B and C, ticking C then A gives `[A, C]` in OmegaForm. In Effect 4.2.1, `CheckboxGroup` appends each new selection and emits `[C, A]`. A renderer using the kit would still need to restore option order so clearing and reselecting a value leaves the draft unchanged.
 
@@ -363,7 +376,8 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-arrays-unions.md) and th
 - [x] In a nullable union, the × of the tag's radio buttons returns to `null` (decisions 4 and 8)
 - [x] `row`, `row-title`, `row-remove` and `row-add` in `omega-form.css` and in `classes`
 - [x] The pages [*Arrays*](stories/rows/arrays.mdx) and [*Unions*](stories/rows/unions.mdx), looked at in light and dark, at 320px
-- [ ] VoiceOver on adding and removing a row, tried by a person
+- [x] VoiceOver captions in `Team` (2026-12-25). Adding a person focused "Name" in the "Person 2" group. Removing that row focused "Person 1: Ada", then VoiceOver announced "Row 2 removed, 1 left".
+- [x] Davide listened to VoiceOver as a row was added and removed in `Team`.
 
 Tests translated: `TaggedUnionBehavior`, `IntersectionError`, `TaggedUnionLegacyWarning`.
 
@@ -394,7 +408,8 @@ Details in the [plan](docs/superpowers/plans/2026-12-24-autogen.md) and the [des
 - [x] A field left out without a value stops the submit
 - [x] `section`, `section-title`, `section-add`, `section-remove` and `list-title` in `omega-form.css` and in `classes`
 - [x] The pages of [*AutoGen*](stories/autogen), looked at in light and dark, at 320px and at full width, with the keyboard
-- [ ] VoiceOver on the sections, and on adding and removing a struct, tried by a person
+- [x] VoiceOver captions in `Optional` (2026-12-25). Adding the address focused "Street" and VoiceOver identified the "Address" group. Removing it returned focus to "Add Address", announced as a button.
+- [x] Davide listened to VoiceOver as the address section was added, navigated and removed in `Optional`.
 
 Test translated: `OmegaAutoGen`, except `sort`.
 
@@ -451,7 +466,8 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
   - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
 - [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
-- [ ] Package build, publishing
+- [x] Package build (2026-12-25)
+- [ ] Publishing
 
 ## After v1
 
