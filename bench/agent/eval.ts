@@ -1,50 +1,112 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { countCodeTokens, countLoc, measureReferenceFiles } from "./metrics.ts"
+import {
+  CORE_TEST_COUNT,
+  EXPECTED_TEST_COUNT,
+  extractImportSpecifiers,
+  measureReferenceFiles,
+  scanTypeScript,
+  UX_TEST_COUNT
+} from "./metrics.ts"
 import { type Arm, buildPrompt, type Scenario } from "./prompts.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, "..", "..")
-const tmpDir = join(here, ".tmp")
+const tmpRoot = join(here, ".tmp")
+const resultsDir = join(here, "..", "results")
+const LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/
+const EFFORTS = new Set(["low", "medium", "high", "xhigh"])
+const ALLOWED_COMMON_IMPORTS = new Set(["effect", "effect/ui", "effect/ui/html", "effect/ui/kit", "./contract.ts"])
 
 interface CliOptions {
   readonly runs: number
   readonly model: string | undefined
-  readonly reasoning: string
+  readonly effort: string
   readonly scenario: Scenario
   readonly label: string
   readonly staticOnly: boolean
+  readonly replay: string | undefined
+  readonly update: boolean
+  readonly overwrite: boolean
+}
+
+const die = (message: string): never => {
+  process.stderr.write(`Error: ${message}\n`)
+  process.exit(1)
 }
 
 const parseArgs = (argv: ReadonlyArray<string>): CliOptions => {
   let runs = 3
   let model: string | undefined
-  let reasoning = "medium"
+  let effort = "medium"
   let scenario: Scenario = "detailed"
   let label = "agent-eval"
   let staticOnly = false
+  let replay: string | undefined
+  let update = false
+  let overwrite = false
+
+  const nextValue = (index: number, flag: string): string => {
+    const value = argv[index]
+    if (value === undefined || value.startsWith("-")) return die(`Missing value for ${flag}`)
+    return value
+  }
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === "--runs" && argv[i + 1] !== undefined) runs = Number(argv[++i])
-    else if (arg === "--model" && argv[i + 1] !== undefined) model = argv[++i]
-    else if (arg === "--reasoning" && argv[i + 1] !== undefined) reasoning = argv[++i] ?? reasoning
-    else if (arg === "--scenario" && argv[i + 1] !== undefined) {
-      const value = argv[++i]
-      if (value === "natural" || value === "detailed") scenario = value
-    } else if (arg === "--label" && argv[i + 1] !== undefined) label = argv[++i] ?? label
-    else if (arg === "--static-only") staticOnly = true
+    if (arg === "--runs") {
+      const parsed = Number(nextValue(++i, "--runs"))
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 20) die("--runs must be an integer between 1 and 20")
+      runs = parsed
+    } else if (arg === "--model") {
+      model = nextValue(++i, "--model")
+    } else if (arg === "--effort") {
+      const value = nextValue(++i, "--effort")
+      if (!EFFORTS.has(value)) die(`--effort must be one of: ${[...EFFORTS].join(", ")}`)
+      effort = value
+    } else if (arg === "--scenario") {
+      const value = nextValue(++i, "--scenario")
+      if (value !== "natural" && value !== "detailed") return die("--scenario must be 'natural' or 'detailed'")
+      scenario = value
+    } else if (arg === "--label") {
+      const value = nextValue(++i, "--label")
+      if (!LABEL_RE.test(value)) die("--label must match /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/")
+      label = value
+    } else if (arg === "--static-only") {
+      staticOnly = true
+    } else if (arg === "--replay") {
+      replay = resolve(nextValue(++i, "--replay"))
+    } else if (arg === "--update") {
+      update = true
+    } else if (arg === "--overwrite") {
+      overwrite = true
+    } else {
+      die(`Unknown argument: ${arg}`)
+    }
   }
-  return { runs, model, reasoning, scenario, label, staticOnly }
+  return { runs, model, effort, scenario, label, staticOnly, replay, update, overwrite }
+}
+
+interface FailedAssertion {
+  readonly title: string
+  readonly category: "core" | "ux" | "other"
+  readonly message: string
 }
 
 interface TrialResult {
   readonly arm: Arm
   readonly run: number
+  readonly orderIndex: number
+  readonly candidateFile: string
   readonly durationMs: number
   readonly exitCode: number | null
+  readonly infraError: string | null
+  readonly armValid: boolean
+  readonly armViolations: ReadonlyArray<string>
   readonly inputTokens: number
   readonly cachedInputTokens: number
   readonly outputTokens: number
@@ -52,24 +114,66 @@ interface TrialResult {
   readonly totalTokens: number
   readonly loc: number
   readonly lines: number
-  readonly codeTokens: number
+  readonly tsTokens: number
+  readonly tscExitCode: number | null
   readonly tscErrors: number
   readonly tscOutput: ReadonlyArray<string>
   readonly testsPassed: number
   readonly testsFailed: number
   readonly testsTotal: number
-  readonly failedTests: ReadonlyArray<string>
+  readonly corePassed: number
+  readonly coreTotal: number
+  readonly uxPassed: number
+  readonly uxTotal: number
+  readonly failedTests: ReadonlyArray<FailedAssertion>
+  readonly fullPass: boolean
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
+
+const resolveModel = (requested: string | undefined): string => {
+  if (requested !== undefined) return requested
+  const doctor = spawnSync("codex", ["doctor", "--json"], { encoding: "utf8" })
+  if (doctor.status === 0) {
+    try {
+      const parsed = JSON.parse(doctor.stdout) as { readonly config?: { readonly model?: string } }
+      if (typeof parsed.config?.model === "string" && parsed.config.model.length > 0) return parsed.config.model
+    } catch {
+      // Fallback to line parsing below.
+    }
+  }
+  const plain = spawnSync("codex", ["doctor"], { encoding: "utf8" })
+  const match = /^\s*model\s+([^\s·]+)/m.exec(plain.stdout ?? "")
+  if (match?.[1] !== undefined) return match[1]
+  die("Could not determine active Codex model; pass --model <id> explicitly")
+  return ""
 }
 
 const extractCode = (raw: string): string => {
-  const fenced = /```(?:ts|typescript)?\n([\s\S]*?)```/m.exec(raw)
-  const code = (fenced?.[1] ?? raw).trim()
-  return code
-    .replaceAll('from "@omega-effect/form"', 'from "../../../src/index.ts"')
-    .replaceAll("from '@omega-effect/form'", 'from "../../../src/index.ts"')
-    .replaceAll('from "../../src/index.ts"', 'from "../../../src/index.ts"')
-    .replaceAll('from "./contract.ts"', 'from "../contract.ts"')
-    .replaceAll("from './contract.ts'", 'from "../contract.ts"')
+  const fenced = /```(?:ts|typescript)?\r?\n([\s\S]*?)```/m.exec(raw)
+  return (fenced?.[1] ?? raw).trim()
+}
+
+const inspectImports = (
+  arm: Arm,
+  source: string
+): { readonly valid: boolean; readonly violations: ReadonlyArray<string> } => {
+  const specifiers = extractImportSpecifiers(source)
+  const violations: Array<string> = []
+  const allowed = arm === "omegaform"
+    ? new Set([...ALLOWED_COMMON_IMPORTS, "@omega-effect/form"])
+    : ALLOWED_COMMON_IMPORTS
+
+  for (const spec of specifiers) {
+    if (!allowed.has(spec)) violations.push(`Disallowed import "${spec}" for arm "${arm}"`)
+  }
+  if (arm === "omegaform" && !specifiers.includes("@omega-effect/form")) {
+    violations.push('OmegaForm arm must import "@omega-effect/form"')
+  }
+  if (arm === "manual" && specifiers.includes("@omega-effect/form")) {
+    violations.push('Manual arm must not import "@omega-effect/form"')
+  }
+  return { valid: violations.length === 0, violations }
 }
 
 const parseCodexStream = (jsonl: string) => {
@@ -77,6 +181,7 @@ const parseCodexStream = (jsonl: string) => {
   let cachedInputTokens = 0
   let outputTokens = 0
   let reasoningOutputTokens = 0
+  let sawCompletion = false
   let lastMessage = ""
   for (const line of jsonl.split("\n")) {
     const trimmed = line.trim()
@@ -96,6 +201,7 @@ const parseCodexStream = (jsonl: string) => {
         lastMessage = event.item.text
       }
       if (event.type === "turn.completed" && event.usage !== undefined) {
+        sawCompletion = true
         inputTokens += event.usage.input_tokens ?? 0
         cachedInputTokens += event.usage.cached_input_tokens ?? 0
         outputTokens += event.usage.output_tokens ?? 0
@@ -106,6 +212,7 @@ const parseCodexStream = (jsonl: string) => {
     }
   }
   return {
+    sawCompletion,
     inputTokens,
     cachedInputTokens,
     outputTokens,
@@ -115,160 +222,298 @@ const parseCodexStream = (jsonl: string) => {
   }
 }
 
-const checkTypes = (candidatePath: string): { readonly count: number; readonly lines: ReadonlyArray<string> } => {
-  const tsconfigPath = join(tmpDir, "tsconfig.eval.json")
-  writeFileSync(
-    tsconfigPath,
-    JSON.stringify({
-      extends: "../../../tsconfig.json",
-      include: ["./candidate.ts"],
-      exclude: []
-    }, null, 2)
-  )
-  const result = spawnSync("pnpm", ["exec", "tsc", "--noEmit", "-p", tsconfigPath], {
-    cwd: repoRoot,
-    encoding: "utf8"
-  })
-  const combined = `${result.stdout}\n${result.stderr}`
-  const errorLines = combined
-    .split("\n")
-    .filter((line) => line.includes("error TS") && line.includes("candidate.ts"))
-  // If tsc failed without attributing to candidate.ts, still count error lines.
-  const allErrors = errorLines.length > 0
-    ? errorLines
-    : combined.split("\n").filter((line) => line.includes("error TS"))
-  if (candidatePath.length === 0) return { count: allErrors.length, lines: allErrors }
-  return { count: allErrors.length, lines: allErrors.slice(0, 12) }
-}
-
-const runBrowserSuite = (): {
-  readonly passed: number
-  readonly failed: number
-  readonly total: number
-  readonly failedTests: ReadonlyArray<string>
-} => {
-  const testFile = join(tmpDir, "candidate.browser.test.ts")
-  writeFileSync(
-    testFile,
-    [
-      'import { BrowserHost } from "effect/ui/html"',
-      'import { runSupplierContractSuite } from "../suite.ts"',
-      'import * as Candidate from "./candidate.ts"',
-      "",
-      'runSupplierContractSuite("Candidate", (container) => BrowserHost.mountEffect(Candidate.SupplierPage, {}, container))',
-      ""
-    ].join("\n")
-  )
-  const jsonFile = join(tmpDir, "vitest-result.json")
-  spawnSync(
-    "pnpm",
-    [
-      "exec",
-      "vitest",
-      "run",
-      "-c",
-      "bench/agent/vitest.eval.config.ts",
-      "--reporter=json",
-      `--outputFile=${jsonFile}`
-    ],
-    { cwd: repoRoot, encoding: "utf8", timeout: 120_000 }
-  )
+const evaluateCandidate = (
+  invocationDir: string,
+  arm: Arm,
+  run: number,
+  code: string
+) => {
+  const trialDir = mkdtempSync(join(invocationDir, `${arm}-r${run}-`))
   try {
-    const raw = readFileSync(jsonFile, "utf8")
-    const parsed = JSON.parse(raw) as {
-      readonly testResults?: ReadonlyArray<{
-        readonly assertionResults?: ReadonlyArray<{
-          readonly title: string
-          readonly status: string
-        }>
-      }>
+    // Copy public contract next to candidate so `./contract.ts` resolves identically without source rewriting.
+    const contractText = readFileSync(join(here, "contract.ts"), "utf8")
+      .replace('from "../../src/index.ts"', 'from "@omega-effect/form"')
+    writeFileSync(join(trialDir, "contract.ts"), contractText)
+    writeFileSync(join(trialDir, "candidate.ts"), `${code}\n`)
+
+    const suiteRel = relative(trialDir, join(here, "suite.ts")).replaceAll("\\", "/")
+    const testPath = join(trialDir, "candidate.browser.test.ts")
+    writeFileSync(
+      testPath,
+      [
+        'import { BrowserHost } from "effect/ui/html"',
+        `import { runSupplierContractSuite } from "${suiteRel}"`,
+        'import * as Candidate from "./candidate.ts"',
+        "",
+        'runSupplierContractSuite("Candidate", (container) => BrowserHost.mountEffect(Candidate.SupplierPage, {}, container))',
+        ""
+      ].join("\n")
+    )
+
+    // Verify full typecheck including the mounting integration file.
+    const tsconfigPath = join(trialDir, "tsconfig.eval.json")
+    const baseRel = relative(trialDir, join(repoRoot, "tsconfig.json")).replaceAll("\\", "/")
+    const omegaRel = relative(trialDir, join(repoRoot, "src/index.ts")).replaceAll("\\", "/")
+    writeFileSync(
+      tsconfigPath,
+      JSON.stringify({
+        extends: baseRel,
+        compilerOptions: {
+          paths: { "@omega-effect/form": [omegaRel] }
+        },
+        include: ["./candidate.ts", "./candidate.browser.test.ts"],
+        exclude: []
+      }, null, 2)
+    )
+
+    const tscRes = spawnSync("pnpm", ["exec", "tsc", "--noEmit", "-p", tsconfigPath], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      timeout: 60_000
+    })
+    const tscCombined = `${tscRes.stdout ?? ""}\n${tscRes.stderr ?? ""}`
+    const candidateDiagnostics = tscCombined
+      .split("\n")
+      .filter((line) => line.includes("error TS") && (line.includes("candidate.ts") || line.includes("candidate.browser.test.ts")))
+    const allDiagnostics = candidateDiagnostics.length > 0
+      ? candidateDiagnostics
+      : tscCombined.split("\n").filter((line) => line.includes("error TS"))
+    const tscInfraError = tscRes.error !== undefined
+      ? `tsc failed to run: ${tscRes.error.message}`
+      : tscRes.status !== 0 && allDiagnostics.length === 0
+        ? `tsc exited with code ${String(tscRes.status)} without TS diagnostics`
+        : null
+    const tscErrors = tscRes.status === 0 ? 0 : Math.max(allDiagnostics.length, 1)
+
+    // Run hidden 13-test browser suite with a unique report file per trial.
+    const reportPath = join(trialDir, "vitest-report.json")
+    rmSync(reportPath, { force: true })
+    const testRelFromRoot = relative(repoRoot, testPath).replaceAll("\\", "/")
+    const vitestRes = spawnSync(
+      "pnpm",
+      [
+        "exec",
+        "vitest",
+        "run",
+        "-c",
+        "bench/agent/vitest.eval.config.ts",
+        "--reporter=json",
+        `--outputFile=${reportPath}`
+      ],
+      {
+        cwd: repoRoot,
+        env: { ...process.env, BENCH_EVAL_TEST: testRelFromRoot },
+        encoding: "utf8",
+        timeout: 120_000
+      }
+    )
+
+    let browserInfraError: string | null = null
+    if (vitestRes.error !== undefined) browserInfraError = `vitest failed to start: ${vitestRes.error.message}`
+    else if (vitestRes.signal !== null) browserInfraError = `vitest terminated by signal ${vitestRes.signal}`
+    else if (!existsSync(reportPath)) browserInfraError = "vitest produced no JSON report"
+
+    let passed = 0
+    let corePassed = 0
+    let uxPassed = 0
+    const failedTests: Array<FailedAssertion> = []
+    let assertionsTotal = 0
+
+    if (browserInfraError === null) {
+      try {
+        const parsed = JSON.parse(readFileSync(reportPath, "utf8")) as {
+          readonly testResults?: ReadonlyArray<{
+            readonly status?: string
+            readonly message?: string
+            readonly assertionResults?: ReadonlyArray<{
+              readonly title: string
+              readonly status: string
+              readonly failureMessages?: ReadonlyArray<string>
+            }>
+          }>
+        }
+        const assertions = parsed.testResults?.flatMap((file) => file.assertionResults ?? []) ?? []
+        assertionsTotal = assertions.length
+        if (assertions.length !== EXPECTED_TEST_COUNT) {
+          const loadError = parsed.testResults?.map((f) => f.message ?? "").filter((m) => m.length > 0).join("; ")
+          failedTests.push({
+            title: "Module load/execution",
+            category: "other",
+            message: loadError || `Expected ${EXPECTED_TEST_COUNT} assertions, got ${assertions.length}`
+          })
+        } else {
+          for (const assertion of assertions) {
+            const category = assertion.title.includes("[core]")
+              ? "core"
+              : assertion.title.includes("[ux]")
+                ? "ux"
+                : "other"
+            if (assertion.status === "passed") {
+              passed++
+              if (category === "core") corePassed++
+              if (category === "ux") uxPassed++
+            } else {
+              failedTests.push({
+                title: assertion.title,
+                category,
+                message: (assertion.failureMessages?.[0] ?? "Assertion failed").split("\n").slice(0, 4).join(" | ")
+              })
+            }
+          }
+        }
+      } catch (err) {
+        browserInfraError = `Could not parse Vitest JSON report: ${String(err)}`
+      }
     }
-    const assertions = parsed.testResults?.flatMap((file) => file.assertionResults ?? []) ?? []
-    if (assertions.length === 0) {
-      return { passed: 0, failed: 12, total: 12, failedTests: ["Module failed to load or mount in browser"] }
+
+    const importCheck = inspectImports(arm, code)
+    const { loc, tsTokens } = scanTypeScript(code)
+    const lines = code === "" ? 0 : code.split("\n").length
+    const infraError = tscInfraError ?? browserInfraError
+    const testsFailed = EXPECTED_TEST_COUNT - passed
+
+    return {
+      infraError,
+      armValid: importCheck.valid,
+      armViolations: importCheck.violations,
+      loc,
+      lines,
+      tsTokens,
+      tscExitCode: tscRes.status,
+      tscErrors,
+      tscOutput: allDiagnostics.slice(0, 12),
+      testsPassed: passed,
+      testsFailed,
+      testsTotal: assertionsTotal === EXPECTED_TEST_COUNT ? assertionsTotal : EXPECTED_TEST_COUNT,
+      corePassed,
+      coreTotal: CORE_TEST_COUNT,
+      uxPassed,
+      uxTotal: UX_TEST_COUNT,
+      failedTests
     }
-    const passed = assertions.filter((a) => a.status === "passed").length
-    const failedTests = assertions.filter((a) => a.status !== "passed").map((a) => a.title)
-    return { passed, failed: assertions.length - passed, total: assertions.length, failedTests }
-  } catch {
-    return { passed: 0, failed: 12, total: 12, failedTests: ["Vitest runner failed before producing results"] }
+  } finally {
+    rmSync(trialDir, { recursive: true, force: true })
   }
 }
 
 const runTrial = (
+  invocationDir: string,
+  candidatesDir: string,
   arm: Arm,
   run: number,
+  orderIndex: number,
   prompt: string,
-  model: string | undefined,
-  reasoning: string
+  model: string,
+  effort: string
 ): TrialResult => {
-  const sandbox = mkdtempSync(join(tmpdir(), `omegaform-eval-${arm}-${run}-`))
-  const outFile = join(sandbox, "output.txt")
-  cpSync(join(here, "contract.ts"), join(sandbox, "contract.ts"))
-
-  const args = [
-    "exec",
-    "--ephemeral",
-    "--json",
-    "--skip-git-repo-check",
-    "-s",
-    "read-only",
-    "-c",
-    `model_reasoning_effort="${reasoning}"`,
-    "-C",
-    sandbox,
-    "-o",
-    outFile,
-    ...(model !== undefined ? ["-m", model] : []),
-    prompt
-  ]
-
-  const started = performance.now()
-  const exec = spawnSync("codex", args, {
-    encoding: "utf8",
-    timeout: 240_000,
-    maxBuffer: 16 * 1024 * 1024
-  })
-  const durationMs = Math.round(performance.now() - started)
-
-  const stream = parseCodexStream(exec.stdout ?? "")
+  const sandbox = mkdtempSync(join(tmpdir(), `omegaform-gen-${arm}-${run}-`))
   let rawOutput = ""
-  try {
-    rawOutput = readFileSync(outFile, "utf8")
-  } catch {
-    rawOutput = stream.lastMessage
+  let durationMs = 0
+  let exitCode: number | null = null
+  let genInfraError: string | null = null
+  let stream = {
+    sawCompletion: false,
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    outputTokens: 0,
+    reasoningOutputTokens: 0,
+    totalTokens: 0,
+    lastMessage: ""
   }
-  if (rawOutput.trim() === "") rawOutput = stream.lastMessage
-  rmSync(sandbox, { recursive: true, force: true })
+
+  try {
+    const outFile = join(sandbox, "output.txt")
+    cpSync(join(here, "contract.ts"), join(sandbox, "contract.ts"))
+
+    const args = [
+      "exec",
+      "--ephemeral",
+      "--json",
+      "--skip-git-repo-check",
+      "-s",
+      "read-only",
+      "-m",
+      model,
+      "--effort",
+      effort,
+      "-C",
+      sandbox,
+      "-o",
+      outFile,
+      prompt
+    ]
+
+    const started = performance.now()
+    const exec = spawnSync("codex", args, {
+      encoding: "utf8",
+      timeout: 240_000,
+      maxBuffer: 16 * 1024 * 1024
+    })
+    durationMs = Math.round(performance.now() - started)
+    exitCode = exec.status
+    stream = parseCodexStream(exec.stdout ?? "")
+
+    if (exec.error !== undefined) genInfraError = `codex spawn error: ${exec.error.message}`
+    else if (exec.signal !== null) genInfraError = `codex terminated by signal ${exec.signal}`
+    else if (exec.status !== 0) genInfraError = `codex exited with status ${String(exec.status)}`
+    else if (!stream.sawCompletion) genInfraError = "codex stream missing turn.completed usage event"
+
+    try {
+      rawOutput = readFileSync(outFile, "utf8")
+    } catch {
+      rawOutput = stream.lastMessage
+    }
+    if (rawOutput.trim() === "") rawOutput = stream.lastMessage
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
 
   const code = extractCode(rawOutput)
-  mkdirSync(tmpDir, { recursive: true })
-  const candidatePath = join(tmpDir, "candidate.ts")
-  writeFileSync(candidatePath, `${code}\n`)
+  if (genInfraError === null && code.length === 0) genInfraError = "codex produced empty candidate output"
 
-  const tsc = checkTypes(candidatePath)
-  const suite = runBrowserSuite()
-  const lines = code === "" ? 0 : code.split("\n").length
+  mkdirSync(candidatesDir, { recursive: true })
+  const candidateRel = relative(repoRoot, join(candidatesDir, `${arm}-run${run}.ts`)).replaceAll("\\", "/")
+  writeFileSync(join(repoRoot, candidateRel), `${code}\n`)
+
+  const evaluated = evaluateCandidate(invocationDir, arm, run, code)
+  const infraError = genInfraError ?? evaluated.infraError
+  const fullPass = infraError === null
+    && evaluated.armValid
+    && evaluated.tscExitCode === 0
+    && evaluated.tscErrors === 0
+    && evaluated.testsPassed === EXPECTED_TEST_COUNT
+    && evaluated.testsFailed === 0
 
   return {
     arm,
     run,
+    orderIndex,
+    candidateFile: candidateRel,
     durationMs,
-    exitCode: exec.status,
+    exitCode,
+    infraError,
+    armValid: evaluated.armValid,
+    armViolations: evaluated.armViolations,
     inputTokens: stream.inputTokens,
     cachedInputTokens: stream.cachedInputTokens,
     outputTokens: stream.outputTokens,
     reasoningOutputTokens: stream.reasoningOutputTokens,
     totalTokens: stream.totalTokens,
-    loc: countLoc(code),
-    lines,
-    codeTokens: countCodeTokens(code),
-    tscErrors: tsc.count,
-    tscOutput: tsc.lines,
-    testsPassed: suite.passed,
-    testsFailed: suite.failed,
-    testsTotal: suite.total,
-    failedTests: suite.failedTests
+    loc: evaluated.loc,
+    lines: evaluated.lines,
+    tsTokens: evaluated.tsTokens,
+    tscExitCode: evaluated.tscExitCode,
+    tscErrors: evaluated.tscErrors,
+    tscOutput: evaluated.tscOutput,
+    testsPassed: evaluated.testsPassed,
+    testsFailed: evaluated.testsFailed,
+    testsTotal: evaluated.testsTotal,
+    corePassed: evaluated.corePassed,
+    coreTotal: evaluated.coreTotal,
+    uxPassed: evaluated.uxPassed,
+    uxTotal: evaluated.uxTotal,
+    failedTests: evaluated.failedTests,
+    fullPass
   }
 }
 
@@ -281,69 +526,207 @@ const median = (values: ReadonlyArray<number>): number => {
     : Math.round(((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2)
 }
 
-const summarizeArm = (trials: ReadonlyArray<TrialResult>) => ({
-  runs: trials.length,
-  medianInputTokens: median(trials.map((t) => t.inputTokens)),
-  medianOutputTokens: median(trials.map((t) => t.outputTokens)),
-  medianReasoningOutputTokens: median(trials.map((t) => t.reasoningOutputTokens)),
-  medianTotalTokens: median(trials.map((t) => t.totalTokens)),
-  medianLoc: median(trials.map((t) => t.loc)),
-  medianCodeTokens: median(trials.map((t) => t.codeTokens)),
-  medianTscErrors: median(trials.map((t) => t.tscErrors)),
-  totalTscErrors: trials.reduce((acc, t) => acc + t.tscErrors, 0),
-  medianTestsPassed: median(trials.map((t) => t.testsPassed)),
-  medianTestsFailed: median(trials.map((t) => t.testsFailed)),
-  fullPassRuns: trials.filter((t) => t.tscErrors === 0 && t.testsPassed === t.testsTotal).length,
-  medianDurationMs: median(trials.map((t) => t.durationMs))
-})
+const range = (values: ReadonlyArray<number>): readonly [number, number] =>
+  values.length === 0 ? [0, 0] : [Math.min(...values), Math.max(...values)]
 
-const options = parseArgs(process.argv.slice(2))
-const reference = measureReferenceFiles()
-const contractSource = readFileSync(join(here, "contract.ts"), "utf8")
-
-const trials: Array<TrialResult> = []
-let codexVersion = "skipped"
-
-try {
-  if (!options.staticOnly) {
-    codexVersion = execFileSync("codex", ["--version"], { encoding: "utf8" }).trim()
-    for (const arm of ["manual", "omegaform"] as const) {
-      const prompt = buildPrompt(arm, contractSource, options.scenario)
-      for (let run = 1; run <= options.runs; run++) {
-        process.stderr.write(`Running ${arm} trial ${run}/${options.runs}...\n`)
-        const result = runTrial(arm, run, prompt, options.model, options.reasoning)
-        trials.push(result)
-        process.stderr.write(
-          `  -> loc=${result.loc} out_tokens=${result.outputTokens} tsc_err=${result.tscErrors} tests=${result.testsPassed}/${result.testsTotal} (${result.durationMs}ms)\n`
-        )
-      }
-    }
+const summarizeArm = (trials: ReadonlyArray<TrialResult>) => {
+  const valid = trials.filter((t) => t.infraError === null)
+  return {
+    runs: trials.length,
+    validRuns: valid.length,
+    infraErrors: trials.length - valid.length,
+    armViolations: valid.filter((t) => !t.armValid).length,
+    medianInputTokens: median(valid.map((t) => t.inputTokens)),
+    medianCachedInputTokens: median(valid.map((t) => t.cachedInputTokens)),
+    medianOutputTokens: median(valid.map((t) => t.outputTokens)),
+    outputTokensRange: range(valid.map((t) => t.outputTokens)),
+    medianReasoningOutputTokens: median(valid.map((t) => t.reasoningOutputTokens)),
+    medianTotalTokens: median(valid.map((t) => t.totalTokens)),
+    medianLoc: median(valid.map((t) => t.loc)),
+    locRange: range(valid.map((t) => t.loc)),
+    medianTsTokens: median(valid.map((t) => t.tsTokens)),
+    medianTscErrors: median(valid.map((t) => t.tscErrors)),
+    totalTscErrors: valid.reduce((acc, t) => acc + t.tscErrors, 0),
+    medianCorePassed: median(valid.map((t) => t.corePassed)),
+    medianUxPassed: median(valid.map((t) => t.uxPassed)),
+    medianTestsPassed: median(valid.map((t) => t.testsPassed)),
+    medianTestsFailed: median(valid.map((t) => t.testsFailed)),
+    fullPassRuns: valid.filter((t) => t.fullPass).length,
+    medianDurationMs: median(valid.map((t) => t.durationMs)),
+    durationMsRange: range(valid.map((t) => t.durationMs))
   }
-} finally {
-  rmSync(tmpDir, { recursive: true, force: true })
 }
 
+const replayResults = (jsonPath: string, update: boolean) => {
+  const saved = JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, unknown> & {
+    readonly trials: ReadonlyArray<TrialResult>
+  }
+  mkdirSync(tmpRoot, { recursive: true })
+  const invocationDir = mkdtempSync(join(tmpRoot, "replay-"))
+  const updatedTrials: Array<TrialResult> = []
+  const replayed: Array<{
+    readonly arm: Arm
+    readonly run: number
+    readonly recorded: { readonly tscErrors: number; readonly testsPassed: number; readonly fullPass: boolean }
+    readonly replayed: {
+      readonly tscErrors: number
+      readonly testsPassed: number
+      readonly corePassed: number
+      readonly uxPassed: number
+      readonly fullPass: boolean
+      readonly armValid: boolean
+    }
+    readonly match: boolean
+  }> = []
+  try {
+    for (const trial of saved.trials) {
+      const code = readFileSync(join(repoRoot, trial.candidateFile), "utf8")
+      const check = evaluateCandidate(invocationDir, trial.arm, trial.run, code)
+      const fullPass = check.infraError === null
+        && check.armValid
+        && check.tscExitCode === 0
+        && check.tscErrors === 0
+        && check.testsPassed === EXPECTED_TEST_COUNT
+        && check.testsFailed === 0
+      updatedTrials.push({
+        ...trial,
+        infraError: check.infraError,
+        armValid: check.armValid,
+        armViolations: check.armViolations,
+        loc: check.loc,
+        lines: check.lines,
+        tsTokens: check.tsTokens,
+        tscExitCode: check.tscExitCode,
+        tscErrors: check.tscErrors,
+        tscOutput: check.tscOutput,
+        testsPassed: check.testsPassed,
+        testsFailed: check.testsFailed,
+        testsTotal: check.testsTotal,
+        corePassed: check.corePassed,
+        coreTotal: check.coreTotal,
+        uxPassed: check.uxPassed,
+        uxTotal: check.uxTotal,
+        failedTests: check.failedTests,
+        fullPass
+      })
+      replayed.push({
+        arm: trial.arm,
+        run: trial.run,
+        recorded: { tscErrors: trial.tscErrors, testsPassed: trial.testsPassed, fullPass: trial.fullPass },
+        replayed: {
+          tscErrors: check.tscErrors,
+          testsPassed: check.testsPassed,
+          corePassed: check.corePassed,
+          uxPassed: check.uxPassed,
+          fullPass,
+          armValid: check.armValid
+        },
+        match: check.tscErrors === trial.tscErrors
+          && check.testsPassed === trial.testsPassed
+          && fullPass === trial.fullPass
+      })
+    }
+  } finally {
+    rmSync(invocationDir, { recursive: true, force: true })
+  }
+  if (update) {
+    const next = {
+      ...saved,
+      reference: measureReferenceFiles(),
+      summary: {
+        manual: summarizeArm(updatedTrials.filter((t) => t.arm === "manual")),
+        omegaform: summarizeArm(updatedTrials.filter((t) => t.arm === "omegaform"))
+      },
+      trials: updatedTrials
+    }
+    writeFileSync(jsonPath, `${JSON.stringify(next, null, 2)}\n`)
+  }
+  process.stdout.write(`${JSON.stringify(replayed, null, 2)}\n`)
+  if (!update && replayed.some((item) => !item.match)) process.exit(1)
+}
+
+const options = parseArgs(process.argv.slice(2))
+
+if (options.replay !== undefined) {
+  replayResults(options.replay, options.update)
+  process.exit(0)
+}
+
+const reference = measureReferenceFiles()
+const contractSource = readFileSync(join(here, "contract.ts"), "utf8")
+const effectVersion = (JSON.parse(readFileSync(join(repoRoot, "node_modules/effect/package.json"), "utf8")) as { readonly version: string }).version
+const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim()
 const date = new Date().toISOString()
+const datePrefix = date.slice(0, 10)
+
+mkdirSync(resultsDir, { recursive: true })
+const outPath = join(resultsDir, `${datePrefix}-${options.label}.json`)
+if (!options.overwrite && existsSync(outPath)) {
+  die(`Output file already exists: ${outPath} (pass --overwrite or choose a new --label)`)
+}
+const candidatesDir = join(resultsDir, `${datePrefix}-${options.label}.candidates`)
+
+if (options.staticOnly) {
+  const output = { label: options.label, date, commit, effectVersion, nodeVersion: process.version, reference }
+  writeFileSync(outPath, `${JSON.stringify(output, null, 2)}\n`)
+  process.stdout.write(`${JSON.stringify({ reference, file: outPath }, null, 2)}\n`)
+  process.exit(0)
+}
+
+const model = resolveModel(options.model)
+const codexVersion = execFileSync("codex", ["--version"], { encoding: "utf8" }).trim()
+const manualPrompt = buildPrompt("manual", contractSource, options.scenario)
+const omegaPrompt = buildPrompt("omegaform", contractSource, options.scenario)
+
+// Interleave arms (manual, omegaform, manual, omegaform, ...) to avoid fixed-order bias.
+const schedule: Array<{ readonly arm: Arm; readonly run: number }> = []
+for (let run = 1; run <= options.runs; run++) {
+  schedule.push({ arm: "manual", run })
+  schedule.push({ arm: "omegaform", run })
+}
+
+mkdirSync(tmpRoot, { recursive: true })
+const invocationDir = mkdtempSync(join(tmpRoot, "run-"))
+const trials: Array<TrialResult> = []
+
+try {
+  for (let i = 0; i < schedule.length; i++) {
+    const step = schedule[i]!
+    const prompt = step.arm === "manual" ? manualPrompt : omegaPrompt
+    process.stderr.write(`[${i + 1}/${schedule.length}] ${step.arm} run ${step.run}/${options.runs} (model=${model}, effort=${options.effort})...\n`)
+    const result = runTrial(invocationDir, candidatesDir, step.arm, step.run, i + 1, prompt, model, options.effort)
+    trials.push(result)
+    process.stderr.write(
+      `  -> loc=${result.loc} out=${result.outputTokens} tsc=${result.tscErrors} core=${result.corePassed}/${result.coreTotal} ux=${result.uxPassed}/${result.uxTotal} fullPass=${String(result.fullPass)} infra=${String(result.infraError)} (${result.durationMs}ms)\n`
+    )
+  }
+} finally {
+  rmSync(invocationDir, { recursive: true, force: true })
+}
+
 const output = {
   label: options.label,
   date,
-  codex: codexVersion,
-  model: options.model ?? "default",
-  reasoning: options.reasoning,
+  commit,
+  effectVersion,
+  nodeVersion: process.version,
+  codexVersion,
+  model,
+  effort: options.effort,
   scenario: options.scenario,
-  runsPerArm: options.staticOnly ? 0 : options.runs,
+  runsPerArm: options.runs,
+  order: "interleaved",
+  prompts: {
+    manualSha256: sha256(manualPrompt),
+    omegaformSha256: sha256(omegaPrompt)
+  },
   reference,
-  summary: options.staticOnly
-    ? undefined
-    : {
-        manual: summarizeArm(trials.filter((t) => t.arm === "manual")),
-        omegaform: summarizeArm(trials.filter((t) => t.arm === "omegaform"))
-      },
+  summary: {
+    manual: summarizeArm(trials.filter((t) => t.arm === "manual")),
+    omegaform: summarizeArm(trials.filter((t) => t.arm === "omegaform"))
+  },
   trials
 }
 
-const resultsDir = join(here, "..", "results")
-mkdirSync(resultsDir, { recursive: true })
-const outPath = join(resultsDir, `${date.slice(0, 10)}-${options.label}.json`)
 writeFileSync(outPath, `${JSON.stringify(output, null, 2)}\n`)
 process.stdout.write(`${JSON.stringify({ reference, summary: output.summary, file: outPath }, null, 2)}\n`)

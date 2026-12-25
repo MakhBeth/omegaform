@@ -1,96 +1,100 @@
 # AI agent and code benchmark
 
-OmegaForm claims three benefits for human/agentic workflows: fewer tokens, less boilerplate, and deterministic UX and accessibility instead of per-screen AI improvisation. This benchmark measures all three on the same realistic form, against the same hidden browser test suite.
+This benchmark measures what OmegaForm changes in practice on a realistic domain form: reference file size, generated output tokens, lines of code, TypeScript compile errors, core functionality/accessibility, and conformance to OmegaForm's documented UX contract.
 
 ## The task
 
-Every implementation builds `SupplierPage` for the shared schema and save command in [`bench/agent/contract.ts`](../bench/agent/contract.ts):
+Every implementation builds `SupplierPage` against the shared public schema and Effect command in [`bench/agent/contract.ts`](../bench/agent/contract.ts):
 
 - `name` (required text, prefilled with `"Ada"`) and `email` (required email pattern)
-- `tier` (`"Standard" | "Priority"`, rendered as visible radio buttons rather than a `<select>`)
+- `tier` (`"Standard" | "Priority"`)
 - `contacts` (repeatable array of `{ name, phone }` with stable row keys, Add / Remove, and `minLength(1)`)
 - `payout` (tagged union: `Card { holder }` or `Transfer { iban }`)
-- `notes` (nullable string, marked `(optional)` with no `*` on required fields)
-- `SaveSupplier` Effect command (in-flight saving state with disabled inputs, focusable `aria-disabled="true"` submit button, no double submit, `role="status"` announcement, and server-side `OmegaForm.Rejected` errors)
+- `notes` (nullable string)
+- `SaveSupplier` Effect command (in-flight saving state, server-side `OmegaForm.Rejected` errors, and confirmation output)
 
-Every candidate is verified in Chromium by the same 12-test Playwright suite ([`bench/agent/suite.ts`](../bench/agent/suite.ts)) checking observable DOM, ARIA, keyboard, focus, validation timing, dynamic rows, branch switching, saving state, and server rejection behavior.
+The private test fixture ([`bench/agent/harness.ts`](../bench/agent/harness.ts)) and 13-test Chromium Playwright suite ([`bench/agent/suite.ts`](../bench/agent/suite.ts)) are never shown to the agent. The suite separates two categories:
 
-## 1. Reference implementations (12/12 browser tests)
+- **Core functionality & standard accessibility (7 `[core]` checks):** visible associated labels with unique IDs and initial values, inline ARIA errors (`aria-invalid` + `aria-describedby`), dynamic add/remove rows preserving surviving DOM identity and enforcing `minLength(1)`, tagged union branch switching, server rejection display with stale-confirmation and edit clearing, decoded payload verification across both `Transfer` (`notes: null`) and `Card` (modified name, 2 contacts, non-empty `notes`), and Enter submission.
+- **OmegaForm UX contract conventions (6 `[ux]` checks):** `(optional)` without `*`, submit-only validation before first submit, visible radios instead of `<select>`, error summary immediately before submit with focus transfer (excluding `body` and `<form>`) and keyboard link navigation, live error clearing after submit, and focusable `aria-disabled="true"` submit button while disabling inputs and announcing saving status.
 
-All three hand-checked reference implementations live in `bench/agent/` and run in CI via [`test/bench/agent-contract.browser.test.ts`](../test/bench/agent-contract.browser.test.ts). All three pass 12/12 checks.
+## 1. Reference implementations (13/13 browser tests)
 
-| Implementation | File | LOC | Code tokens | Bytes | vs Manual (LOC / tokens) |
+All three hand-checked reference implementations live in `bench/agent/` and run in CI via [`test/bench/agent-contract.browser.test.ts`](../test/bench/agent-contract.browser.test.ts). All three pass 13/13 checks (7/7 `[core]`, 6/6 `[ux]`).
+
+`Manual Effect UI` ([`bench/agent/manual.ts`](../bench/agent/manual.ts)) is a hand-built Effect UI component using `Schema.decodeUnknownResult` and `SchemaIssue.makeFormatterStandardSchemaV1` for schema-driven validation without duplicating rules. Lexical counts (`TS tokens`) come from the TypeScript lexer in [`bench/agent/metrics.ts`](../bench/agent/metrics.ts) (distinct from LLM API tokens below).
+
+| Implementation | File | LOC | TS tokens | Bytes | vs Manual (LOC / TS tokens) |
 | --- | --- | ---: | ---: | ---: | --- |
-| **OmegaForm (`AutoGen`)** | [`omega-autogen.ts`](../bench/agent/omega-autogen.ts) | **26** | **255** | 1,052 | **13.3×** fewer / **14.6×** fewer |
-| **OmegaForm (explicit `Input`)** | [`omega-explicit.ts`](../bench/agent/omega-explicit.ts) | **48** | **478** | 2,079 | **7.2×** fewer / **7.8×** fewer |
-| **Manual Effect UI** | [`manual.ts`](../bench/agent/manual.ts) | **347** | **3,734** | 15,142 | baseline |
+| **OmegaForm (`AutoGen`)** | [`omega-autogen.ts`](../bench/agent/omega-autogen.ts) | **29** | **292** | 1,175 | **13.1×** fewer / **13.4×** fewer |
+| **OmegaForm (explicit `Input`)** | [`omega-explicit.ts`](../bench/agent/omega-explicit.ts) | **51** | **529** | 2,202 | **7.5×** fewer / **7.4×** fewer |
+| **Manual Effect UI** | [`manual.ts`](../bench/agent/manual.ts) | **381** | **3,924** | 16,146 | baseline |
 
-Even without `AutoGen`, binding fields explicitly with `Input`, `array` and `tag` cuts the file size by more than 7× while keeping full control over markup and layout.
+## 2. Live AI coding agent benchmark (`gpt-6.3-astra`, `codex-cli 0.180.0`)
 
-## 2. AI coding agent benchmark (`codex-cli 0.180.0`)
+[`bench/agent/eval.ts`](../bench/agent/eval.ts) runs `codex exec --ephemeral --json -s read-only -m gpt-6.3-astra --effort medium` in a disposable temp directory containing only the public `contract.ts`. Arms run in **interleaved order** (`manual`, `omegaform`, `manual`, `omegaform`, `manual`, `omegaform`) to avoid caching or load skew (`cachedInputTokens` was `9,344` on every trial).
 
-To measure real token usage, generated lines of code, compile errors and UX/a11y regressions, [`bench/agent/eval.ts`](../bench/agent/eval.ts) runs a coding agent (`codex exec --ephemeral --json -s read-only`, reasoning `medium`) in an isolated temp directory containing only `contract.ts` — with no access to `src/`, the reference implementations, or the test suite.
+Both arms receive the same Effect UI 4.2.1 reference (including `Schema.decodeUnknownResult`, `SchemaIssue`, `Validation`, and `effect/ui/kit` primitives `Field`, `Fieldset`, `Form`, `FormFocusInvalid`) illustrated with an unrelated `Signup` schema; the OmegaForm arm adds a generic `@omega-effect/form` reference using the same unrelated `Signup` schema (~417 extra input tokens). Allowed imports are enforced per arm via token inspection, and every generated candidate is saved under `bench/results/*.candidates/` for independent audit and `--replay` verification.
 
-Both arms receive the same Effect UI 4.2.1 API reference so the manual arm is not penalized on framework syntax; the OmegaForm arm adds a ~35-line OmegaForm reference (~375 extra input tokens).
+### Scenario A — Detailed 12-point UX specification (primary parity comparison)
 
-We test **two prompt scenarios** (3 single-shot trials per arm, 12 total trials):
+All 12 UX and accessibility rules are stated explicitly in the prompt so both arms target the exact same specification. Raw data and saved candidates: [`bench/results/2026-12-25-agent-eval-detailed.json`](../bench/results/2026-12-25-agent-eval-detailed.json).
 
-### Scenario A — Natural product prompt
-
-A realistic prompt asking for *"a clean, accessible, production-ready Effect UI form"* for `Supplier` and `SaveSupplier`, without enumerating a 12-point form-UX checklist in the prompt. Raw data: [`bench/results/2026-12-25-agent-eval-natural.json`](../bench/results/2026-12-25-agent-eval-natural.json).
-
-| Metric (median across 3 runs) | Manual Effect UI | OmegaForm | Difference |
+| Metric (median [min–max], 3 interleaved runs per arm) | Manual Effect UI | OmegaForm | Difference |
 | --- | ---: | ---: | --- |
-| **Output tokens** | 4,522 | **311** | **14.5× fewer** (-93.1%) |
-| **Reasoning tokens** | 410 | **21** | **19.5× fewer** (-94.9%) |
-| **Generated LOC** | 604 | **37** | **16.3× fewer** (-93.9%) |
-| **TypeScript errors (total / median)** | 16 / 7 | **0 / 0** | **0 compile errors** |
-| **UX & a11y checks passed** | 4 / 12 | **12 / 12** | **+8 checks passed** |
-| **Full-pass runs (0 TS err & 12/12)** | 0 / 3 | **3 / 3** | **100% vs 0%** |
-| **Wall-clock time** | 95.4 s | **10.7 s** | **8.9× faster** |
+| **Input / cached input tokens** | 14,984 / 9,344 | 15,401 / 9,344 | +417 input |
+| **Output tokens** | 4,506 [4,106–5,382] | **369** [352–369] | **12.2× fewer** (-91.8%) |
+| **Reasoning tokens** (included in output) | 550 | **29** | **19.0× fewer** |
+| **Total tokens** (input + output) | 19,490 | **15,770** | **-19.1%** |
+| **Generated LOC** | 568 [561–686] | **45** [45–45] | **12.6× fewer** (-92.1%) |
+| **TypeScript errors (total / median)** | 16 / 4 (12, 4, 0) | **0 / 0** (0, 0, 0) | **0 compile errors** |
+| **Core functionality & a11y (`[core]`)** | 7 / 7 (1, 7, 7) | **7 / 7** (7, 7, 7) | 3/3 vs 2/3 |
+| **OmegaForm UX contract (`[ux]`)** | 6 / 6 (1, 6, 6) | **6 / 6** (6, 6, 6) | 3/3 vs 2/3 |
+| **Full-pass runs (0 TS err & 13/13)** | 1 / 3 | **3 / 3** | **100% vs 33%** |
+| **Wall-clock generation time** | 95.1 s [86.7–112.5 s] | **12.0 s** [11.2–12.9 s] | **7.9× faster** |
 
-Per-run breakdown (Manual Effect UI, natural prompt):
+In the manual arm, Run 1 used `$.state` instead of `$.model` (12 TypeScript errors, breaking runtime rendering: 2/13 tests); Run 2 passed 13/13 at runtime but failed `tsc --noEmit` with 4 `exactOptionalPropertyTypes` attribute errors; Run 3 achieved a full pass at 686 LOC and 5,382 output tokens. All three OmegaForm runs passed `tsc --noEmit` and 13/13 browser tests cleanly at 45 LOC.
 
-- **Run 1:** 574 LOC, 4,948 output tokens, **9 TS errors** (`exactOptionalPropertyTypes` / `attrs` mismatches), **10/12 tests** (missed `(optional)` / no-asterisk labeling and focusable `aria-disabled="true"` saving button).
-- **Run 2:** 604 LOC, 4,522 output tokens, 0 TS errors, **4/12 tests** (missed labeling convention, error summary before submit, summary focus and jump links, live error clearing, row min-length/removal handling, focusable saving button, server rejection clearing, and decoding empty `notes` to `null`).
-- **Run 3:** 619 LOC, 4,312 output tokens, **7 TS errors**, **4/12 tests** (same 8 UX/a11y failures as Run 2).
+### Scenario B — Natural product prompt
 
-Per-run breakdown (OmegaForm, natural prompt):
+A shorter prompt asking for *"a clean, accessible, production-ready Effect UI form"* for `Supplier` and `SaveSupplier` without listing OmegaForm's 12 UX rules. Raw data and saved candidates: [`bench/results/2026-12-25-agent-eval-natural.json`](../bench/results/2026-12-25-agent-eval-natural.json).
 
-- **Runs 1–3:** 37 LOC on every run, 293–315 output tokens, **0 TS errors**, **12/12 tests** on all 3 runs.
-
-### Scenario B — Exhaustive 12-point UX specification prompt
-
-What if the developer writes out every single one of the 12 UX and accessibility rules explicitly in the prompt so a frontier model can satisfy all of them manually? Raw data: [`bench/results/2026-12-25-agent-eval-detailed.json`](../bench/results/2026-12-25-agent-eval-detailed.json).
-
-| Metric (median across 3 runs) | Manual Effect UI | OmegaForm | Difference |
+| Metric (median [min–max], 3 interleaved runs per arm) | Manual Effect UI | OmegaForm | Difference |
 | --- | ---: | ---: | --- |
-| **Output tokens** | 4,024 | **283** | **14.2× fewer** (-93.0%) |
-| **Reasoning tokens** | 553 | **9** | **61.4× fewer** (-98.4%) |
-| **Generated LOC** | 477 | **36** | **13.3× fewer** (-92.5%) |
-| **TypeScript errors (total / median)** | 0 / 0 | **0 / 0** | parity |
-| **UX & a11y checks passed** | 12 / 12 | **12 / 12** | parity |
-| **Full-pass runs (0 TS err & 12/12)** | 3 / 3 | **3 / 3** | parity |
-| **Wall-clock time** | 84.7 s | **10.5 s** | **8.1× faster** |
+| **Input / cached input tokens** | 14,573 / 9,344 | 14,992 / 9,344 | +419 input |
+| **Output tokens** | 5,350 [4,553–6,250] | **389** [375–391] | **13.8× fewer** (-92.7%) |
+| **Reasoning tokens** (included in output) | 445 | **21** | **21.2× fewer** |
+| **Total tokens** (input + output) | 19,919 | **15,381** | **-22.8%** |
+| **Generated LOC** | 660 [539–665] | **48** [48–50] | **13.8× fewer** (-92.7%) |
+| **TypeScript errors (total / median)** | 19 / 9 (0, 10, 9) | **0 / 0** (0, 0, 0) | **0 compile errors** |
+| **Core functionality & a11y (`[core]`)** | 7 / 7 (7, 7, 7) | **7 / 7** (7, 7, 7) | parity |
+| **OmegaForm UX contract (`[ux]`)** | 5 / 6 (5, 5, 5) | **6 / 6** (6, 6, 6) | **deterministic UX** |
+| **Full-pass runs (0 TS err & 13/13)** | 0 / 3 | **3 / 3** | **100% vs 0%** |
+| **Wall-clock generation time** | 111.2 s [96.6–130.0 s] | **12.7 s** [11.4–13.2 s] | **8.7× faster** |
 
-Even when every UX edge case is spelled out in the prompt and the manual arm reaches 12/12, OmegaForm still cuts **output tokens by 93%**, **generated code by 92.5%**, and **generation time by 8×** — and leaves a 36-line file instead of a 477–619-line file for future edits and reviews.
+Under the natural prompt, the manual arm passed all 7/7 core functionality and standard accessibility checks on every run, but produced 19 TypeScript errors across 2 of 3 runs (`exactOptionalPropertyTypes` attribute mismatches) and consistently used native `disabled` on the submit button while saving (failing `[ux]` check 13, which keeps the submit button focusable with `aria-disabled="true"`). OmegaForm passed 0 TS errors and 13/13 checks on all 3 runs without repeating any UX rules in the prompt.
 
 ## Methodology notes and limits
 
-- **Input tokens:** `codex exec` includes its own CLI system prompt (~14k tokens, mostly cached). Adding the OmegaForm API reference adds ~375 input tokens (`15,144` vs `14,767` in Scenario A), which is paid back more than 11× over by the output token savings on the very first form — and compounds every time an agent reads or modifies that screen later.
-- **Single-shot evaluation:** Each trial measures first-pass output without a compile/test retry loop. In an interactive agent loop, fixing the 7–9 TypeScript errors and 2–8 UX failures in Scenario A would add additional turns and tokens to the manual arm.
-- **Scope:** Results reflect one form (`Supplier`), one CLI/model (`codex-cli 0.180.0`, reasoning `medium`), 3 runs per arm, and OmegaForm's documented UX contract (which is why both the natural prompt and the explicit 12-rule spec prompt are reported).
+- **Output vs total tokens:** `codex exec` carries a ~14k-token CLI system prompt (~9.3k cached). Adding the OmegaForm API reference adds ~418 input tokens, while generated output tokens drop by **91.8%–92.7%** and single-turn total tokens drop by **19.1%–22.8%**. Multi-turn editing/maintenance workflows were not measured here.
+- **Single-shot evaluation:** Each trial evaluates first-pass output without a compile/test self-repair loop.
+- **Execution environment:** Generation runs via `codex exec -s read-only` in a disposable temp directory with token-level import enforcement; type-checking and Chromium verification run locally in Vitest against the repository's dependencies (not a separate VM/container).
+- **Scope:** Results cover one domain form (`Supplier`), one model (`gpt-6.3-astra`, `effort=medium`), and 3 runs per arm per scenario.
 
-## Reproduce
+## Reproduce and audit
 
 ```bash
-# 1. Verify all 3 reference implementations against the 12 browser tests (36 tests total)
+# 1. Verify all 3 reference implementations against the 13 browser checks (39 tests total)
 pnpm exec vitest run test/bench/agent-contract.browser.test.ts
 
-# 2. Measure LOC and code tokens on the reference implementations
+# 2. Measure LOC and TS lexical tokens on the reference implementations
 node bench/agent/metrics.ts
 
-# 3. Re-run the live AI agent eval (requires `codex` CLI)
-pnpm bench:agent -- --scenario natural --runs 3 --label agent-eval-natural
-pnpm bench:agent -- --scenario detailed --runs 3 --label agent-eval-detailed
+# 3. Replay all 12 saved AI candidates locally without calling any model
+node bench/agent/eval.ts --replay bench/results/2026-12-25-agent-eval-detailed.json
+node bench/agent/eval.ts --replay bench/results/2026-12-25-agent-eval-natural.json
+
+# 4. Run fresh AI agent trials (requires `codex` CLI)
+pnpm bench:agent -- --scenario detailed --model gpt-6.3-astra --effort medium --runs 3 --label my-detailed
+pnpm bench:agent -- --scenario natural --model gpt-6.3-astra --effort medium --runs 3 --label my-natural
 ```

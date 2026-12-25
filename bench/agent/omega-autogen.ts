@@ -8,22 +8,25 @@ const SupplierForm = OmegaForm.init().make("SupplierForm", Supplier, {
   save: (supplier) => SaveSupplier.make({ supplier })
 })
 
-const Message = UiSchema.TaggedEnum({ Saved: { summary: Schema.String } })
+const Message = UiSchema.TaggedEnum({ Attempted: {}, Saved: { summary: Schema.String } })
 
 export const SupplierPage = Html.component({ name: "SupplierPage", model: Schema.String, message: Message }).make({
   init: () => "",
-  update: (_, { summary }) => summary,
+  update: {
+    Attempted: () => "",
+    Saved: (_, { summary }) => summary
+  },
   view: (h, saved) =>
     SupplierForm.Form(h, {
       props: { initial: initialSupplier },
       onEmit: { Submitted: ({ value }) => Message.Saved({ summary: value }) },
       view: ({ root, submit }) =>
-        root(h.form).children(
+        root(h.form).on("submit", Message.Attempted()).children(
           SupplierForm.AutoGen(h),
           SupplierForm.Errors(h),
           submit(h.button).children("Save"),
           SupplierForm.Status(h),
-          saved === "" ? null : h.p(saved)
+          h.p.attr("role", "status").children(saved === "" ? null : saved)
         )
     })
 })

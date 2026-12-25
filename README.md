@@ -33,11 +33,13 @@ InviteForm.Form(h, {
 })
 ```
 
+Full runnable component (including `SaveInvite` and `Message`): [stories/intro/invite.ts](stories/intro/invite.ts).
+
 <a href="https://makhbeth.github.io/omegaform/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/demo-light.png">
-  <img src="assets/demo-light.png" width="460" alt="Interactive OmegaForm Invite demo showing labels, radio choices, optional marker, and accessible error summary">
+  <img src="assets/demo-light.png" width="460" alt="OmegaForm Invite demo showing visible labels, radio choices for Role, optional Note marker, and Send invite button">
 </picture>
 </a>
 
@@ -47,7 +49,7 @@ InviteForm.Form(h, {
 
 Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
 
-- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and an order of magnitude fewer tokens for coding agents to generate and edit.
+- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer generated tokens and lines of code for coding agents.
 - **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by browser tests. Instead of leaving subtle interaction and accessibility details to non-deterministic AI output, OmegaForm turns them into deterministic, reusable behaviour.
 - **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring.
 
@@ -185,15 +187,16 @@ Every multi-step form ends with a review step. Show the answers, mask secrets an
 
 ## AI agent and code benchmark
 
-Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeatable `contacts` array with `minLength(1)`, tagged union `payout` branches, nullable `notes`, saving state and server `Rejected` errors) verified in Chromium against a shared 12-test UX and accessibility suite ([full benchmark and methodology](docs/benchmark.md)):
+Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeatable `contacts` array with `minLength(1)`, tagged union `payout` branches, nullable `notes`, saving state and server `Rejected` errors) verified in Chromium against a shared 13-test suite split into **7 core functionality/a11y checks** and **6 OmegaForm UX checks** (`gpt-6.3-astra`, `codex-cli 0.180.0`, 3 interleaved runs per arm; [full benchmark, methodology and replayable candidates](docs/benchmark.md)):
 
-| Comparison (same 12 Chromium UX & a11y checks) | Manual Effect UI | OmegaForm | Impact |
+| Comparison (same 13 Chromium checks) | Manual Effect UI | OmegaForm | Difference |
 | --- | ---: | ---: | --- |
-| **Reference file (`AutoGen` / explicit `Input`)** | 347 LOC (3,734 tokens) | **26 / 48 LOC** (**255 / 478** tokens) | **13.3× / 7.2× fewer LOC** |
-| **AI agent — output tokens** (natural prompt, median of 3) | 4,522 | **311** | **14.5× fewer** (-93.1%) |
-| **AI agent — generated LOC** (natural prompt, median of 3) | 604 | **37** | **16.3× fewer** (-93.9%) |
-| **AI agent — TypeScript errors** (total / median) | 16 / 7 | **0 / 0** | **0 compile errors** |
-| **AI agent — UX & a11y checks passed** (median) | 4 / 12 (0/3 full pass) | **12 / 12** (3/3 full pass) | **deterministic UX** |
-| **AI agent — generation time** (median) | 95.4 s | **10.7 s** | **8.9× faster** |
+| **Reference file (`AutoGen` / explicit `Input`)** | 381 LOC (3,924 TS tokens) | **29 / 51 LOC** (**292 / 529** TS tokens) | **13.1× / 7.5× fewer LOC** |
+| **AI agent (detailed spec) — output tokens** | 4,506 [4,106–5,382] | **369** [352–369] | **12.2× fewer** (-91.8%) |
+| **AI agent (detailed spec) — total tokens** | 19,490 (14,984 in) | **15,770** (15,401 in) | **-19.1%** |
+| **AI agent (detailed spec) — generated LOC** | 568 [561–686] | **45** [45–45] | **12.6× fewer** (-92.1%) |
+| **AI agent (detailed spec) — TS errors (total / median)** | 16 / 4 | **0 / 0** | **0 compile errors** |
+| **AI agent (detailed spec) — full pass (0 TS err & 13/13)** | 1 / 3 | **3 / 3** | **100% vs 33%** |
+| **AI agent (detailed spec) — generation time** | 95.1 s | **12.0 s** | **7.9× faster** |
 
-Even when every one of the 12 UX rules is spelled out explicitly in the prompt so the manual arm reaches 12/12, OmegaForm still uses **14.2× fewer output tokens** (283 vs 4,024), **13.3× fewer LOC** (36 vs 477), and **8.1× less wall time** (10.5 s vs 84.7 s).
+On a shorter natural product prompt (without enumerating OmegaForm's 12 UX rules), the manual arm passed 7/7 core functionality/a11y checks on all 3 runs, but averaged 5/6 UX checks (using native `disabled` on the saving button), produced 19 TypeScript errors across 2 of 3 runs (0/3 full pass), and used **13.8× more output tokens** (5,350 vs 389) and **13.8× more LOC** (660 vs 48), while OmegaForm passed 0 TS errors and 13/13 checks on 3/3 runs.

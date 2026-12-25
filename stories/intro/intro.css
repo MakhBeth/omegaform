@@ -52,7 +52,7 @@
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-.omega-hero-hint {
+.omega-hero .omega-hero-hint {
   margin: 0.75rem 0 0;
   padding-top: 0.75rem;
   border-top: 1px solid light-dark(#e9ecef, #2c2e33);
@@ -60,10 +60,21 @@
   font: 0.875rem/1.5 system-ui, sans-serif;
 }
 
-.omega-hero-hint p {
+.omega-hero .omega-hero-hint p {
   margin: 0;
 }
 
-.omega-hero-hint code {
+.omega-hero .omega-hero-hint code {
   font-size: 0.875em;
+}
+
+.omega-hero-full {
+  margin: -1rem 0 2rem;
+  font: 0.875rem/1.5 system-ui, sans-serif;
+}
+
+.omega-hero-full > summary {
+  cursor: pointer;
+  color: light-dark(#495057, #adb5bd);
+  font-weight: 600;
 }

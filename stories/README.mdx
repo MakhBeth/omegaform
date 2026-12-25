@@ -1,4 +1,4 @@
-import { Markdown, Meta, Story } from "@storybook/addon-docs/blocks"
+import { Markdown, Meta, Source, Story } from "@storybook/addon-docs/blocks"
 import readme from "../README.md?raw"
 import * as IntroStories from "./intro/intro.stories.ts"
 import "./intro/intro.css"
@@ -38,7 +38,8 @@ const InviteForm = OmegaForm.init().make(
 InviteForm.Form(h, {
   props: { initial: { name: "Ada" } },
   onEmit: {
-    Submitted: ({ value }) => Message.Sent({ value })
+    Submitted: ({ value }) =>
+      Message.Sent({ summary: value })
   },
   view: ({ root, submit }) =>
     root(h.form).children(
@@ -58,19 +59,24 @@ OmegaForm turns an [Effect](https://effect.website) Schema into a strictly typed
 
 <div className="omega-hero">
   <div className="omega-hero-pane omega-hero-code">
-    <div className="omega-hero-label">Schema + form view</div>
+    <div className="omega-hero-label">Schema + form view (excerpt)</div>
     <Markdown>{heroCode}</Markdown>
   </div>
   <div className="omega-hero-pane">
     <div className="omega-hero-label">Live interactive form</div>
-    <div className="omega-hero-demo">
+    <div className="omega-hero-demo sb-unstyled">
       <Story of={IntroStories.Invite} />
       <div className="omega-hero-hint">
         Press <strong>Send invite</strong> empty to see validation, focus and the error summary.
-        Enter <code>taken@example.com</code> to trigger a server rejection, or any valid email to watch the saving state.
+        Choose a role and enter <code>taken@example.com</code> to trigger a server rejection, or any other email to watch the saving state.
       </div>
     </div>
   </div>
 </div>
+
+<details className="omega-hero-full">
+  <summary>View complete runnable component</summary>
+  <Source of={IntroStories.Invite} />
+</details>
 
 <Markdown>{content}</Markdown>

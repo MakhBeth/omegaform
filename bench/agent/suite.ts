@@ -1,18 +1,97 @@
 import { Effect, Exit, Scope } from "effect"
 import { afterEach, describe, expect, it } from "vitest"
-import { page, userEvent } from "vitest/browser"
-import { makeSaveHarness, type SaveHarness, type SaveSupplier } from "./contract.ts"
+import { userEvent } from "vitest/browser"
+import type { SaveSupplier } from "./contract.ts"
+import { makeSaveHarness, type SaveHarness, type SaveHarnessOptions } from "./harness.ts"
 
 export type MountSupplier = (container: HTMLElement) => Effect.Effect<unknown, unknown, SaveSupplier | Scope.Scope>
 
-const settled = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)))
+const findLabelText = (container: HTMLElement, el: HTMLElement): string => {
+  const id = el.getAttribute("id")
+  if (id !== null && id !== "") {
+    const explicit = container.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(id)}"]`)
+    if (explicit !== null) return explicit.textContent?.trim() ?? ""
+  }
+  const wrapping = el.closest("label")
+  if (wrapping !== null) return wrapping.textContent?.trim() ?? ""
+  return el.getAttribute("aria-label")?.trim() ?? ""
+}
+
+const findTextboxes = (container: HTMLElement): Array<HTMLInputElement | HTMLTextAreaElement> =>
+  [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea'
+  )]
+
+const isInsideContactFieldset = (el: HTMLElement): boolean => {
+  let fs = el.closest("fieldset")
+  while (fs !== null) {
+    const legend = fs.querySelector(":scope > legend")?.textContent?.trim() ?? ""
+    if (/contact/i.test(legend)) return true
+    fs = fs.parentElement?.closest("fieldset") ?? null
+  }
+  return false
+}
+
+const findSupplierName = (container: HTMLElement): HTMLInputElement | HTMLTextAreaElement => {
+  const found = findTextboxes(container).find((el) =>
+    !isInsideContactFieldset(el) && /\bname\b/i.test(findLabelText(container, el))
+  )
+  if (found === undefined) throw new Error("Top-level supplier name textbox not found")
+  return found
+}
+
+const findContactNames = (container: HTMLElement): Array<HTMLInputElement | HTMLTextAreaElement> =>
+  findTextboxes(container).filter((el) =>
+    isInsideContactFieldset(el) && /\bname\b/i.test(findLabelText(container, el))
+  )
+
+const findByLabel = (
+  container: HTMLElement,
+  pattern: RegExp,
+  options: { readonly index?: number } = {}
+): HTMLInputElement | HTMLTextAreaElement => {
+  const matches = findTextboxes(container).filter((el) => pattern.test(findLabelText(container, el)))
+  const found = matches[options.index ?? 0]
+  if (found === undefined) throw new Error(`Textbox matching ${pattern} (index ${options.index ?? 0}) not found`)
+  return found
+}
+
+const findRadio = (container: HTMLElement, pattern: RegExp): HTMLInputElement => {
+  const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+  const found = radios.find((el) => pattern.test(findLabelText(container, el)) || pattern.test(el.value))
+  if (found === undefined) throw new Error(`Radio matching ${pattern} not found`)
+  return found
+}
+
+const findButtons = (container: HTMLElement, pattern: RegExp): Array<HTMLButtonElement> =>
+  [...container.querySelectorAll<HTMLButtonElement>("button")].filter((btn) =>
+    pattern.test(btn.textContent?.trim() ?? "") || pattern.test(btn.getAttribute("aria-label") ?? "")
+  )
+
+const findSubmitButton = (container: HTMLElement): HTMLButtonElement => {
+  const explicit = container.querySelector<HTMLButtonElement>('button[type="submit"]')
+  if (explicit !== null) return explicit
+  const byText = findButtons(container, /\b(save|submit)\b/i)[0]
+  if (byText !== undefined) return byText
+  throw new Error("Submit button not found")
+}
+
+const setInput = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  await userEvent.click(el)
+  await userEvent.clear(el)
+  if (value !== "") await userEvent.type(el, value)
+}
 
 export const runSupplierContractSuite = (title: string, mount: MountSupplier) => {
   describe(title, () => {
-    let close = () => Promise.resolve()
-    afterEach(() => close())
+    let cleanup: (() => Promise<void>) | undefined
+    afterEach(async () => {
+      const fn = cleanup
+      cleanup = undefined
+      if (fn !== undefined) await fn()
+    })
 
-    const open = async (options: { readonly hold?: boolean } = {}): Promise<{
+    const open = async (options: SaveHarnessOptions = {}): Promise<{
       readonly container: HTMLElement
       readonly harness: SaveHarness
     }> => {
@@ -20,9 +99,12 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
       document.body.append(container)
       const scope = Scope.makeUnsafe()
       const harness = makeSaveHarness(options)
-      close = async () => {
-        await Effect.runPromise(Scope.close(scope, Exit.void))
-        container.remove()
+      cleanup = async () => {
+        try {
+          await Effect.runPromise(Scope.close(scope, Exit.void))
+        } finally {
+          container.remove()
+        }
       }
       await Effect.runPromise(
         mount(container).pipe(Effect.provide(harness.layer), Scope.provide(scope))
@@ -30,206 +112,155 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
       return { container, harness }
     }
 
-    const emailInput = () => page.getByRole("textbox", { name: /^email$/i })
-    const notesInput = () => page.getByRole("textbox", { name: /notes/i })
-    const saveButton = () => page.getByRole("button", { name: /^save$/i })
+    // --- Core functionality & standard WCAG accessibility (7 checks) ---
 
-    const topNameInput = (container: HTMLElement) => {
-      const inputs = [...container.querySelectorAll<HTMLInputElement>("input")]
-      const named = inputs.find((input) => {
-        const label = container.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(input.id)}"]`)
-        return label !== null && /^name$/i.test(label.textContent?.trim() ?? "") && input.closest("fieldset") === null
-      })
-      if (named === undefined) throw new Error("Top-level Name input with <label for> not found")
-      return named
-    }
-
-    it("1. renders visible labels, initial values, and (optional) without asterisks", async () => {
+    it("1. [core] renders visible associated labels with unique IDs and initial values", async () => {
       const { container } = await open()
-      const name = topNameInput(container)
+      const name = findSupplierName(container)
+      const email = findByLabel(container, /email/i)
+      const notes = findByLabel(container, /notes/i)
+      const contactPhone = findByLabel(container, /phone/i)
+
       expect(name.value).toBe("Ada")
-      await expect.element(emailInput()).toBeVisible()
-      const notes = notesInput()
-      await expect.element(notes).toBeVisible()
-      const notesEl = notes.element() as HTMLInputElement
-      const notesLabel = container.querySelector(`label[for="${CSS.escape(notesEl.id)}"]`)?.textContent ?? ""
-      expect(notesLabel.toLowerCase()).toContain("optional")
-      const labels = [...container.querySelectorAll("label")].map((el) => el.textContent ?? "")
-      expect(labels.some((text) => text.includes("*"))).toBe(false)
+      expect(contactPhone.value).toBe("555 0100")
+      expect(email.offsetParent).not.toBeNull()
+      expect(notes.offsetParent).not.toBeNull()
+
+      const ids = findTextboxes(container).map((el) => el.id)
+      expect(ids.every((id) => id.trim().length > 0)).toBe(true)
+      expect(new Set(ids).size).toBe(ids.length)
     })
 
-    it("2. validates on submit, not while typing or blurring before first submit", async () => {
-      const { container } = await open()
-      await emailInput().click()
-      await userEvent.keyboard("not-an-email")
-      await notesInput().click()
-      await settled()
-      expect(container.querySelectorAll('[aria-invalid="true"]').length).toBe(0)
-    })
+    it("2. [core] shows inline ARIA errors linked via aria-invalid and aria-describedby on invalid submit", async () => {
+      const { container, harness } = await open()
+      const email = findByLabel(container, /email/i)
+      await setInput(email, "not-an-email")
+      await userEvent.click(findSubmitButton(container))
 
-    it("3. shows inline ARIA errors and an error summary before the submit button", async () => {
-      const { container } = await open()
-      await saveButton().click()
-      await settled()
-
-      const email = emailInput()
-      await expect.element(email).toHaveAttribute("aria-invalid", "true")
-      const emailEl = email.element() as HTMLInputElement
-      const describedBy = emailEl.getAttribute("aria-describedby") ?? ""
-      expect(describedBy.trim().length).toBeGreaterThan(0)
-      const describedText = describedBy
+      await expect.poll(() => email.getAttribute("aria-invalid")).toBe("true")
+      const describedText = (email.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
-        .map((id) => container.querySelector(`#${CSS.escape(id)}`)?.textContent ?? "")
+        .filter((id) => id.length > 0)
+        .map((id) => container.querySelector(`#${CSS.escape(id)}`)?.textContent?.trim() ?? "")
         .join(" ")
         .trim()
       expect(describedText.length).toBeGreaterThan(0)
-
-      const link = container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(emailEl.id)}"]`)
-      expect(link).not.toBeNull()
-      const submitEl = saveButton().element()
-      expect(
-        Boolean(link && (link.compareDocumentPosition(submitEl) & Node.DOCUMENT_POSITION_FOLLOWING))
-      ).toBe(true)
-    })
-
-    it("4. moves focus to the error summary on failed submit and links jump to the control", async () => {
-      const { container } = await open()
-      await saveButton().click()
-      await settled()
-
-      const emailEl = emailInput().element() as HTMLInputElement
-      const link = container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(emailEl.id)}"]`)
-      expect(link).not.toBeNull()
-      expect(document.activeElement).not.toBe(saveButton().element())
-      expect(document.activeElement?.contains(link)).toBe(true)
-
-      link!.click()
-      await settled()
-      expect(document.activeElement).toBe(emailEl)
-    })
-
-    it("5. clears a visible error live as soon as the field is fixed", async () => {
-      await open()
-      await saveButton().click()
-      await settled()
-      await expect.element(emailInput()).toHaveAttribute("aria-invalid", "true")
-
-      await emailInput().fill("ada@example.com")
-      await settled()
-      const invalid = emailInput().element().getAttribute("aria-invalid")
-      expect(invalid === null || invalid === "false").toBe(true)
-    })
-
-    it("6. renders visible radio buttons (not a select) for tier", async () => {
-      const { container } = await open()
-      expect(container.querySelector("select")).toBeNull()
-      const standard = page.getByRole("radio", { name: /standard/i })
-      const priority = page.getByRole("radio", { name: /priority/i })
-      await expect.element(standard).toBeVisible()
-      await expect.element(priority).toBeVisible()
-      await priority.click()
-      await expect.element(priority).toBeChecked()
-    })
-
-    it("7. adds and removes contact rows cleanly and enforces minLength(1)", async () => {
-      const { container, harness } = await open()
-      const addButton = page.getByRole("button", { name: /add/i })
-      await addButton.click()
-      await settled()
-
-      const phoneInputs = () => page.getByRole("textbox", { name: /phone/i }).elements() as Array<HTMLInputElement>
-      expect(phoneInputs().length).toBe(2)
-
-      await page.getByRole("textbox", { name: /phone/i }).nth(1).fill("555 0200")
-      const removeButtons = page.getByRole("button", { name: /remove/i })
-      await removeButtons.nth(0).click()
-      await settled()
-
-      expect(phoneInputs().length).toBe(1)
-      expect(phoneInputs()[0]?.value).toBe("555 0200")
-
-      // Remove the remaining row and verify minLength(1) blocks submit
-      await page.getByRole("button", { name: /remove/i }).nth(0).click()
-      await settled()
-      expect(phoneInputs().length).toBe(0)
-
-      await emailInput().fill("ada@example.com")
-      await page.getByRole("radio", { name: /standard/i }).click()
-      await page.getByRole("radio", { name: /card/i }).click()
-      await page.getByRole("textbox", { name: /holder/i }).fill("Ada")
-      await saveButton().click()
-      await settled()
       expect(harness.calls()).toBe(0)
-      expect(container.textContent).toMatch(/add|contact|at least/i)
     })
 
-    it("8. switches tagged union payout branches between Card and Transfer", async () => {
-      await open()
-      await page.getByRole("radio", { name: /card/i }).click()
-      await expect.element(page.getByRole("textbox", { name: /holder/i })).toBeVisible()
-      expect(page.getByRole("textbox", { name: /iban/i }).elements().length).toBe(0)
-
-      await page.getByRole("radio", { name: /transfer/i }).click()
-      await expect.element(page.getByRole("textbox", { name: /iban/i })).toBeVisible()
-      expect(page.getByRole("textbox", { name: /holder/i }).elements().length).toBe(0)
-    })
-
-    it("9. handles saving state: disabled fields, focusable aria-disabled submit, status text, no double submit", async () => {
-      const { container, harness } = await open({ hold: true })
-      await emailInput().fill("ada@example.com")
-      await page.getByRole("radio", { name: /priority/i }).click()
-      await page.getByRole("radio", { name: /card/i }).click()
-      await page.getByRole("textbox", { name: /holder/i }).fill("Ada Lovelace")
-
-      await saveButton().click()
-      await settled()
-
-      expect(harness.calls()).toBe(1)
-      await expect.element(emailInput()).toBeDisabled()
-      await expect.element(saveButton()).toHaveAttribute("aria-disabled", "true")
-      expect((saveButton().element() as HTMLButtonElement).disabled).toBe(false)
-      expect(container.querySelector('[role="status"]')?.textContent?.trim().length ?? 0).toBeGreaterThan(0)
-
-      // Pressing again while saving does not trigger a second request
-      await saveButton().click({ force: true })
-      await settled()
-      expect(harness.calls()).toBe(1)
-
-      harness.release()
-      await settled()
-      expect(container.textContent).toContain("Saved Ada")
-    })
-
-    it("10. displays server rejections on the rejected field and clears them on edit", async () => {
-      const { container } = await open()
-      await emailInput().fill("taken@example.com")
-      await page.getByRole("radio", { name: /standard/i }).click()
-      await page.getByRole("radio", { name: /card/i }).click()
-      await page.getByRole("textbox", { name: /holder/i }).fill("Ada")
-
-      await saveButton().click()
-      await settled()
-
-      await expect.element(emailInput()).toHaveAttribute("aria-invalid", "true")
-      expect(container.textContent).toContain("taken@example.com is already registered")
-
-      await emailInput().fill("ada@example.com")
-      await settled()
-      const invalid = emailInput().element().getAttribute("aria-invalid")
-      expect(invalid === null || invalid === "false").toBe(true)
-    })
-
-    it("11. decodes the typed Supplier payload and submits cleanly", async () => {
+    it("3. [core] adds and removes contact rows preserving DOM identity and enforces minLength(1)", async () => {
       const { container, harness } = await open()
-      await emailInput().fill("ada@example.com")
-      await page.getByRole("radio", { name: /priority/i }).click()
-      await page.getByRole("radio", { name: /transfer/i }).click()
-      await page.getByRole("textbox", { name: /iban/i }).fill("IT60X0542811101000000123456")
+      const addButton = findButtons(container, /add/i)[0]
+      expect(addButton).toBeDefined()
+      await userEvent.click(addButton!)
 
-      await saveButton().click()
-      await settled()
+      await expect.poll(() =>
+        findTextboxes(container).filter((el) => /phone/i.test(findLabelText(container, el))).length
+      ).toBe(2)
 
-      expect(harness.calls()).toBe(1)
+      const secondPhone = findByLabel(container, /phone/i, { index: 1 })
+      await setInput(secondPhone, "555 0200")
+
+      const removeButtons = findButtons(container, /remove/i)
+      expect(removeButtons.length).toBe(2)
+      await userEvent.click(removeButtons[0]!)
+
+      await expect.poll(() =>
+        findTextboxes(container).filter((el) => /phone/i.test(findLabelText(container, el))).length
+      ).toBe(1)
+      // Verify the surviving DOM node itself was preserved (stable row key, not index-shifted).
+      expect(secondPhone.isConnected).toBe(true)
+      expect(secondPhone.value).toBe("555 0200")
+
+      // Remove remaining contact and verify minLength(1) blocks submission with visible error text.
+      const lastRemove = findButtons(container, /remove/i)[0]
+      expect(lastRemove).toBeDefined()
+      await userEvent.click(lastRemove!)
+      await expect.poll(() =>
+        findTextboxes(container).filter((el) => /phone/i.test(findLabelText(container, el))).length
+      ).toBe(0)
+
+      await setInput(findByLabel(container, /email/i), "ada@example.com")
+      const tierSelect = container.querySelector<HTMLSelectElement>("select")
+      if (tierSelect !== null) {
+        await userEvent.selectOptions(tierSelect, "Standard")
+      } else {
+        await userEvent.click(findRadio(container, /standard/i))
+      }
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /holder/i), "Ada")
+      await userEvent.click(findSubmitButton(container))
+
+      await expect.poll(() => {
+        const errorNodes = [...container.querySelectorAll('[role="alert"], [id*="error"], [data-omega-form="error"]')]
+        return errorNodes.map((n) => n.textContent ?? "").join(" ").trim().length
+      }).toBeGreaterThan(0)
+      expect(harness.calls()).toBe(0)
+    })
+
+    it("4. [core] switches tagged union payout branches between Card and Transfer", async () => {
+      const { container } = await open()
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      expect(findTextboxes(container).some((el) => /iban/i.test(findLabelText(container, el)))).toBe(false)
+
+      await userEvent.click(findRadio(container, /transfer/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /iban/i.test(findLabelText(container, el)))).toBe(true)
+      expect(findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(false)
+    })
+
+    it("5. [core] displays server rejections and clears stale confirmation and edited field errors", async () => {
+      const { container, harness } = await open({
+        rejectEmail: "dup@example.com",
+        confirmationPrefix: "SavedOK"
+      })
+      const email = findByLabel(container, /email/i)
+      await setInput(email, "ada@example.com")
+      const tierSelect = container.querySelector<HTMLSelectElement>("select")
+      if (tierSelect !== null) await userEvent.selectOptions(tierSelect, "Standard")
+      else await userEvent.click(findRadio(container, /standard/i))
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /holder/i), "Ada")
+      await userEvent.click(findSubmitButton(container))
+
+      await harness.waitForCall(1)
+      await expect.poll(() => container.textContent ?? "").toContain("SavedOK: Ada")
+
+      // Now submit a server-rejected email: stale confirmation must clear, both general & field rejections must appear.
+      await setInput(email, "dup@example.com")
+      await userEvent.click(findSubmitButton(container))
+      await harness.waitForCall(2)
+
+      await expect.poll(() => email.getAttribute("aria-invalid")).toBe("true")
+      await expect.poll(() => container.textContent ?? "").toContain("dup@example.com is already registered")
+      expect(container.textContent).toContain("Supplier could not be saved")
+      expect(container.textContent).not.toContain("SavedOK: Ada")
+
+      // Editing email clears the server error and its text.
+      await setInput(email, "fresh@example.com")
+      await expect.poll(() => {
+        const inv = email.getAttribute("aria-invalid")
+        return inv === null || inv === "false"
+      }).toBe(true)
+      expect(container.textContent).not.toContain("dup@example.com is already registered")
+    })
+
+    it("6. [core] decodes and submits modified Supplier payloads across Transfer and Card branches", async () => {
+      const { container, harness } = await open({ confirmationPrefix: "Ticket" })
+
+      // First submit: Transfer with notes omitted -> null
+      await setInput(findByLabel(container, /email/i), "ada@example.com")
+      const tierSelect = container.querySelector<HTMLSelectElement>("select")
+      if (tierSelect !== null) await userEvent.selectOptions(tierSelect, "Priority")
+      else await userEvent.click(findRadio(container, /priority/i))
+      await userEvent.click(findRadio(container, /transfer/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /iban/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /iban/i), "IT60X0542811101000000123456")
+      await userEvent.click(findSubmitButton(container))
+
+      await harness.waitForCall(1)
       expect(harness.last()).toEqual({
         name: "Ada",
         email: "ada@example.com",
@@ -238,20 +269,159 @@ export const runSupplierContractSuite = (title: string, mount: MountSupplier) =>
         payout: { _tag: "Transfer", iban: "IT60X0542811101000000123456" },
         notes: null
       })
-      expect(container.textContent).toContain("Saved Ada")
+      await expect.poll(() => container.textContent ?? "").toContain("Ticket: Ada")
+
+      // Second submit: modified name, 2nd contact added, non-empty notes, Card payout
+      await setInput(findSupplierName(container), "Grace")
+      const addButton = findButtons(container, /add/i)[0]
+      expect(addButton).toBeDefined()
+      await userEvent.click(addButton!)
+      await expect.poll(() =>
+        findTextboxes(container).filter((el) => /phone/i.test(findLabelText(container, el))).length
+      ).toBe(2)
+      const contactNames = findContactNames(container)
+      expect(contactNames[1]).toBeDefined()
+      await setInput(contactNames[1]!, "Grace")
+      await setInput(findByLabel(container, /phone/i, { index: 1 }), "555 0200")
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /holder/i), "Grace Hopper")
+      await setInput(findByLabel(container, /notes/i), "VIP supplier")
+      await userEvent.click(findSubmitButton(container))
+
+      await harness.waitForCall(2)
+      expect(harness.last()).toEqual({
+        name: "Grace",
+        email: "ada@example.com",
+        tier: "Priority",
+        contacts: [
+          { name: "Ada", phone: "555 0100" },
+          { name: "Grace", phone: "555 0200" }
+        ],
+        payout: { _tag: "Card", holder: "Grace Hopper" },
+        notes: "VIP supplier"
+      })
+      await expect.poll(() => container.textContent ?? "").toContain("Ticket: Grace")
     })
 
-    it("12. submits on Enter from a single-line input", async () => {
-      const { container, harness } = await open()
-      await page.getByRole("radio", { name: /standard/i }).click()
-      await page.getByRole("radio", { name: /card/i }).click()
-      await page.getByRole("textbox", { name: /holder/i }).fill("Ada")
-      await emailInput().fill("ada@example.com")
+    it("7. [core] submits on Enter from a single-line input", async () => {
+      const { container, harness } = await open({ confirmationPrefix: "EnterOK" })
+      const tierSelect = container.querySelector<HTMLSelectElement>("select")
+      if (tierSelect !== null) await userEvent.selectOptions(tierSelect, "Standard")
+      else await userEvent.click(findRadio(container, /standard/i))
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /holder/i), "Ada")
+      const email = findByLabel(container, /email/i)
+      await setInput(email, "ada@example.com")
       await userEvent.keyboard("{Enter}")
-      await settled()
 
+      await harness.waitForCall(1)
+      await expect.poll(() => container.textContent ?? "").toContain("EnterOK: Ada")
+    })
+
+    // --- OmegaForm UX contract conventions (6 checks) ---
+
+    it("8. [ux] marks optional fields with (optional) and uses no asterisks on required labels", async () => {
+      const { container } = await open()
+      const notes = findByLabel(container, /notes/i)
+      expect(findLabelText(container, notes).toLowerCase()).toContain("(optional)")
+      const labels = [...container.querySelectorAll("label")].map((el) => el.textContent ?? "")
+      expect(labels.some((text) => text.includes("*"))).toBe(false)
+    })
+
+    it("9. [ux] validates on submit rather than while typing or blurring before first submit", async () => {
+      const { container } = await open()
+      const email = findByLabel(container, /email/i)
+      const notes = findByLabel(container, /notes/i)
+      await setInput(email, "not-an-email")
+      await userEvent.click(notes)
+
+      expect(container.querySelectorAll('[aria-invalid="true"]').length).toBe(0)
+      expect(email.getAttribute("aria-describedby") ?? "").toBe("")
+    })
+
+    it("10. [ux] renders visible radio buttons rather than a select for tier", async () => {
+      const { container } = await open()
+      expect(container.querySelector("select")).toBeNull()
+      const standard = findRadio(container, /standard/i)
+      const priority = findRadio(container, /priority/i)
+      await userEvent.click(priority)
+      expect(priority.checked).toBe(true)
+      expect(standard.checked).toBe(false)
+    })
+
+    it("11. [ux] shows an error summary before submit, moves focus to it, and navigates via keyboard", async () => {
+      const { container } = await open()
+      const submit = findSubmitButton(container)
+      await userEvent.click(submit)
+
+      const email = findByLabel(container, /email/i)
+      await expect.poll(() => container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(email.id)}"]`)).not.toBeNull()
+      const link = container.querySelector<HTMLAnchorElement>(`a[href="#${CSS.escape(email.id)}"]`)!
+      expect(Boolean(link.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+
+      await expect.poll(() => {
+        const active = document.activeElement
+        return active !== null
+          && active !== document.body
+          && active !== document.documentElement
+          && active.tagName !== "FORM"
+          && active !== submit
+          && active.contains(link)
+      }).toBe(true)
+
+      link.focus()
+      await userEvent.keyboard("{Enter}")
+      await expect.poll(() => document.activeElement).toBe(email)
+    })
+
+    it("12. [ux] clears a visible error live as soon as the field is fixed", async () => {
+      const { container } = await open()
+      const email = findByLabel(container, /email/i)
+      await userEvent.click(findSubmitButton(container))
+      await expect.poll(() => email.getAttribute("aria-invalid")).toBe("true")
+
+      await setInput(email, "ada@example.com")
+      await expect.poll(() => {
+        const inv = email.getAttribute("aria-invalid")
+        return inv === null || inv === "false"
+      }).toBe(true)
+    })
+
+    it("13. [ux] keeps submit focusable with aria-disabled while disabling fields, blocks double submit, and announces saving", async () => {
+      const { container, harness } = await open({ hold: true, confirmationPrefix: "HoldOK" })
+      const name = findSupplierName(container)
+      const email = findByLabel(container, /email/i)
+      await setInput(email, "ada@example.com")
+      await userEvent.click(findRadio(container, /priority/i))
+      await userEvent.click(findRadio(container, /card/i))
+      await expect.poll(() => findTextboxes(container).some((el) => /holder/i.test(findLabelText(container, el)))).toBe(true)
+      await setInput(findByLabel(container, /holder/i), "Ada Lovelace")
+
+      // Capture the submit button before clicking so changing label text to "Saving..." does not break lookup.
+      const submit = findSubmitButton(container)
+      await userEvent.click(submit)
+      await harness.waitForCall(1)
+
+      await expect.poll(() => email.disabled).toBe(true)
+      expect(name.disabled).toBe(true)
+      expect(submit.getAttribute("aria-disabled")).toBe("true")
+      expect(submit.disabled).toBe(false)
+      submit.focus()
+      expect(document.activeElement).toBe(submit)
+
+      await expect.poll(() => {
+        const statuses = [...container.querySelectorAll('[role="status"], [aria-live]')]
+        return statuses.map((el) => el.textContent ?? "").join(" ")
+      }).toMatch(/saving/i)
+
+      // Forced click while saving does not trigger a second request.
+      submit.click()
       expect(harness.calls()).toBe(1)
-      expect(container.textContent).toContain("Saved Ada")
+
+      harness.release()
+      await expect.poll(() => container.textContent ?? "").toContain("HoldOK: Ada")
     })
   })
 }

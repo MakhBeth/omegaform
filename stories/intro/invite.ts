@@ -31,22 +31,25 @@ const InviteForm = OmegaForm.init().make("InviteForm", Invite, {
   save: (invite) => SaveInvite.make({ invite })
 })
 
-const Message = UiSchema.TaggedEnum({ Sent: { summary: Schema.String } })
+const Message = UiSchema.TaggedEnum({ Attempted: {}, Sent: { summary: Schema.String } })
 
 export const InvitePage = Html.component({ name: "InvitePage", model: Schema.String, message: Message }).make({
   init: () => "",
-  update: (_, { summary }) => summary,
+  update: {
+    Attempted: () => "",
+    Sent: (_, { summary }) => summary
+  },
   view: (h, sent) =>
     InviteForm.Form(h, {
       props: { initial: { name: "Ada" } },
       onEmit: { Submitted: ({ value }) => Message.Sent({ summary: value }) },
       view: ({ root, submit }) =>
-        root(h.form).children(
+        root(h.form).on("submit", Message.Attempted()).children(
           InviteForm.AutoGen(h),
           InviteForm.Errors(h),
           submit(h.button).children("Send invite"),
           InviteForm.Status(h),
-          sent === "" ? null : h.p(`Invited ${sent}`)
+          h.p.attr("role", "status").children(sent === "" ? null : `Invited ${sent}`)
         )
     })
 })

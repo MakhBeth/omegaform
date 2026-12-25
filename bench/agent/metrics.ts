@@ -2,43 +2,256 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+export const CORE_TEST_COUNT = 7
+export const UX_TEST_COUNT = 6
+export const EXPECTED_TEST_COUNT = CORE_TEST_COUNT + UX_TEST_COUNT
+
 export interface CodeMetrics {
   readonly file: string
   readonly lines: number
   readonly loc: number
   readonly bytes: number
-  readonly chars: number
-  readonly codeTokens: number
-  readonly approxLlmTokens: number
+  readonly tsTokens: number
 }
 
-const stripComments = (source: string): string =>
-  source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "")
+export interface LexToken {
+  readonly kind: "ident" | "string" | "number" | "punct"
+  readonly value: string
+  readonly line: number
+}
 
-export const countLoc = (source: string): number =>
-  stripComments(source)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0).length
+const isIdentStart = (code: number) =>
+  (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36
 
-export const countCodeTokens = (source: string): number => {
-  const matches = source.match(/[A-Za-z_$][A-Za-z0-9_$]*|\d+(?:\.\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[^\sA-Za-z0-9_$]/g)
-  return matches?.length ?? 0
+const isIdentPart = (code: number) =>
+  isIdentStart(code) || (code >= 48 && code <= 57)
+
+const isDigit = (code: number) => code >= 48 && code <= 57
+
+const REGEX_PREV_KEYWORDS = new Set([
+  "return",
+  "case",
+  "throw",
+  "in",
+  "of",
+  "typeof",
+  "void",
+  "delete",
+  "new",
+  "else",
+  "do",
+  "yield",
+  "await"
+])
+
+const REGEX_PREV_PUNCT = new Set(["(", "[", "{", ",", ";", ":", "=", "!", "?", "&", "|", "^", "~", "+", "-", "*", "%", "<", ">"])
+
+const canStartRegex = (prev: LexToken | undefined): boolean =>
+  prev === undefined
+  || (prev.kind === "punct" && REGEX_PREV_PUNCT.has(prev.value))
+  || (prev.kind === "ident" && REGEX_PREV_KEYWORDS.has(prev.value))
+
+/** Tokenizes TypeScript source, skipping comments and scanning template `${...}` expressions properly. */
+export const lexTypeScript = (source: string): ReadonlyArray<LexToken> => {
+  const tokens: Array<LexToken> = []
+  const templateBraceDepths: Array<number> = []
+  let i = 0
+  let line = 1
+  let braceDepth = 0
+
+  const scanTemplateChunk = (startQuote: boolean) => {
+    const startLine = line
+    const start = i
+    if (startQuote) i++
+    while (i < source.length) {
+      const ch = source[i]
+      if (ch === "\\") {
+        if (source[i + 1] === "\n") line++
+        i += 2
+        continue
+      }
+      if (ch === "`") {
+        i++
+        tokens.push({ kind: "string", value: source.slice(start, i), line: startLine })
+        return
+      }
+      if (ch === "$" && source[i + 1] === "{") {
+        i += 2
+        tokens.push({ kind: "string", value: source.slice(start, i), line: startLine })
+        braceDepth++
+        templateBraceDepths.push(braceDepth)
+        return
+      }
+      if (ch === "\n") line++
+      i++
+    }
+    tokens.push({ kind: "string", value: source.slice(start, i), line: startLine })
+  }
+
+  while (i < source.length) {
+    const ch = source[i]!
+    const next = source[i + 1]
+    if (ch === "\n") {
+      line++
+      i++
+      continue
+    }
+    if (ch === " " || ch === "\t" || ch === "\r") {
+      i++
+      continue
+    }
+    if (ch === "/" && next === "/") {
+      i += 2
+      while (i < source.length && source[i] !== "\n") i++
+      continue
+    }
+    if (ch === "/" && next === "*") {
+      i += 2
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) {
+        if (source[i] === "\n") line++
+        i++
+      }
+      i += 2
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch
+      const startLine = line
+      const start = i++
+      while (i < source.length) {
+        const cur = source[i]
+        if (cur === "\\") {
+          if (source[i + 1] === "\n") line++
+          i += 2
+          continue
+        }
+        if (cur === quote) {
+          i++
+          break
+        }
+        if (cur === "\n") line++
+        i++
+      }
+      tokens.push({ kind: "string", value: source.slice(start, i), line: startLine })
+      continue
+    }
+    if (ch === "`") {
+      scanTemplateChunk(true)
+      continue
+    }
+    if (ch === "}" && templateBraceDepths.at(-1) === braceDepth) {
+      templateBraceDepths.pop()
+      braceDepth--
+      i++
+      scanTemplateChunk(false)
+      continue
+    }
+    if (ch === "/" && canStartRegex(tokens.at(-1))) {
+      const startLine = line
+      const start = i++
+      let inClass = false
+      while (i < source.length) {
+        const cur = source[i]
+        if (cur === "\\") {
+          i += 2
+          continue
+        }
+        if (cur === "[") inClass = true
+        else if (cur === "]") inClass = false
+        else if (cur === "/" && !inClass) {
+          i++
+          while (i < source.length && isIdentStart(source.charCodeAt(i))) i++
+          break
+        } else if (cur === "\n") {
+          break
+        }
+        i++
+      }
+      tokens.push({ kind: "string", value: source.slice(start, i), line: startLine })
+      continue
+    }
+    const code = ch.charCodeAt(0)
+    if (isIdentStart(code)) {
+      const start = i++
+      while (i < source.length && isIdentPart(source.charCodeAt(i))) i++
+      tokens.push({ kind: "ident", value: source.slice(start, i), line })
+      continue
+    }
+    if (isDigit(code)) {
+      const start = i++
+      while (i < source.length && (isIdentPart(source.charCodeAt(i)) || source[i] === ".")) i++
+      tokens.push({ kind: "number", value: source.slice(start, i), line })
+      continue
+    }
+    if (ch === "{") braceDepth++
+    else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1)
+    tokens.push({ kind: "punct", value: ch, line })
+    i++
+  }
+
+  return tokens
+}
+
+const unquote = (literal: string): string =>
+  literal.length >= 2 && (literal.startsWith('"') || literal.startsWith("'"))
+    ? literal.slice(1, -1)
+    : literal
+
+/** Extracts static and dynamic module specifiers from tokenized TypeScript source (ignoring comments/strings). */
+export const extractImportSpecifiers = (source: string): ReadonlyArray<string> => {
+  const tokens = lexTypeScript(source)
+  const specifiers: Array<string> = []
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]!
+    // Static `import ... from "x"` or `export ... from "x"`
+    if (tok.kind === "ident" && (tok.value === "import" || tok.value === "export")) {
+      const next = tokens[i + 1]
+      // Side-effect import: `import "x"`
+      if (tok.value === "import" && next?.kind === "string") {
+        specifiers.push(unquote(next.value))
+        continue
+      }
+      // Dynamic import: `import("x")`
+      if (tok.value === "import" && next?.kind === "punct" && next.value === "(") {
+        const arg = tokens[i + 2]
+        if (arg?.kind === "string") specifiers.push(unquote(arg.value))
+        continue
+      }
+      // Walk forward to `from "x"` before hitting a statement terminator
+      for (let j = i + 1; j < tokens.length; j++) {
+        const cur = tokens[j]!
+        if (cur.kind === "punct" && cur.value === ";") break
+        if (cur.kind === "ident" && cur.value === "from" && tokens[j + 1]?.kind === "string") {
+          specifiers.push(unquote(tokens[j + 1]!.value))
+          i = j + 1
+          break
+        }
+        if (cur.kind === "ident" && (cur.value === "const" || cur.value === "function" || cur.value === "class" || cur.value === "interface" || cur.value === "type") && j > i + 1) {
+          break
+        }
+      }
+    }
+  }
+  return specifiers
+}
+
+export const scanTypeScript = (source: string): { readonly loc: number; readonly tsTokens: number } => {
+  const tokens = lexTypeScript(source)
+  const lines = new Set<number>()
+  for (const tok of tokens) lines.add(tok.line)
+  return { loc: lines.size, tsTokens: tokens.length }
 }
 
 export const measureSource = (file: string, source: string): CodeMetrics => {
   const trimmed = source.trimEnd()
   const lines = trimmed === "" ? 0 : trimmed.split("\n").length
+  const { loc, tsTokens } = scanTypeScript(source)
   return {
     file,
     lines,
-    loc: countLoc(source),
+    loc,
     bytes: Buffer.byteLength(source, "utf8"),
-    chars: source.length,
-    codeTokens: countCodeTokens(source),
-    approxLlmTokens: Math.ceil(source.length / 4)
+    tsTokens
   }
 }
 

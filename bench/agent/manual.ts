@@ -1,4 +1,4 @@
-import { Effect, Option, Result, Schema } from "effect"
+import { Effect, Option, Result, Schema, SchemaIssue } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { initialSupplier, SaveSupplier, Supplier } from "./contract.ts"
@@ -18,6 +18,7 @@ const Model = Schema.Struct({
   notes: Schema.String,
   shownPaths: Schema.Array(Schema.String),
   serverErrors: Schema.Array(FieldError),
+  submittedRowKeys: Schema.Array(Schema.Finite),
   saving: Schema.Boolean,
   status: Schema.String,
   saved: Schema.String
@@ -57,47 +58,12 @@ const FocusById = Command.make("ManualSupplier.focusById", { args: { id: Schema.
   )
 )
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+$/
-
-const allErrors = (state: State): ReadonlyArray<{ readonly path: string; readonly message: string }> => {
-  const out: Array<{ path: string; message: string }> = []
-  if (state.name.length === 0) out.push({ path: "name", message: "Enter a value" })
-  if (state.email.length === 0) out.push({ path: "email", message: "Enter a value" })
-  else if (!EMAIL_RE.test(state.email)) out.push({ path: "email", message: "Enter a valid email address" })
-  if (state.tier !== "Standard" && state.tier !== "Priority") out.push({ path: "tier", message: "Choose an option" })
-  if (state.contacts.length < 1) out.push({ path: "contacts", message: "Add at least 1" })
-  for (const row of state.contacts) {
-    if (row.name.length === 0) out.push({ path: `contacts.${row.key}.name`, message: "Enter a value" })
-    if (row.phone.length === 0) out.push({ path: `contacts.${row.key}.phone`, message: "Enter a value" })
-  }
-  if (state.payoutTag !== "Card" && state.payoutTag !== "Transfer") {
-    out.push({ path: "payout._tag", message: "Choose an option" })
-  } else if (state.payoutTag === "Card" && state.holder.length === 0) {
-    out.push({ path: "payout.holder", message: "Enter a value" })
-  } else if (state.payoutTag === "Transfer" && state.iban.length === 0) {
-    out.push({ path: "payout.iban", message: "Enter a value" })
-  }
-  return out
-}
-
-const visibleErrors = (state: State): ReadonlyArray<{ readonly path: string; readonly message: string }> => {
-  const shown = new Set(state.shownPaths)
-  const client = shown.size === 0 ? [] : allErrors(state).filter((error) => shown.has(error.path))
-  return [...client, ...state.serverErrors]
-}
-
-const pruneAfterEdit = (state: State, editedPath: string): State => {
-  const serverErrors = state.serverErrors.filter((error) => error.path !== editedPath && error.path !== "")
-  if (state.shownPaths.length === 0) return { ...state, serverErrors }
-  const current = new Set(allErrors(state).map((error) => error.path))
-  const shownPaths = state.shownPaths.filter((path) => current.has(path))
-  return { ...state, shownPaths, serverErrors }
-}
+const formatStandard = SchemaIssue.makeFormatterStandardSchemaV1()
 
 const toCandidate = (state: State) => ({
   name: state.name,
   email: state.email,
-  tier: state.tier,
+  tier: state.tier === "" ? undefined : state.tier,
   contacts: state.contacts.map(({ name, phone }) => ({ name, phone })),
   payout: state.payoutTag === "Card"
     ? { _tag: "Card", holder: state.holder }
@@ -106,6 +72,51 @@ const toCandidate = (state: State) => ({
       : undefined,
   notes: state.notes === "" ? null : state.notes
 })
+
+const mapIndexPathToRowKey = (
+  path: string,
+  rowKeys: ReadonlyArray<number>
+): string => {
+  const match = /^contacts\.(\d+)(?:\.(.+))?$/.exec(path)
+  if (match === null) return path
+  const rowKey = rowKeys[Number(match[1])]
+  if (rowKey === undefined) return "contacts"
+  return match[2] === undefined ? `contacts.${rowKey}` : `contacts.${rowKey}.${match[2]}`
+}
+
+const schemaErrors = (state: State): ReadonlyArray<{ readonly path: string; readonly message: string }> => {
+  const decoded = Schema.decodeUnknownResult(Supplier)(toCandidate(state), { errors: "all" })
+  if (Result.isSuccess(decoded)) return []
+  const rowKeys = state.contacts.map((row) => row.key)
+  const seen = new Set<string>()
+  const out: Array<{ path: string; message: string }> = []
+  for (const issue of formatStandard(decoded.failure.issue).issues) {
+    const rawPath = (issue.path ?? [])
+      .map((segment) => typeof segment === "object" && segment !== null && "key" in segment ? String(segment.key) : String(segment))
+      .join(".")
+    const path = rawPath === "payout"
+      ? "payout._tag"
+      : mapIndexPathToRowKey(rawPath, rowKeys)
+    if (seen.has(path)) continue
+    seen.add(path)
+    out.push({ path, message: issue.message })
+  }
+  return out
+}
+
+const visibleErrors = (state: State): ReadonlyArray<{ readonly path: string; readonly message: string }> => {
+  const shown = new Set(state.shownPaths)
+  const client = shown.size === 0 ? [] : schemaErrors(state).filter((error) => shown.has(error.path))
+  return [...client, ...state.serverErrors]
+}
+
+const pruneAfterEdit = (state: State, editedPath: string): State => {
+  const serverErrors = state.serverErrors.filter((error) => error.path !== editedPath && error.path !== "")
+  if (state.shownPaths.length === 0) return { ...state, serverErrors }
+  const current = new Set(schemaErrors(state).map((error) => error.path))
+  const shownPaths = state.shownPaths.filter((path) => current.has(path))
+  return { ...state, shownPaths, serverErrors }
+}
 
 const fieldId = (path: string) => `manual-supplier-${path.replaceAll(".", "-")}`
 const errorId = (path: string) => `${fieldId(path)}-error`
@@ -146,6 +157,7 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
     notes: "",
     shownPaths: [],
     serverErrors: [],
+    submittedRowKeys: [],
     saving: false,
     status: "",
     saved: ""
@@ -171,9 +183,14 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
         nextKey: $.model.nextKey + 1
       }, "contacts")),
     RemovedContact: ($, { key }) => {
+      const removedIndex = $.model.contacts.findIndex((row) => row.key === key)
       const contacts = $.model.contacts.filter((row) => row.key !== key)
       const shownPaths = $.model.shownPaths.filter((path) => !path.startsWith(`contacts.${key}.`))
-      return $.set({ ...$.model, contacts, shownPaths, status: `Row removed, ${contacts.length} left` })
+      const serverErrors = $.model.serverErrors.filter((error) => !error.path.startsWith(`contacts.${key}.`))
+      const nextTarget = contacts[removedIndex] ?? contacts[removedIndex - 1]
+      const focusTargetId = nextTarget !== undefined ? fieldId(`contacts.${nextTarget.key}.name`) : fieldId("contacts")
+      return $.set({ ...$.model, contacts, shownPaths, serverErrors, status: `Row removed, ${contacts.length} left` })
+        .run(FocusById.make({ id: focusTargetId }))
     },
     ChangedPayoutTag: ($, { value }) =>
       $.set(pruneAfterEdit({
@@ -187,16 +204,25 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
     FocusedField: ($, { id }) => $.run(FocusById.make({ id })),
     Submitted: ($) => {
       if ($.model.saving) return $
-      const errors = allErrors($.model)
-      if (errors.length > 0) {
-        return $.set({ ...$.model, shownPaths: errors.map((error) => error.path), serverErrors: [] })
-          .run(HtmlCommand.focus(SummaryRef, () => Component.noop))
-      }
-      const decoded = Schema.decodeUnknownResult(Supplier)(toCandidate($.model))
+      const decoded = Schema.decodeUnknownResult(Supplier)(toCandidate($.model), { errors: "all" })
       if (Result.isFailure(decoded)) {
-        return $.set({ ...$.model, shownPaths: ["name"] }).run(HtmlCommand.focus(SummaryRef, () => Component.noop))
+        const errors = schemaErrors($.model)
+        return $.set({
+          ...$.model,
+          shownPaths: errors.map((error) => error.path),
+          serverErrors: [],
+          saved: ""
+        }).run(HtmlCommand.focus(SummaryRef, () => Component.noop))
       }
-      return $.set({ ...$.model, shownPaths: [], serverErrors: [], saving: true, status: "Saving…" }).run(
+      return $.set({
+        ...$.model,
+        shownPaths: [],
+        serverErrors: [],
+        submittedRowKeys: $.model.contacts.map((row) => row.key),
+        saving: true,
+        status: "Saving…",
+        saved: ""
+      }).run(
         HtmlCommand.focus(SubmitRef, () => Component.noop),
         Command.match(SaveSupplier.make({ supplier: decoded.success }), {
           onSuccess: (summary) => Message.Saved({ summary }),
@@ -205,9 +231,14 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
       )
     },
     Saved: ($, { summary }) => $.set({ ...$.model, saving: false, status: "", saved: summary }),
-    Refused: ($, { errors }) =>
-      $.set({ ...$.model, saving: false, status: "", serverErrors: errors })
+    Refused: ($, { errors }) => {
+      const mapped = errors.map((error) => ({
+        path: mapIndexPathToRowKey(error.path, $.model.submittedRowKeys),
+        message: error.message
+      }))
+      return $.set({ ...$.model, saving: false, status: "", saved: "", serverErrors: mapped })
         .run(HtmlCommand.focus(SummaryRef, () => Component.noop))
+    }
   },
   view: (h, state) => {
     const errors = visibleErrors(state)
@@ -304,7 +335,7 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
               (value) => Message.ChangedContactPhone({ key: contact.key, value })
             ),
             h.button
-              .attr("type", "button")
+              .attrs({ type: "button", "aria-label": `Remove Contact ${index + 1}` })
               .disabled(state.saving)
               .on("click", Message.RemovedContact({ key: contact.key }))
               .children("Remove")
@@ -312,7 +343,11 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
         ),
         contactsError === undefined ? null : h.p.attr("id", errorId("contacts")).children(contactsError),
         h.button
-          .attrs({ type: "button", id: fieldId("contacts") })
+          .attrs({
+            type: "button",
+            id: fieldId("contacts"),
+            "aria-describedby": contactsError !== undefined ? errorId("contacts") : undefined
+          })
           .disabled(state.saving)
           .on("click", Message.AddedContact())
           .children("Add another"),
@@ -359,7 +394,7 @@ export const SupplierPage = Html.component({ name: "ManualSupplierPage", model: 
           .attrs({ type: "submit", "aria-disabled": state.saving ? "true" : undefined })
           .children("Save"),
         h.p.attr("role", "status").children(state.status),
-        state.saved === "" ? null : h.p(state.saved)
+        h.p.attr("role", "status").children(!state.saving && errors.length === 0 && state.saved !== "" ? state.saved : null)
       )
   }
 })

@@ -1,4 +1,4 @@
-import { Deferred, Effect, type Layer, Schema } from "effect"
+import { Schema } from "effect"
 import { Command } from "effect/ui"
 import { OmegaForm } from "../../src/index.ts"
 
@@ -33,45 +33,3 @@ export class SaveSupplier extends Command.Service<SaveSupplier>()("SaveSupplier"
   success: Schema.String,
   error: OmegaForm.Rejected
 }) {}
-
-export interface SaveHarness {
-  readonly calls: () => number
-  readonly last: () => Supplier | undefined
-  readonly release: () => void
-  readonly layer: Layer.Layer<SaveSupplier>
-}
-
-export const makeSaveHarness = (options: { readonly hold?: boolean } = {}): SaveHarness => {
-  let count = 0
-  let latest: Supplier | undefined
-  let gate = Deferred.makeUnsafe<void>()
-
-  const answer = (supplier: Supplier): Effect.Effect<string, OmegaForm.Rejected> =>
-    supplier.email === "taken@example.com"
-      ? Effect.fail(
-          new OmegaForm.Rejected({
-            errors: [
-              { path: "", message: "Supplier could not be saved" },
-              { path: "email", message: `${supplier.email} is already registered` }
-            ]
-          })
-        )
-      : Effect.succeed(`Saved ${supplier.name}`)
-
-  return {
-    calls: () => count,
-    last: () => latest,
-    release: () => {
-      const current = gate
-      gate = Deferred.makeUnsafe<void>()
-      Effect.runSync(Deferred.succeed(current, undefined))
-    },
-    layer: SaveSupplier.toLayer(({ supplier }) =>
-      Effect.suspend(() => {
-        count++
-        latest = supplier
-        return options.hold ? Deferred.await(gate).pipe(Effect.andThen(answer(supplier))) : answer(supplier)
-      })
-    )
-  }
-}
