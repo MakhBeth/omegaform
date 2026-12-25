@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { nameOf } from "../core/path.ts"
 import { rowPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
 import type { Made } from "./form.ts"
@@ -92,13 +93,15 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
       const fields = new Map(form.fields.map((field) => [field.path, field]))
       const entries = [...messages].map(([path, [message = ""]]) => {
         const drawn = fields.get(path)
-        const field = readField(form, path, { label: drawn?.label })
+        const field = readField(form, path, { label: drawn === undefined ? form.labels[nameOf(path)] : drawn.label })
         const { label, node } = field
         const row = field.row()
-        const list = node?.type === "array" && node.rest !== undefined ? addId(h.id("summary"), rowPath(form.state.rowKeys, path)) : undefined
+        const list = node?.type === "array" && node.rest !== undefined && !form.isOut(nameOf(path))
+          ? addId(h.id("summary"), rowPath(form.state.rowKeys, path))
+          : undefined
         return {
           path,
-          label: row === "" || drawn?.label !== undefined
+          label: row === "" || (drawn?.label !== undefined && !drawn.everyRow)
             ? label
             : form.trans?.("form.row_label", { label, row }) ?? `${label} (row ${row})`,
           message,

@@ -1,5 +1,6 @@
 import type { Schema } from "effect"
 import type { TransInput } from "./core/trans.ts"
+import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
 import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
@@ -44,9 +45,11 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
 ) => {
   const made = formFor(name, schema, options, parts.classes)
+  const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
   return {
     Form: made.Form,
-    Input: inputFor(name, made, registry, parts.wrapper, parts.classes),
+    Input,
+    AutoGen: autoGenFor(name, made, draw, parts.classes),
     Errors: errorsFor(name, made, parts.errors, parts.classes),
     Status: statusFor(name, made, parts.classes)
   }

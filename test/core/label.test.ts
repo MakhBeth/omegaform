@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { fieldLabel } from "../../src/core/label.ts"
+import { fieldLabel, typeLabel } from "../../src/core/label.ts"
 import { describe as describeSchema, lookup } from "../../src/core/meta.ts"
 import type { Trans } from "../../src/core/validate.ts"
 
@@ -53,6 +53,15 @@ describe("field labels", () => {
     assert.strictEqual(fieldLabel({ path: "_tag", node: undefined }), "_tag")
     const trans = translations({ "general.fields.shape._tag": "Kind of shape" })
     assert.strictEqual(fieldLabel({ path: "shape._tag", node: undefined, trans }), "Kind of shape")
+  })
+
+  it("name the choice of a union without a name of its own", () => {
+    const trans = translations({ "general.fields.stops._tag": "Kind of stop" })
+    const titled = describeSchema(Schema.Struct({}).annotate({ title: "Stop" }))
+    assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled, label: "Given", trans }), "Given")
+    assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled, trans }), "Kind of stop")
+    assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled }), "Stop")
+    assert.strictEqual(typeLabel({ path: "_tag", node: undefined }), "Type")
   })
 
   it("read the title of the branch the draft is on, also in rows", () => {

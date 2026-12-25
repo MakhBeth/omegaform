@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup } from "../core/meta.ts"
+import { leavesOut } from "../core/outline.ts"
 import { type At, contains, type Path, segments } from "../core/path.ts"
 import {
   addRowTo,
@@ -69,8 +70,18 @@ const FormModel = Schema.Struct({
 })
 
 const Report = Schema.Union([
-  Schema.TaggedStruct("Field", { path: Schema.String, label: Schema.UndefinedOr(Schema.String), id: Schema.String }),
-  Schema.TaggedStruct("Summary", { id: Schema.String })
+  Schema.TaggedStruct("Field", {
+    path: Schema.String,
+    label: Schema.UndefinedOr(Schema.String),
+    everyRow: Schema.Boolean,
+    id: Schema.String
+  }),
+  Schema.TaggedStruct("Summary", { id: Schema.String }),
+  Schema.TaggedStruct("Generated", {
+    pick: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    omit: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    labels: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+  })
 ])
 
 type Report = typeof Report.Type
@@ -182,6 +193,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       const path = report._tag === "Field" ? indexPath(session.state.rowKeys, report.path) : undefined
       return report._tag === "Field" && path !== undefined ? [{ ...report, path }] : []
     })
+    const generated = collected.filter((report) => report._tag === "Generated")
     const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
     const found = [
       ...session.shown.map((issue) => formatIssue(issue, trans, !whole.has(issue.path))),
@@ -204,7 +216,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       saving,
       removed,
       trans,
-      fields
+      fields,
+      summary: summaryOf(collected),
+      labels: Object.fromEntries(generated.flatMap(({ labels }) => Object.entries(labels))),
+      isOut: (name) => generated.length > 0 && generated.every((selection) => leavesOut(selection)(name))
     }
   }
 
@@ -225,7 +240,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     events: Events,
     shares: {
       value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
-      receives: ["ChangedField", "LeftField"],
+      receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow"],
       collects: { schema: Report }
     },
     restore: false
@@ -325,7 +340,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       const rowParts = rowPartsFor(p, form, classes, {
         added: (path) => FormMessage.AddedRow({ path }),
         removed: (path) => FormMessage.RemovedRow({ path })
-      }, summaryOf(p.collected) ?? p.id("rows"))
+      }, form.summary ?? p.id("rows"))
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
         /** Never `disabled`: it holds the focus while the form saves. */
@@ -376,7 +391,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     }
   })
 
-  return { Form, readField }
+  return { Form, readField, root, i18nNamespace: options.i18nNamespace }
 }
 
 export type Made<Name extends string, T, E, A, R> = ReturnType<typeof formFor<Name, T, E, A, R>>

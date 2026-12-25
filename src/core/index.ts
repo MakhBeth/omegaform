@@ -23,7 +23,7 @@ export {
   withoutPending,
   write
 } from "./draft.ts"
-export { fieldLabel } from "./label.ts"
+export { fieldLabel, typeLabel } from "./label.ts"
 export {
   type ArrayNode,
   type BooleanMeta,

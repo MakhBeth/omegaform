@@ -26,7 +26,19 @@ export interface Shared {
   readonly saving: boolean
   readonly removed: Removed | undefined
   readonly trans: Trans | undefined
-  readonly fields: ReadonlyArray<{ readonly path: string; readonly label: string | undefined; readonly id: string }>
+  readonly fields: ReadonlyArray<{
+    readonly path: string
+    readonly label: string | undefined
+    /** The label names the field in every row, so the summary adds the row. */
+    readonly everyRow: boolean
+    readonly id: string
+  }>
+  /** The start of the ids of `add`: the id of the summary, when there is one. */
+  readonly summary: string | undefined
+  /** The `labelMap` of every `AutoGen`, by name. */
+  readonly labels: Readonly<Record<string, string | undefined>>
+  /** Whether every `AutoGen` of the form leaves a name out. `false` without any. */
+  readonly isOut: (name: string) => boolean
 }
 
 export interface FieldView {

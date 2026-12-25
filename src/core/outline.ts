@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Option, Order, pipe, Predicate, type SchemaAST as AST } from "effect"
+import { Array as Arr, Match, Order, pipe, Predicate, type SchemaAST as AST } from "effect"
 import type { ArrayNode, Node, StructNode, UnionNode } from "./meta.ts"
 import { child, contains, get, nameOf } from "./path.ts"
 import { type FormState, rowPath, rows } from "./state.ts"
@@ -23,7 +23,10 @@ interface At {
 }
 
 export type Block =
-  | At & { readonly type: "field" | "custom" | "undrawn" }
+  // One member each: `Match` gives a member with several types to no handler.
+  | At & { readonly type: "field" }
+  | At & { readonly type: "custom" }
+  | At & { readonly type: "undrawn" }
   /** The radio buttons of a union. `path` ends in `_tag`. The fields of its branch follow as blocks of their own. */
   | At & { readonly type: "tag" }
   /** `blocks` are only its own fields. What it holds comes after it, as siblings. */
@@ -73,11 +76,8 @@ export const outline = (root: Node, state: FormState, options: OutlineOptions): 
     return { name: nameOf(keyed), path: keyed }
   }
 
-  const byOrder = Order.mapInput(Order.Number, ({ path }: Place) =>
-    pipe(
-      Arr.findFirstIndex(order, (name) => name === nameOf(path)),
-      Option.getOrElse(() => order.length)
-    ))
+  const positions = new Map(order.map((name, position) => [name, position]))
+  const byOrder = Order.mapInput(Order.Number, ({ path }: Place) => positions.get(nameOf(path)) ?? order.length)
 
   /** What a list holds, through the lists in it. A list that holds itself ends in a list. */
   const itemsIn = (node: Node, lists: ReadonlySet<Node> = new Set()): ReadonlyArray<Node> =>

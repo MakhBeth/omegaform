@@ -180,6 +180,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       path: Schema.String,
       kind: Schema.optional(Schema.String),
       label: Schema.optional(Schema.String),
+      /** The label names the field in every row, so the summary adds the row. */
+      everyRow: Schema.optional(Schema.Boolean),
       required: Schema.optional(Schema.Boolean),
       validateOnBlur: Schema.optional(Schema.Boolean),
       hint: Schema.optional(Schema.String),
@@ -195,7 +197,13 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { label, path }, id) => ({ _tag: "Field", path, label, id: id("control") })
+        report: (_model, { everyRow = false, label, path }, id) => ({
+          _tag: "Field",
+          path,
+          label,
+          everyRow,
+          id: id("control")
+        })
       }
     }
   }).make({
@@ -259,7 +267,12 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
 
   type Options = (Untyped | Typed<string>) & NumberOptions & { readonly options?: AnyOptions }
 
-  const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: Options = {}) =>
+  type DrawOptions = Omit<Options, "label"> & {
+    readonly label?: string | undefined
+    readonly everyRow?: boolean
+  }
+
+  const draw = <M>(h: Html.H<M>, path: string, { attrs, ...options }: DrawOptions = {}) =>
     // Copied because an interface such as `AriaAttributes` isn't assignable to a record.
     Input(h, { key: path, props: { ...options, path, attrs: attrs && { ...attrs } } })
 
@@ -283,5 +296,5 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   function typedInput<M>(h: Html.H<M>, path: string, options?: Options) {
     return draw(h, path, options)
   }
-  return typedInput
+  return { Input: typedInput, draw }
 }
