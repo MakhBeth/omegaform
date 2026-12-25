@@ -61,6 +61,11 @@ Here `imported` is a record, so it isn't on the page. Press **Save**: the value 
 <Canvas of={AutoGenStories.Drawn} sourceState="none" />
 
 ```ts
+// Saved, with the rest
+{ imported: { from: "csv" } }
+```
+
+```ts
 const Product = Schema.Struct({
   name: Schema.NonEmptyString,
   size: Schema.Literals(["Small", "Large"]),
@@ -115,7 +120,7 @@ const Customer = Schema.Struct({
   name: Schema.NonEmptyString,
   notes: Schema.String,
   address: Schema.Struct({ street: Schema.NonEmptyString, city: Schema.NonEmptyString }),
-  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NonEmptyString }))
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NullOr(Schema.String) }))
 })
 ```
 
@@ -140,6 +145,8 @@ CustomerForm.AutoGen(h, { omit: ["notes", "address", "people.role"] })
 ```
 
 <Canvas of={AutoGenStories.Omit} sourceState="none" />
+
+An optional field needs nothing more: `role` can be `null`, so in a row people add it's saved as `null`. Any other field needs [a value](#a-field-left-out-without-a-value).
 
 ```ts
 CustomerForm.AutoGen(h, { pick: ["address"], omit: ["address.city"] })
@@ -250,7 +257,7 @@ const Parcel = Schema.Struct({
 
 <Canvas of={AutoGenStories.Optional} sourceState="none" />
 
-"Add Address" opens the section, and the focus goes to its first field. "Remove" takes it away with what people wrote in it, and the focus goes back to "Add Address". While it's missing, **Save** sends `null`:
+"Add Address" opens the section, and the focus goes to its first field. "Remove" takes it away with what people wrote in it, and the focus goes back to "Add Address". Press **Save** while it's missing, and it's `null`:
 
 ```ts
 { code: "A1", address: null }
@@ -339,31 +346,62 @@ links: Schema.optional(Schema.Array(Schema.String))
 { links: [""] }
 ```
 
-To refuse it, say so in the schema: `Schema.Array(Schema.NonEmptyString)`.
+To refuse it, say so in the schema:
+
+```ts
+links: Schema.optional(Schema.Array(Schema.NonEmptyString))
+```
 
 ## A struct that holds itself
 
 `AutoGen` draws it once, and stops there:
 
 ```ts
-interface Person {
-  readonly name: string
-  readonly manager: Person | null
+interface Comment {
+  readonly text: string
+  readonly replies: ReadonlyArray<Comment>
 }
-const Person = Schema.Struct({
-  name: Schema.NonEmptyString,
-  manager: Schema.NullOr(Schema.suspend((): Schema.Codec<Person> => Person))
+const Comment = Schema.Struct({
+  text: Schema.NonEmptyString,
+  replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
 })
 ```
 
 <Canvas of={AutoGenStories.Recursion} sourceState="none" />
 
-Only the name is there, and the manager is saved as `null`. To ask for it, use `draw`:
+Only the text is there, with a warning in the console, and **Save** sends no replies:
 
 ```ts
-PersonForm.AutoGen(h, {
-  draw: { manager: () => PersonForm.Input(h, "manager.name", { label: "Manager", required: false }) }
-})
+{ text: "Nice lamp", replies: [] }
+```
+
+To ask for them, draw the list by hand with the [`array`](?path=/docs/omegaform-rows-and-branches-arrays--docs) part of the form:
+
+```ts
+view: ({ array, root, submit }) => {
+  const replies = array("replies")
+  return root(h.form).children(
+    CommentForm.AutoGen(h, {
+      draw: {
+        replies: () =>
+          h.div(
+            replies.rows.map((reply) =>
+              reply.root(h.fieldset).children(
+                reply.title(h.legend).children(`Reply ${reply.index + 1}`),
+                CommentForm.Input(h, `${reply.path}.text`),
+                reply.remove(h.button).children("Remove")
+              )
+            ),
+            replies.error(h.p),
+            replies.add(h.button).children("Add a reply")
+          )
+      }
+    }),
+    CommentForm.Errors(h),
+    submit(h.button).children("Save"),
+    CommentForm.Status(h)
+  )
+}
 ```
 
 ## Two columns

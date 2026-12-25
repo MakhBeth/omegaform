@@ -10,7 +10,7 @@ const Customer = Schema.Struct({
   name: Schema.NonEmptyString,
   notes: Schema.String,
   address: Address,
-  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NonEmptyString }))
+  people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, role: Schema.NullOr(Schema.String) }))
 })
 
 const customer = {
@@ -37,13 +37,13 @@ const Order = Schema.Struct({ code: Schema.NonEmptyString, address: Schema.NullO
 
 const Ticket = Schema.Struct({ id: Schema.String, title: Schema.NonEmptyString })
 
-interface Person {
-  readonly name: string
-  readonly manager: Person | null
+interface Comment {
+  readonly text: string
+  readonly replies: ReadonlyArray<Comment>
 }
-const Person = Schema.Struct({
-  name: Schema.NonEmptyString,
-  manager: Schema.NullOr(Schema.suspend((): Schema.Codec<Person> => Person))
+const Comment = Schema.Struct({
+  text: Schema.NonEmptyString,
+  replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
 })
 
 const form = OmegaForm.init()
@@ -82,7 +82,12 @@ const pageOf = <T, E>(
   })
 }
 
-export const DrawnPage = pageOf("ProductForm", Product, (h, { AutoGen }) => AutoGen(h), { imported: { from: "csv" } })
+export const DrawnPage = pageOf("ProductForm", Product, (h, { AutoGen }) => AutoGen(h), {
+  name: "Lamp",
+  size: "Small",
+  stock: { shelf: "A3", supplier: { city: "Turin" }, quantity: 12 },
+  imported: { from: "csv" }
+})
 
 export const PickPage = pageOf(
   "PickForm",
@@ -127,13 +132,15 @@ export const DrawPage = pageOf(
   customer
 )
 
-export const OptionalPage = pageOf("ParcelForm", Order, (h, { AutoGen }) => AutoGen(h))
+export const OptionalPage = pageOf("ParcelForm", Order, (h, { AutoGen }) => AutoGen(h), { code: "A1" })
 
 export const LeftOutPage = pageOf("TicketForm", Ticket, (h, { AutoGen }) => AutoGen(h, { omit: ["id"] }), {
   title: "The door is stuck"
 })
 
-export const RecursionPage = pageOf("PersonForm", Person, (h, { AutoGen }) => AutoGen(h))
+export const RecursionPage = pageOf("CommentForm", Comment, (h, { AutoGen }) => AutoGen(h), {
+  text: "Nice lamp"
+})
 
 export const ColumnsPage = pageOf(
   "ColumnsForm",
