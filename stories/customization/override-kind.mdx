@@ -1,0 +1,56 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as CustomizationStories from "./customization.stories.ts"
+
+<Meta title="OmegaForm/Customization/Override kind" />
+
+# Override kind
+
+`OmegaForm.init({ inputs })` merges your renderers on top of the built-ins — it never drops the built-ins you didn’t list.
+
+Registering a renderer under a built-in name such as `boolean` replaces that built-in everywhere in every form made from that `form`, while all other built-ins (`email`, `string`, `number`, `date`, …) stay untouched.
+
+<Canvas of={CustomizationStories.OverrideKind} sourceState="none" />
+
+## Override once
+
+Pass the built-in key in `inputs` inside your shared `form` module:
+
+```ts
+// override-form.ts
+import { OmegaForm } from "@omega-effect/form"
+import { switchInput } from "./switch-input.ts"
+
+export const form = OmegaForm.init({
+  inputs: { boolean: switchInput }
+})
+```
+
+## Use without `kind`
+
+Every `Schema.Boolean` field automatically uses the switch without passing `kind`, and `email` keeps using the built-in email input:
+
+```ts
+import { form } from "./override-form.ts"
+
+const NotificationsForm = form.make("NotificationsForm", Notifications)
+
+NotificationsForm.Input(h, "email")
+NotificationsForm.Input(h, "digest", { label: "Weekly digest" })
+NotificationsForm.Input(h, "alerts", { label: "Security alerts" })
+```
+
+## Type safety
+
+An override must accept the same value type as the built-in it replaces:
+
+- `boolean` requires `OmegaForm.renderer<boolean>`
+- `email`, `string`, `textarea`, `date`, `time` require `OmegaForm.renderer<string>`
+- `number`, `range` require `OmegaForm.renderer<number>`
+
+Passing a renderer with a different value type (for example a `number` renderer for `boolean` or `email`) is a compile error.
+
+OmegaForm recommends checkboxes by default in forms — if only some screens should use a switch, register a [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs) instead.
+
+## Full code
+
+<Source of={CustomizationStories.OverrideKind} />

@@ -1,15 +1,15 @@
 import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
-import * as InputsStories from "./inputs.stories.ts"
+import * as CustomizationStories from "./customization.stories.ts"
 
-<Meta title="OmegaForm/Inputs/Custom renderer" />
+<Meta title="OmegaForm/Customization/Custom UI" />
 
-# Custom renderer
+# Custom UI
 
-A score given with stars, drawn by a renderer of this app.
+Build a control from scratch with native HTML and CSS, then connect it to OmegaForm with `OmegaForm.renderer`.
 
-<Canvas of={InputsStories.CustomRenderer} sourceState="none" />
+<Canvas of={CustomizationStories.CustomUi} sourceState="none" />
 
-## Add a renderer
+## Register a renderer
 
 Give it a name in `init`, then ask for it with `kind`. TypeScript accepts it only on fields of its type, here a number.
 
@@ -19,7 +19,7 @@ const form = OmegaForm.init({ inputs: { rating } })
 ReviewForm.Input(h, "score", { kind: "rating" })
 ```
 
-A name that is already there, such as `email`, replaces the built-in input.
+A name that is already there, such as `email`, replaces the built-in input. To register your custom kinds once and share `form` across the whole app, see [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs).
 
 ## Write a renderer
 
@@ -41,4 +41,4 @@ export const rating = OmegaForm.renderer<number>((h, f) =>
 
 ## Full code
 
-<Source of={InputsStories.CustomRenderer} />
+<Source of={CustomizationStories.CustomUi} />

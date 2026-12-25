@@ -1,0 +1,33 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as CustomizationStories from "./customization.stories.ts"
+
+<Meta title="OmegaForm/Customization/Effect UI" />
+
+# Effect UI
+
+Wrap a headless primitive from `effect/ui/kit` inside `OmegaForm.renderer`: Effect UI drives the widget interaction while OmegaForm handles the schema, label, validation and submission.
+
+Pick a day in Effect UI’s `Calendar` with the mouse or use the arrow keys and press Enter.
+Changing the month leaves the selected date alone.
+
+<Canvas of={CustomizationStories.EffectUi} sourceState="none" />
+
+## Connect the kit primitive
+
+The renderer writes `YYYY-MM-DD` with `f.change`. On submit, `Schema.DateFromString` decodes that string to a `Date`.
+
+```ts
+const form = OmegaForm.init({ inputs: { calendar } })
+const Appointment = form.make("Appointment", Schema.Struct({ visit: Schema.DateFromString }))
+
+Appointment.Input(h, "visit", { kind: "calendar", label: "Date of visit" })
+```
+
+- `f.control` puts the id, `aria-invalid`, `aria-describedby` and disabled state on the group
+- `f.labelId` links the group to the wrapper’s `<label>` with `aria-labelledby`
+- `focusout` calls `f.blur()` only when focus leaves the calendar (`!within`)
+- `f.wrap` adds the label, hint, error and tip around it
+
+## Full code
+
+<Source of={CustomizationStories.EffectUi} />

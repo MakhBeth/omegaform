@@ -1,4 +1,4 @@
-import { Array as Arr, Console, Effect, Option, Predicate, Schema } from "effect"
+import { Array as Arr, Console, Effect, Option, pipe, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
@@ -257,15 +257,19 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         .map((path) => formatIssue({ path, key: "validation.empty" }, trans))
     ]
     // A field that draws a whole list shows what is wrong with its items too.
-    const lists = found.length === 0
-      ? []
-      : fields.filter(({ path }) => lookup(root, path, session.state.draft)?.type === "array")
-    const errors = lists.length === 0
-      ? found
-      : found.map(({ message, path }) => ({
-          message,
-          path: lists.find((list) => contains(list.path, path))?.path ?? path
-        }))
+    const errors = pipe(
+      found,
+      Arr.match({
+        onEmpty: () => [],
+        onNonEmpty: (found) => {
+          const lists = fields.filter(({ path }) => lookup(root, path, session.state.draft)?.type === "array")
+          return found.map(({ message, path }) => ({
+            message,
+            path: lists.find((list) => contains(list.path, path))?.path ?? path
+          }))
+        }
+      })
+    )
     return {
       state: session.state,
       errors,

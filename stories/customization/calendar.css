@@ -1,0 +1,72 @@
+.visit-calendar {
+  box-sizing: border-box;
+  min-width: 0;
+  width: min(100%, 21rem);
+  margin: 0;
+  padding: var(--omega-space-2);
+  border: 1px solid var(--omega-border);
+  border-radius: var(--omega-radius);
+  background: var(--omega-surface);
+  color: var(--omega-text);
+}
+
+.visit-calendar[aria-invalid="true"] {
+  border-color: var(--omega-danger);
+}
+
+.visit-calendar .month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.visit-calendar table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+
+.visit-calendar th {
+  font-size: var(--omega-font-size-small);
+  color: var(--omega-text-muted);
+}
+
+.visit-calendar td {
+  padding: 0;
+  text-align: center;
+}
+
+.visit-calendar button {
+  width: min(100%, 2.75rem);
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.visit-calendar .month-nav button {
+  font-size: 1.5rem;
+}
+
+.visit-calendar [data-outside-month] {
+  color: var(--omega-text-muted);
+}
+
+.visit-calendar [data-today] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.visit-calendar button:enabled:hover {
+  background: var(--omega-surface-hover);
+}
+
+.visit-calendar button[data-selected],
+.visit-calendar button[data-selected]:hover {
+  background: var(--omega-accent);
+  color: var(--omega-on-accent);
+}
