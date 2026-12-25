@@ -1,0 +1,54 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as CustomizationStories from "./customization.stories.ts"
+
+<Meta title="OmegaForm/Customization/Custom kind" />
+
+# Custom kind
+
+Register your custom kinds once in a shared module with `OmegaForm.init`, then import that `form` everywhere in your app.
+
+Here `switch` wraps Effect UI’s `Switch` while plain boolean fields keep OmegaForm’s default checkbox.
+
+<Canvas of={CustomizationStories.CustomKind} sourceState="none" />
+
+## Init once
+
+Create one module for your app that registers all shared custom kinds (alongside any shared `wrapper`, `errors`, `classes` or `trans`):
+
+```ts
+// form.ts
+import { OmegaForm } from "@omega-effect/form"
+import { switchInput } from "./switch-input.ts"
+
+export const form = OmegaForm.init({
+  inputs: { switch: switchInput }
+})
+```
+
+## Import and use
+
+Every form in the app imports `form` from that module and uses `kind: "switch"` on boolean fields:
+
+```ts
+import { form } from "./form.ts"
+
+const PreferencesForm = form.make("PreferencesForm", Preferences)
+
+PreferencesForm.Input(h, "digest", { kind: "switch", label: "Weekly digest" })
+PreferencesForm.Input(h, "marketing", { label: "Product updates" })
+```
+
+TypeScript merges your custom kinds on top of all built-ins and carries the resulting registry into every `form.make` call:
+
+- Every built-in kind (`string`, `email`, `number`, `boolean`, `date`, …) stays available as usual.
+- `kind: "switch"` is accepted on `Schema.Boolean` fields and rejected on strings or numbers.
+- Passing an unregistered `kind` is a compile error.
+- Leaving `kind` out still draws the built-in checkbox.
+
+## Override a built-in kind
+
+To replace a built-in input across the whole app instead of opting in with a custom name, pass the built-in key (such as `boolean: switchInput`) in `init` — see [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
+
+## Full code
+
+<Source of={CustomizationStories.CustomKind} />

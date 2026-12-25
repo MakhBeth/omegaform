@@ -1,13 +1,13 @@
 import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
-import * as FormStories from "./form.stories.ts"
+import * as CustomizationStories from "./customization.stories.ts"
 
-<Meta title="OmegaForm/Form/Custom summary" />
+<Meta title="OmegaForm/Customization/Summary" />
 
-# Custom summary
+# Summary
 
 A summary that counts the fields to fix and numbers them.
 
-<Canvas of={FormStories.CustomSummary} sourceState="none" />
+<Canvas of={CustomizationStories.Summary} sourceState="none" />
 
 ## Replace the summary
 
@@ -31,4 +31,4 @@ OmegaForm keeps the element around it, which announces the errors and takes the 
 
 ## Full code
 
-<Source of={FormStories.CustomSummary} />
+<Source of={CustomizationStories.Summary} />

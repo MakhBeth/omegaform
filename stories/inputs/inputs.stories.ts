@@ -2,10 +2,7 @@ import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-
 import { Case } from "effect/ui/testing"
 import "../../src/ui/omega-form.css"
 import "../form/form.css"
-import * as calendar from "./calendar.ts"
 import * as choices from "./choices.ts"
-import * as customRenderer from "./custom-renderer.ts"
-import * as customWrapper from "./custom-wrapper.ts"
 import * as datesAndTimes from "./dates-and-times.ts"
 import * as hintsAndTips from "./hints-and-tips.ts"
 import * as numbers from "./numbers.ts"
@@ -21,16 +18,14 @@ const files = import.meta.glob<string>("./*.ts", { query: "?raw", import: "defau
 
 const sourceOf = (file: string) => files[file]?.replace("../../src/index.ts", "@omega-effect/form")
 
-// The Code panel shows the whole file of the story, then the ones it imports, each under its name.
-const withCode = (story: StoryObj, file: string, ...imported: ReadonlyArray<string>): StoryObj => ({
+// The Code panel shows the whole file of the story.
+const withCode = (story: StoryObj, file: string): StoryObj => ({
   ...story,
   parameters: {
     ...story.parameters,
     docs: {
       source: {
-        code: imported.length === 0
-          ? sourceOf(file)
-          : [file, ...imported].map((name) => `// ${name.slice(2)}\n${sourceOf(name)}`).join("\n\n"),
+        code: sourceOf(file),
         language: "ts"
       }
     }
@@ -62,24 +57,7 @@ export const DatesAndTimes = withCode(
   "./dates-and-times.ts"
 )
 
-export const Calendar = withCode(
-  caseStory(Case.make(calendar.AppointmentPage, { story: {} }).story),
-  "./calendar.ts",
-  "./calendar-input.ts"
-)
-
 export const HintsAndTips = withCode(
   caseStory(Case.make(hintsAndTips.AccountPage, { story: {} }).story),
   "./hints-and-tips.ts"
-)
-
-export const CustomRenderer = withCode(
-  caseStory(Case.make(customRenderer.ReviewPage, { story: {} }).story),
-  "./custom-renderer.ts",
-  "./rating.ts"
-)
-
-export const CustomWrapper = withCode(
-  caseStory(Case.make(customWrapper.AddressPage, { story: {} }).story),
-  "./custom-wrapper.ts"
 )

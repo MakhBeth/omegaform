@@ -1,13 +1,13 @@
 import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
-import * as InputsStories from "./inputs.stories.ts"
+import * as CustomizationStories from "./customization.stories.ts"
 
-<Meta title="OmegaForm/Inputs/Custom wrapper" />
+<Meta title="OmegaForm/Customization/Wrapper" />
 
-# Custom wrapper
+# Wrapper
 
 Every field in a box. The wrapper draws what is around the control: the label, the hint, the error and the tip.
 
-<Canvas of={InputsStories.CustomWrapper} sourceState="none" />
+<Canvas of={CustomizationStories.Wrapper} sourceState="none" />
 
 ## Replace the wrapper
 
@@ -36,4 +36,4 @@ const form = OmegaForm.init({
 
 ## Full code
 
-<Source of={InputsStories.CustomWrapper} />
+<Source of={CustomizationStories.Wrapper} />

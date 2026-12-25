@@ -33,7 +33,7 @@ The last column gives the criteria for [decision 9](../TODO.md#open-decisions). 
 | File upload | Planned example | Try `FileDrop` for drag and drop alongside a keyboard-accessible file picker. |
 | Reordering rows | Rows support adding and removing | Try `SortableList` if reordering is added. Check that focus and row keys follow the moved row. |
 | Range | Native `input type="range"` | Consider `Slider` for an interval with two independently adjustable endpoints. |
-| Calendar | Kit `Calendar` in the [custom renderer example](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-inputs-custom-renderer--docs) | Use it for picking a day from a month. Keep the three text inputs for dates people already know. |
+| Calendar | Kit `Calendar` in the [custom renderer example](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-effect-ui--docs) | Use it for picking a day from a month. Keep the three text inputs for dates people already know. |
 
 For example, with options A, B and C, ticking C then A gives `[A, C]` in OmegaForm. In Effect 4.2.1, `CheckboxGroup` appends each new selection and emits `[C, A]`. A renderer using the kit would still need to restore option order so clearing and reselecting a value leaves the draft unchanged.
 
@@ -65,5 +65,5 @@ For example, with options A, B and C, ticking C then A gives `[A, C]` in OmegaFo
 
 Reach for `effect/ui/kit` (and `Validation`) directly when:
 
-- You are building a custom renderer for OmegaForm, such as wrapping Effect UI's `Calendar` inside `OmegaForm.renderer` ([calendar example](../stories/inputs/calendar-input.ts)) while letting OmegaForm handle the schema, label, validation, and submission.
+- You are building a custom renderer for OmegaForm, such as wrapping Effect UI's `Calendar` inside `OmegaForm.renderer` ([calendar example](../stories/customization/calendar-input.ts)) while letting OmegaForm handle the schema, label, validation, and submission.
 - You want different UX conventions from OmegaForm's (for instance, live `onChange` validation before the first submit, inline `*` required markers, toggle switches, or custom `NumberField` formatting), if you have strong evidence that this will improve UX.

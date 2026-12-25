@@ -4,7 +4,6 @@ import "../../src/ui/omega-form.css"
 import "./form.css"
 import { press } from "../press.ts"
 import * as clear from "./clear.ts"
-import * as customSummary from "./custom-summary.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saving from "./saving.ts"
@@ -58,10 +57,4 @@ export const Refused = withCode(
 export const Clear = withCode(
   caseStory(Case.make(clear.TicketPage, { story: {} }).story),
   "./clear.ts"
-)
-
-export const CustomSummary = withCode(
-  caseStory(Case.make(customSummary.ContactPage, { story: {} }).story),
-  "./custom-summary.ts",
-  "Send"
 )
