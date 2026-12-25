@@ -50,6 +50,24 @@ export const calledName = ({ callee }: ESTree.CallExpression): string | undefine
 export const calledOn = ({ callee }: ESTree.CallExpression): string | undefined =>
   callee.type === "MemberExpression" ? pathOf(callee.object) : undefined
 
+/** `form` in `form.a(…).b(…)`. */
+export const chainStart = (node: Node): Node => {
+  if (node.type === "CallExpression") return chainStart(node.callee)
+  return node.type === "MemberExpression" ? chainStart(node.object) : node
+}
+
+/** The calls up to this one in its chain, last first: `h.button.key(k).disabled(x)`. */
+export const chainBefore = (node: Node | undefined): ReadonlyArray<ESTree.CallExpression> => {
+  if (node?.type !== "CallExpression") return []
+  return [node, ...chainBefore(node.callee.type === "MemberExpression" ? node.callee.object : undefined)]
+}
+
+/** The calls that follow this one in its chain: `submit(b).children(c).disabled(x)`. */
+export const chainAfter = (call: ESTree.CallExpression): ReadonlyArray<ESTree.CallExpression> => {
+  const next = call.parent.type === "MemberExpression" && call.parent.object === call ? call.parent.parent : undefined
+  return next?.type === "CallExpression" && next.callee === call.parent ? [next, ...chainAfter(next)] : []
+}
+
 /** The value of `key` in an object literal. */
 export const property = (node: Node | undefined, key: string): Node | undefined =>
   node?.type === "ObjectExpression"

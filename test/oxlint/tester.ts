@@ -11,3 +11,9 @@ export const page = (
   body: string,
   { before = "", parts = "{ root, submit, array, tag }" }: { readonly parts?: string; readonly before?: string } = {}
 ): string => `${before}\nconst Page = { view: (h) => A.Form(h, { view: (${parts}) => ${body} }) }`
+
+/** The same page, with `children` inside `root`. */
+export const drawn = (...children: ReadonlyArray<string>): string =>
+  page(`root(h.form).children(${children.join(", ")})`)
+
+export const input = (path: string): string => `A.Input(h, "${path}")`

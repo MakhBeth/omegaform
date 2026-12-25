@@ -28,6 +28,10 @@ export interface DrawnForm {
   readonly drawn: (component: Component) => ReadonlyArray<ESTree.CallExpression>
   /** Calls of a part of the view, in source order. */
   readonly part: (name: "root" | "submit" | "array") => ReadonlyArray<ESTree.CallExpression>
+  /** Kept in a variable: the code doesn't say where it is drawn. */
+  readonly isKept: (node: Node) => boolean
+  /** The `make` of this form, when it is in this file. */
+  readonly made: ESTree.CallExpression | undefined
   /** A helper gets `h` or all the parts: it may draw anything. */
   readonly hasUnseenHelper: boolean
 }
@@ -61,6 +65,11 @@ const drawnBy = (call: ESTree.CallExpression): Drawn | undefined => {
 const viewOf = (call: ESTree.CallExpression): InlineFunction | undefined => {
   const view = property(call.arguments[1], "view")
   return isFunction(view) && drawnBy(call)?.component === "Form" ? view : undefined
+}
+
+const madeBy = (call: ESTree.CallExpression, source: string | Node | undefined): ESTree.CallExpression | undefined => {
+  const init = declarationSeen(call, ({ id }) => id === source || nameOf(id) === source)?.init
+  return init?.type === "CallExpression" && calledName(init) === "make" ? init : undefined
 }
 
 const nameOf = (node: Node | undefined): string | undefined => node?.type === "Identifier" ? node.name : undefined
@@ -99,6 +108,8 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
         return drawn?.component === component && drawn.source === source
       }),
     part: (name) => callsOf(parts, name).filter(isOurs),
+    isKept: (node) => isInVariable(node, isInside(node, view) ? view : region),
+    made: madeBy(call, source),
     hasUnseenHelper: callsIn(region).some((candidate) =>
       /^[a-z]/.test(calledName(candidate) ?? "")
       && gives(candidate, [h, ...parts.whole, ...root])
