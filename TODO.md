@@ -2,8 +2,8 @@
 
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested and documented (2026-12-25).
-**Next step:** the reviews of the whole branch, then the merge, which waits for Davide. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
+**Now:** phase 7, AutoGen, on the branch `feat/autogen`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
+**Next step:** the merge, which waits for Davide. VoiceOver on the rows of phase 6 and on the sections of phase 7 is still to be tried by a person.
 
 ## Where to pick up
 
@@ -23,7 +23,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 5. CSS | Tokens in the Open Props style, `omega-form.css`, control states | ✅ done, on `main` |
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
-| 7. AutoGen | Whole form generated from the Schema | 🔄 built, reviews and merge left |
+| 7. AutoGen | Whole form generated from the Schema | 🔄 built and reviewed, merge left |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` stays out of `verify`, as in dataduck. On 2026-12-21 it reports 4 errors already on `main`: manual `_tag` comparisons in `form.ts` and literal `_tag` reports in `errors.ts` and `input.ts`. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
@@ -410,6 +410,8 @@ Known limits:
 - Two functions of one `draw` that need two different services want them written down: `Form.AutoGen<Message, SearchCity | SearchPerson>(h, { draw: … })`. With one service, or none, TypeScript finds it alone.
 
 Review of the plan, 2026-12-24: Codex, 3 rounds, 12 findings: 11 fixed, 1 (F4, a default that fails) written as a known limit; approved. Codex log: `/tmp/codex-review-chat-1798151268-98577.md`.
+
+Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 simplified); Poteto (PASS WITH FOLLOW UPS, 3 minor findings, written as known limits); Codex (3 rounds, 9 findings: 6 fixed, 3 withdrawn and written as known limits; approved). Codex log: `/tmp/codex-review-chat-1798204709-38067.md`.
 
 ## Phase 8. Release
 
