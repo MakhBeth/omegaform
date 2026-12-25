@@ -1,5 +1,4 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
@@ -13,6 +12,14 @@ import {
   UX_TEST_COUNT
 } from "./metrics.ts"
 import { type Arm, buildPrompt, type Scenario } from "./prompts.ts"
+import {
+  assertCandidateIntegrity,
+  computeFullPass,
+  type FailedAssertion,
+  parseVitestReport,
+  preserveGenInfraError,
+  sha256
+} from "./scoring.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, "..", "..")
@@ -94,12 +101,6 @@ const parseArgs = (argv: ReadonlyArray<string>): CliOptions => {
   return { runs, model, effort, scenario, label, staticOnly, replay, update, overwrite }
 }
 
-interface FailedAssertion {
-  readonly title: string
-  readonly category: "core" | "ux" | "other"
-  readonly message: string
-}
-
 interface TrialResult {
   readonly arm: Arm
   readonly run: number
@@ -126,6 +127,9 @@ interface TrialResult {
   readonly tscOutput: ReadonlyArray<string>
   readonly vitestExitCode: number | null
   readonly vitestSuccess: boolean
+  readonly observedTotal: number
+  readonly observedCore: number
+  readonly observedUx: number
   readonly testsPassed: number
   readonly testsFailed: number
   readonly testsTotal: number
@@ -137,10 +141,8 @@ interface TrialResult {
   readonly fullPass: boolean
 }
 
-const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
-
 const harnessHashes = () => {
-  const files = ["contract.ts", "harness.ts", "suite.ts", "prompts.ts", "metrics.ts", "eval.ts"] as const
+  const files = ["contract.ts", "harness.ts", "suite.ts", "prompts.ts", "metrics.ts", "scoring.ts", "eval.ts"] as const
   return Object.fromEntries(files.map((file) => [file, sha256(readFileSync(join(here, file), "utf8"))]))
 }
 
@@ -259,33 +261,6 @@ const parseCodexStream = (jsonl: string) => {
   }
 }
 
-const computeFullPass = (fields: {
-  readonly exitCode: number | null
-  readonly genInfraError: string | null
-  readonly verifyInfraError: string | null
-  readonly armValid: boolean
-  readonly tscExitCode: number | null
-  readonly tscErrors: number
-  readonly vitestExitCode: number | null
-  readonly vitestSuccess: boolean
-  readonly testsPassed: number
-  readonly testsFailed: number
-  readonly corePassed: number
-  readonly uxPassed: number
-}): boolean =>
-  fields.exitCode === 0
-  && fields.genInfraError === null
-  && fields.verifyInfraError === null
-  && fields.armValid
-  && fields.tscExitCode === 0
-  && fields.tscErrors === 0
-  && fields.vitestExitCode === 0
-  && fields.vitestSuccess
-  && fields.testsPassed === EXPECTED_TEST_COUNT
-  && fields.testsFailed === 0
-  && fields.corePassed === CORE_TEST_COUNT
-  && fields.uxPassed === UX_TEST_COUNT
-
 const evaluateCandidate = (
   invocationDir: string,
   arm: Arm,
@@ -309,6 +284,9 @@ const evaluateCandidate = (
       tscOutput: [] as ReadonlyArray<string>,
       vitestExitCode: null,
       vitestSuccess: false,
+      observedTotal: 0,
+      observedCore: 0,
+      observedUx: 0,
       testsPassed: 0,
       testsFailed: EXPECTED_TEST_COUNT,
       testsTotal: EXPECTED_TEST_COUNT,
@@ -405,70 +383,29 @@ const evaluateCandidate = (
     else if (vitestRes.signal !== null) browserInfraError = `vitest terminated by signal ${vitestRes.signal}`
     else if (!existsSync(reportPath)) browserInfraError = "vitest produced no JSON report"
 
-    let passed = 0
-    let corePassed = 0
-    let coreSeen = 0
-    let uxPassed = 0
-    let uxSeen = 0
-    let vitestSuccess = false
-    const failedTests: Array<FailedAssertion> = []
-    let assertionsTotal = 0
+    let parsedReport = {
+      vitestSuccess: false,
+      observedTotal: 0,
+      observedCore: 0,
+      observedUx: 0,
+      testsPassed: 0,
+      testsFailed: EXPECTED_TEST_COUNT,
+      corePassed: 0,
+      uxPassed: 0,
+      failedTests: [] as ReadonlyArray<FailedAssertion>,
+      runnerInfraError: null as string | null
+    }
 
     if (browserInfraError === null) {
       try {
-        const parsed = JSON.parse(readFileSync(reportPath, "utf8")) as {
-          readonly success?: boolean
-          readonly testResults?: ReadonlyArray<{
-            readonly status?: string
-            readonly message?: string
-            readonly assertionResults?: ReadonlyArray<{
-              readonly title: string
-              readonly status: string
-              readonly failureMessages?: ReadonlyArray<string>
-            }>
-          }>
-        }
-        vitestSuccess = parsed.success === true
-        const assertions = parsed.testResults?.flatMap((file) => file.assertionResults ?? []) ?? []
-        assertionsTotal = assertions.length
-        for (const assertion of assertions) {
-          const category = assertion.title.includes("[core]")
-            ? "core"
-            : assertion.title.includes("[ux]")
-              ? "ux"
-              : "other"
-          if (category === "core") coreSeen++
-          else if (category === "ux") uxSeen++
-          if (assertion.status === "passed") {
-            passed++
-            if (category === "core") corePassed++
-            if (category === "ux") uxPassed++
-          } else {
-            failedTests.push({
-              title: assertion.title,
-              category,
-              message: (assertion.failureMessages?.[0] ?? "Assertion failed").split("\n").slice(0, 4).join(" | ")
-            })
-          }
-        }
-        if (assertionsTotal !== EXPECTED_TEST_COUNT || coreSeen !== CORE_TEST_COUNT || uxSeen !== UX_TEST_COUNT) {
-          const loadError = parsed.testResults?.map((f) => f.message ?? "").filter((m) => m.length > 0).join("; ")
-          failedTests.push({
-            title: "Module load/execution",
-            category: "other",
-            message: loadError
-              || `Expected ${EXPECTED_TEST_COUNT} assertions (${CORE_TEST_COUNT} core, ${UX_TEST_COUNT} ux), got ${assertionsTotal} (${coreSeen} core, ${uxSeen} ux)`
-          })
-        } else if (passed === EXPECTED_TEST_COUNT && (vitestRes.status !== 0 || !vitestSuccess)) {
-          browserInfraError = `vitest reported ${passed}/${EXPECTED_TEST_COUNT} passed but exited with status=${String(vitestRes.status)}, success=${String(vitestSuccess)}`
-        }
+        parsedReport = parseVitestReport(readFileSync(reportPath, "utf8"), vitestRes.status)
+        browserInfraError = parsedReport.runnerInfraError
       } catch (err) {
         browserInfraError = `Could not parse Vitest JSON report: ${String(err)}`
       }
     }
 
     const verifyInfraError = tscInfraError ?? browserInfraError
-    const testsFailed = EXPECTED_TEST_COUNT - passed
 
     return {
       verifyInfraError,
@@ -481,15 +418,18 @@ const evaluateCandidate = (
       tscErrors,
       tscOutput: allDiagnostics.slice(0, 12),
       vitestExitCode: vitestRes.status,
-      vitestSuccess,
-      testsPassed: passed,
-      testsFailed,
+      vitestSuccess: parsedReport.vitestSuccess,
+      observedTotal: parsedReport.observedTotal,
+      observedCore: parsedReport.observedCore,
+      observedUx: parsedReport.observedUx,
+      testsPassed: parsedReport.testsPassed,
+      testsFailed: parsedReport.testsFailed,
       testsTotal: EXPECTED_TEST_COUNT,
-      corePassed,
+      corePassed: parsedReport.corePassed,
       coreTotal: CORE_TEST_COUNT,
-      uxPassed,
+      uxPassed: parsedReport.uxPassed,
       uxTotal: UX_TEST_COUNT,
-      failedTests
+      failedTests: parsedReport.failedTests
     }
   } finally {
     rmSync(trialDir, { recursive: true, force: true })
@@ -587,10 +527,14 @@ const runTrial = (
     tscErrors: evaluated.tscErrors,
     vitestExitCode: evaluated.vitestExitCode,
     vitestSuccess: evaluated.vitestSuccess,
+    observedTotal: evaluated.observedTotal,
+    observedCore: evaluated.observedCore,
+    observedUx: evaluated.observedUx,
     testsPassed: evaluated.testsPassed,
     testsFailed: evaluated.testsFailed,
     corePassed: evaluated.corePassed,
-    uxPassed: evaluated.uxPassed
+    uxPassed: evaluated.uxPassed,
+    failedTestsCount: evaluated.failedTests.length
   })
 
   return {
@@ -619,6 +563,9 @@ const runTrial = (
     tscOutput: evaluated.tscOutput,
     vitestExitCode: evaluated.vitestExitCode,
     vitestSuccess: evaluated.vitestSuccess,
+    observedTotal: evaluated.observedTotal,
+    observedCore: evaluated.observedCore,
+    observedUx: evaluated.observedUx,
     testsPassed: evaluated.testsPassed,
     testsFailed: evaluated.testsFailed,
     testsTotal: evaluated.testsTotal,
@@ -705,9 +652,11 @@ const replayResults = (jsonPath: string, update: boolean) => {
   try {
     for (const trial of saved.trials) {
       const code = readFileSync(join(repoRoot, trial.candidateFile), "utf8")
+      // Verify the saved candidate matches its recorded SHA-256 before evaluating (F48).
+      const verifiedHash = assertCandidateIntegrity(trial.candidateFile, trial.candidateSha256, code)
       const check = evaluateCandidate(invocationDir, trial.arm, trial.run, code)
       // Preserve generation-time failure status: replay can never turn a failed generation into a pass.
-      const genInfraError = trial.genInfraError ?? (trial.exitCode !== 0 ? `codex exited with status ${String(trial.exitCode)}` : null)
+      const genInfraError = preserveGenInfraError(trial.exitCode, trial.genInfraError)
       const infraError = genInfraError ?? check.verifyInfraError
       const fullPass = computeFullPass({
         exitCode: trial.exitCode,
@@ -718,14 +667,18 @@ const replayResults = (jsonPath: string, update: boolean) => {
         tscErrors: check.tscErrors,
         vitestExitCode: check.vitestExitCode,
         vitestSuccess: check.vitestSuccess,
+        observedTotal: check.observedTotal,
+        observedCore: check.observedCore,
+        observedUx: check.observedUx,
         testsPassed: check.testsPassed,
         testsFailed: check.testsFailed,
         corePassed: check.corePassed,
-        uxPassed: check.uxPassed
+        uxPassed: check.uxPassed,
+        failedTestsCount: check.failedTests.length
       })
       updatedTrials.push({
         ...trial,
-        candidateSha256: sha256(code),
+        candidateSha256: verifiedHash,
         genInfraError,
         verifyInfraError: check.verifyInfraError,
         infraError,
@@ -739,6 +692,9 @@ const replayResults = (jsonPath: string, update: boolean) => {
         tscOutput: check.tscOutput,
         vitestExitCode: check.vitestExitCode,
         vitestSuccess: check.vitestSuccess,
+        observedTotal: check.observedTotal,
+        observedCore: check.observedCore,
+        observedUx: check.observedUx,
         testsPassed: check.testsPassed,
         testsFailed: check.testsFailed,
         testsTotal: check.testsTotal,
@@ -750,6 +706,9 @@ const replayResults = (jsonPath: string, update: boolean) => {
         fullPass
       })
       const match = check.tscErrors === trial.tscErrors
+        && check.observedTotal === trial.observedTotal
+        && check.observedCore === trial.observedCore
+        && check.observedUx === trial.observedUx
         && check.corePassed === trial.corePassed
         && check.uxPassed === trial.uxPassed
         && check.testsPassed === trial.testsPassed
@@ -785,6 +744,8 @@ const replayResults = (jsonPath: string, update: boolean) => {
     const prov = gitProvenance()
     const next = {
       ...saved,
+      dirty: saved["dirty"] ?? "unknown",
+      promptSourceCommit: saved["promptSourceCommit"] ?? "d8c9dc7",
       verifiedAtCommit: prov.commit,
       verifiedDirty: prov.dirty,
       harnessHashes: harnessHashes(),
@@ -874,6 +835,7 @@ const output = {
   date,
   commit: prov.commit,
   dirty: prov.dirty,
+  promptSourceCommit: prov.commit,
   verifiedAtCommit: prov.commit,
   verifiedDirty: prov.dirty,
   effectVersion,
