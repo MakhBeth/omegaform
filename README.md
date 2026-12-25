@@ -1,28 +1,63 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
+OmegaForm turns an [Effect](https://effect.website) Schema into a strictly typed, accessible Effect UI form — with validation, error summaries, focus management, saving states and server rejections built in.
 
-Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
+**[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
+
+```ts
+import { Schema } from "effect"
+import { OmegaForm } from "@omega-effect/form"
+
+const Invite = Schema.Struct({
+  name: Schema.NonEmptyString,
+  email: Schema.String.check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/)).annotate({ format: "email" }),
+  role: Schema.Literals(["Member", "Admin"]),
+  note: Schema.NullOr(Schema.String)
+})
+
+const InviteForm = OmegaForm.init().make("InviteForm", Invite, {
+  save: (invite) => SaveInvite.make({ invite })
+})
+
+// Inside an Effect UI component view:
+InviteForm.Form(h, {
+  props: { initial: { name: "Ada" } },
+  onEmit: { Submitted: ({ value }) => Message.Sent({ summary: value }) },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      InviteForm.AutoGen(h),
+      InviteForm.Errors(h),
+      submit(h.button).children("Send invite"),
+      InviteForm.Status(h)
+    )
+})
+```
+
+<a href="https://makhbeth.github.io/omegaform/">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/demo-light.png">
+  <img src="assets/demo-light.png" width="460" alt="Interactive OmegaForm Invite demo showing labels, radio choices, optional marker, and accessible error summary">
+</picture>
+</a>
+
+<!-- readme-hero-end -->
 
 ## Why OmegaForm
 
-- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer tokens for coding agents to spend generating and editing forms.
-- **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by tests. Instead of leaving subtle interaction and accessibility details to the non-deterministic output of an AI, OmegaForm turns them into deterministic, reusable behaviour.
+Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
+
+- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and an order of magnitude fewer tokens for coding agents to generate and edit.
+- **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by browser tests. Instead of leaving subtle interaction and accessibility details to non-deterministic AI output, OmegaForm turns them into deterministic, reusable behaviour.
 - **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring.
 
 Effect UI already provides headless form primitives (`effect/ui/kit`) and a `Validation` module. See [OmegaForm and Effect UI](docs/effect-ui.md) for how they differ, what OmegaForm builds on from the kit, and when to use each.
 
 **[Open decision 9](TODO.md#open-decisions).** Before adding or replacing a control, review the [comparison of native HTML, Effect UI Kit and custom renderers](docs/effect-ui.md#choosing-a-control) against our [UX principles](#ux-principles).
 
-## Principles
-
-- **User-centric.** When the needs of the person filling in the form and the developer's convenience conflict, the person wins. The [UX principles](#ux-principles) spell out what that means.
-- **Write your schema once.** Fields, labels, types and validation all come from the same Effect schema. Nothing is declared twice.
-- **If it compiles, it works.** A wrong path, initial value or binding is a compile error, not a bug to find in the browser.
-- **Accessible by default.** Labels, focus and error messages work without setup. You don't have to remember to turn them on.
-- **Opinionated, with a way out.** There is one recommended way to do things, and custom renderers for when it doesn't fit.
-
 ## Example
+
+When you want explicit control over every field's placement, bind each field by typed path with `Input`:
 
 ```ts
 import { Schema } from "effect"
@@ -71,6 +106,14 @@ SignupForm.Form(h, {
 ```
 
 The options, each with an example, are in [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen-basics--docs).
+
+## Principles
+
+- **User-centric.** When the needs of the person filling in the form and the developer's convenience conflict, the person wins. The [UX principles](#ux-principles) spell out what that means.
+- **Write your schema once.** Fields, labels, types and validation all come from the same Effect schema. Nothing is declared twice.
+- **If it compiles, it works.** A wrong path, initial value or binding is a compile error, not a bug to find in the browser.
+- **Accessible by default.** Labels, focus and error messages work without setup. You don't have to remember to turn them on.
+- **Opinionated, with a way out.** There is one recommended way to do things, and custom renderers for when it doesn't fit.
 
 ## Styling
 
@@ -139,3 +182,18 @@ For example, if two passwords differ, editing either one can resolve the mismatc
 ### Review before sending
 
 Every multi-step form ends with a review step. Show the answers, mask secrets and let people go back to edit without losing their work. Submitting an intermediate step advances to the next one. Only confirmation on the review step sends the form.
+
+## AI agent and code benchmark
+
+Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeatable `contacts` array with `minLength(1)`, tagged union `payout` branches, nullable `notes`, saving state and server `Rejected` errors) verified in Chromium against a shared 12-test UX and accessibility suite ([full benchmark and methodology](docs/benchmark.md)):
+
+| Comparison (same 12 Chromium UX & a11y checks) | Manual Effect UI | OmegaForm | Impact |
+| --- | ---: | ---: | --- |
+| **Reference file (`AutoGen` / explicit `Input`)** | 347 LOC (3,734 tokens) | **26 / 48 LOC** (**255 / 478** tokens) | **13.3× / 7.2× fewer LOC** |
+| **AI agent — output tokens** (natural prompt, median of 3) | 4,522 | **311** | **14.5× fewer** (-93.1%) |
+| **AI agent — generated LOC** (natural prompt, median of 3) | 604 | **37** | **16.3× fewer** (-93.9%) |
+| **AI agent — TypeScript errors** (total / median) | 16 / 7 | **0 / 0** | **0 compile errors** |
+| **AI agent — UX & a11y checks passed** (median) | 4 / 12 (0/3 full pass) | **12 / 12** (3/3 full pass) | **deterministic UX** |
+| **AI agent — generation time** (median) | 95.4 s | **10.7 s** | **8.9× faster** |
+
+Even when every one of the 12 UX rules is spelled out explicitly in the prompt so the manual arm reaches 12/12, OmegaForm still uses **14.2× fewer output tokens** (283 vs 4,024), **13.3× fewer LOC** (36 vs 477), and **8.1× less wall time** (10.5 s vs 84.7 s).

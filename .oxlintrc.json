@@ -168,6 +168,8 @@
     "**/*.js",
     "**/*.jsx",
     "**/vitest.config.ts",
+    "bench/agent/vitest.eval.config.ts",
+    "bench/agent/.tmp/**",
     "**/eslint.*.mjs",
     "**/CHANGELOG.md",
     // the vendored anti-slop plugin: kept as upstream wrote it, so an update stays a readable diff

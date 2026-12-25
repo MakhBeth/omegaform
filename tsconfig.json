@@ -16,5 +16,6 @@
     "declaration": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "test", "stories", "bench", ".storybook"]
+  "include": ["src", "test", "stories", "bench", ".storybook"],
+  "exclude": ["bench/agent/.tmp"]
 }

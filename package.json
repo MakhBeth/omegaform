@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "node bench/run.ts",
+    "bench:agent": "node bench/agent/eval.ts",
     "verify": "pnpm check && pnpm lint && pnpm test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"

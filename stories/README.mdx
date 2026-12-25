@@ -1,12 +1,76 @@
-import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+import { Markdown, Meta, Story } from "@storybook/addon-docs/blocks"
 import readme from "../README.md?raw"
+import * as IntroStories from "./intro/intro.stories.ts"
+import "./intro/intro.css"
 
 export const repoBlob = "https://github.com/MakhBeth/omegaform/blob/main/"
-export const content = readme.replace(
-  /\]\((?!https?:\/\/|#|mailto:|assets\/)([^)]+)\)/g,
-  `](${repoBlob}$1)`
+export const heroMarker = "<!-- readme-hero-end -->"
+export const body = readme.includes(heroMarker)
+  ? readme.slice(readme.indexOf(heroMarker) + heroMarker.length).trimStart()
+  : readme
+
+export const content = body
+  .replace(/\]\(docs\/benchmark\.md\)/g, "](?path=/docs/omegaform-benchmark--docs)")
+  .replace(/\]\((?!https?:\/\/|#|mailto:|assets\/|\?path=)([^)]+)\)/g, `](${repoBlob}$1)`)
+
+export const heroCode = `\`\`\`ts
+import { Schema } from "effect"
+import { OmegaForm } from "@omega-effect/form"
+
+const Email = Schema.String
+  .check(Schema.isPattern(/^[^\\s@]+@[^\\s@]+$/))
+  .annotate({ format: "email" })
+
+const Invite = Schema.Struct({
+  name: Schema.NonEmptyString,
+  email: Email,
+  role: Schema.Literals(["Member", "Admin"]),
+  note: Schema.NullOr(Schema.String)
+})
+
+const InviteForm = OmegaForm.init().make(
+  "InviteForm",
+  Invite,
+  { save: (invite) => SaveInvite.make({ invite }) }
 )
 
+// Inside an Effect UI component view:
+InviteForm.Form(h, {
+  props: { initial: { name: "Ada" } },
+  onEmit: {
+    Submitted: ({ value }) => Message.Sent({ value })
+  },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      InviteForm.AutoGen(h),
+      InviteForm.Errors(h),
+      submit(h.button).children("Send invite"),
+      InviteForm.Status(h)
+    )
+})
+\`\`\``
+
 <Meta title="OmegaForm/README" />
+
+<p><img src="assets/logo.svg" alt="OmegaForm" width="176" /></p>
+
+OmegaForm turns an [Effect](https://effect.website) Schema into a strictly typed, accessible Effect UI form — with validation, error summaries, focus management, saving states and server rejections built in.
+
+<div className="omega-hero">
+  <div className="omega-hero-pane omega-hero-code">
+    <div className="omega-hero-label">Schema + form view</div>
+    <Markdown>{heroCode}</Markdown>
+  </div>
+  <div className="omega-hero-pane">
+    <div className="omega-hero-label">Live interactive form</div>
+    <div className="omega-hero-demo">
+      <Story of={IntroStories.Invite} />
+      <div className="omega-hero-hint">
+        Press <strong>Send invite</strong> empty to see validation, focus and the error summary.
+        Enter <code>taken@example.com</code> to trigger a server rejection, or any valid email to watch the saving state.
+      </div>
+    </div>
+  </div>
+</div>
 
 <Markdown>{content}</Markdown>

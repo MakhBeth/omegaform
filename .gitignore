@@ -4,3 +4,4 @@ coverage
 storybook-static
 .DS_Store
 .impeccable
+bench/agent/.tmp

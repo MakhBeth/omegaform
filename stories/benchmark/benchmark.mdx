@@ -1,0 +1,12 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+import benchmark from "../../docs/benchmark.md?raw"
+
+export const repoBlob = "https://github.com/MakhBeth/omegaform/blob/main/"
+export const content = benchmark.replace(
+  /\]\((?!https?:\/\/|#|mailto:|assets\/|\?path=)([^)]+)\)/g,
+  (_, target) => `](${repoBlob}${target.replace(/^\.\.\//, "")})`
+)
+
+<Meta title="OmegaForm/Benchmark" />
+
+<Markdown>{content}</Markdown>
