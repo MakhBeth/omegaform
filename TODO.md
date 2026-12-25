@@ -3,7 +3,7 @@
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** phase 8, the release. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Next step:** phase 8, the release, starting with the oxlint plugin: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md), reviewed by Codex (3 rounds, 10 findings, all fixed) and not started. The branch `chore/anti-slop-in-verify` holds both, and isn't on `main` yet. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
