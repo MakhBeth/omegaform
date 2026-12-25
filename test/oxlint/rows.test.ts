@@ -24,6 +24,10 @@ tester.run("require-status-with-rows", requireStatusWithRows, {
     },
     { code: drawn(`array("people").rows.map((p) => p.remove(h.button))`), errors: [{ messageId: "missing" }] },
     {
+      code: page(`{ const rows = array("people").rows; return root(h.form).children(rows.map((p) => p.remove(h.button))) }`),
+      errors: [{ messageId: "missing" }]
+    },
+    {
       code: people(`people.rows.map((person) => {
         const phones = array(\`\${person.path}.phones\`)
         return phones.rows.map((phone) => phone.remove(h.button))
@@ -57,6 +61,14 @@ tester.run("require-add-with-rows", requireAddWithRows, {
     {
       code: people(rows, `array("pets").add(h.button)`),
       errors: [{ messageId: "missing", data: { list: "people" } }]
+    },
+    {
+      // Two lists of phones: only the one of the companies has a button.
+      code: drawn(
+        "team.map((row) => array(`${row.path}.phones`).rows.map((p) => p.root(h.div)))",
+        "firms.map((row) => [array(`${row.path}.phones`).rows.map((p) => p.root(h.div)), array(`${row.path}.phones`).add(h.button)])"
+      ),
+      errors: [{ messageId: "missing", data: { list: "array(`${row.path}.phones`)" } }]
     }
   ]
 })

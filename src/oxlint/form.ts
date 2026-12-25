@@ -19,6 +19,7 @@ import {
   type Node,
   programOf,
   property,
+  reads,
   taken,
   uses
 } from "./ast.ts"
@@ -102,8 +103,14 @@ const listAt = (call: ESTree.CallExpression): List => {
   }
 }
 
+/** Follows `const rows = people.rows`. */
+const readsOf = (node: Node): ReadonlyArray<Node> => {
+  const name = node.parent?.type === "VariableDeclarator" ? nameOf(node.parent.id) : undefined
+  return name === undefined ? [node] : reads(blockOf(node), name)
+}
+
 const rowsOf = (list: List): ReadonlyArray<InlineFunction> =>
-  list.uses("rows").flatMap(({ parent }) =>
+  list.uses("rows").flatMap(readsOf).flatMap(({ parent }) =>
     parent?.type === "MemberExpression" && parent.parent.type === "CallExpression" && parent.parent.callee === parent
       ? parent.parent.arguments.filter(isFunction)
       : []

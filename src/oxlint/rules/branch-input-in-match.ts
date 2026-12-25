@@ -1,6 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins"
-import { Array as Arr, Predicate } from "effect"
-import { ancestors, calledName, descendants, isFunction, isOnMatch, isRead, localNames, type Node } from "../ast.ts"
+import { Predicate } from "effect"
+import { ancestors, calledName, descendants, haveSameItems, isOnMatch, type Node, rowsIn } from "../ast.ts"
 import { formVisitor } from "../form.ts"
 
 export const branchInputInMatch: Rule = {
@@ -39,17 +39,9 @@ interface Path {
   readonly rows: ReadonlyArray<Node | undefined>
 }
 
-const rowsIn = (expression: Node): ReadonlyArray<Node | undefined> =>
-  descendants(expression).flatMap((node) =>
-    node.type === "Identifier" && isRead(node)
-      ? [ancestors(node).find((around) => isFunction(around) && around.params.flatMap(localNames).includes(node.name))]
-      : []
-  )
-
 const isUnder = (path: Path, container: Path): boolean =>
   path.text.startsWith(`${container.text}.`)
-  && path.rows.length === container.rows.length
-  && Arr.zip(path.rows, container.rows).every(([row, other]) => row === other)
+  && haveSameItems(path.rows, container.rows)
 
 const isOnBranch = (call: Node, view: Node): boolean =>
   ancestors(call, view).some((around) => {

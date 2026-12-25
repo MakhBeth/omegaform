@@ -204,3 +204,17 @@ export const blockOf = (node: Node): Node =>
 
 export const isInVariable = (node: Node, stop?: Node): boolean =>
   ancestors(node, stop).some(({ type }) => type === "VariableDeclarator")
+
+/** The functions whose parameters an expression names: two rows called `row` may be of two lists. */
+export const rowsIn = (expression: Node): ReadonlyArray<Node | undefined> =>
+  descendants(expression).flatMap((node) =>
+    node.type === "Identifier" && isRead(node)
+      ? [ancestors(node).find((around) => isFunction(around) && around.params.flatMap(localNames).includes(node.name))]
+      : []
+  )
+
+export const haveSameItems = (
+  some: ReadonlyArray<Node | undefined>,
+  others: ReadonlyArray<Node | undefined>
+): boolean =>
+  some.length === others.length && Arr.zip(some, others).every(([one, other]) => one === other)
