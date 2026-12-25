@@ -53,7 +53,7 @@ SupplierForm.Form(h, {
 | A struct that can be missing, such as one in \`Schema.NullOr\` | "Add Address", then the section with "Remove" |
 | A list of structs or of texts | A title, the rows, and "Add another" |
 | A union with a \`_tag\` | The radio buttons of the tag, then the fields of the branch |
-| A union in which a branch has no \`_tag\`, a tuple, a record, \`Schema.Unknown\`, \`Schema.Date\` | Nothing, with a warning in the console |
+| A union in which a branch has no \`_tag\` or two share one, a tuple, a record, \`Schema.Unknown\`, \`Schema.Date\` | Nothing, with a warning in the console |
 `}</Markdown>
 
 Here `imported` is a record, so it isn't on the page. Press **Save**: the value from `initial` is still there.

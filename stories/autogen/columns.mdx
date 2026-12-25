@@ -51,7 +51,7 @@ pick: values.name === "" ? ["name"] : ["notes", "name"] // loses the focus
 pick: values.name === "" ? ["name"] : ["name", "notes"] // keeps it
 ```
 
-## A struct that can be missing
+## Lists and optional structs
 
 A [struct that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be-missing--docs) goes whole in one of the two. Split, it has two "Add Address":
 
@@ -59,4 +59,19 @@ A [struct that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be
 // address: Schema.NullOr(Address)
 ParcelForm.AutoGen(h, { pick: ["address.street"] }),
 ParcelForm.AutoGen(h, { omit: ["address.street"] })
+```
+
+A list goes whole in one of the two as well. Split, its rows and its "Add another" are there twice, and the focus goes to the first:
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["people.name"] }),
+CustomerForm.AutoGen(h, { omit: ["people.name"] })
+```
+
+Give a name the same label in both. The error summary takes the last one:
+
+```ts
+CustomerForm.AutoGen(h, { pick: ["people"], labelMap: { people: "Employees" } }),
+CustomerForm.AutoGen(h, { omit: ["people"], labelMap: { people: "Clients" } })
+// Above the list: "Employees". In the summary: "Clients"
 ```
