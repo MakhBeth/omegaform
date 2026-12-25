@@ -26,3 +26,17 @@ form .error {
 form .tip {
   font-size: 0.75em;
 }
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 24rem;
+  margin-block-end: 1.5rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.page-header > p {
+  margin: 0;
+  font-weight: 600;
+}

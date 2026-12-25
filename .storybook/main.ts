@@ -13,7 +13,7 @@ export default defineMain({
         "README",
         "Benchmark",
         "Form",
-        ["Ready", "With errors", "Saving", "Refused", "Clear"],
+        ["Ready", "With errors", "Saving", "Refused", "Clear", "Submit outside"],
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Dates and times", "Hints and tips"],
         "Rows and branches",

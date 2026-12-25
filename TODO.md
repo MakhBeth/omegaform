@@ -3,7 +3,7 @@
 Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Next step:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside. Then phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -26,7 +26,9 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
 | 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
+| 7.bis. Values from outside | A clean form after saving, a field written from outside | ⬜ next |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
+| 9. Unsaved changes | Persistence, a warning before leaving | ⬜ after v1 |
 
 Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field benchmark and saves `bench/results/<date>-<label>.json`, `pnpm check` type-checks, `pnpm lint` runs oxlint (effect-app rules, Effect rules from `@effect/tsgo`, formatting with `@stylistic`), `pnpm lint-fix` fixes what it can, `pnpm test` runs tests in Node and Chromium (the first time requires `pnpm exec playwright install chromium`). `pnpm lint:anti-slop` is part of `verify` since 2026-12-25, so an error there stops the CI too. It skips `bench/agent` and `bench/results`: the published results record the hashes of those scripts. The four rules on `unknown` are turned off in `src/core`, which works on the undecoded draft: the reason is in `.oxlintrc.anti-slop.json`.
 
@@ -38,7 +40,7 @@ Commands: `pnpm verify` runs everything, `pnpm bench <label>` runs the 100-field
 - [x] **4. Existing features not mentioned in the design.** For each: in v1, later, or never.
   - [x] extra HTML attributes on the input: v1 (phase 4). `placeholder` too, but the oxlint plugin warns about it (`no-placeholder`, phase 8): where it is needed, a disable comment says why
   - [x] button to clear a select (`clearable`): v1 (phase 4), on `select` and `autocomplete` as today. Davide keeps it: without it they would be inconsistent
-  - [x] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`): after v1
+  - [x] programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`): never. On 2026-12-25 Davide chose plain HTML, a button with the `form` attribute: the story [*Submit outside*](stories/form/submit-outside.mdx)
   - [x] `clear()`, which restarts the form from the Schema's defaults, ignoring `initial`, distinct from `reset`: v1 (phase 4). It serves, for example, to write another Jira ticket after saving one
   - [x] custom rendering of a single field inside `AutoGen`: v1 (phase 7)
   - [x] custom label on a single `Input`: done in phase 2 (`Input(h, path, { label })`)
@@ -177,7 +179,7 @@ Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 - [x] On blur, validate only an edited field that drives the UI, such as a filter or a branch. Avoid showing errors on other fields
 - [x] Connect the visible label (sentence case, `(optional)` on optional fields via `trans`) and text error to the control. Error summary links (`<a href="#id">`) jump to each control. Test submit via Enter and focus on the summary, or on the first invalid field if there is no summary
 
-Vue tests already translated: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. From `SubmitEffect`: delivering the decoded value and in-flight saving, pending decision 4.
+Vue tests already translated: `SubmitErrorClear`, `UnregisteredFieldError`, `GeneralErrors`, `IndexedInputErrors`, `InputReactivity`. From `SubmitEffect`: delivering the decoded value and in-flight saving. The rest is about `handleSubmitEffect`, left out by decision 4.
 
 Known limits:
 
@@ -448,6 +450,13 @@ Review of the plan, 2026-12-24: Codex, 3 rounds, 12 findings: 11 fixed, 1 (F4, a
 
 Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 simplified); Poteto (PASS WITH FOLLOW UPS, 3 minor findings, written as known limits); Codex (3 rounds, 9 findings: 6 fixed, 3 withdrawn and written as known limits; approved). Codex log: `/tmp/codex-review-chat-1798204709-38067.md`.
 
+## Phase 7.bis. Values from outside
+
+The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). Both need a design first.
+
+- [ ] A clean form after saving: today `isDirty` stays `true` after a save that succeeds. For example, people change the name, save, and the page still says "Unsaved changes". In Vue it is `preventWindowExit: "prevent-and-reset"`. Phase 9 needs it, or it would warn people who have just saved
+- [ ] A field written from outside: for example, choosing the postcode `00184` writes "Roma" in `city`. In Vue it is `form.setFieldValue("city", "Roma")`; here there is no public way
+
 ## Phase 8. Release
 
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
@@ -469,12 +478,21 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
 - [x] Package build (2026-12-25)
 - [ ] Publishing
 
+## Phase 9. Unsaved changes
+
+After v1. It starts from the clean form of phase 7.bis.
+
+- [ ] Persistence (local, session, querystring): for example, people reload the page and the name they typed is still there. In Vue `banKeys` is inverted: `banKeys: ["password"]` saves only the password. Decide too which wins between `initial` and what was saved, today `defaultValuesPriority`
+- [ ] A warning before leaving with unsaved changes: when closing the tab (`preventWindowExit`) and when closing a dialog (`usePreventClose`, `useOnClose`)
+
+Tests to translate: `WithDefaultConstructorPersistency` and `DialogBlockingI18n`.
+
 ## After v1
 
-- Persistence (local, session, querystring). Note: today `banKeys` appears inverted.
-- Navigation blocking with unsaved changes.
-- Asynchronous per-field checks.
-- Programmatic submit (`handleSubmit`, `handleSubmitEffect` with `checkErrors`), decision 4.
+- Asynchronous per-field checks: for example, "This username is taken" while people type. Today it comes from `save`, with `Rejected`.
+- Rows of an array: add one already filled in, as `field.pushValue({ name: "Mario", age: 0 })` does in Vue, insert one in the middle, reorder.
+- A check on a single `Input`, as `validators: { onChange }` in Vue. Here the rule goes in the Schema.
+- HTML in the label of a single field, such as a link in "I accept the terms". Today it takes a `wrapper` or the `field` part.
+- `meta` and the OpenTelemetry span on submit: in Vue `handleSubmit({ from: "toolbar" })` reaches `onSubmit`, here `save` gets only the value.
+- `sort` and `filterMap` in `AutoGen`, if someone brings a case (phase 7).
 - A shared key for the setup of OmegaForm, if someone brings a case that the cascade doesn't cover (phase 5.bis).
-
-Left out alongside them: the `WithDefaultConstructorPersistency` and `DialogBlockingI18n` tests.

@@ -77,6 +77,43 @@ const SavingPage = Html.component(base).make({
     )
 })
 
+const PlainOutsidePage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h, sent) =>
+    h.div(
+      h.button.attrs({ type: "submit", form: "plain" }).children("Save"),
+      Plain.Form(h, {
+        props: { initial: { a: "ok", b: "ok" } },
+        onEmit: { Submitted: ({ value }) => Message.Sent({ text: `${value.a} ${value.b} ${value.c}` }) },
+        view: ({ field, root }) =>
+          root(h.form.attr("id", "plain")).children(
+            field("a").input(h.input.attr("aria-label", "a")),
+            field("c").input(h.input.attr("aria-label", "c")),
+            h.output(sent)
+          )
+      })
+    )
+})
+
+const SavingOutsidePage = Html.component(base).make({
+  init: () => "",
+  update: (_, { text }) => text,
+  view: (h) =>
+    Saving.Form(h, {
+      props: { initial: { a: "ok", b: "ok", c: "ok" } },
+      onEmit: { Submitted: () => Message.Sent({ text: "saved" }) },
+      view: ({ field, root, submit }) =>
+        h.div(
+          submit(h.button.attr("form", "saving")).children("Save"),
+          root(h.form.attr("id", "saving")).children(
+            field("a").input(h.input.attr("aria-label", "a")),
+            field("b").input(h.input.attr("aria-label", "b"))
+          )
+        )
+    })
+})
+
 let close = () => Promise.resolve()
 afterEach(() => close())
 
@@ -135,6 +172,29 @@ it("keeps the focus while it saves, and takes people to what was refused", async
   refuse("")
   await settled()
   await expect.element(save).toHaveFocus()
+})
+
+it("submits from a button outside the form, and on Enter", async () => {
+  await open((container) => BrowserHost.mountEffect(PlainOutsidePage, {}, container))
+  await save.click()
+  await expect.element(c).toHaveFocus()
+  await userEvent.keyboard("yes")
+  await save.click()
+  await expect.element(page.getByRole("status")).toHaveTextContent("ok ok yes")
+  await c.fill("new")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(page.getByRole("status")).toHaveTextContent("ok ok new")
+})
+
+it("keeps the focus on a submit part outside the form while it saves", async () => {
+  await open((container) => BrowserHost.mountEffect(SavingOutsidePage, {}, container))
+  await a.click()
+  await userEvent.keyboard("{Enter}")
+  await expect.element(a).toBeDisabled()
+  await expect.element(save).toHaveFocus()
+  await expect.element(save).toHaveAttribute("aria-disabled", "true")
+  refuse("b")
+  await expect.element(b).toHaveFocus()
 })
 
 it("takes people to what is refused at once", async () => {
