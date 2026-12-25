@@ -136,7 +136,7 @@ export const localNames = (pattern: Node): ReadonlyArray<string> => {
   return [...whole, ...named.map(({ local }) => local)]
 }
 
-const isRead = (node: Node): boolean => {
+export const isRead = (node: Node): boolean => {
   const { parent } = node
   if (parent?.type === "MemberExpression") return parent.object === node || parent.computed
   if (parent?.type === "Property") return parent.value === node && parent.parent.type !== "ObjectPattern"
@@ -150,7 +150,8 @@ const reads = (scope: Node, local: string): ReadonlyArray<Node> =>
     && !(isFunction(scope) && scope.params.some((param) => isInside(node, param)))
   )
 
-const memberKey = (node: Node): string | undefined =>
+/** `rows` when the node is the `people` of `people.rows`. */
+export const memberKey = (node: Node): string | undefined =>
   node.parent?.type === "MemberExpression" && node.parent.object === node
     ? keyOf(node.parent.property, node.parent.computed)
     : undefined
@@ -190,7 +191,7 @@ export const declarationSeen = (
     Option.getOrUndefined
   )
 
-const blockOf = (node: Node): Node =>
+export const blockOf = (node: Node): Node =>
   ancestors(node).find(({ type }) => type === "BlockStatement") ?? programOf(node)
 
 export const isInVariable = (node: Node, stop?: Node): boolean =>

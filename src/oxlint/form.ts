@@ -2,24 +2,37 @@ import type { ESTree } from "@oxlint/plugins"
 import { Predicate } from "effect"
 import {
   ancestors,
+  blockOf,
   calledName,
   calledOn,
   callsIn,
   callsOf,
   declarationSeen,
   effectImports,
+  givenWhole,
   type InlineFunction,
   isFunction,
   isInside,
   isInVariable,
   localNames,
+  memberKey,
   type Node,
   programOf,
   property,
-  taken
+  taken,
+  uses
 } from "./ast.ts"
 
 type Component = "Form" | "Input" | "AutoGen" | "Errors" | "Status"
+
+/** What `array(…)` gives. */
+export interface List {
+  readonly call: ESTree.CallExpression
+  /** The variable that holds it. */
+  readonly name: string | undefined
+  readonly uses: (key: "rows" | "add") => ReadonlyArray<Node>
+  readonly isGivenWhole: boolean
+}
 
 export interface DrawnForm {
   readonly call: ESTree.CallExpression
@@ -28,6 +41,9 @@ export interface DrawnForm {
   readonly drawn: (component: Component) => ReadonlyArray<ESTree.CallExpression>
   /** Calls of a part of the view, in source order. */
   readonly part: (name: "root" | "submit" | "array") => ReadonlyArray<ESTree.CallExpression>
+  readonly lists: ReadonlyArray<List>
+  /** The inline functions given to a method of `rows`, such as `people.rows.map`. */
+  readonly rows: ReadonlyArray<InlineFunction>
   /** Kept in a variable: the code doesn't say where it is drawn. */
   readonly isKept: (node: Node) => boolean
   /** The `make` of this form, when it is in this file. */
@@ -72,6 +88,26 @@ const madeBy = (call: ESTree.CallExpression, source: string | Node | undefined):
   return init?.type === "CallExpression" && calledName(init) === "make" ? init : undefined
 }
 
+const listAt = (call: ESTree.CallExpression): List => {
+  const { parent } = call
+  const declared = parent.type === "VariableDeclarator" ? parent : undefined
+  const list = taken(declared?.id, blockOf(call))
+  const member = memberKey(call)
+  return {
+    call,
+    name: nameOf(declared?.id),
+    uses: (key) => member === key ? [parent] : uses(list, key),
+    isGivenWhole: declared === undefined ? member === undefined : givenWhole(list)
+  }
+}
+
+const rowsOf = (list: List): ReadonlyArray<InlineFunction> =>
+  list.uses("rows").flatMap(({ parent }) =>
+    parent?.type === "MemberExpression" && parent.parent.type === "CallExpression" && parent.parent.callee === parent
+      ? parent.parent.arguments.filter(isFunction)
+      : []
+  )
+
 const nameOf = (node: Node | undefined): string | undefined => node?.type === "Identifier" ? node.name : undefined
 
 const gives = (call: ESTree.CallExpression, names: ReadonlyArray<string>): boolean =>
@@ -96,6 +132,8 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   })
   const isOurs = (node: Node) => !otherViews.some((other) => isInside(node, other))
   const parts = taken(view.params[0], view)
+  const part = (name: "root" | "submit" | "array") => callsOf(parts, name).filter(isOurs)
+  const lists = part("array").map(listAt)
   const root = parts.named.flatMap(({ key, local }) => key === "root" ? [local] : [])
 
   return {
@@ -107,7 +145,9 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
         const drawn = drawnBy(candidate)
         return drawn?.component === component && drawn.source === source
       }),
-    part: (name) => callsOf(parts, name).filter(isOurs),
+    part,
+    lists,
+    rows: lists.flatMap(rowsOf),
     isKept: (node) => isInVariable(node, isInside(node, view) ? view : region),
     made: madeBy(call, source),
     hasUnseenHelper: callsIn(region).some((candidate) =>
