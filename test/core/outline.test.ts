@@ -1,0 +1,331 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Schema } from "effect"
+import { describe as describeSchema, type Node } from "../../src/core/meta.ts"
+import { type Block, leavesOut, outline, type OutlineOptions } from "../../src/core/outline.ts"
+import { init } from "../../src/core/state.ts"
+
+const drawable = (node: Node): boolean =>
+  node.type === "array"
+    ? node.rest?.type === "select"
+    : ["string", "number", "boolean", "select"].includes(node.type) || (node.type === "date" && node.encoded !== "Date")
+
+const brief = (blocks: ReadonlyArray<Block>): string =>
+  blocks.map((block) => {
+    switch (block.type) {
+      case "field":
+        return block.path
+      case "custom":
+        return `*${block.path}`
+      case "undrawn":
+        return `!${block.path}`
+      case "absent":
+        return `+${block.path}`
+      case "tag":
+        return `tag ${block.path}`
+      case "section":
+        return `${block.path}(${brief(block.blocks)})`
+      case "list":
+        return `${block.path}[${
+          block.rows.map(({ blocks, path }) => `${path.split(".").at(-1)}(${brief(blocks)})`).join(" ")
+        }]`
+    }
+  }).join(" ")
+
+interface Options extends Omit<Partial<OutlineOptions>, "drawn"> {
+  readonly initial?: unknown
+  readonly drawn?: ReadonlyArray<string>
+}
+
+const blocksOf = (schema: Schema.Top, { drawn = [], initial, ...options }: Options = {}) => {
+  const root = describeSchema(schema)
+  return outline(root, init(root, initial), { drawable, ...options, drawn: new Set(drawn) })
+}
+
+const draws = (schema: Schema.Top, expected: string, options?: Options) =>
+  assert.strictEqual(brief(blocksOf(schema, options)), expected)
+
+const { String: Text, Finite } = Schema
+
+const Cat = Schema.TaggedStruct("Cat", { lives: Finite })
+const Dog = Schema.TaggedStruct("Dog", { breed: Text })
+const Pet = Schema.Union([Cat, Dog])
+const dog = { _tag: "Dog", breed: "Pug" }
+
+const Address = Schema.Struct({
+  a: Text,
+  address: Schema.Struct({ street: Text, geo: Schema.Struct({ lat: Finite }), zip: Text }),
+  z: Text
+})
+
+interface Person {
+  readonly name: string
+  readonly parent: Person | null
+}
+const Person = Schema.Struct({
+  name: Text,
+  parent: Schema.NullOr(Schema.suspend((): Schema.Codec<Person> => Person))
+})
+
+interface Comment {
+  readonly text: string
+  readonly replies: ReadonlyArray<Comment>
+}
+const Comment = Schema.Struct({
+  text: Text,
+  replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
+})
+
+interface Thread {
+  readonly text: string
+  readonly replies: readonly [Thread, ...ReadonlyArray<Thread>]
+}
+const Thread = Schema.Struct({
+  text: Text,
+  replies: Schema.NonEmptyArray(Schema.suspend((): Schema.Codec<Thread> => Thread))
+})
+
+interface Grid {
+  readonly text: string
+  readonly cells: ReadonlyArray<ReadonlyArray<Grid>>
+}
+const Grid = Schema.Struct({
+  text: Text,
+  cells: Schema.Array(Schema.Array(Schema.suspend((): Schema.Codec<Grid> => Grid)))
+})
+
+interface A {
+  readonly b: { readonly x: string; readonly a: A | null }
+}
+const A = Schema.Struct({
+  b: Schema.Struct({ x: Text, a: Schema.NullOr(Schema.suspend((): Schema.Codec<A> => A)) })
+})
+
+type Expr = { readonly _tag: "Num"; readonly n: number } | { readonly _tag: "Add"; readonly left: Expr }
+const Expr = Schema.Union([
+  Schema.TaggedStruct("Num", { n: Finite }),
+  Schema.TaggedStruct("Add", { left: Schema.suspend((): Schema.Codec<Expr> => Expr) })
+])
+
+type Nested = ReadonlyArray<Nested>
+const Nested = Schema.Array(Schema.suspend((): Schema.Codec<Nested> => Nested))
+
+describe("outline", () => {
+  it("draws the fields of the root in the order of the schema", () => {
+    draws(Schema.Struct({ a: Text, b: Finite }), "a b")
+  })
+
+  it("draws a section as its own fields, followed by what it holds", () => {
+    draws(Address, "a address(address.street address.zip) address.geo(address.geo.lat) z")
+  })
+
+  it("draws only what is picked", () => {
+    draws(Address, "address(address.street address.zip) address.geo(address.geo.lat)", { pick: ["address"] })
+    draws(Address, "address(address.zip)", { pick: ["address.zip"] })
+  })
+
+  it("lets omit win over pick", () => {
+    draws(Address, "address(address.street) address.geo(address.geo.lat)", {
+      pick: ["address"],
+      omit: ["address.zip"]
+    })
+  })
+
+  it("orders the root, and in a section the fields and the nested sections apart", () => {
+    draws(Address, "z a address(address.zip address.street) address.geo(address.geo.lat)", {
+      order: ["z", "address.zip", "address.geo"]
+    })
+  })
+
+  it("doesn't draw a section without fields of its own", () => {
+    draws(Address, "a address.geo(address.geo.lat) z", { omit: ["address.street", "address.zip"] })
+    draws(Schema.Struct({ box: Schema.Struct({ meta: Schema.Unknown }) }), "!box.meta")
+  })
+
+  it("draws an optional struct only once it is there", () => {
+    const schema = Schema.Struct({ address: Schema.NullOr(Schema.Struct({ street: Text })) })
+    draws(schema, "+address", { initial: { address: null } })
+    const blocks = blocksOf(schema, { initial: { address: { street: "" } } })
+    assert.strictEqual(brief(blocks), "address(address.street)")
+    assert.containSubset(blocks, [{ type: "section", optional: true }])
+    assert.containSubset(blocksOf(Address, { pick: ["address.zip"] }), [{ type: "section", optional: false }])
+  })
+
+  it("keeps an optional section without fields of its own", () => {
+    draws(
+      Schema.Struct({ place: Schema.optionalKey(Schema.Struct({ geo: Schema.Struct({ lat: Finite }) })) }),
+      "place() place.geo(place.geo.lat)",
+      { initial: { place: { geo: { lat: 1 } } } }
+    )
+  })
+
+  it("keeps in a row the order of the schema", () => {
+    const people = Schema.Array(Schema.Struct({ name: Text, geo: Schema.Struct({ lat: Finite }), note: Text }))
+    draws(
+      Schema.Struct({ people }),
+      "people[#0(people.#0.name people.#0.geo(people.#0.geo.lat) people.#0.note)]",
+      { initial: { people: [{}] } }
+    )
+  })
+
+  it("picks and orders the fields of each row, and leaves the rows in place", () => {
+    draws(
+      Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Text, age: Finite, note: Text })) }),
+      "people[#0(people.#0.note people.#0.name) #1(people.#1.note people.#1.name)]",
+      { initial: { people: [{}, {}] }, pick: ["people.name", "people.note"], order: ["people.note"] }
+    )
+  })
+
+  it("names a block without its rows", () => {
+    const schema = Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Text })) })
+    assert.deepStrictEqual(blocksOf(schema, { initial: { people: [{}] } }), [{
+      type: "list",
+      name: "people",
+      path: "people",
+      rows: [{
+        path: "people.#0",
+        index: 0,
+        plain: false,
+        blocks: [{ type: "field", name: "people.name", path: "people.#0.name" }]
+      }]
+    }])
+  })
+
+  it("draws a list of plain values", () => {
+    const schema = Schema.Struct({ links: Schema.Array(Text) })
+    const blocks = blocksOf(schema, { initial: { links: [""] } })
+    assert.strictEqual(brief(blocks), "links[#0(links.#0)]")
+    assert.containSubset(blocks, [{ rows: [{ plain: true }] }])
+    draws(schema, "links[]")
+  })
+
+  it("draws a list in a list", () => {
+    draws(Schema.Struct({ grid: Schema.Array(Schema.Array(Text)) }), "grid[#0(grid.#0[#1(grid.#0.#1)])]", {
+      initial: { grid: [["a"]] }
+    })
+  })
+
+  it("draws a list one input can edit as a field", () => {
+    draws(Schema.Struct({ colors: Schema.Array(Schema.Literals(["red", "blue"])) }), "colors")
+  })
+
+  it("puts such a list among the fields of its section, and any other after it", () => {
+    const Box = Schema.Struct({
+      links: Schema.Array(Text),
+      colors: Schema.Array(Schema.Literals(["red", "blue"])),
+      name: Text
+    })
+    draws(Schema.Struct({ box: Box }), "box(box.colors box.name) box.links[]")
+  })
+
+  it("puts a custom or undrawn block where its node would go", () => {
+    const Box = Schema.Struct({
+      geo: Schema.Struct({ lat: Finite }),
+      pair: Schema.Tuple([Text]),
+      meta: Schema.Unknown,
+      score: Finite,
+      name: Text
+    })
+    draws(Schema.Struct({ box: Box }), "box(!box.meta *box.score box.name) *box.geo !box.pair", {
+      drawn: ["box.geo", "box.score"]
+    })
+  })
+
+  it("draws the tag of a union, then the fields of its branch", () => {
+    const schema = Schema.Struct({ pet: Schema.NullOr(Pet) })
+    draws(schema, "tag pet._tag", { initial: { pet: null } })
+    draws(schema, "tag pet._tag pet.breed", { initial: { pet: dog } })
+  })
+
+  it("treats the tag of a union as a field", () => {
+    const schema = Schema.Struct({ pet: Schema.NullOr(Pet) })
+    const initial = { pet: dog }
+    draws(schema, "pet.breed", { initial, omit: ["pet._tag"] })
+    draws(schema, "pet.breed", { initial, pick: ["pet.breed"] })
+    draws(schema, "*pet._tag pet.breed", { initial, drawn: ["pet._tag"] })
+  })
+
+  it("draws a union at the root, and in a row", () => {
+    const stops = Schema.Struct({ stops: Schema.Array(Pet) })
+    draws(Pet, "tag _tag lives", { initial: { _tag: "Cat" } })
+    draws(Pet, "lives", { initial: { _tag: "Cat" }, omit: ["_tag"] })
+    draws(stops, "stops[#0(tag stops.#0._tag stops.#0.breed)]", { initial: { stops: [dog] } })
+    draws(stops, "stops[#0(stops.#0.breed)]", { initial: { stops: [dog] }, omit: ["stops._tag"] })
+  })
+
+  it("keeps in a branch the order of the schema", () => {
+    const Owned = Schema.TaggedStruct("Dog", { breed: Text, owner: Schema.Struct({ name: Text }), age: Finite })
+    draws(
+      Schema.Struct({ pet: Schema.Union([Cat, Owned]) }),
+      "tag pet._tag pet.breed pet.owner(pet.owner.name) pet.age",
+      { initial: { pet: { _tag: "Dog" } } }
+    )
+  })
+
+  it("doesn't draw the tag of a struct outside a union", () => {
+    draws(Schema.Struct({ only: Schema.TaggedStruct("Only", { x: Text }) }), "only(only.x)")
+  })
+
+  const odd = {
+    record: Schema.Record(Text, Text),
+    unknown: Schema.Unknown,
+    date: Schema.Date,
+    tuple: Schema.Tuple([Text, Finite]),
+    untagged: Schema.Union([Schema.Struct({ x: Text }), Schema.Struct({ y: Text })]),
+    mixed: Schema.Union([Text, Cat]),
+    records: Schema.Array(Schema.Record(Text, Text))
+  }
+
+  it.each(Object.entries(odd))("leaves %s undrawn, unless it is drawn by hand", (_, field) => {
+    draws(Schema.Struct({ field }), "!field")
+    draws(Schema.Struct({ field }), "*field", { drawn: ["field"] })
+  })
+
+  it("doesn't draw a struct inside itself", () => {
+    const initial = { name: "Ada", parent: { name: "Bob", parent: null } }
+    draws(Person, "name", { initial })
+    draws(Person, "name *parent", { initial, drawn: ["parent"] })
+  })
+
+  it("doesn't draw a list of the struct around it, and marks it when it is required", () => {
+    draws(Comment, "text", { initial: { replies: [{}] } })
+    draws(Grid, "text", { initial: { cells: [[{}]] } })
+    draws(Thread, "text !replies")
+  })
+
+  it("leaves a list that holds itself undrawn", () => {
+    draws(Schema.Struct({ nested: Nested }), "!nested")
+  })
+
+  it("stops at two structs that hold each other", () => {
+    draws(A, "b(b.x)", { initial: { b: { a: { b: {} } } } })
+  })
+
+  it("leaves out a union when one of its branches closes the circle", () => {
+    draws(Expr, "tag _tag !left", { initial: { _tag: "Add" } })
+  })
+
+  it("draws the same struct twice side by side", () => {
+    const Place = Schema.Struct({ street: Text })
+    draws(Schema.Struct({ billing: Place, shipping: Place }), "billing(billing.street) shipping(shipping.street)")
+  })
+
+  it("doesn't bring back with draw a field that is left out", () => {
+    draws(Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Text })) }), "people[#0()]", {
+      initial: { people: [{}] },
+      omit: ["people.name"],
+      drawn: ["people.name"]
+    })
+  })
+})
+
+describe("leavesOut", () => {
+  it("covers what a name holds", () => {
+    const left = leavesOut({ omit: ["address"] })
+    assert.deepStrictEqual(["address", "address.id", "addressee"].map(left), [true, true, false])
+  })
+
+  it("keeps what is picked, inside it and around it", () => {
+    const left = leavesOut({ pick: ["a.b"] })
+    assert.deepStrictEqual(["a", "a.b", "a.b.c", "a.d", "e"].map(left), [false, false, false, true, true])
+  })
+})

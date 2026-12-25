@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { get, has, remove, segments, set } from "../../src/core/path.ts"
+import { get, has, nameOf, remove, segments, set } from "../../src/core/path.ts"
 
 const value = { name: "Ada", address: { city: "London" }, users: [{ name: "a" }, { name: "b" }], gone: undefined }
 
@@ -9,6 +9,14 @@ describe("path", () => {
     assert.deepStrictEqual(segments(""), [])
     assert.strictEqual(get(value, ""), value)
     assert.isTrue(has(value, ""))
+  })
+
+  it("names a path without its rows", () => {
+    assert.strictEqual(nameOf("people.0.name"), "people.name")
+    assert.strictEqual(nameOf("people.#3.phones.#12.number"), "people.phones.number")
+    assert.strictEqual(nameOf("links.#0"), "links")
+    assert.strictEqual(nameOf("address.city"), "address.city")
+    assert.strictEqual(nameOf(""), "")
   })
 
   it("reads nested values and array rows", () => {

@@ -42,7 +42,21 @@ export {
   type UnknownMeta
 } from "./meta.ts"
 export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber } from "./number.ts"
-export { type At, type Each, get, has, isIndex, type Path, remove, segments, set } from "./path.ts"
+export { type Block, leavesOut, outline, type OutlineOptions, type OutlineRow, type Selection } from "./outline.ts"
+export {
+  type At,
+  type Each,
+  get,
+  has,
+  isIndex,
+  type NamedPath,
+  nameOf,
+  type Path,
+  type PathAt,
+  remove,
+  segments,
+  set
+} from "./path.ts"
 export {
   addRowTo,
   changeField,

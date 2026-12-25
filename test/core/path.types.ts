@@ -1,6 +1,6 @@
 // Compile-time checks, run by `pnpm check`. Nothing here executes.
 import type { Redacted } from "effect"
-import type { At, Path } from "../../src/core/path.ts"
+import type { At, NamedPath, Path, PathAt } from "../../src/core/path.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 const same = <A, B>(_: Equal<A, B>) => {}
@@ -37,11 +37,22 @@ interface Comment {
   readonly replies: ReadonlyArray<Comment>
 }
 
+interface Team {
+  readonly people: ReadonlyArray<{
+    readonly name: string
+    readonly phones: ReadonlyArray<{ readonly number: string }>
+  }>
+  readonly address?: { readonly owners: ReadonlyArray<{ readonly name: string }> } | null
+  readonly links: ReadonlyArray<string>
+  readonly pet: User["pet"]
+}
+
 const path = <T>() => <P extends Path<T>>(_: P) => {}
 const user = path<User>()
 const comment = path<Comment>()
 const tuples = path<Tuples>()
 const odd = path<Odd>()
+const team = (_: NamedPath<Team>) => {}
 
 export const cases = () => {
   user("name")
@@ -122,4 +133,21 @@ export const cases = () => {
   // `Path` can't rule this one out, since "0" is a number like any other. `At` can.
   same<At<Tuples, "some.0.row">, never>(true)
   same<At<Comment, "replies.0.parent.text">, string>(true)
+
+  team("people")
+  team("people.name")
+  team("people.phones.number")
+  team("pet._tag")
+  team("pet.trick")
+  // @ts-expect-error a name holds no row
+  team("people.0")
+  // @ts-expect-error at any depth
+  team("people.0.name")
+  // @ts-expect-error unknown name
+  team("nope")
+
+  same<PathAt<Team, "people.name">, `people.${number}.name`>(true)
+  same<PathAt<Team, "people.phones.number">, `people.${number}.phones.${number}.number`>(true)
+  same<PathAt<Team, "address.owners.name">, `address.owners.${number}.name`>(true)
+  same<PathAt<Team, "links">, "links">(true)
 }

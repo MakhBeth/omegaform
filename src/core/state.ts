@@ -1,7 +1,7 @@
 import { Array as Arr, Equal, Option, pipe, Predicate } from "effect"
 import { clear, initDraft, write } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
-import { child, contains, get, isIndex, remove, segments } from "./path.ts"
+import { child, contains, get, isIndex, isRowKey, remove, segments } from "./path.ts"
 import type { FieldError } from "./validate.ts"
 
 /**
@@ -30,8 +30,6 @@ export interface Row {
 
 const keysAt = (rowKeys: RowKeys, keyPath: string): ReadonlyArray<string> | undefined =>
   Object.hasOwn(rowKeys, keyPath) ? rowKeys[keyPath] : undefined
-
-const isRowKey = (segment: string): boolean => /^#\d+$/.test(segment)
 
 /** `users.0.phones.1` as `users.#3.phones.#5`, the name an array has in `RowKeys`. */
 export const rowPath = (rowKeys: RowKeys, path: string): string =>

@@ -64,10 +64,32 @@ export type Each<T, P extends string> = [NonNullable<T>] extends [{ readonly _ta
 type EachIn<T, P extends string> = P extends `${infer Head}.${infer Rest}` ? Each<Member<T, Head>, Rest>
   : [Member<T, P>]
 
+type NoRows<P extends string> = P extends `${infer Head}.${infer Rest}`
+  ? Head extends `${number}` ? NoRows<Rest> : NoRows<Rest> extends "" ? Head : `${Head}.${NoRows<Rest>}`
+  : P extends `${number}` ? "" : P
+
+type EndsInRow<P extends string> = P extends `${string}.${infer Rest}` ? EndsInRow<Rest>
+  : P extends `${number}` ? true : false
+
+/** Every path into `E` without row numbers: `people.name`, and not `people.0.name`. */
+export type NamedPath<E> = Exclude<NoRows<Path<E>>, "">
+
+/** The paths `K` stands for: `people.${number}.name` for `people.name`, and `links` alone for a list. */
+export type PathAt<E, K extends string> = Path<E> extends infer P
+  ? P extends string ? EndsInRow<P> extends true ? never : NoRows<P> extends K ? P : never : never
+  : never
+
 /** Whether a path segment addresses a row. */
 export const isIndex = (segment: string): boolean => /^(?:0|[1-9]\d*)$/.test(segment)
 
+/** Whether a path segment is the key of a row, `#3`. */
+export const isRowKey = (segment: string): boolean => /^#\d+$/.test(segment)
+
 export const segments = (path: string): ReadonlyArray<string> => path === "" ? [] : path.split(".")
+
+/** `people.0.name` and `people.#3.name` as `people.name`. */
+export const nameOf = (path: string): string =>
+  segments(path).filter((segment) => !isIndex(segment) && !isRowKey(segment)).join(".")
 
 export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
