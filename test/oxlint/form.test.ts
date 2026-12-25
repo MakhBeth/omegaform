@@ -49,6 +49,7 @@ tester.run("no-make-in-view", noMakeInView, {
     `const A = form.make("A", S)`,
     `const pageOf = (name) => { const A = form.make("A", S); return { view: (h) => A.Form(h, {}) } }`,
     "const Page = { view: (h) => Save.make({ signup }) }",
+    `const Page = { view: (h) => Plan.make("Free", "Pro") }`,
     `import { Command } from "effect/ui"\nconst Page = { view: (h) => Command.make("x", {}) }`,
     `import { Array as Arr } from "effect"\nconst Page = { view: (h) => Arr.make("Free", "Pro") }`
   ],
@@ -91,7 +92,8 @@ tester.run("errors-before-buttons", errorsBeforeButtons, {
     drawn(errors, input("a")),
     page(`{ const errors = A.Errors(h); return root(h.form).children(${input("a")}, errors, submit(h.button)) }`),
     page(`{ const save = submit(h.button); return root(h.form).children(${input("a")}, A.Errors(h), save) }`),
-    page(`{ const a = ${input("a")}; return root(h.form).children(a, A.Errors(h), submit(h.button)) }`)
+    page(`{ const a = ${input("a")}; return root(h.form).children(a, A.Errors(h), submit(h.button)) }`),
+    page(`{ const b = ${input("b")}; return root(h.form).children(A.Errors(h), ${input("a")}, b, submit(h.button)) }`)
   ],
   invalid: [
     { code: drawn(submit, errors), errors: [{ messageId: "misplaced" }] },
@@ -156,6 +158,12 @@ tester.run("require-status-with-save", requireStatusWithSave, {
   valid: [
     page("root(h.form).children(submit(h.button), A.Status(h))", { before: saving }),
     page("root(h.form).children(submit(h.button))", { before: `const A = form.make("A", S)` }),
+    // The `A` of the function, not the one after it.
+    `const pageOf = () => {
+      const A = form.make("A", S)
+      return { view: (h) => A.Form(h, { view: ({ root }) => root(h.form) }) }
+    }
+    ${saving}`,
     page("root(h.form).children(fields(h), submit(h.button))", { before: saving }),
     drawn(submit)
   ],
@@ -169,6 +177,14 @@ tester.run("require-status-with-save", requireStatusWithSave, {
     {
       code: `${saving}\nconst Page = { view: (h) => h.div(\n${keyed("one", submit, status)},\n${keyed("two", submit)}) }`,
       errors: [{ messageId: "missing", line: 4 }]
+    },
+    {
+      // The helper is in the other form.
+      code: `${saving}\nconst Page = { view: (h) => h.div(
+        ${keyed("one", submit)},
+        B.Form(h, { view: ({ root }) => { const all = fields(h); return root(h.form).children(all) } })
+      ) }`,
+      errors: [{ messageId: "missing", line: 3 }]
     }
   ]
 })

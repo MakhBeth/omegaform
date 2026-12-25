@@ -141,4 +141,5 @@ On oxlint 1.97.0, with a throwaway prototype of 14 rules:
 - `require-status-with-save` doesn't see a `make` in another file.
 - `branch-input-in-match` doesn't see a view that draws only `address`: the rule reads the code and not the types.
 - `require-status-with-rows` doesn't know that an `AutoGen` draws a list, and doesn't see a row drawn by a function defined elsewhere, `people.rows.map(drawPerson)`.
+- `errors-before-buttons` reads the order in the code: when `Errors` and a field are on two branches of a ternary, as in a form with steps, it can warn for nothing.
 - `wrapper-complete` and `renderer-complete` check that each piece is used, not that it ends up on the right element.

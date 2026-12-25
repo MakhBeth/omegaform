@@ -131,7 +131,7 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   })
   const isOurs = (node: Node) => !otherViews.some((other) => isInside(node, other))
   const parts = taken(view.params[0], view)
-  const part = (name: "root" | "submit" | "array") => callsOf(parts, name).filter(isOurs)
+  const part = (name: "root" | "submit" | "array") => callsOf(parts, name)
   const lists = part("array").map(listAt)
   const roots = uses(parts, "root")
 

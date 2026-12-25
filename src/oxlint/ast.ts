@@ -1,5 +1,5 @@
 import type { ESTree } from "@oxlint/plugins"
-import { Array as Arr, Function, Option, pipe, Predicate } from "effect"
+import { Array as Arr, Function, Option, Order, pipe, Predicate } from "effect"
 
 export type Node = ESTree.Node
 export type InlineFunction = ESTree.ArrowFunctionExpression | ESTree.Function
@@ -180,7 +180,10 @@ export const declarationSeen = (
   pipe(
     descendants(programOf(node)),
     Arr.filter((candidate) => candidate.type === "VariableDeclarator"),
-    Arr.findLast((declarator) => matches(declarator) && isInside(node, blockOf(declarator))),
+    Arr.filter((declarator) => matches(declarator) && isInside(node, blockOf(declarator))),
+    // Of the blocks around a node, the innermost starts last.
+    Arr.sortBy(Order.mapInput(Order.Number, (declarator) => blockOf(declarator).range[0])),
+    Arr.last,
     Option.getOrUndefined
   )
 

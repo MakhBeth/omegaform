@@ -458,6 +458,7 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
   - `require-status-with-save` doesn't see a `make` in another file
   - `branch-input-in-match` doesn't see a view that draws only `address`: the rule reads the code and not the types
   - `require-status-with-rows` doesn't know that an `AutoGen` draws a list, and doesn't see a row drawn by a function defined elsewhere, `people.rows.map(drawPerson)`
+  - `errors-before-buttons` reads the order in the code: when `Errors` and a field are on two branches of a ternary, as in a form with steps, it can warn for nothing
   - `wrapper-complete` and `renderer-complete` check that each piece is used, not that it ends up on the right element
 - [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
   - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`

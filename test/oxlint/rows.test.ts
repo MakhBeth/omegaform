@@ -81,6 +81,11 @@ tester.run("branch-input-in-match", branchInputInMatch, {
       `people.rows.map((row) => ${at("${row.path}.address")})`,
       `companies.rows.map((row) => ${at("${row.path}.address.street")})`
     ),
+    people(`people.rows.map((p) => {
+      const base = p.path
+      return [${at("${base}.address")}, ${at("${base}.address.street")}]
+    })`),
+    people(input("people"), `people.rows.map((p) => ${at("people.${p.index}.name")})`),
     drawn("A.Input(h, path)", `A.Input(h, path + ".street")`)
   ],
   invalid: [
