@@ -57,7 +57,7 @@
     "test:watch": "vitest",
     "bench": "node bench/run.ts",
     "bench:agent": "node bench/agent/eval.ts",
-    "verify": "pnpm check && pnpm lint && pnpm test",
+    "verify": "pnpm check && pnpm lint && pnpm lint:anti-slop && pnpm test",
     "build": "rm -rf dist/package && tsc -p tsconfig.build.json && cp src/ui/omega-form.css dist/package/ui/",
     "prepack": "pnpm build",
     "verify:package": "bash scripts/verify-package.sh",

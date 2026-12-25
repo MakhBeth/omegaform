@@ -75,33 +75,33 @@ const FormModel = Schema.Struct({
   removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite }))
 })
 
-const Report = Schema.Union([
-  Schema.TaggedStruct("Field", {
+export const Report = UiSchema.TaggedEnum({
+  Field: {
     path: Schema.String,
     label: Schema.UndefinedOr(Schema.String),
     rowsToAdd: RowsToAdd,
     id: Schema.String
-  }),
-  Schema.TaggedStruct("Summary", { id: Schema.String }),
-  Schema.TaggedStruct("Generated", {
+  },
+  Summary: { id: Schema.String },
+  Generated: {
     pick: Schema.UndefinedOr(Schema.Array(Schema.String)),
     omit: Schema.UndefinedOr(Schema.Array(Schema.String)),
     labels: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
-  })
-])
+  }
+})
 
 type Report = typeof Report.Type
 
 const summaryOf = (collected: ReadonlyArray<Report>) =>
-  collected.find((report) => report._tag === "Summary")?.id
+  collected.find(Report.is("Summary"))?.id
 
 const fieldsIn = ({ rowKeys }: FormState, collected: ReadonlyArray<Report>) =>
-  collected.flatMap((report) => {
-    const path = report._tag === "Field" ? indexPath(rowKeys, report.path) : undefined
-    return report._tag === "Field" && path !== undefined ? [{ ...report, path }] : []
+  collected.filter(Report.is("Field")).flatMap((report) => {
+    const path = indexPath(rowKeys, report.path)
+    return path === undefined ? [] : [{ ...report, path }]
   })
 
-const generatedIn = (collected: ReadonlyArray<Report>) => collected.filter((report) => report._tag === "Generated")
+const generatedIn = (collected: ReadonlyArray<Report>) => collected.filter(Report.is("Generated"))
 
 const isOutIn = (collected: ReadonlyArray<Report>) => {
   const generated = generatedIn(collected)

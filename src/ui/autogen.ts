@@ -7,7 +7,7 @@ import { type Block, outline } from "../core/outline.ts"
 import { isRowKey, type NamedPath, nameOf, type PathAt, segments } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
-import { FormMessage, type Made } from "./form.ts"
+import { FormMessage, type Made, Report } from "./form.ts"
 import type { inputFor } from "./input.ts"
 import { detect } from "./inputs/index.ts"
 import { addId, rowPartsFor } from "./rows.ts"
@@ -68,7 +68,7 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
     reads: {
       form: {
         provider: Form,
-        report: (_model, { labels, omit, pick }) => ({ _tag: "Generated", pick, omit, labels })
+        report: (_model, { labels, omit, pick }) => Report.Generated({ pick, omit, labels })
       }
     }
   }).make({
@@ -102,8 +102,9 @@ export const autoGenFor = <const Name extends string, T, E, A, R>(
   return <M, D = never>(h: Html.H<M>, options: AutoGenOptions<E, M, D | FormShared> = {}) => {
     type Content = View.Content<M, D | FormShared>
     const { draw = {}, labelMap = {}, omit, order, pick } = options
-    // SAFETY: the keys of both are names, and `outline` pairs the name of a function with a path that has it.
+    // SAFETY: the keys are names, and `outline` pairs the name of a function with a path that has it.
     const custom = draw as Readonly<Record<string, ((path: string) => Drawn<M, D | FormShared>) | undefined>>
+    // SAFETY: the keys are names too.
     const labels = labelMap as Readonly<Record<string, string | undefined>>
     const drawn = Object.keys(custom).filter((field) => Predicate.isFunction(custom[field]))
 
