@@ -1,5 +1,5 @@
 import { Array as Arr, Console, Effect, Option, pipe, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
+import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
@@ -80,7 +80,10 @@ export type FieldPart = {
 
 /** Parts are functions that take one of your elements and return it wired up: `submit(h.button).children("Save")`. */
 export type FormParts<T, E> = {
-  /** The `<form>`, required: `root(h.form)`. Without it nothing submits. */
+  /**
+   * The `<form>`, required: `root(h.form)`. Without it nothing submits. It gets `method="post"`, unless you set another
+   * one: until the page's code has loaded, a GET would write the values in the address.
+   */
   readonly root: View.Part<"form", []>
   /**
    * The submit button. While saving, it gets `aria-disabled` and `data-loading`, and presses are ignored. Never add
@@ -227,6 +230,15 @@ const mayLeaveOut = (collected: ReadonlyArray<Report>) => {
 }
 
 const Root = Html.ref("OmegaForm", "form")
+
+/** Until the code runs the browser submits the form itself, and its default, GET, writes the values in the address. */
+const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
+  View.wrapPart(part, <B extends View.PartTarget<"form">>(element: B): ReturnType<B["attr"]> =>
+    // SAFETY: a builder's `attr` returns the same builder.
+    part(View.isElementBuilder(element) && element.elementAttrs["method"] !== undefined
+      ? element
+      : element.attr("method", "post") as B))
+
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
 interface Focus {
@@ -549,7 +561,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         removed: (path) => FormMessage.RemovedRow({ path })
       }, form.summary ?? p.id("rows"))
       return {
-        root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
+        root: postedByDefault(
+          p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm()))
+        ),
         submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),
