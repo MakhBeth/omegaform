@@ -320,7 +320,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ChangedField: ($, { path, value }) => {
         const index = indexIn($.model, path)
         if (index === undefined) return $.model
-        const session = changeField(root, decoder, $.model.session, index, value)
+        const isControl = fieldsIn($.model.session.state, $.collected).some((field) => field.path === index)
+        const session = changeField(root, decoder, $.model.session, index, value, isControl)
         return $.evolve({ session, missing: stillMissing($.model, session, $.collected), removed: undefined })
       },
       LeftField: ($, { path }) => {
@@ -361,7 +362,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       RemovedStruct: ($, { path }) => {
         const index = indexIn($.model, path)
         if (index === undefined) return $.model
-        const session = changeField(root, decoder, $.model.session, index, undefined)
+        const session = changeField(root, decoder, $.model.session, index, undefined, false)
         return $.evolve({ session, missing: stillMissing($.model, session, $.collected), removed: undefined })
           .run(FocusRow.make({ path, to: "section-add" }))
       },

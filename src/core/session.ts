@@ -1,6 +1,6 @@
 import { Option, Predicate, Result, Schema } from "effect"
 import type { Node } from "./meta.ts"
-import { contains, nameOf, segments } from "./path.ts"
+import { contains, segments } from "./path.ts"
 import { addRow, change, followRows, type FormState, init, rejections, removeRow, reset, submit } from "./state.ts"
 import type { FieldError } from "./validate.ts"
 
@@ -70,11 +70,10 @@ const recheck = <E extends { readonly path: string }>(
     onFailure: (errors) => ({ ...session, shown: errors.filter(({ path }) => shows(path)), isValid: false })
   })
 
-/** The errors on show. The items of a list have no field of their own, so theirs show wherever they moved. */
-const stillShown = (paths: ReadonlySet<string>, field: string) => {
-  const isOwn = (path: string) => contains(field, path) && nameOf(path) === nameOf(field)
-  const own = [...paths].some(isOwn)
-  return (path: string) => paths.has(path) || (own && isOwn(path))
+/** One control for a whole list shows the errors of its items, wherever they moved. */
+const inControl = (paths: ReadonlySet<string>, field: string) => {
+  const own = [...paths].some((path) => contains(field, path))
+  return (path: string) => paths.has(path) || (own && contains(field, path))
 }
 
 // One of the errors on show may depend on another field. New ones wait for a submit.
@@ -83,12 +82,16 @@ export const changeField = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
   path: string,
-  value: unknown
+  value: unknown,
+  /** Whether one control draws all of `path`. Otherwise its fields show their own errors. */
+  isControl: boolean
 ): Session<E> => {
   const state = change(root, session.state, path, value)
   if (state === session.state) return session
   const next: Session<E> = { ...session, state, isValid: undefined }
-  return session.shown.length === 0 ? next : recheck(decoder, next, stillShown(shownPaths(session), path))
+  if (session.shown.length === 0) return next
+  const paths = shownPaths(session)
+  return recheck(decoder, next, isControl ? inControl(paths, path) : (shown) => paths.has(shown))
 }
 
 // Fields that come with a new row or struct show their errors only on submit.

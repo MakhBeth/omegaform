@@ -186,6 +186,31 @@ layer(layers, { buildPerTest: true })("write", (it) => {
       yield* play.expect(dirty).toHaveText("true")
     }))
 
+  it.effect("a list written whole shows no new error on its rows", () =>
+    Effect.gen(function*() {
+      const Links = OmegaForm.init().make("LinksForm", Schema.Struct({ links: Schema.Array(Schema.NonEmptyString) }))
+      const Empty = Html.component({ ...quiet, name: "Empty", message: UiSchema.TaggedEnum({ Clicked: {} }) }).make({
+        init: () => null,
+        update: ($) => $.send(Links.Form, Links.write("links", ["", ""])),
+        view: (h) => h.button.on("click", { _tag: "Clicked" }).children("Empty all")
+      })
+      const Page = Html.component({ ...quiet, name: "LinksPage" }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Links.Form(h, {
+            props: { initial: { links: ["", "ok"] } },
+            view: ({ root, submit }) =>
+              h.div(root(h.form).children(Links.AutoGen(h), submit(h.button).children("Save")), Empty(h, {}))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(Locator.attr("aria-invalid", "true")).toHaveCount(1)
+      yield* play.click(button("Empty all"))
+      yield* play.expect(Locator.attr("aria-invalid", "true")).toHaveCount(1)
+    }))
+
   it.effect("follows a row by its path, and does nothing once it is gone", () =>
     Effect.gen(function*() {
       const People = OmegaForm.init().make(
