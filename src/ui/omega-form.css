@@ -681,11 +681,11 @@
 
   :where([data-omega-form="input"], [data-omega-form="submit"], [data-omega-form="clear"], [data-omega-form="chip"],
     [data-omega-form="chip"] > button, [data-omega-form="range"] > input, [data-omega-form="checkbox"] > input,
-    [data-omega-form="choices"] > label > input, [data-omega-form="errors-link"], [data-omega-form="row"],
+    [data-omega-form="choices"], [data-omega-form="choices"] > label > input, [data-omega-form="errors-link"], [data-omega-form="row"],
     [data-omega-form="row-add"], [data-omega-form="row-remove"], [data-omega-form="section"], [data-omega-form="section-add"],
     [data-omega-form="section-remove"]):where(:focus-visible),
   :where([data-omega-form="number"]:has(> input:focus-visible)),
-  :where([data-omega-form="summary"]:focus, [data-omega-form="choices"]:focus) {
+  :where([data-omega-form="summary"]:focus) {
     outline: 2px solid var(--omega-focus, var(--omega-accent));
     outline-offset: 2px;
     animation: omega-form-ring calc(var(--omega-time-enter) * var(--omega-speed)) linear;

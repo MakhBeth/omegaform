@@ -348,7 +348,6 @@ Known limits:
 - Vite's default build rewrites `light-dark()`: without a `color-scheme` on `:root`, in the app's CSS, forms lose their colours. The page [*Vite*](stories/styling/vite.mdx) asks for `build.cssTarget`.
 - The error under a field opens only in Chromium. Elsewhere it fades in.
 - In the high contrast of Windows, the error line of groups, checkboxes and ranges disappears.
-- A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
 - The zoom of iOS isn't covered by a test. Tried on an iPhone on 2026-12-24: none at 100%. With Safari's own zoom under 100%, a text of 16px shows smaller, and iOS zooms.
 
