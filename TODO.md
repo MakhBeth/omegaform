@@ -469,7 +469,8 @@ Known limits:
 - [ ] Example page with a complete form, including a file upload example (without the HTML `accept` attribute, validating file type/size with clear errors)
 - [ ] Component catalog on [GitHub Pages](https://makhbeth.github.io/omegaform/) with Storybook, via `@makhbeth/storybook-effect-ui`: fork in `~/Projects/storybook-effect-ui` and on [GitHub](https://github.com/MakhBeth/storybook-effect-ui) (2026-12-18), with stories from `Case`; 0.2.0 is on npm. Automatic publishing from `main` is active in CI. Code-only panel (`controls: false`, `actions: false`). The toolbar switches theme: system (default), light or dark. Stories: the README, the form (`stories/form`: ready, with errors, saving, refused, clear, custom summary, custom theme), translations (`stories/translations`: custom copy, translated, live switch, external i18n), and the inputs (`stories/inputs`: text types, numbers with the `range` warning, choices, hints and tips, custom renderer, custom wrapper), rows and unions (`stories/rows`), and AutoGen (`stories/autogen`), the full file of each story shown in the Code panel, followed by the renderer it imports; plus the file upload example in phase 8
 - [x] [UX principles in the README](README.md#ux-principles)
-- [ ] Quick start in the README. For multi-step forms, document the mandatory review step with editing before confirmation
+- [x] [Quick start](stories/quick-start/quick-start.mdx) on its own page in the Storybook docs (2026-12-26), from an empty Vite project to the first form that saves. It recommends oxlint, the plugin and the `SKILL.md`, for any coding agent. The README only links to it
+- [ ] For multi-step forms, document the mandatory review step with editing before confirmation
 - [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
 - [x] Oxlint plugin in the package (`@omega-effect/form/oxlint`, 2026-12-25): 16 rules, 10 errors and 6 warnings, turned on by one `extends` line. The rules and their messages are in the [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md), the examples in the [docs](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-linting-setup--docs). `pnpm lint` runs them on the stories. Known limits:
   - `require-status-with-save` doesn't see a `make` in another file
@@ -477,9 +478,9 @@ Known limits:
   - `require-status-with-rows` doesn't know that an `AutoGen` draws a list, and doesn't see a row drawn by a function defined elsewhere, `people.rows.map(drawPerson)`
   - `errors-before-buttons` reads the order in the code: when `Errors` and a field are on two branches of a ternary, as in a form with steps, it can warn for nothing
   - `wrapper-complete` and `renderer-complete` check that each piece is used, not that it ends up on the right element
-- [ ] Micro-skill for agents in the package (`skills/omegaform/SKILL.md`, 30–40 lines):
-  - one canonical complete example with `save` and `OmegaForm.Rejected` to get started on the first try without reading `node_modules`
-  - only what neither TypeScript nor oxlint can check: changing `key` on `Form` to reload `initial`, `save` always ending in success or `Rejected` (timeouts included, `path: ""` for general errors), no read-only disabled forms, no reset buttons on regular forms, no toggle switches, no `accept` on file uploads, review step in multi-step forms, i18n conventions (typed `Messages` vs `Trans` function, reactive `props.trans`), custom renderer contract (`wrap`, `pendingNumber`)
+- [x] [Skill for agents](skills/omegaform/SKILL.md) in the package (2026-12-26): one complete form, and only what neither TypeScript nor oxlint can check. An agent finds it through a line in `AGENTS.md`. `pnpm verify:package` compiles and lints its examples. Tried with Codex on two tasks, three times each, with and without it:
+  - a job application in steps with a CV: without it, 3 of 3 used `accept`, had no review step and no timeout; with it, none did
+  - a profile to edit: right in both cases, with 58% fewer input tokens
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
 - [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [x] Package build (2026-12-25)

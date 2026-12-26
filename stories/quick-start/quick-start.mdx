@@ -1,0 +1,94 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as QuickStartStories from "./quick-start.stories.ts"
+
+<Meta title="OmegaForm/Quick start" />
+
+# Quick start
+
+From an empty project to a form that saves. This is where you arrive:
+
+<Canvas of={QuickStartStories.Signup} sourceState="none" />
+
+## 1. Install
+
+Start from a Vite project, or skip the first two lines if you have one:
+
+```sh
+npm create vite@latest signup -- --template vanilla-ts --no-interactive
+cd signup
+npm install effect @omega-effect/form
+npm install --save-dev --save-exact oxlint@1.97.0
+```
+
+## 2. Turn on the linter
+
+Some mistakes compile and still hurt people, such as a disabled submit button. The package has an oxlint plugin that finds them. Create `.oxlintrc.json`:
+
+```json
+{ "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
+```
+
+Then run `npx oxlint`. The rules, and why oxlint has a fixed version, are in [Setup](?path=/docs/omegaform-linting-setup--docs).
+
+## 3. Tell your coding agent
+
+If you work with a coding agent, the package has a `SKILL.md` for it: one complete form, and what neither TypeScript nor oxlint can check. Add this line to `AGENTS.md`, or to the file of instructions your agent reads:
+
+```md
+Before you write or change a form, read `node_modules/@omega-effect/form/skills/omegaform/SKILL.md`.
+```
+
+The file updates with the package.
+
+## 4. Write the form
+
+Create `src/signup.ts`:
+
+<Source of={QuickStartStories.Signup} />
+
+- `Signup` is the only place where the fields are declared. Labels, types and validation come from it.
+- `SaveSignup` is the call to your server. It ends in a success, or in a `Rejected` with the errors to show.
+- `AutoGen` draws every field. To place them yourself, use `SignupForm.Input(h, "name")`.
+- `Errors` is the summary of what to fix, and `Status` says that the form is saving.
+
+## 5. Put it on the page
+
+Replace `src/main.ts`:
+
+```ts
+import "@omega-effect/form/omega-form.css"
+import { Effect } from "effect"
+import { BrowserHost } from "effect/ui/html"
+import { SignupPage } from "./signup.ts"
+
+const app = document.querySelector("#app")!
+
+Effect.runFork(Effect.scoped(Effect.andThen(BrowserHost.mountEffect(SignupPage, {}, app), Effect.never)))
+```
+
+The stylesheet is optional. With it, create `vite.config.ts`, or the production build can [lose the colors](?path=/docs/omegaform-styling-vite--docs):
+
+```ts
+import { defineConfig } from "vite"
+
+export default defineConfig({
+  build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"] }
+})
+```
+
+## 6. Try it
+
+```sh
+npm run dev
+```
+
+- Press **Sign up** at once: the summary says what to fix, and takes the focus.
+- Write `taken@example.com`: the server refuses it, and the error is on the email.
+- Write another email: the form saves, and the page says "Welcome".
+
+## Next
+
+- [Saving](?path=/docs/omegaform-form-saving--docs) and [errors from the server](?path=/docs/omegaform-form-refused--docs)
+- [The inputs](?path=/docs/omegaform-inputs-text-types--docs)
+- [Your colors](?path=/docs/omegaform-styling-basics--docs)
+- [Your language](?path=/docs/omegaform-translations-translated--docs)
