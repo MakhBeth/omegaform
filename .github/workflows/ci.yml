@@ -59,3 +59,56 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Is this version new?
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@omega-effect%2fform/$version")
+          case "$status" in
+            200) new=false ;;
+            404) new=true ;;
+            *) echo "npm answered $status"; exit 1 ;;
+          esac
+          echo "$version, new: $new"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.new == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.new == 'true'
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - if: steps.version.outputs.new == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # pnpm writes the `exports` of `publishConfig` in the package, npm would not.
+      - if: steps.version.outputs.new == 'true'
+        run: pnpm pack --out "$RUNNER_TEMP/package.tgz"
+
+      # The token is only for the first version: npm trusts this workflow only once the package exists.
+      - if: steps.version.outputs.new == 'true'
+        run: npm publish "$RUNNER_TEMP/package.tgz" --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - if: steps.version.outputs.new == 'true'
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
