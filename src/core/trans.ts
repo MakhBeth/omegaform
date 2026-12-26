@@ -61,7 +61,19 @@ export type MessageKey = keyof MessageParams
 
 export type ValidationKey = Extract<MessageKey, `validation.${string}`>
 
-/** Partial overrides for built-in UI/validation copy and field labels (`<namespace>.fields.<path>`). */
+/**
+ * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace.
+ *
+ * @example
+ * ```ts
+ * {
+ *   "form.optional": "opzionale",
+ *   "form.clear": ({ label }) => `Svuota ${label}`,
+ *   "signup.fields.name": "Nome",
+ *   "general.fields.people.city": "Città"
+ * }
+ * ```
+ */
 export type Messages = {
   readonly [K in MessageKey]?:
     keyof MessageParams[K] extends never

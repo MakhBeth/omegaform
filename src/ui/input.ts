@@ -40,9 +40,11 @@ const isMeta = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
 export interface InputOptions {
+  /** Defaults to a translation, the schema `title`, or the field name, so `firstName` becomes "First name". */
   readonly label?: string
   /** Only marks the field: the schema decides what is valid. */
   readonly required?: boolean
+  /** Use only for a field that drives another part of the page, such as a filter. Other fields wait until submit. */
   readonly validateOnBlur?: boolean
   /** What people need to know before they fill in the field, such as "At least 14 characters". */
   readonly hint?: string
@@ -57,6 +59,7 @@ export interface Untyped extends InputOptions {
 }
 
 export interface Typed<T> extends InputOptions {
+  /** The renderer to use: a built-in one, such as `"textarea"`, or one passed to `init`. */
   readonly kind: T
   readonly attrs?: AttributesOf<T>
 }

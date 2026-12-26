@@ -49,7 +49,16 @@ export type Mark =
   | "errors-link"
   | "status"
 
-/** The inputs of a number and of chips don't take `input`: their border is on the box around them. */
+/**
+ * CSS classes by part of the form. Setting `class` in the `attrs` of an `Input` replaces the shared class.
+ *
+ * Number and chips inputs don't use `input`: their border is on the box around them.
+ *
+ * @example
+ * ```ts
+ * { input: "rounded-md border px-3 py-2", number: "flex rounded-md border", "number-input": "px-3 py-2" }
+ * ```
+ */
 export type Classes = { readonly [K in Mark | "number-input" | "chips-input"]?: string | undefined }
 
 export const marked = (classes: Classes, mark: Mark, key: keyof Classes = mark) => ({

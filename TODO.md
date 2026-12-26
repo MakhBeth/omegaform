@@ -3,7 +3,7 @@
 Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside, is on `main`: [design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) and [plan](docs/superpowers/plans/2026-12-26-values-from-outside.md), built, tested, documented and reviewed (2026-12-26). The announcement of the city found hasn't been tried with VoiceOver.
-**Next step:** [phase 8](#phase-8-release), the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Next step:** what is left of [phase 8](#phase-8-release): the example with a file upload and the review step of multi-step forms. The package is on npm since 2026-12-26, and CI publishes each new version. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -13,8 +13,9 @@ Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the ch
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
 - Review of the `feat/oxlint-plugin` branch, 2026-12-25: final reviewer (3 fixes), chicazzotelhachiesto (2 of 11 additions removed), Poteto (PASS WITH FOLLOW UPS, all done), Codex (10 findings: 8 fixed, 2 withdrawn). Davide had `errors-before-buttons` accept `Errors` before the first field too. Codex log: `/tmp/codex-review-chat-1798230803-49497.md`.
 - Review of the `feat/values-from-outside` branch, 2026-12-26: chicazzotelhachiesto (2 of 3 additions cut), Poteto (PASS after 2 fixes), Codex (4 rounds, approved, 5 findings: 4 fixed, 1 withdrawn). Codex log: `/tmp/codex-review-chat-1798288741-37867.md`.
+- Review of the `docs/jsdoc` branch, 2026-12-26: chicazzotelhachiesto (1 of 3 additions kept), Poteto (PASS WITH FOLLOW UPS), Codex (3 rounds, approved, 9 findings: 8 fixed, 1 overruled by Davide: the form parts stay `readonly`). Codex log: `/tmp/codex-review-chat-1798313521-27295.md`.
 - [Decision 9](#9-when-to-use-effect-ui-kit) is closed: the built-in inputs stay as they are.
-- The package builds with `pnpm build` into `dist/package`. `pnpm verify:package` installs the tarball in an empty project, checks its types, renders a form and builds it with Vite. `private` stays in `package.json` until the release.
+- The package builds with `pnpm build` into `dist/package`. `pnpm verify:package` installs the tarball in an empty project, checks its types, renders a form and builds it with Vite.
 
 | Phase | Deliverables | Status |
 |---|---|---|
@@ -347,7 +348,6 @@ Known limits:
 - Vite's default build rewrites `light-dark()`: without a `color-scheme` on `:root`, in the app's CSS, forms lose their colours. The page [*Vite*](stories/styling/vite.mdx) asks for `build.cssTarget`.
 - The error under a field opens only in Chromium. Elsewhere it fades in.
 - In the high contrast of Windows, the error line of groups, checkboxes and ranges disappears.
-- A click between the options of a group shows its focus ring.
 - Without style queries, `--omega-step` stays `near`. Without `light-dark()`, our colours are missing.
 - The zoom of iOS isn't covered by a test. Tried on an iPhone on 2026-12-24: none at 100%. With Safari's own zoom under 100%, a text of 16px shows smaller, and iOS zooms.
 
@@ -471,7 +471,7 @@ Known limits:
 - [x] [UX principles in the README](README.md#ux-principles)
 - [x] [Quick start](stories/quick-start/quick-start.mdx) on its own page in the Storybook docs (2026-12-26), from the install to the first form that saves. Only at the end it suggests the oxlint plugin and the `SKILL.md`. The README only links to it
 - [ ] For multi-step forms, document the mandatory review step with editing before confirmation
-- [ ] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types
+- [x] JSDoc on the public API (`init`, `make`, `Form`, `Input`, `Errors`, `Status`, `AutoGen`, `Rejected`, `renderer`, and form parts) so every agent and IDE sees contracts and limits straight from the types (2026-12-26). Known limit: hovering the call `Form(` shows the text of Effect UI, whose call signature has its own; ours is on the completion and in the `.d.ts`
 - [x] Oxlint plugin in the package (`@omega-effect/form/oxlint`, 2026-12-25): 16 rules, 10 errors and 6 warnings, turned on by one `extends` line. The rules and their messages are in the [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md), the examples in the [docs](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-linting-setup--docs). `pnpm lint` runs them on the stories. Known limits:
   - `require-status-with-save` doesn't see a `make` in another file
   - `branch-input-in-match` doesn't see a view that draws only `address`: the rule reads the code and not the types
@@ -482,9 +482,9 @@ Known limits:
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
 - [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [x] Package build (2026-12-25)
-- [ ] Publishing: CI publishes from `main` when the version in `package.json` is not on npm yet, then makes the tag and the GitHub release
+- [x] Publishing: CI publishes from `main` when the version in `package.json` is not on npm yet, then makes the tag and the GitHub release
   - [x] First version, `0.1.0`, with a temporary token (2026-12-26)
-  - [ ] Then trusted publishing on npm (`MakhBeth/omegaform`, `ci.yml`, `npm publish` allowed), a version within 2 days, and the token removed from CI, GitHub and npm
+  - [x] Trusted publishing on npm (`MakhBeth/omegaform`, `ci.yml`), confirmed by `0.1.1` (2026-12-26): no token, nothing to renew
 
 ## Phase 9. Unsaved changes
 

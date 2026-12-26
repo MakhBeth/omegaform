@@ -35,8 +35,12 @@ export interface AutoGenOptions<E, M, R> {
   readonly omit?: ReadonlyArray<NamedPath<E>>
   /** These come first, each inside its own section. */
   readonly order?: ReadonlyArray<NamedPath<E>>
+  /** Labels by name, taking precedence over translations and titles. They don't apply to what `draw` renders. */
   readonly labelMap?: { readonly [K in NamedPath<E>]?: string }
-  /** Draws a field, or a whole section, list or union, by hand. */
+  /**
+   * Renders a field, or a whole section, list or union, by hand. Pass `path` to `Input`: in a list, it points to the
+   * current row.
+   */
   readonly draw?: { readonly [K in NamedPath<E>]?: (path: PathAt<E, K>) => Drawn<M, R> }
 }
 

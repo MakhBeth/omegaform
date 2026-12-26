@@ -23,6 +23,26 @@ export interface Summary {
   readonly focus: (id: string) => typeof SummaryMessage.Type
 }
 
+/**
+ * Renders the content of `Errors`, only when there are errors to fix. OmegaForm still provides the outer element, which
+ * announces errors and receives focus.
+ *
+ * @example
+ * ```ts
+ * const errors: OmegaForm.SummaryView = (h, { entries, focus, general }) =>
+ *   h.div(
+ *     general.map((message) => h.p.key(message).children(message)),
+ *     entries.map(({ id, label, message, path }) =>
+ *       h.p.key(path).children(
+ *         id === undefined
+ *           ? label
+ *           : h.a.attr("href", `#${id}`).on("click", focus(id), { preventDefault: true }).children(label),
+ *         ` ${message}`
+ *       )
+ *     )
+ *   )
+ * ```
+ */
 export type SummaryView = (
   h: Html.H<typeof SummaryMessage.Type>,
   summary: Summary

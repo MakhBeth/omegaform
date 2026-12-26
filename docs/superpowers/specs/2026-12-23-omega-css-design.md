@@ -132,7 +132,7 @@ Defined on `:root`, and overridden there or on any container. Names in the style
 | State | Look |
 |---|---|
 | Hover | darker border, only on what can be used and only with `@media (hover: hover)`, so that it doesn't stick after a tap **(call)** |
-| Focus | an outline of 2px, against the border of text fields and numbers, 2px away from the rest, through `:focus-visible`. What only code can focus uses `:focus`: the summary, and the groups of radio buttons and checkboxes. After a click on the submit button, `:focus-visible` doesn't match there. The ring of a group then shows also after a click between its options. On the joined number control it goes around the whole of it |
+| Focus | an outline of 2px, against the border of text fields and numbers, 2px away from the rest, through `:focus-visible`. The summary uses `:focus`: after a click on the submit button, `:focus-visible` doesn't match there. The groups of radio buttons and checkboxes show the ring only when the keyboard brings the focus there, since a press on an option focuses the group too. On the joined number control it goes around the whole of it |
 | Filled | the value at full contrast; checked radio buttons and checkboxes in the accent **(call)** |
 | Error | border in the danger colour, and the message in words. With the focus, both the border and the ring show |
 | Disabled | muted text and surface |

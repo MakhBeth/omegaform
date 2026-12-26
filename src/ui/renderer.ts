@@ -74,6 +74,10 @@ export type TextareaAttributes = ControlAttributes & {
 
 export type AttributesOf<T> = [T] extends ["textarea"] ? TextareaAttributes : ControlAttributes
 
+/**
+ * In a number input, these guide the keyboard and the buttons. People can still type any number: only a schema check
+ * rejects it. A `range` slider can't go past them.
+ */
 export interface NumberOptions {
   /** A limit that doesn't apply is left out or `undefined`, not `Infinity`. */
   readonly min?: number | undefined
@@ -85,10 +89,12 @@ export interface NumberOptions {
 export interface Numeric extends Limits {
   readonly integer: boolean
   readonly decimalSeparator: string
+  /** The names of the two buttons, such as "Increase Quantity". */
   readonly increase: string
   readonly decrease: string
 }
 
+/** What a renderer gets: the state of the field, and the messages that change it. */
 export interface Field<V> {
   readonly path: string
   readonly kind: string
@@ -125,14 +131,20 @@ export interface Field<V> {
   readonly options: ReadonlyArray<FieldOption>
   /** For a field with options: on the others they don't name it. */
   readonly texts: ChoiceTexts
-  /** A control that never sends it makes `validateOnBlur` do nothing. */
+  /**
+   * The message to send when focus leaves the control. A control that never sends it makes `validateOnBlur` do nothing.
+   */
   readonly blur: () => InputMessage
+  /** Applies the id, ARIA attributes and disabled state to the focusable element. */
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   /** What `control` applies, for a control inside a component: passed as a prop, applied to its focusable element. */
   readonly attrs: Attrs
   /** The ones given to `init`. */
   readonly classes: Classes
-  /** With `labelBeside`, give the control a key, or it loses the focus when a hint or an error comes. */
+  /**
+   * Adds the label, hint, error and tip. With `labelBeside`, give the control a key so it doesn't lose focus when a
+   * hint or error appears.
+   */
   readonly wrap: (control: Drawn, options?: { readonly labelBeside?: boolean }) => Drawn
 }
 
@@ -140,6 +152,24 @@ export interface Renderer<V> {
   readonly render: (h: Html.H<InputMessage>, field: Field<V>) => Drawn
 }
 
+/**
+ * Defines a custom control that edits a `V`: the encoded value of the field, or the value inside a `Redacted`. Register
+ * it under a name in the `inputs` of `init`, then select it with `kind`.
+ *
+ * @example
+ * ```ts
+ * const code = OmegaForm.renderer<string>((h, f) =>
+ *   f.wrap(
+ *     f.control(h.input)
+ *       .value(f.value ?? "")
+ *       .on("input", ({ value }) => f.change(value))
+ *       .on("blur", f.blur())
+ *   )
+ * )
+ *
+ * const form = OmegaForm.init({ inputs: { code } })
+ * ```
+ */
 export const renderer = <V>(render: Renderer<V>["render"]): Renderer<V> => ({ render })
 
 export type Builtins = Readonly<
@@ -248,7 +278,9 @@ type NoNumberOptions = { readonly [K in keyof NumberOptions]?: never }
 export type NumberOptionsAt<E, P extends string> = [P] extends [Usable<E, P, Builtins, "number">] ? NumberOptions
   : NoNumberOptions
 
+/** Set `labelId`, `hintId`, `tipId` and `errorId` on their respective elements: the control references them. */
 export interface WrapperField {
+  /** The control's id, for the label's `for` attribute. */
   readonly id: string
   readonly labelId: string
   readonly label: string
@@ -264,5 +296,24 @@ export interface WrapperField {
   readonly errorId: string
 }
 
-/** `control` can stand anywhere, but always under the same parent: moving it to another one loses the focus. */
+/**
+ * Renders the markup around a control. `control` can go anywhere, as long as it stays under the same parent: moving it
+ * to a different one loses focus.
+ *
+ * @example
+ * ```ts
+ * const wrapper: OmegaForm.Wrapper = (h, f, control) => {
+ *   const label = h.label.attrs({ id: f.labelId, for: f.id })
+ *     .children(f.label, f.optional === undefined ? null : ` (${f.optional})`)
+ *   return h.div(
+ *     f.labelBeside ? null : label,
+ *     f.hint === undefined ? null : h.p.attr("id", f.hintId).children(f.hint),
+ *     control,
+ *     f.labelBeside ? label : null,
+ *     f.error === undefined ? null : h.p.attr("id", f.errorId).children(f.error),
+ *     f.tip === undefined ? null : h.p.attr("id", f.tipId).children(f.tip)
+ *   )
+ * }
+ * ```
+ */
 export type Wrapper = (h: Html.H<InputMessage>, field: WrapperField, control: Drawn) => Drawn

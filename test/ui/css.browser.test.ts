@@ -295,12 +295,34 @@ it("one ring for a number", async () => {
   expect(look(find(form, "input")).outlineStyle).toBe("none")
 })
 
-it("groups show the ring when code focuses them", async () => {
+it("groups show the ring when the keyboard clears them", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "maybe", { kind: "radio" })])
+  await userEvent.tab()
+  await userEvent.tab()
+  await expect.element(page.getByRole("button", { name: "Clear Maybe" })).toHaveFocus()
+  await userEvent.keyboard("{Enter}")
+  await expect.poll(() => document.activeElement?.tagName).toBe("FIELDSET")
+  expectRing(find(form, "fieldset"))
+})
+
+it("groups show no ring while an option is pressed", async () => {
+  styles()
+  const form = await mount([(h) => Input(h, "maybe", { kind: "radio" })])
+  const group = find(form, "fieldset")
+  const pressed = new Promise<string>((resolve) => {
+    group.addEventListener("focus", () => resolve(getComputedStyle(group).outlineStyle), { once: true })
+  })
+  await userEvent.click(find(form, "fieldset > label"))
+  expect(await pressed).toBe("none")
+})
+
+it("groups show no ring after a click", async () => {
   styles()
   const form = await mount([(h) => Input(h, "maybe", { kind: "radio" })])
   await page.getByRole("button", { name: "Clear Maybe" }).click()
   await expect.poll(() => document.activeElement?.tagName).toBe("FIELDSET")
-  expectRing(find(form, "fieldset"))
+  expect(getComputedStyle(find(form, "fieldset")).outlineStyle).toBe("none")
 })
 
 for (const direction of ["ltr", "rtl"]) {
