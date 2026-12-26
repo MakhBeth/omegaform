@@ -44,7 +44,7 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 - The router is looked up when the hold starts, so its lack isn't an error of the compiler: an app without one still keeps the tab and the dialog.
 - The hold is a `Subscription.direct`. A Stream drops what waits in its queue when it stops, and a page that navigates right after its save stayed where it was.
 
-A small form, minified and with gzip: 152,307 bytes before, 152,453 with this change and no `Leaving`, 155,726 with it.
+A small form, minified and with gzip: 152,307 bytes before, 152,453 with this change and no `Leaving`, 155,742 with it.
 
 ## Approaches
 
