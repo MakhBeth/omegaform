@@ -366,6 +366,8 @@ For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes
 
 **Proposed on 2026-12-26:** `OmegaForm.make` works alone, and `OmegaForm.extend` makes a base for the forms that share `wrapper`, `errors`, `classes` or `inputs`. A base extends another one, and what is given later wins, key by key for `classes` and `inputs`. `init` still works as before.
 
+**Proposed on 2026-12-26, for the language only:** a shared key after all, `OmegaForm.Language`. The cascade can't change a text as it changes a look. A forgotten provider is a compile error with `extend({ trans: "page" })`. Classes stay as decided.
+
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`. The checkbox in the wrapper and the last five names came after: Codex again (2 findings, fixed, approved). Log: `/tmp/codex-review-chat-1798124750-96586.md`.
 
 ## Phase 6. Arrays and unions

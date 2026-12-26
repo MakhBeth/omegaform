@@ -10,18 +10,31 @@ Change language while the form is open. Write something, then press **Switch to 
 
 <Canvas of={TranslationsStories.LiveSwitch} sourceState="none" />
 
-## Pass the language as a prop
+## Give the language once per page
 
-`init` fixes the messages once. For a language that changes, pass `trans` in the props of the form.
+Put `OmegaForm.Language` around the page. Every form inside gets its messages, however deep it is, so you define each form once for all languages.
 
 ```ts
-SignupForm.Form(h, {
-  props: { trans: locale === "it" ? italian : undefined }
-  // …
+OmegaForm.Language(h, {
+  props: { trans: locale === "it" ? italian : undefined },
+  view: () => h.main(SignupPage(h, {}))
 })
 ```
 
-With `undefined`, the form goes back to the messages of `init`: here the default English.
+With `undefined`, the forms use the default English. Keep each dictionary in a constant: one written inside `view` is new on every render.
+
+For one form only, pass `trans` in the props of its `Form`. It goes on top, one message at a time.
+
+## Don't forget it
+
+A form outside `Language` stays in English. In an app with several languages, make that a compile error:
+
+```ts
+// form.ts
+export const form = OmegaForm.extend({ trans: "page" })
+```
+
+A page that shows one of its forms without `Language` above then fails where you mount it: `Type 'Shared<"OmegaForm.Language">' is not assignable to type 'never'`.
 
 ## Full code
 

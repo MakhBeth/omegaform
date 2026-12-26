@@ -290,7 +290,7 @@ export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
   }))
 
 /** Hides those on a changed path, inside it or around it. Adding or taking out a row changes the whole array. */
-export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
+export const rejections = <E extends FieldError>(state: FormState, rejected: ReadonlyArray<E>): ReadonlyArray<E> =>
   rejected.filter(({ path }) =>
     !state.edited.some((changed) => contains(changed, path) || (path !== "" && contains(path, changed)))
   )

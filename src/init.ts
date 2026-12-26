@@ -8,6 +8,7 @@ import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
 import { formFor, FormMessage, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
+import type { NeedsLanguage } from "./ui/language-key.ts"
 import { builtins } from "./ui/inputs/index.ts"
 import type { AnyRenderer, Builtins, Inputs, Merge, Overrides, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
@@ -19,6 +20,7 @@ export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./c
 export type { Classes } from "./ui/classes.ts"
 export type { Summary, SummaryView } from "./ui/errors.ts"
 export { Rejected } from "./ui/form.ts"
+export { Language } from "./ui/language.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
   Attrs,
@@ -46,6 +48,7 @@ interface Setup<Reg> {
   readonly wrapper: Wrapper | undefined
   readonly errors: SummaryView | undefined
   readonly trans?: TransInput | undefined
+  readonly needsLanguage?: boolean
 }
 
 const componentsFor = <const Name extends string, T, E, A, R, Reg>(
@@ -53,7 +56,7 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   schema: Schema.Codec<T, E>,
   registry: Reg & Inputs,
   parts: Parts,
-  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
+  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined; readonly needsLanguage: boolean }
 ) => {
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
@@ -160,7 +163,8 @@ type MakeOptions = {
   readonly i18nNamespace?: string
 }
 
-export interface Make<Reg> {
+/** `Needs` is what every form requires above it: `NeedsLanguage` or nothing. */
+export interface Make<Reg, Needs = never> {
   /**
    * Creates the components for a form that saves on its own. Call it once, outside any `view`.
    *
@@ -181,7 +185,7 @@ export interface Make<Reg> {
        */
       readonly save: SaveWith<T, A, R>
     }
-  ): Components<Name, T, E, A, R, Reg>
+  ): Components<Name, T, E, A, R | Needs, Reg>
   /**
    * Creates the components for a form that only validates: `Submitted` receives the decoded value. Call it once,
    * outside any `view`. To save, pass `save`.
@@ -195,7 +199,7 @@ export interface Make<Reg> {
     name: Name,
     schema: Schema.Codec<T, E>,
     options?: MakeOptions & { readonly save?: undefined }
-  ): Components<Name, T, E, T, never, Reg>
+  ): Components<Name, T, E, T, Needs, Reg>
 }
 
 type BaseOptions = {
@@ -207,6 +211,14 @@ type BaseOptions = {
   readonly classes?: Classes
 }
 
+type LanguageOption = {
+  /**
+   * With `"page"`, a page that shows a form outside `Language` doesn't compile. Set it in an app with several
+   * languages. The bases that extend this one keep it.
+   */
+  readonly trans: "page"
+}
+
 type InputsOption<I> = {
   /**
    * Custom renderers by `kind`, alongside the built-in ones. Using a built-in name, such as `boolean`, overrides it in
@@ -216,13 +228,17 @@ type InputsOption<I> = {
 }
 
 /** What forms have in common. It never changes: `extend` returns a new one. */
-export interface Base<Reg> {
-  readonly make: Make<Reg>
-  readonly extend: Extend<Reg>
+export interface Base<Reg, Needs = never> {
+  readonly make: Make<Reg, Needs>
+  readonly extend: Extend<Reg, Needs>
 }
 
-// Two overloads, so the registry the compiler sees is the one passed.
-export interface Extend<Reg> {
+// Overloads, so the registry the compiler sees is the one passed. The ones with `trans` only add `NeedsLanguage`.
+export interface Extend<Reg, Needs = never> {
+  <const I extends Readonly<Record<string, AnyRenderer>>>(
+    options: BaseOptions & InputsOption<I> & LanguageOption
+  ): Base<Merge<Reg, I>, NeedsLanguage>
+  (options: BaseOptions & LanguageOption & { readonly inputs?: never }): Base<Reg, NeedsLanguage>
   /**
    * Creates a base for forms that share a `wrapper`, an error summary or classes. A base extends another one: what is
    * given later wins, and `classes` are merged by key.
@@ -236,7 +252,7 @@ export interface Extend<Reg> {
    * const SignupForm = form.make("SignupForm", Signup)
    * ```
    */
-  (options: BaseOptions & { readonly inputs?: never }): Base<Reg>
+  (options: BaseOptions & { readonly inputs?: never; readonly trans?: never }): Base<Reg, Needs>
   /**
    * Creates a base for forms that share custom inputs. A base extends another one: what is given later wins, and
    * `inputs` and `classes` are merged by key.
@@ -250,8 +266,8 @@ export interface Extend<Reg> {
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
-    options: BaseOptions & InputsOption<I>
-  ): Base<Merge<Reg, I>>
+    options: BaseOptions & InputsOption<I> & { readonly trans?: never }
+  ): Base<Merge<Reg, I>, Needs>
 }
 
 type InitOptions = BaseOptions & {
@@ -288,9 +304,14 @@ export interface Init {
   ): { readonly make: Make<Merge<Builtins, I>> }
 }
 
-const makeWith = <Reg>(
-  { classes, errors = summaryWith(classes), registry, trans, wrapper = wrapperWith(classes) }: Setup<Reg>
-): Make<Reg> =>
+const makeWith = <Reg>({
+  classes,
+  errors = summaryWith(classes),
+  needsLanguage = false,
+  registry,
+  trans,
+  wrapper = wrapperWith(classes)
+}: Setup<Reg>): Make<Reg> =>
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
@@ -298,6 +319,7 @@ const makeWith = <Reg>(
   ) =>
     componentsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
+      needsLanguage,
       i18nNamespace: options?.i18nNamespace,
       save: options?.save
     })
@@ -315,8 +337,9 @@ const over = <Reg>(
   classes: { ...setup.classes, ...classes }
 })
 
-const extendWith = <Reg>(setup: Setup<Reg>): Extend<Reg> => (options: AnyOptions) => {
-  const next = over(setup, options)
+const extendWith = <Reg>(setup: Setup<Reg>): Extend<Reg> =>
+({ trans, ...options }: AnyOptions & { readonly trans?: "page" }) => {
+  const next = { ...over(setup, options), needsLanguage: trans === "page" || setup.needsLanguage === true }
   return { make: makeWith(next), extend: extendWith(next) }
 }
 

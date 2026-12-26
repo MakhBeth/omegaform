@@ -62,7 +62,8 @@ export type MessageKey = keyof MessageParams
 export type ValidationKey = Extract<MessageKey, `validation.${string}`>
 
 /**
- * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace.
+ * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace. The
+ * keys with `.errors.` are for the errors of `Rejected`.
  *
  * @example
  * ```ts
@@ -70,7 +71,8 @@ export type ValidationKey = Extract<MessageKey, `validation.${string}`>
  *   "form.optional": "opzionale",
  *   "form.clear": ({ label }) => `Svuota ${label}`,
  *   "signup.fields.name": "Nome",
- *   "general.fields.people.city": "Città"
+ *   "general.fields.people.city": "Città",
+ *   "signup.errors.taken": ({ email }) => `${email} ha già un account`
  * }
  * ```
  */
@@ -81,6 +83,11 @@ export type Messages = {
       : string | ((params: MessageParams[K]) => string)
 } & {
   readonly [key: `${string}.fields.${string}`]: string | undefined
+} & {
+  readonly [key: `${string}.errors.${string}`]:
+    | string
+    | ((params: Readonly<Record<string, string | number>>) => string)
+    | undefined
 }
 
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */

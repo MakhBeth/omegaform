@@ -25,6 +25,27 @@ new OmegaForm.Rejected({
 
 They show like the errors of the schema. The one on a field goes away when its value changes.
 
+## In several languages
+
+The server doesn't know the language of the page. Add a `key`, and the `params` its text needs:
+
+```ts
+{
+  path: "email",
+  message: `${signup.email} already has an account`,
+  key: "signup.errors.taken",
+  params: { email: signup.email }
+}
+```
+
+The text comes from `trans`, and changes with the language while the error is on the page. Without one for that key, people read `message`.
+
+```ts
+const italian: OmegaForm.Messages = {
+  "signup.errors.taken": ({ email }) => `${email} ha già un account`
+}
+```
+
 ## Full code
 
 <Source of={FormStories.Refused} />

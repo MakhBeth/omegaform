@@ -26,9 +26,18 @@ import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
+import { readLanguage } from "./language-key.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 
-const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
+const Errors = Schema.Array(Schema.Struct({
+  path: Schema.String,
+  /** What people read, unless `trans` has a text for `key`. */
+  message: Schema.String,
+  /** Looked up in `trans`, for a form in several languages. In a dictionary it needs `.errors.` in it. */
+  key: Schema.optionalKey(Schema.String),
+  /** The values the translation puts in its text. */
+  params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])))
+}))
 
 /**
  * The error `save` fails with when the server rejects the values. An error with a field path is shown on that field
@@ -40,7 +49,7 @@ const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema
  * new OmegaForm.Rejected({
  *   errors: [
  *     { path: "", message: "Your account was not created" },
- *     { path: "people.0.email", message: "This address already has an account" }
+ *     { path: "people.0.email", message: "This address already has an account", key: "signup.errors.taken" }
  *   ]
  * })
  * ```
@@ -62,7 +71,7 @@ export type FormProps<E> = {
    * record, change the `key` of `Form`.
    */
   readonly initial?: Initial<E> | undefined
-  /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
+  /** The messages of this form. They override the ones of `Language` and `init`. */
   readonly trans?: TransInput | undefined
 }
 
@@ -321,7 +330,7 @@ const FocusRow = Command.make(
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
-  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined },
+  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined; readonly needsLanguage?: boolean },
   classes: Classes
 ) => {
   const { save } = options
@@ -351,14 +360,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   const share = (
     { missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
-    override?: TransInput
+    override: TransInput | undefined,
+    language: TransInput | undefined
   ): Shared => {
-    const trans = mergeTrans(resolveTrans(override), baseTrans)
+    const trans = mergeTrans(resolveTrans(override), mergeTrans(resolveTrans(language), baseTrans))
     const fields = fieldsIn(session.state, collected)
     const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
     const known = [
       ...session.shown.map((issue) => formatIssue(issue, trans, !whole.has(issue.path))),
-      ...rejections(session.state, rejected)
+      ...rejections(session.state, rejected).map(({ key, message, params, path }) => ({
+        path,
+        message: (key === undefined ? undefined : trans?.(key, params)) ?? message
+      }))
     ]
     const unfilledNow = missing.length > 0 || session.isValid === true ? missingIn(session.state, collected) : []
     const reported = Arr.intersection(unfilledNow, missing)
@@ -415,8 +428,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     model: FormModel,
     message: FormMessage,
     events: Events,
+    reads: { language: readLanguage(options.needsLanguage === true) },
     shares: {
-      value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
+      value: ({ collected, model, props, reads }): Shared => share(model, collected, props.trans, reads.language),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
@@ -534,7 +548,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
-      const form = share(model, p.collected, p.props.trans)
+      const form = share(model, p.collected, p.props.trans, p.reads.language)
       const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>

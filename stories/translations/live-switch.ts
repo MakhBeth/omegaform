@@ -32,7 +32,7 @@ const Model = Schema.Struct({
   signedUp: Schema.String
 })
 
-// Switching `props.trans` updates labels and already-visible errors without losing the draft.
+// Changing `trans` updates labels and already-visible errors without losing the draft.
 export const SignupPage = Html.component({ name: "SignupPage", model: Model, message: Message }).make({
   init: () => ({ locale: "it", signedUp: "" }),
   update: {
@@ -40,24 +40,28 @@ export const SignupPage = Html.component({ name: "SignupPage", model: Model, mes
     SwitchedLanguage: ($) => $.evolve({ locale: $.model.locale === "it" ? "en" : "it" })
   },
   view: (h, { locale, signedUp }) =>
-    h.div(
-      h.button
-        .attr("type", "button")
-        .class("language-switch")
-        .on("click", Message.SwitchedLanguage())
-        .children(locale === "it" ? "Switch to English" : "Passa all’italiano"),
-      SignupForm.Form(h, {
-        props: { initial: { name: "A" }, trans: locale === "it" ? italian : undefined },
-        onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
-        view: ({ root, submit }) =>
-          root(h.form).children(
-            SignupForm.Input(h, "name"),
-            SignupForm.Input(h, "email"),
-            SignupForm.Input(h, "nickname"),
-            SignupForm.Errors(h),
-            submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
-            signedUp === "" ? null : h.p(locale === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
-          )
-      })
-    )
+    OmegaForm.Language(h, {
+      props: { trans: locale === "it" ? italian : undefined },
+      view: () =>
+        h.div(
+          h.button
+            .attr("type", "button")
+            .class("language-switch")
+            .on("click", Message.SwitchedLanguage())
+            .children(locale === "it" ? "Switch to English" : "Passa all’italiano"),
+          SignupForm.Form(h, {
+            props: { initial: { name: "A" } },
+            onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+            view: ({ root, submit }) =>
+              root(h.form).children(
+                SignupForm.Input(h, "name"),
+                SignupForm.Input(h, "email"),
+                SignupForm.Input(h, "nickname"),
+                SignupForm.Errors(h),
+                submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
+                signedUp === "" ? null : h.p(locale === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
+              )
+          })
+        )
+    })
 })
