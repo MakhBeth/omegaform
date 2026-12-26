@@ -3,13 +3,13 @@ import { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DateParts, isPendingDate, isPendingTime, pendingDate, pendingTime } from "../core/date.ts"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
-import type { FieldMeta, Node } from "../core/meta.ts"
+import { type FieldMeta, isLeaf } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
 import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
-import { controlAttrs, guides, RowsToAdd, withAttrs } from "./field.ts"
+import { controlAttrs, guides, isLocked, RowsToAdd, withAttrs } from "./field.ts"
 import { FormMessage, type Made, Report } from "./form.ts"
 import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
@@ -35,9 +35,6 @@ const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 const noOptions: ReadonlyArray<FieldOption> = []
 const noTexts = textsFor("", undefined)
 const englishDate: DateParts = { day: "Day", month: "Month", year: "Year" }
-
-const isMeta = (node: Node | undefined): node is FieldMeta =>
-  node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
 export interface InputOptions {
   /** Defaults to a translation, the schema `title`, or the field name, so `firstName` becomes "First name". */
@@ -154,8 +151,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         control: (builder) => builder.attrs(attrs),
         attrs,
         classes,
-        wrap: (control, { labelBeside = false } = {}) =>
-          wrapper(
+        wrap: (control, { labelBeside = false } = {}) => {
+          const drawn = wrapper(
             h,
             {
               id,
@@ -173,6 +170,20 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
             // Without a key, a hint that takes the place of the error draws the control again, without the focus.
             labelBeside ? control : h.div.key("control").children(control)
           )
+          // What the browser's own post doesn't say, and `read` has to know.
+          const marks = [
+            // An unticked box sends nothing, as one that isn't on the page.
+            field.meta?.type === "boolean" && !isLocked(attrs) ? "box" : undefined,
+            // `9pm` is a time here, and any text elsewhere.
+            field.kind === "time" && !isLocked(attrs) ? "time" : undefined,
+            // The schema may say it is plain text. Also when it is disabled: its initial value doesn't go back either.
+            field.kind === "password" || attrs.type?.toLowerCase() === "password" ? "secret" : undefined
+          ].flatMap((mark) =>
+            mark === undefined ? [] : h.input.key(`mark-${mark}`).attrs({ type: "hidden", name: `${path}.${mark}`, value: "" })
+          )
+          if (marks.length === 0) return drawn
+          return View.isElementBuilder(drawn) ? View.withContent(drawn, marks) : h.div.children(drawn, marks)
+        }
       })
     }
   })
@@ -252,7 +263,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           saving: form.saving,
           guides: guides(path, validateOnBlur),
           attrs,
-          meta: isMeta(field.node) ? field.node : undefined,
+          meta: isLeaf(field.node) ? field.node : undefined,
           numeric,
           options: options ?? noOptions,
           texts: options === undefined ? noTexts : textsFor(label, form.trans),

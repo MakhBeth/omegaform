@@ -42,6 +42,7 @@ export {
   type UnknownMeta
 } from "./meta.ts"
 export { formatNumber, type Limits, limitsOf, parseNumber, stepNumber } from "./number.ts"
+export { type Posted, type PostedEntries, read, type Read } from "./posted.ts"
 export { type Block, leavesOut, outline, type OutlineOptions, type OutlineRow, type Selection } from "./outline.ts"
 export {
   type At,

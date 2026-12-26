@@ -31,6 +31,8 @@ export interface Shared {
   /** `false` also while a field left out has no value, which the schema may accept. */
   readonly isValid: boolean | undefined
   readonly saving: boolean
+  /** Drawn again after the browser posted it. */
+  readonly isPosted: boolean
   readonly removed: Removed | undefined
   readonly trans: Trans | undefined
   readonly fields: ReadonlyArray<{

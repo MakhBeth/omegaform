@@ -1,0 +1,95 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Form/Without JavaScript" />
+
+# Without JavaScript
+
+On a page drawn on the server, people can fill in a form and submit it before its code has loaded, or without JavaScript at all. The browser then posts the form to the server by itself. `OmegaForm.read` reads that post with the same schema.
+
+## Say where to post
+
+`action` and hidden fields are plain HTML. The form posts by default.
+
+```ts
+ContactForm.Form(h, {
+  view: ({ root, submit }) =>
+    root(h.form.attr("action", "/contact")).children(
+      h.input.attrs({ type: "hidden", name: "token", value: h.props.token }),
+      ContactForm.AutoGen(h),
+      ContactForm.Errors(h),
+      submit(h.button).children("Send")
+    )
+})
+```
+
+A form with a file needs `enctype="multipart/form-data"` too.
+
+## Read the post
+
+```ts
+const posted = OmegaForm.read(ContactForm, await request.formData())
+if (posted.ok) {
+  // Save `posted.value` as `save` does, then redirect with a 303.
+}
+// Otherwise draw the page again, with a 422.
+ContactForm.Form(h, { props: { from: posted.state }, view })
+```
+
+The page comes back as after a submit in the browser: what people typed, the errors at the fields, and the summary, which gets the focus. Once the code runs, the form goes on from there.
+
+When your service refuses the values, add its errors:
+
+```ts
+{ from: { ...posted.state, rejected: error.errors } }
+```
+
+`read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's.
+
+It is a function of `OmegaForm` and not of the form, so that a page that only draws the form doesn't load it.
+
+## Wake the page up
+
+`HtmlHydrate.hydrate` of Effect UI goes on from the page as it is, with what people typed before the code ran. A form with a secret in `initial` is the exception: the browser draws it again from `initial`.
+
+## Fields the page doesn't draw
+
+Pass the `initial` the page was drawn with. A field that isn't in the post keeps its value from there.
+
+```ts
+OmegaForm.read(UserForm, data, { initial: user })
+```
+
+- Anyone can post any field of the schema, also one the page doesn't draw. Leave out of the schema what people may not change.
+- Rows go by position. If the list may have changed since the page was drawn, draw the id of each row in a hidden field and check it.
+
+## Secrets and files
+
+`posted.state` never holds a secret or a file, so neither do the page and its data. The field says "Enter it again". A secret is:
+
+- a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however it is drawn
+- a field drawn by `Input` as a password, with `kind: "password"` or `type: "password"`, also when its schema is a plain `Schema.String`
+
+In these cases only `Schema.Redacted` keeps a plain string off the page:
+
+- a password input you draw yourself, with the `field` part or a renderer that doesn't use `field.wrap`
+- a password in `initial` that the page doesn't draw
+- an error message of your own that quotes the value
+
+## What each input does
+
+| Input | Without JavaScript |
+| --- | --- |
+| Text, email, password, textarea, tel, url, search | Works |
+| `number` | Works, with `.` or `,`. The − and + buttons do nothing |
+| `range` | Works, but the number next to it doesn't move. One without a value sends the middle |
+| `color` | Works. One without a value sends black |
+| `boolean`, `checkboxes`, `radio`, `select` | Work. × does nothing: a radio can't be taken back |
+| `date` | Works, in three parts: `born.day`, `born.month`, `born.year` |
+| `time` | Works, with the same texts, such as `9pm` |
+| `autocomplete` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use `select` |
+| `autocompletemultiple` | Keeps the values it was drawn with, and takes one more, typed exactly. Use `checkboxes` |
+| `multiple` | Keeps the values it was drawn with. Use `checkboxes` |
+| Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
+| A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
+
+A renderer of your own works when it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input where the post alone wouldn't say enough, such as for an unticked box.

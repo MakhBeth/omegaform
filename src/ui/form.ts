@@ -1,10 +1,11 @@
 import { Array as Arr, Console, Effect, Option, pipe, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
+import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup, type Node as MetaNode } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
+import type { Posted } from "../core/posted.ts"
 import { type At, contains, nameOf, type Path, segments } from "../core/path.ts"
 import {
   addRowTo,
@@ -62,6 +63,11 @@ export type FormProps<E> = {
    * record, change the `key` of `Form`.
    */
   readonly initial?: Initial<E> | undefined
+  /**
+   * The form as the browser posted it, from `OmegaForm.read`: it draws what people typed, with the errors. It takes the
+   * place of `initial`.
+   */
+  readonly from?: Posted | undefined
   /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
   readonly trans?: TransInput | undefined
 }
@@ -80,7 +86,10 @@ export type FieldPart = {
 
 /** Parts are functions that take one of your elements and return it wired up: `submit(h.button).children("Save")`. */
 export type FormParts<T, E> = {
-  /** The `<form>`, required: `root(h.form)`. Without it nothing submits. */
+  /**
+   * The `<form>`, required: `root(h.form)`. Without it nothing submits. It gets `method="post"`, unless you set another
+   * one: until the page's code has loaded, a GET would write the values in the address.
+   */
   readonly root: View.Part<"form", []>
   /**
    * The submit button. While saving, it gets `aria-disabled` and `data-loading`, and presses are ignored. Never add
@@ -227,6 +236,15 @@ const mayLeaveOut = (collected: ReadonlyArray<Report>) => {
 }
 
 const Root = Html.ref("OmegaForm", "form")
+
+/** Until the code runs the browser submits the form itself, and its default, GET, writes the values in the address. */
+const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
+  View.wrapPart(part, <B extends View.PartTarget<"form">>(element: B): ReturnType<B["attr"]> =>
+    // SAFETY: a builder's `attr` returns the same builder.
+    part(View.isElementBuilder(element) && element.elementAttrs["method"] !== undefined
+      ? element
+      : element.attr("method", "post") as B))
+
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
 interface Focus {
@@ -351,7 +369,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   const share = (
     { missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
-    override?: TransInput
+    { from, trans: override }: FormProps<E>
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
     const fields = fieldsIn(session.state, collected)
@@ -389,6 +407,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       messages: messagesByPath(errors),
       isValid: reported.length > 0 || (session.isValid === true && unfilledNow.length > 0) ? false : session.isValid,
       saving,
+      isPosted: from !== undefined,
       removed,
       trans,
       fields,
@@ -406,27 +425,28 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
+    from: Schema.optional(Schema.declare((_): _ is Posted => true)),
     trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
   })
 
   const Form = Html.component({
     name,
     props,
-    model: FormModel,
+    model: Schema.Struct({ ...FormModel.fields, session: sessionSchema<ValidationIssue>(root) }),
     message: FormMessage,
     events: Events,
     shares: {
-      value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
+      value: ({ collected, model, props }): Shared => share(model, collected, props),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
     restore: false
   }).make({
     init: ($) => ({
-      session: startSession<ValidationIssue>(root, $.props.initial),
+      session: $.props.from?.session ?? startSession<ValidationIssue>(root, $.props.initial),
       saving: false,
       sent: undefined,
-      rejected: [],
+      rejected: $.props.from?.rejected ?? [],
       missing: [],
       removed: undefined
     }),
@@ -534,7 +554,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
-      const form = share(model, p.collected, p.props.trans)
+      const form = share(model, p.collected, p.props)
       const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>
@@ -549,7 +569,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         removed: (path) => FormMessage.RemovedRow({ path })
       }, form.summary ?? p.id("rows"))
       return {
-        root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
+        root: postedByDefault(
+          p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm()))
+        ),
         submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),

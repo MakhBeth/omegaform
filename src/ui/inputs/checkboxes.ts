@@ -63,10 +63,12 @@ const CheckboxesControl = Html.component({
       .disabled(isLocked(attrs))
       .on("focusout", ({ within }) => within ? undefined : Edit.Blurred())
       .children(
+        // So that the browser says something also when no box is ticked.
+        h.input.key("").attrs({ type: "hidden", name: attrs.name, value: "" }),
         options.map(({ key, label }) =>
           h.label.key(key).attrs(marked(classes, "choice")).children(
             h.input
-              .attrs({ ...marked(classes, "check"), type: "checkbox", value: key })
+              .attrs({ ...marked(classes, "check"), type: "checkbox", name: attrs.name, value: key })
               .checked(selected.includes(key))
               .on("change", ({ checked }) => Edit.Ticked({ key, checked })),
             label
