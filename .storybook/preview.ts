@@ -1,7 +1,7 @@
 import { DocsContainer, type DocsContainerProps } from "@storybook/addon-docs/blocks"
 import { UPDATE_GLOBALS } from "storybook/internal/core-events"
 import { addons } from "storybook/preview-api"
-import { themes } from "storybook/theming"
+import { docsTheme } from "./docs-theme.ts"
 import "./preview.css"
 import { onScheme } from "./scheme.ts"
 
@@ -22,13 +22,10 @@ export const globalTypes = {
 
 export const initialGlobals = { theme: "system" }
 
-let docsTheme = themes.light
-
 const channel = addons.getChannel()
 
-onScheme(channel, (scheme, theme) => {
+onScheme(channel, (_scheme, theme) => {
   document.documentElement.dataset["theme"] = theme
-  docsTheme = themes[scheme]
 })
 
 // An open docs page draws itself again only when the globals change.

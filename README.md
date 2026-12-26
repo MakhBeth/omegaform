@@ -2,7 +2,7 @@
 
 OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It turns an Effect Schema into a strictly typed form with validation, error summaries, focus management, saving states and server rejections built in. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
 
-**[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
+**[Quick start →](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-quick-start--docs)** · **[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
 
 ```ts
 import { Schema } from "effect"

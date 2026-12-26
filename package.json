@@ -22,7 +22,8 @@
   },
   "files": [
     "dist/package",
-    "oxlint.json"
+    "oxlint.json",
+    "skills"
   ],
   "type": "module",
   "sideEffects": [

@@ -4,6 +4,7 @@ set -euo pipefail
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 tarball="$scratch/omega-effect-form.tgz"
+quick_start="$PWD/stories/quick-start"
 
 pnpm pack --out "$tarball"
 pnpm exec publint run "$tarball" --strict
@@ -15,8 +16,12 @@ cd "$scratch/consumer"
 mv oxlintrc.json .oxlintrc.json
 npm install --no-audit --no-fund
 npm install --no-audit --no-fund --no-save "$tarball"
+mkdir quick-start
+sed 's|../../src/index.ts|@omega-effect/form|' "$quick_start/signup.ts" > quick-start/signup.ts
+awk '/^```ts$/ { on = 1; next } /^```$/ { if (on) exit } on' "$quick_start/quick-start.mdx" > quick-start/main.ts
+grep -q mountEffect quick-start/main.ts
 ./node_modules/.bin/tsc
-./node_modules/.bin/oxlint --deny-warnings page.ts
+./node_modules/.bin/oxlint --deny-warnings page.ts quick-start
 if ./node_modules/.bin/oxlint lint/bad.ts > lint.txt; then echo "oxlint accepted lint/bad.ts"; exit 1; fi
 grep -q "omega-form(require-root-part)" lint.txt
 node render.ts

@@ -1,0 +1,34 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+import skill from "../../skills/omegaform/SKILL.md?raw"
+
+<Meta title="OmegaForm/Agents.md" />
+
+# Agents.md
+
+OmegaForm includes a minimal skill file (`SKILL.md`) for coding agents. It covers only the form rules that TypeScript and oxlint cannot check.
+
+## How to use it
+
+Add this line to your project's `AGENTS.md` (or the instruction file your agent reads, such as `CLAUDE.md`):
+
+```md
+Before you write or change a form, read `node_modules/@omega-effect/form/skills/omegaform/SKILL.md`.
+```
+
+You do not need to copy the file. It ships in the package and updates with it. Put project-specific rules, such as where forms live or which `init` to import, in your `AGENTS.md` next to this line.
+
+Also enable [the oxlint plugin](?path=/docs/omegaform-linting-setup--docs) and let the agent run both oxlint and `tsc`. The skill relies on both.
+
+## Why it is minimal
+
+An agent reads the whole file before working on a form, so every line uses context. A rule belongs in `SKILL.md` only if no other tool can check it:
+
+- **TypeScript** catches unknown fields and wrong value types.
+- **Oxlint** catches mistakes like a disabled submit button or a missing `Status`, and suggests the fix.
+- **The skill** covers the rest: choices that compile and pass the linter, but still hurt users (for example, a multi-step form without a review step).
+
+The skill has no examples and no API list. The agent reads the TypeScript types instead, which always match the installed version.
+
+## What the skill contains
+
+<Markdown>{skill.slice(skill.indexOf("- **"))}</Markdown>

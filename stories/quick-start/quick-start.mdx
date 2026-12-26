@@ -1,0 +1,49 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import * as QuickStartStories from "./quick-start.stories.ts"
+
+<Meta title="OmegaForm/Quick start" />
+
+# Quick start
+
+## 1. Install
+
+```sh
+npm install @omega-effect/form effect
+```
+
+## 2. Write the form
+
+Create `src/signup.ts`:
+
+<Source of={QuickStartStories.Signup} />
+
+- `Signup` defines the fields. Labels, types, and validation come from it.
+- `SaveSignup` handles saving to your server. This example waits 1 second and succeeds. Return a value on success, or fail with `OmegaForm.Rejected` to show errors.
+- `AutoGen` renders every field. To place fields yourself, use `SignupForm.Input(h, "name")`.
+- `Errors` renders the error summary. `Status` announces when the form is saving.
+
+## 3. Mount the form
+
+In your app's entry file inside `src/`, mount the form on `#app`:
+
+```ts
+import "@omega-effect/form/omega-form.css"
+import { Effect } from "effect"
+import { BrowserHost } from "effect/ui/html"
+import { SignupPage } from "./signup.ts"
+
+const app = document.querySelector("#app")!
+
+Effect.runFork(Effect.scoped(Effect.andThen(BrowserHost.mountEffect(SignupPage, {}, app), Effect.never)))
+```
+
+Click **Sign up** with the form empty. The error summary lists what to fix and receives focus. Fill in the required fields and click **Sign up** again. The form saves and the page shows `Welcome, <name>`.
+
+The stylesheet is optional. If you import it and build with Vite, [add `cssTarget`](?path=/docs/omegaform-styling-vite--docs) so production builds keep the colors.
+
+## Recommended
+
+**Linter.** Some mistakes compile but break accessibility, such as a disabled submit button. OmegaForm includes an oxlint plugin that catches them. [Set up the linter](?path=/docs/omegaform-linting-setup--docs).
+
+**Coding agent skill.** If you use a coding agent, add one line to your `AGENTS.md` to load OmegaForm's skill file. It covers rules that TypeScript and oxlint cannot check. [Set up the agent skill](?path=/docs/omegaform-agents-md--docs).
