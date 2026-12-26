@@ -6,6 +6,38 @@ import { indexPath, type Row, rowPath, rows } from "../core/state.ts"
 import { type Classes, type Mark, marked, replaceable } from "./classes.ts"
 import type { Shared } from "./field.ts"
 
+type Replaceable<Tag extends string> = ReturnType<typeof replaceable<Tag, never>>
+
+export type RowPart<Path extends string = string> = {
+  /** Stays the same when other rows are removed. `root` already sets it. */
+  readonly key: string
+  /** Zero-based, for a title or to read `values.people?.[index]`. It changes when an earlier row is removed. */
+  readonly index: number
+  /**
+   * For `Input`, `array`, `tag` and `write`: `` Input(h, `${row.path}.name`) ``. It holds the row's key, not its index,
+   * so don't use it to read `values`.
+   */
+  readonly path: Path
+  /** The container of the row: `row.root(h.fieldset)`. It becomes a group named by `title`. */
+  readonly root: Replaceable<string>
+  /** The title of the row, such as "Person 2". Required: it names `root` and `remove`. */
+  readonly title: Replaceable<string>
+  /** The button that removes the row. Write only the verb: screen readers add the title, "Remove Person 2". */
+  readonly remove: Replaceable<"button">
+}
+
+export type ListParts<Path extends string = string> = {
+  readonly rows: ReadonlyArray<RowPart<Path>>
+  /** The error of the list itself, such as "Add at least 2". It renders nothing if there is no error. */
+  readonly error: OptionalPart
+  /** The button that adds an empty row at the end. Render it even at the maximum: submitting reports what to fix. */
+  readonly add: Replaceable<"button">
+}
+
+type OptionalPart =
+  & (<B extends View.PartTarget<string>>(element: B) => ReturnType<B["attr"]> | null)
+  & Pick<Replaceable<string>, "~R">
+
 /** Adds and takes out rows. `added` gets the path of the list, `removed` the one of the row, both with row keys. */
 interface RowMessages<Msg> {
   readonly added: (path: string) => Msg
@@ -99,7 +131,7 @@ export const rowPartsFor = <Msg>(
 
   const { button, element } = markedPartsFor(p, saving, classes)
 
-  const rowParts = (listPath: string, { index, key }: Row) => {
+  const rowParts = (listPath: string, { index, key }: Row): RowPart => {
     const path = child(listPath, `#${key}`)
     const [titleId, removeId] = [p.id("row-title", path), p.id("row-remove", path)]
     return {
@@ -116,7 +148,7 @@ export const rowPartsFor = <Msg>(
     }
   }
 
-  return (path: string) => {
+  return (path: string): ListParts => {
     const at = indexPath(rowKeys, path)
     const listPath = at === undefined ? path : rowPath(rowKeys, at)
     const message = at === undefined ? undefined : messages.get(at)?.[0]

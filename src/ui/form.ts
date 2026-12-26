@@ -1,5 +1,5 @@
 import { Array as Arr, Console, Effect, Option, pipe, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema } from "effect/ui"
+import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
@@ -26,27 +26,139 @@ import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
-import { focusInvalidList, focusRow, rowPartsFor, RowTarget } from "./rows.ts"
+import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
-/** An empty path is a general error. */
+/**
+ * The error `save` fails with when the server rejects the values. An error with a field path is shown on that field
+ * until the field or an enclosing list or struct changes. For example, adding a row to a list hides the errors in all
+ * its rows. An empty path applies to the whole form and appears only in `Errors`.
+ *
+ * @example
+ * ```ts
+ * new OmegaForm.Rejected({
+ *   errors: [
+ *     { path: "", message: "Your account was not created" },
+ *     { path: "people.0.email", message: "This address already has an account" }
+ *   ]
+ * })
+ * ```
+ */
 export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()("OmegaForm.Rejected", {
   errors: Errors
 }) {}
 
-/** Has to end in a success or a `Rejected`, timeouts and interrupts included: until then the form is busy. */
 export type SaveWith<T, A, R> = (value: T) => Command.Unmatched<A, Rejected, R, "Effect">
 
-/** `P` for the compiler. At runtime the path holds the key of the row, so it follows the row. */
-type RowsOf<P extends string, Parts extends { readonly rows: ReadonlyArray<object> }> = Omit<Parts, "rows"> & {
-  readonly rows: ReadonlyArray<Omit<Parts["rows"][number], "path"> & { readonly path: `${P}.${number}` }>
-}
-
-/** The branch a union is on, for `Match`. `null` before a choice, and when the union itself is `null`. */
 export interface TagPart<E> {
   (...root: [TagOf<NonNullable<E>>] extends [never] ? [never] : []): TagOf<NonNullable<E>> | null
   <const P extends Path<E>>(path: P & Tagged<E, P>): TagOf<NonNullable<At<E, P>>> | null
+}
+
+export type FormProps<E> = {
+  /**
+   * The starting values, encoded. Any field may be omitted. Changing `initial` alone has no effect: to show another
+   * record, change the `key` of `Form`.
+   */
+  readonly initial?: Initial<E> | undefined
+  /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
+  readonly trans?: TransInput | undefined
+}
+
+export type FieldPart = {
+  readonly value: string
+  readonly label: string
+  readonly required: boolean
+  readonly errors: ReadonlyArray<string>
+  /** The input's id, for its label's `for` attribute. */
+  readonly id: string
+  /** The id to put on the error element: the input references it. */
+  readonly errorId: string
+  readonly input: View.Part<"input", []>
+}
+
+/** Parts are functions that take one of your elements and return it wired up: `submit(h.button).children("Save")`. */
+export type FormParts<T, E> = {
+  /** The `<form>`, required: `root(h.form)`. Without it nothing submits. */
+  readonly root: View.Part<"form", []>
+  /**
+   * The submit button. While saving, it gets `aria-disabled` and `data-loading`, and presses are ignored. Never add
+   * `disabled`: the button keeps focus while saving, and people submit to see what to fix.
+   */
+  readonly submit: ReturnType<typeof replaceable<"button", never>>
+  /**
+   * A button that resets to `initial` or the last saved values, or to the schema defaults after `clear`. Most forms are
+   * better without it: people press it by mistake and lose their input.
+   */
+  readonly reset: View.Part<"button", []>
+  /** A button that resets to the schema defaults, ignoring `initial`. For example, "Start a new ticket" on a copy. */
+  readonly clear: View.Part<"button", []>
+  /**
+   * The parts of one text field, for markup that `Input` can't provide. You render the label and errors yourself.
+   * Prefer `Input`: `Errors` can't link to a field rendered with this.
+   *
+   * @example
+   * ```ts
+   * const name = field("name")
+   *
+   * h.label.attr("for", name.id).children(name.label),
+   * name.input(h.input),
+   * h.p.attr("id", name.errorId).children(name.errors[0] ?? "")
+   * ```
+   */
+  readonly field: <const P extends Path<E>>(
+    path: P & Holds<E, P, string>,
+    options?: { readonly validateOnBlur?: boolean | undefined }
+  ) => FieldPart
+  /**
+   * The current branch of a union: `{ _tag: "Cat" }`, or `null` before a choice is made and when the union itself is
+   * `null`. It holds only the `_tag`: the fields are in `values`. When the form itself is a union, call it without a
+   * path.
+   *
+   * @example
+   * ```ts
+   * Match.value(tag("pet")).pipe(
+   *   Match.tag("Cat", () => OwnerForm.Input(h, "pet.lives")),
+   *   Match.tag("Dog", () => OwnerForm.Input(h, "pet.breed")),
+   *   Match.when(null, () => null),
+   *   Match.exhaustive
+   * )
+   * ```
+   */
+  readonly tag: TagPart<E>
+  /**
+   * The rows of a list, with buttons to add and remove them. In forms with rows, also render `Status` so removed rows
+   * are announced.
+   *
+   * @example
+   * ```ts
+   * const people = array("people")
+   *
+   * people.rows.map((person) =>
+   *   person.root(h.fieldset).children(
+   *     person.title(h.legend).children(`Person ${person.index + 1}`),
+   *     TeamForm.Input(h, `${person.path}.name`),
+   *     person.remove(h.button).children("Remove")
+   *   )
+   * ),
+   * people.error(h.p),
+   * people.add(h.button).children("Add another person")
+   * ```
+   */
+  readonly array: <const P extends Path<E>>(path: P & Listed<E, P>) => ListParts<`${P}.${number}`>
+  /**
+   * The current form values, encoded and not validated. Any field may be missing, and a partially typed number, such as
+   * `-`, is an object. The decoded value goes to `save`, or to `Submitted` in a form without `save`.
+   */
+  readonly values: RootDraft<T, E>
+  /** Whether anything has changed since `initial`, the last save or `clear`. */
+  readonly isDirty: boolean
+  /** `undefined` until the current values are validated. Don't disable the submit button with it. */
+  readonly isValid: boolean | undefined
+  /** Whether a submission was attempted, even if unsuccessful. */
+  readonly submitted: boolean
+  readonly saving: boolean
 }
 
 export const FormMessage = UiSchema.TaggedEnum({
@@ -292,12 +404,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
+  const props: Schema.Codec<FormProps<E>> = Schema.Struct({
+    initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
+    trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
+  })
+
   const Form = Html.component({
     name,
-    props: Schema.Struct({
-      initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
-      trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
-    }),
+    props,
     model: FormModel,
     message: FormMessage,
     events: Events,
@@ -418,7 +532,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         return $.evolve({ saving: false, sent: undefined, rejected }).run(FocusRejected.make({ summary }))
       }
     },
-    parts: (p, model) => {
+    parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
       const form = share(model, p.collected, p.props.trans)
       const { rowKeys } = session.state
@@ -436,14 +550,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       }, form.summary ?? p.id("rows"))
       return {
         root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
-        /** Never `disabled`: it holds the focus while the form saves. */
         submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),
-        field: <const P extends Path<E>>(
-          path: P & Holds<E, P, string>,
-          { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}
-        ) => {
+        field: (path: string, { validateOnBlur }: { readonly validateOnBlur?: boolean | undefined } = {}) => {
           const name = indexPath(rowKeys, path) ?? path
           const { errors, label, required, value: held } = readField(form, name)
           const value = Predicate.isString(held) ? held : ""
@@ -472,8 +582,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           return index === undefined ? null : tagAt(root, session.state.draft, index)
         }) as TagPart<E>,
         // SAFETY: only the type of a row's path changes, from the text that holds its key.
-        array: <const P extends Path<E>>(path: P & Listed<E, P>) =>
-          rowParts(path) as RowsOf<P, ReturnType<typeof rowParts>>,
+        array: <const P extends string>(path: P) => rowParts(path) as ListParts<`${P}.${number}`>,
         // SAFETY: the core starts the draft from the schema and writes only at its paths.
         values: withoutPending(session.state.draft) as RootDraft<T, E>,
         isDirty: isDirty(session.state),
