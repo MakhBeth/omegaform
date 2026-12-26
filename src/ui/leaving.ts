@@ -128,21 +128,22 @@ export type LeavingParts = {
 }
 
 /**
- * Keeps people from losing unsaved changes when they close the tab, follow a link or close a dialog. Put it around the
- * forms it looks after: any number of them, and one question. It draws nothing: the question and its words are yours.
+ * Keeps people from losing unsaved changes when they close the tab, follow a link or close a dialog. Put one in the
+ * layout of the app, around the pages: it looks after every form in them, with one question. It draws nothing: the
+ * question and its words are yours. A form with nothing to lose takes `askBeforeLeaving: false`.
  *
  * Links need the router of Effect UI. Without it, closing the tab and a dialog still work. For the tab the browser
  * asks, with its own words.
  *
- * To close a dialog, set `closing` instead of closing it, then listen: `Closed` when it can close, `Stayed` when people
- * stay. On both set `closing` back to `false`.
+ * A dialog with a form needs its own `Leaving`. To close it, set `closing` instead of closing it, then
+ * listen: `Closed` when it can close, `Stayed` when people stay. On both set `closing` back to `false`.
  *
  * @example
  * ```ts
  * OmegaForm.Leaving(h, {
  *   view: ({ asking, discard, question, stay }) =>
  *     h.div(
- *       ProfileForm.Form(h, { view: ({ root }) => root(h.form).children() }),
+ *       drawPage(h, route),
  *       asking
  *         ? question(h.div.attr("role", "alert")).children(
  *           h.p("Your changes aren't saved"),

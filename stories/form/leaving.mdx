@@ -10,15 +10,15 @@ Change the name to Grace and press **Close**: the page asks first. Change it bac
 
 <Canvas of={FormStories.Leaving} sourceState="none" />
 
-## Around the forms
+## Once, around the app
 
-`Leaving` goes around the forms it looks after. However many there are, there is one question. Without it, a form lets people go as before.
+Put one `Leaving` in the layout, around the pages. The question is in one place, and the pages have nothing to add: every form in them is looked after, also one that appears later.
 
 ```ts
 OmegaForm.Leaving(h, {
   view: ({ asking, discard, question, stay }) =>
     h.div(
-      ProfileForm.Form(h, { /* … */ }),
+      drawPage(h, route),
       asking
         ? question(h.div.attr("role", "alert")).children(
           h.p("Your changes aren't saved."),
@@ -30,11 +30,17 @@ OmegaForm.Leaving(h, {
 })
 ```
 
+Make each page a component: then only the layout is drawn again, at the first change and not on each key. `Leaving` can also go around a single form.
+
 - `asking` is `true` when someone wants to leave and would lose changes. The question, its words and its place are yours.
 - `stay` changes nothing, and the focus goes back to the field people were in. Escape does the same inside `question`.
 - `discard` resets the forms and goes on to where people wanted.
 
-A form whose changes don't matter, such as a search, goes outside `Leaving`.
+A form with nothing to lose, such as a search, says so: nobody is asked for it, and `discard` leaves it alone.
+
+```ts
+SearchForm.Form(h, { props: { askBeforeLeaving: false }, /* … */ })
+```
 
 ## The three ways to leave
 
@@ -50,7 +56,9 @@ With `BrowserRouter`, the router asks the browser about the tab: `warnOnUnload: 
 
 ## A dialog
 
-Don't close it: say that people asked to, and wait for the answer.
+Closing a dialog isn't leaving the page, so the `Leaving` of the layout doesn't hear it. A dialog with a form takes its own. Draw the question with one function, and both use it.
+
+Don't close the dialog: say that people asked to, and wait for the answer.
 
 ```ts
 OmegaForm.Leaving(h, {
@@ -62,7 +70,7 @@ OmegaForm.Leaving(h, {
 
 `Closed` comes at once when there is nothing to lose. Always put `closing` back to `false` on `Stayed`, or the next press of Close does nothing.
 
-The page under the dialog can have a `Leaving` too. Closing the dialog leaves the page alone. A link leaves both, so there is one question and `discard` resets both: write words that fit both.
+Closing the dialog leaves the page under it alone. A link leaves both, so there is one question and `discard` resets both: write words that fit both.
 
 ## While it saves
 

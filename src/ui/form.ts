@@ -65,6 +65,11 @@ export type FormProps<E> = {
   readonly initial?: Initial<E> | undefined
   /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
   readonly trans?: TransInput | undefined
+  /**
+   * `false` for a form with nothing to lose, such as a search: a `Leaving` above it doesn't ask for its changes, and
+   * discarding leaves it alone.
+   */
+  readonly askBeforeLeaving?: boolean | undefined
 }
 
 export type FieldPart = {
@@ -172,6 +177,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   SubmittedForm: {},
   ClickedReset: {},
   ClickedClear: {},
+  DiscardedChanges: {},
   ShownSaving: { value: Schema.Unknown },
   Saved: { result: Schema.Unknown },
   Refused: { errors: Errors }
@@ -405,9 +411,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
+  const restarted = (session: Session<ValidationIssue>) => ({
+    session,
+    sent: undefined,
+    rejected: [],
+    missing: [],
+    removed: undefined
+  })
+
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
-    trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
+    trans: Schema.optional(Schema.declare((_): _ is TransInput => true)),
+    askBeforeLeaving: Schema.optional(Schema.Boolean)
   })
 
   const Form = Html.component({
@@ -425,12 +440,12 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       leaving: {
         provider: LeavingKey,
         optional: true,
-        report: ({ rejected, saving, session }) => ({
-          dirty: isDirty(session.state),
-          saving,
-          refused: rejected.length > 0
+        report: ({ rejected, saving, session }, { askBeforeLeaving = true }) => ({
+          dirty: askBeforeLeaving && isDirty(session.state),
+          saving: askBeforeLeaving && saving,
+          refused: askBeforeLeaving && rejected.length > 0
         }),
-        onChange: () => FormMessage.ClickedReset()
+        onChange: () => FormMessage.DiscardedChanges()
       }
     },
     restore: false
@@ -515,22 +530,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           onSuccess: (result) => FormMessage.Saved({ result }),
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
         })),
-      ClickedReset: ($) =>
-        $.evolve({
-          session: resetSession($.model.session),
-          sent: undefined,
-          rejected: [],
-          missing: [],
-          removed: undefined
-        }),
-      ClickedClear: ($) =>
-        $.evolve({
-          session: clearSession(root, $.model.session),
-          sent: undefined,
-          rejected: [],
-          missing: [],
-          removed: undefined
-        }),
+      ClickedReset: ($) => $.evolve(restarted(resetSession($.model.session))),
+      DiscardedChanges: ($) =>
+        $.props.askBeforeLeaving === false ? $.model : $.evolve(restarted(resetSession($.model.session))),
+      ClickedClear: ($) => $.evolve(restarted(clearSession(root, $.model.session))),
       Saved: ($, { result }) => {
         const { sent, session } = $.model
         return $.evolve({

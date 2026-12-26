@@ -4,7 +4,7 @@ Design from 2026-12-26 for the warning of phase 9 of the [roadmap](../../../TODO
 
 ## What people get
 
-People change "Ada" to "Grace" and close the tab, follow a link or close the dialog. Today Grace is lost. With `OmegaForm.Leaving` around the forms, they are asked first.
+People change "Ada" to "Grace" and close the tab, follow a link or close the dialog. Today Grace is lost. With `OmegaForm.Leaving` around the forms, they are asked first. One in the layout of the app is enough for all its pages.
 
 `Leaving` holds them, and says three things: someone wants to leave (`asking`), `stay` and `discard`. The app draws the question, writes its words and decides about drafts.
 
@@ -15,7 +15,7 @@ People change "Ada" to "Grace" and close the tab, follow a link or close the dia
 | `preventWindowExit: "prevent"` | `Leaving` around the form |
 | `"prevent-and-reset"` | Nothing to choose: a saved form is always clean |
 | `usePreventClose` in every form, `useOnClose` in the dialog | `closing`, `Closed` and `Stayed` on `Leaving` |
-| `ignorePreventCloseEvents` | The form goes outside `Leaving` |
+| `ignorePreventCloseEvents` | `askBeforeLeaving: false` in the `props` of `Form`. With one `Leaving` in the layout, no form can go outside it |
 | `confirm()` with the key `form.unsaved_changes_confirm` | The question of the app |
 | No links | Links, with the router of Effect UI |
 
@@ -40,12 +40,13 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 
 ## How it works
 
+- A report changes when a form becomes dirty or clean, not on each key. Only then is the `view` of `Leaving` drawn again, and the pages in it, being components, are not.
 - The form reports `dirty`, `saving` and `refused` to an optional shared key. Without a `Leaving` above, nothing is computed and `Leaving` isn't in the bundle.
 - One hold for all the forms: `router.block`, which `BrowserRouter` turns into the browser's warning too. Without a router, a `beforeunload` listener.
 - The router is looked up when the hold starts, so its lack isn't an error of the compiler: an app without one still keeps the tab and the dialog.
 - The hold is a `Subscription.direct`. A Stream drops what waits in its queue when it stops, and a page that navigates right after its save stayed where it was.
 
-A small form, minified and with gzip: 152,307 bytes before, 152,483 with this change and no `Leaving`, 155,922 with it.
+A small form, minified and with gzip: 152,307 bytes before, 152,549 with this change and no `Leaving`, 155,990 with it.
 
 ## Approaches
 
@@ -57,6 +58,7 @@ A small form, minified and with gzip: 152,307 bytes before, 152,483 with this ch
 
 ## Known limits
 
+- Closing a dialog isn't leaving the page, so a dialog with a form takes its own `Leaving`, also with one in the layout.
 - Back and forward can only be undone: the address changes and comes back.
 - The browser may not ask when the tab closes, above all on a phone. Only drafts save what people wrote.
 - With a `Leaving` in another, the one that started to hold last asks about a link, and its words count for both. If a form in the other one is saving, that one waits for the save, and asks if it is refused.
