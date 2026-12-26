@@ -420,9 +420,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   })
 
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
+    askBeforeLeaving: Schema.optional(Schema.Boolean),
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
-    trans: Schema.optional(Schema.declare((_): _ is TransInput => true)),
-    askBeforeLeaving: Schema.optional(Schema.Boolean)
+    trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
   })
 
   const Form = Html.component({
