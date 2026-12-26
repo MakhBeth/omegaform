@@ -22,7 +22,14 @@ export type ValidationIssue =
     /** What to say instead when the list is drawn as rows: the schema can't tell rows from checkboxes. */
     readonly rows?: RowsText
   }
-  | { readonly path: string; readonly message: string }
+  | ({ readonly path: string } & WrittenText)
+
+/** A message the schema writes itself. With a `key`, a translation takes its place. */
+interface WrittenText {
+  readonly message: string
+  readonly key?: string
+  readonly params?: Params
+}
 
 interface RowsText {
   readonly key: "validation.rows.minLength" | "validation.rows.maxLength"
@@ -76,11 +83,15 @@ const english = {
   "validation.email.invalid": () => "Enter an email address like name@example.com"
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
-type IssueText =
-  | { readonly key: ValidationKey; readonly params?: Params; readonly rows?: RowsText }
-  | { readonly message: string }
+interface KeyedText {
+  readonly key: ValidationKey
+  readonly params?: Params
+  readonly rows?: RowsText
+}
 
-const say = (key: ValidationKey, params?: Params): IssueText => params === undefined ? { key } : { key, params }
+type IssueText = KeyedText | WrittenText
+
+const say = (key: ValidationKey, params?: Params): KeyedText => params === undefined ? { key } : { key, params }
 
 const tooFewRows = (minLength: number, length: number): RowsText => ({
   key: "validation.rows.minLength",
@@ -88,7 +99,10 @@ const tooFewRows = (minLength: number, length: number): RowsText => ({
 })
 
 export const formatIssue = (issue: ValidationIssue, trans?: Trans, asRows = false): FieldError => {
-  if ("message" in issue) return issue
+  if ("message" in issue) {
+    const { key, message, params, path } = issue
+    return { path, message: (key === undefined ? undefined : trans?.(key, params)) ?? message }
+  }
   const { key, params } = asRows && issue.rows !== undefined ? issue.rows : issue
   return { path: issue.path, message: trans?.(key, params) ?? english[key](params ?? {}) }
 }
@@ -121,8 +135,14 @@ const optionsOf = (ast: AST.AST | undefined): ReadonlyArray<AST.LiteralValue> | 
     ? ast.types.map((literal) => literal.literal)
     : undefined
 
+/** The `key` and `params` a schema annotates a message with. */
+const translationIn = ({ key, params }: Readonly<Record<string, unknown>> = {}): Omit<WrittenText, "message"> => {
+  if (!Predicate.isString(key)) return {}
+  return Predicate.isReadonlyObject(params) ? { key, params } : { key }
+}
+
 /** A message the schema writes on the part that failed, the way Effect's own formatter finds it. */
-const written = (issue: SchemaIssue.Issue): string | undefined => {
+const written = (issue: SchemaIssue.Issue): WrittenText | undefined => {
   const annotations: Readonly<Record<string, unknown>> | undefined = Match.value(issue).pipe(
     Match.tags({
       Pointer: () => undefined,
@@ -138,7 +158,7 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
     Match.orElse(() => "message")
   )
   const message = annotations?.[key]
-  return Predicate.isString(message) ? message : undefined
+  return Predicate.isString(message) ? { message, ...translationIn(annotations) } : undefined
 }
 
 // People type a day, which is its midnight in UTC: with a limit at noon, that day is too early for a minimum and
@@ -169,7 +189,7 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | 
       : say(list ? "validation.array.minLength" : "validation.string.minLength", { minLength })
     return list ? { ...text, rows: tooFewRows(Number(minLength), input.length) } : text
   }
-  const maxLength = (maxLength: unknown): IssueText => {
+  const maxLength = (maxLength: unknown): KeyedText => {
     if (!Array.isArray(input)) return say("validation.string.maxLength", { maxLength })
     const extra = input.length - Number(maxLength)
     return {
@@ -321,8 +341,7 @@ const collect = (
   if (around !== undefined) {
     return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: around }))
   }
-  const own = written(issue)
-  const text: IssueText | undefined = override ?? (own === undefined ? undefined : { message: own })
+  const text: IssueText | undefined = override ?? written(issue)
   return Match.value(issue).pipe(
     Match.tags({
       Pointer: (pointer) => collect(pointer.issue, [...path, ...pointer.path], text, context),
@@ -332,7 +351,15 @@ const collect = (
         const issues = inside === undefined ? composite.issues : [inside]
         return issues.flatMap((inner) => collect(inner, path, text, context))
       },
-      Filter: (filter) => collect(filter.issue, path, text ?? checkMessage(filter, context), context),
+      Filter: (filter) => {
+        const issues = collect(filter.issue, path, text ?? checkMessage(filter, context), context)
+        if (text !== undefined) return issues
+        // The text a filter returns is on the issue inside, and its `key` on the filter.
+        const translation = translationIn(filter.filter.annotations)
+        return issues.map((inner) =>
+          "message" in inner && inner.key === undefined ? { ...inner, ...translation } : inner
+        )
+      },
       AnyOf: (anyOf): Array<ValidationIssue> => {
         // No errors inside: no branch applied, so what is wrong is the tag.
         const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined

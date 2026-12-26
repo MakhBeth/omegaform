@@ -28,6 +28,30 @@ const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
 
 For a label shared by several forms use `general.fields.<path>`. Without a translation, the label comes from the schema's `title`, or from the name of the field.
 
+## Translate the messages of the schema
+
+A check can write its own message. Give it a `key` next to it, and the `params` the text needs:
+
+```ts
+const Signup = Schema.Struct({
+  password: Schema.String.check(
+    Schema.isMinLength(14, { message: "At least 14 characters", key: "signup.errors.short", params: { least: 14 } })
+  ),
+  tags: Schema.Array(Schema.String).check(
+    Schema.makeFilter((tags) => new Set(tags).size === tags.length || "Name each tag once", {
+      key: "signup.errors.twice"
+    })
+  )
+})
+
+const italian: OmegaForm.Messages = {
+  "signup.errors.short": ({ least }) => `Almeno ${least} caratteri`,
+  "signup.errors.twice": "Scrivi ogni tag una volta"
+}
+```
+
+They are plain annotations, so a schema shared with a server needs nothing from OmegaForm. Without a `key`, or without a text for it, people read the message of the schema.
+
 ## Full code
 
 <Source of={TranslationsStories.Translated} />
