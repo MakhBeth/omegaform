@@ -22,11 +22,10 @@ import {
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
 import { type FormState, indexPath, isDirty, rejections, rowPath, rows, saved, unfilled } from "../core/state.ts"
-import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
+import { mergeTrans, resolveTrans, type Trans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
-import { readLanguage } from "./language-key.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 
 const Errors = Schema.Array(Schema.Struct({
@@ -71,7 +70,7 @@ export type FormProps<E> = {
    * record, change the `key` of `Form`.
    */
   readonly initial?: Initial<E> | undefined
-  /** The messages of this form. They override the ones of `Language` and `init`. */
+  /** The messages of this form. They override the ones of `extend` and `init`. */
   readonly trans?: TransInput | undefined
 }
 
@@ -327,13 +326,27 @@ const FocusRow = Command.make(
     )
 )
 
+/** To the form, the provider of any app. */
+export type PageProvider = Component.SharedKey<"OmegaForm.page", unknown>
+
+/** The texts that come from a provider of the app: see `pageFrom`. */
+export interface PageTexts {
+  readonly reads: { readonly page: { readonly provider: PageProvider; readonly optional: true } }
+  readonly trans: (reads: { readonly page: unknown }) => Trans | undefined
+}
+
+export type FormOptions<T, A, R> = Texts & {
+  readonly save?: SaveWith<T, A, R> | undefined
+  readonly page?: PageTexts | undefined
+}
+
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
-  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined; readonly needsLanguage?: boolean },
+  options: FormOptions<T, A, R>,
   classes: Classes
 ) => {
-  const { save } = options
+  const { page, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
   const decoder = decoderFor(issuesFor(schema))
@@ -361,9 +374,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     { missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
     override: TransInput | undefined,
-    language: TransInput | undefined
+    reads: { readonly page: unknown }
   ): Shared => {
-    const trans = mergeTrans(resolveTrans(override), mergeTrans(resolveTrans(language), baseTrans))
+    const trans = mergeTrans(resolveTrans(override), page === undefined ? baseTrans : page.trans(reads))
     const fields = fieldsIn(session.state, collected)
     const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
     const known = [
@@ -428,9 +441,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     model: FormModel,
     message: FormMessage,
     events: Events,
-    reads: { language: readLanguage(options.needsLanguage === true) },
+    // SAFETY: only `page.trans` looks at what it reads. Without `page`, `reads` isn't even there.
+    reads: (page?.reads ?? {}) as PageTexts["reads"],
     shares: {
-      value: ({ collected, model, props, reads }): Shared => share(model, collected, props.trans, reads.language),
+      value: ({ collected, model, props, reads }): Shared => share(model, collected, props.trans, reads),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
@@ -548,7 +562,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
-      const form = share(model, p.collected, p.props.trans, p.reads.language)
+      const form = share(model, p.collected, p.props.trans, p.reads)
       const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>

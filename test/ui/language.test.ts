@@ -1,6 +1,6 @@
 import { assert, it, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
-import { Command, UiSchema } from "effect/ui"
+import { Command, Component, UiSchema } from "effect/ui"
 import { Html, HtmlServer } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -8,12 +8,35 @@ import { OmegaForm } from "../../src/index.ts"
 
 const Fields = Schema.Struct({ name: Schema.NonEmptyString, note: Schema.NullOr(Schema.String) })
 
-const italian: OmegaForm.Messages = {
-  "form.includes_error": "Il modulo contiene errori",
-  "form.optional": "opzionale",
-  "general.fields.name": "Nome",
-  "signup.errors.taken": ({ name }) => `${name} ha già un account`
+const LanguageSchema = Schema.Literals(["en", "it"])
+type Language = typeof LanguageSchema.Type
+
+const texts: Readonly<Record<Language, OmegaForm.Messages>> = {
+  en: { "form.optional": "if needed" },
+  it: {
+    "form.includes_error": "Il modulo contiene errori",
+    "form.optional": "opzionale",
+    "general.fields.name": "Nome",
+    "signup.errors.taken": ({ name }) => `${name} ha già un account`
+  }
 }
+
+const Switched = UiSchema.TaggedEnum({ Switched: {} })
+
+/** The provider of an app, which knows nothing of forms. */
+const Settings = Html.component({
+  name: "Settings",
+  props: Schema.Struct({ start: LanguageSchema }),
+  model: LanguageSchema,
+  message: Switched,
+  shares: {
+    value: ({ model }) => ({ language: model }),
+    schema: Schema.Struct({ language: LanguageSchema }),
+    receives: ["Switched"]
+  }
+}).make({ init: ($) => $.props.start, update: () => "it" })
+
+const app = OmegaForm.extend({ trans: { from: Settings, texts: ({ language }) => texts[language] } })
 
 class Refuse extends Command.Service<Refuse>()("Refuse", { success: Schema.Void, error: OmegaForm.Rejected }) {
   static readonly layer = this.toLayer(() =>
@@ -28,42 +51,50 @@ class Refuse extends Command.Service<Refuse>()("Refuse", { success: Schema.Void,
   )
 }
 
-const Message = UiSchema.TaggedEnum({ Switched: {} })
-const page = { name: "Page", model: Schema.Literals(["en", "it"]), message: Message } as const
-const still = { init: () => "en" as const, update: () => "it" as const }
-
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const button = (name: string) => HtmlLocator.role("button", { name })
 const summary = Locator.attr("data-omega-form", "summary")
 
-const SignupForm = OmegaForm.make("SignupForm", Fields, { save: () => Refuse.make() })
-const Signup = Html.component({ name: "Signup", model: Schema.Null, message: Schema.Never }).make({
+const SignupForm = app.make("SignupForm", Fields, { save: () => Refuse.make() })
+const Signup = Html.component({ name: "Signup", model: Schema.Null, message: Switched }).make({
+  init: () => null,
+  update: ($) => $.send(Settings, Switched.Switched()),
+  view: (h) =>
+    h.div(
+      h.button.on("click", Switched.Switched()).children("IT"),
+      SignupForm.Form(h, {
+        view: ({ root, submit }) =>
+          root(h.form).children(
+            SignupForm.Input(h, "name"),
+            SignupForm.Input(h, "note"),
+            SignupForm.Errors(h),
+            submit(h.button).children("Save")
+          )
+      })
+    )
+})
+
+const signupIn = (start: Language) => Component.provide(Signup, [{ provider: Settings, props: () => ({ start }) }])
+
+const PropsForm = app.extend({ classes: { label: "later" } })
+  .make("PropsForm", Fields)
+const Props = Html.component({ name: "Props", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,
   update: ($) => $.model,
   view: (h) =>
-    SignupForm.Form(h, {
-      view: ({ root, submit }) =>
-        root(h.form).children(
-          SignupForm.Input(h, "name"),
-          SignupForm.Input(h, "note"),
-          SignupForm.Errors(h),
-          submit(h.button).children("Save")
-        )
+    PropsForm.Form(h, {
+      props: { trans: { "general.fields.name": "props" } },
+      view: ({ root }) => root(h.form).children(PropsForm.Input(h, "name"), PropsForm.Input(h, "note"))
     })
 })
 
-layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("Language", (it) => {
-  it.effect("switches a form below it, refused errors included, and keeps the draft", () =>
+layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the language of the app", (it) => {
+  it.effect("changes labels and visible errors, refused ones included, and keeps the draft", () =>
     Effect.gen(function*() {
-      const Page = Html.component(page).make({
-        ...still,
-        view: (h, locale) =>
-          OmegaForm.Language(h, {
-            props: { trans: locale === "it" ? italian : undefined },
-            view: () => h.div(h.button.on("click", Message.Switched()).children("IT"), Signup(h, {}))
-          })
-      })
-      const play = yield* HtmlPlay.make(Page, {})
+      const play = yield* HtmlPlay.make(signupIn("en"), {})
+      yield* play.expect(textbox("Note (if needed)")).toExist()
+      yield* play.click(button("Save"))
+      yield* play.expect(summary).toHaveText(/The form includes errors.*Name/)
       yield* play.type(textbox("Name"), "Ada")
       yield* play.click(button("Save"))
       yield* play.expect(summary).toHaveText(/The form includes errors.*Not created.*Name.*Ada has an account/)
@@ -74,37 +105,29 @@ layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("Lang
       yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Not created.*Nome.*Ada ha già un account/)
     }))
 
-  it.effect("goes over init and under the props of the form, one message at a time", () =>
+  it.effect("goes under the props of the form, one message at a time, also in a later base", () =>
     Effect.gen(function*() {
-      const Made = OmegaForm.init({
-        trans: { "general.fields.name": "init", "general.fields.note": "init", "form.optional": "init" }
-      }).make("MadeForm", Fields)
-      const Page = Html.component(page).make({
-        ...still,
-        view: (h) =>
-          OmegaForm.Language(h, {
-            props: { trans: { "general.fields.name": "page", "form.optional": "page" } },
-            view: () =>
-              Made.Form(h, {
-                props: { trans: { "general.fields.name": "props" } },
-                view: ({ root }) => root(h.form).children(Made.Input(h, "name"), Made.Input(h, "note"))
-              })
-          })
-      })
+      const Page = Component.provide(Props, [{ provider: Settings, props: () => ({ start: "it" as const }) }])
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.expect(textbox("props")).toExist()
-      yield* play.expect(textbox("init (page)")).toExist()
+      yield* play.expect(textbox("Note (opzionale)")).toExist()
     }))
 })
 
-it.live("must be above a form whose base has trans: \"page\"", () =>
+it.live("doesn't mix two pages drawn on the server at the same time", () =>
   Effect.gen(function*() {
-    const Made = OmegaForm.extend({ trans: "page" }).make("MadeForm", Fields)
-    const Page = Html.component(page).make({
-      ...still,
-      view: (h) => Made.Form(h, { view: ({ root }) => root(h.form).children(Made.Input(h, "name")) })
-    })
-    // @ts-expect-error it lacks `Language`: see language.types.ts
-    const drawn: Effect.Effect<{ readonly html: string }> = HtmlServer.renderToHtml(Page, {})
-    assert.notInclude((yield* drawn).html, "<form")
-  }))
+    const languages = Array.from({ length: 20 }, (_, n): Language => n % 2 === 0 ? "en" : "it")
+    const pages = yield* Effect.forEach(
+      languages,
+      (language) =>
+        Effect.yieldNow.pipe(
+          Effect.andThen(HtmlServer.renderToHtml(signupIn(language), {})),
+          Effect.map(({ html }) => html)
+        ),
+      { concurrency: "unbounded" }
+    )
+    for (const [n, html] of pages.entries()) {
+      assert.strictEqual(html.includes("opzionale"), languages[n] === "it")
+      assert.strictEqual(html.includes("if needed"), languages[n] === "en")
+    }
+  }).pipe(Effect.provide(Refuse.layer)))
