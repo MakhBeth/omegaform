@@ -9,7 +9,7 @@ import { indexPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
 import { FormMessage, type Made, Report } from "./form.ts"
 import type { inputFor } from "./input.ts"
-import { detect } from "./inputs/index.ts"
+import { detect } from "./inputs/detect.ts"
 import { addId, rowPartsFor } from "./rows.ts"
 import { sectionPartsFor } from "./sections.ts"
 
