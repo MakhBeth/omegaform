@@ -86,7 +86,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
      * ```
      */
     // `P extends Path<E>` would stop TypeScript on a 1000-field schema (TS2589).
-    write: <const P extends string>(path: P & Path<E>, value: Initial<At<E, P>>) =>
+    // With one field TypeScript infers nothing for `P`, and takes the default: the path of that field.
+    write: <const P extends string = Path<E>>(path: P & Path<E>, value: Initial<At<E, P>>) =>
       FormMessage.ChangedField({ path, value }),
     /**
      * One field, with its label, hint, tip and error. The schema chooses the control; `kind` selects another control
