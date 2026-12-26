@@ -48,7 +48,7 @@ TypeScript merges your custom kinds on top of all built-ins and carries the resu
 
 ## Extend a base
 
-A group of forms that needs more extends the base. `form` stays as it is, and what is given later wins: key by key for `inputs` and `classes`, whole for `wrapper` and `errors`.
+A group of forms that needs more extends the base. `form` stays as it is, and what is given later wins: key by key for `inputs` and `classes`, whole for `wrapper`, `errors` and `trans`.
 
 ```ts
 // admin/form.ts
@@ -58,6 +58,16 @@ export const adminForm = form.extend({ inputs: { rating } })
 ```
 
 Forms made with `adminForm` accept `kind: "switch"` and `kind: "rating"`, each only on fields of its type.
+
+## Start smaller
+
+An app that draws only a few kinds of fields can start from `OmegaForm.bare`. It has the text inputs and no `AutoGen`, so the other inputs, with the parts of Effect UI they need, stay out of the bundle. Give it the ones your forms need:
+
+```ts
+export const form = OmegaForm.bare.extend({ inputs: { number: amount, boolean: switchInput } })
+```
+
+A field without an input for it doesn't compile. The built-in names are `number`, `boolean`, `radio` for a choice and `checkboxes` for several. A date kept as text looks like any other text to TypeScript: without a `date`, it is drawn as a text input, with a warning in the console.
 
 ## Override a built-in kind
 
