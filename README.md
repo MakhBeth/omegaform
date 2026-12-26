@@ -115,36 +115,6 @@ The options, each with an example, are in [AutoGen](https://makhbeth.github.io/o
 - **Accessible by default.** Labels, focus and error messages work without setup. You don't have to remember to turn them on.
 - **Opinionated, with a way out.** There is one recommended way to do things, and custom renderers for when it doesn't fit.
 
-## Styling
-
-OmegaForm has an optional stylesheet, and we recommend it: a neutral look in light and dark, which an app changes with CSS custom properties. Without it, a form works the same and looks like plain HTML.
-
-```ts
-import "@omega-effect/form/omega-form.css"
-```
-
-It lives in the layer `omega-form`, so any CSS outside a layer wins over it. Put a reset in an earlier layer:
-
-```css
-@layer reset, omega-form;
-```
-
-With Vite, add [`cssTarget`](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-vite--docs) to its config, or the production build can lose the colors.
-
-An app that styles with classes, as with Tailwind, sets them once in `OmegaForm.init({ classes })`: see [Classes](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-classes--docs).
-
-Tokens, dark mode, motion and the hooks for custom parts are in [Styling](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-styling-basics--docs).
-
-## Linting
-
-Some mistakes compile and still hurt people who fill in the form, such as a disabled submit button. The package has an oxlint plugin with 16 rules that find them and say what to write instead. One line in `.oxlintrc.json` turns them on:
-
-```json
-{ "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
-```
-
-The rules, each with an example, start from [Setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-linting-setup--docs).
-
 ## UX principles
 
 These principles guide both built-in controls and custom renderers. The Effect UI components are still in development. The [roadmap](TODO.md) tracks what’s implemented.
