@@ -124,6 +124,9 @@ const readItems = (item: FieldMeta, values: ReadonlyArray<string | File>): unkno
   return items.length === 0 ? undefined : Arr.dedupe(items)
 }
 
+/** Whether a name in the post is one of `row`, also when what it says is empty. */
+const isDrawn = (row: Node, sent: Sent) => [...sent.inside.keys()].some((key) => lookup(row, key) !== undefined)
+
 const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
   const before: ReadonlyArray<unknown> = Array.isArray(held) ? held : []
   const rows = before.slice()
@@ -134,9 +137,11 @@ const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
     const isNew = index >= Math.max(rows.length, list.elements.length)
     if (row === undefined || (found === undefined && isNew)) break
     if (found === undefined) continue
-    const value = readNode(row, rows[index], found)
-    // No name in it is of the schema.
-    if (value === undefined && isNew && !isLeaf(row)) break
+    const read = readNode(row, rows[index], found)
+    const isBlank = read === undefined && rows[index] === undefined && !isLeaf(row)
+    if (isBlank && isNew && !isDrawn(row, found)) break
+    // A row left blank is still a row: its fields say what they need, and others may follow it.
+    const value = isBlank && row.nullable === false && isDrawn(row, found) ? row.type === "array" ? [] : {} : read
     if (!Object.is(value, rows[index]) || isNew) rows[index] = value === undefined ? write(row, undefined, "", value) : value
   }
   return Equal.equals(rows, before) ? held : rows

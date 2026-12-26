@@ -124,6 +124,28 @@ describe("read", () => {
     })
   })
 
+  it("keeps a row left blank, and the ones after it", () => {
+    const Person = Schema.Struct({ name: Schema.NonEmptyString, age: Schema.Finite })
+    const blankFirst = post(["people.0.name", ""], ["people.0.age", ""], ["people.1.name", "Ada"], ["people.1.age", "36"])
+    for (const people of [Schema.Array(Person), Schema.NonEmptyArray(Person)]) {
+      const posted = read({ schema: Schema.Struct({ people }) }, blankFirst)
+      assert.isFalse(posted.ok)
+      assert.deepStrictEqual(issuesIn(posted).map(({ path }) => path), ["people.0.name", "people.0.age"])
+      assert.deepStrictEqual(draftIn(posted), { people: [{ name: "" }, { name: "Ada", age: 36 }] })
+    }
+    const last = read({ schema: Schema.Struct({ people: Schema.Array(Person) }) }, post(["people.0.name", ""]))
+    assert.deepStrictEqual(draftIn(last), { people: [{ name: "" }] })
+  })
+
+  it("keeps the place of a blank row that is a list or may be null", () => {
+    const Lists = Schema.Struct({ a: Schema.Array(Schema.Array(Schema.Struct({ name: Schema.NonEmptyString }))) })
+    const lists = read({ schema: Lists }, post(["a.0.0.name", ""], ["a.1.0.name", "Ada"]))
+    assert.deepStrictEqual(draftIn(lists), { a: [[{ name: "" }], [{ name: "Ada" }]] })
+    const Pet = Schema.NullOr(Schema.Union([Schema.TaggedStruct("Cat", {}), Schema.TaggedStruct("Dog", {})]))
+    const pets = read({ schema: Schema.Struct({ a: Schema.Array(Pet) }) }, post(["a.0._tag", ""], ["a.1._tag", "Dog"]))
+    assert.deepStrictEqual(pets.ok && pets.value, { a: [null, { _tag: "Dog" }] })
+  })
+
   it("reads the branch that was chosen, and asks for its fields", () => {
     const Pet = Schema.Union([
       Schema.TaggedStruct("Cat", { lives: Schema.Finite }),
