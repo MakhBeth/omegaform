@@ -1,6 +1,6 @@
 {
   "name": "@omega-effect/form",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Accessible forms from an Effect Schema, built on Effect UI",
   "keywords": [
     "accessibility",
@@ -13,7 +13,6 @@
   "bugs": {
     "url": "https://github.com/MakhBeth/omegaform/issues"
   },
-  "private": true,
   "license": "MIT",
   "author": "Davide Di Pumpo",
   "repository": {
