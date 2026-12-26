@@ -483,7 +483,7 @@ Known limits:
 - [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [x] Package build (2026-12-25)
 - [ ] Publishing: CI publishes from `main` when the version in `package.json` is not on npm yet, then makes the tag and the GitHub release
-  - [ ] First version, `0.1.0`: with a temporary token in the `NPM_TOKEN` secret
+  - [x] First version, `0.1.0`, with a temporary token (2026-12-26)
   - [ ] Then trusted publishing on npm (`MakhBeth/omegaform`, `ci.yml`, `npm publish` allowed), a version within 2 days, and the token removed from CI, GitHub and npm
 
 ## Phase 9. Unsaved changes

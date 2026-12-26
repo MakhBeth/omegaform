@@ -101,11 +101,9 @@ jobs:
       - if: steps.version.outputs.new == 'true'
         run: pnpm pack --out "$RUNNER_TEMP/package.tgz"
 
-      # The token is only for the first version: npm trusts this workflow only once the package exists.
+      # Without a token: npm trusts this workflow, by its file name.
       - if: steps.version.outputs.new == 'true'
         run: npm publish "$RUNNER_TEMP/package.tgz" --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - if: steps.version.outputs.new == 'true'
         run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes
