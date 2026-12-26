@@ -1,0 +1,43 @@
+# Forms without JavaScript: design
+
+Design from 2026-12-26. On a page drawn on the server, a form works before its code has loaded, and without JavaScript. Once the code runs, the same form saves in place as before. How to use it is in [*Without JavaScript*](../../../stories/form/without-javascript.mdx).
+
+## The split
+
+OmegaForm reads a post and draws the form from it. The app owns the route, the token, the protection against forged posts, the redirect, and the service that saves. OmegaForm knows nothing about HTTP.
+
+## Choices
+
+| Choice | Why |
+| --- | --- |
+| `OmegaForm.read(form, data)`, not `form.read(data)` | A bundler can't leave out a property of an object. As a function of its own it stays out of a page that only draws the form |
+| Reading walks the schema, not the names in the post | A name out of the schema is never looked at, and a row number never makes a list longer than the post |
+| It writes with the same `write` as an edit on the page, and checks with the same decoder | One set of rules for what empties a field and what is valid |
+| A field that isn't in the post keeps its `initial` value | As in the browser, where a field nobody draws is saved with its initial value |
+| Radios, checkboxes and lists send an empty value too | Otherwise "nothing ticked" and "not on the page" look the same |
+| A time is named `opens.time` | The post has to say that `9pm` is a time, as the three parts say it of a date |
+| `state` is a whole form session | The page draws it without any code of its own |
+| Secrets and files are taken out of `state` | The page never gets them back. The field says "Enter it again" |
+
+## Waking up
+
+The server sends the state of each component with the page. The one of a form didn't fit in JSON, so the browser drew the form again and what people had typed was lost. Now it does, and the browser goes on from the elements that are there.
+
+A form that holds a secret or a file still starts from the beginning, as before: its state would write the secret in the page. This happens with a secret in `initial`.
+
+## Known limits
+
+- The buttons that need code are drawn and do nothing: ×, − and +, "Add", "Remove".
+- The server knows the options of the schema, not those passed to `Input`. A field with its own `options` sends their value as text, and the schema judges it.
+- Without the `Errors` summary nothing takes the focus on a page drawn from a post.
+
+## Later: rows and branches
+
+Adding and removing a row, or a section, without JavaScript needs:
+
+- a button that submits, `name="_add" value="people"` or `name="_remove" value="people.1"`, instead of `type="button"`. The code goes on handling its click
+- `read` to notice it, apply `addRow` or `removeRow` from the core to the draft, and give a state without errors, since people haven't finished
+- a third answer next to `ok`, so that the app draws the page again without saving
+- Enter in a field to press the submit button and not the first "Remove", which comes before it in the page
+
+A choice that changes the fields already works in two steps: submit, and the page comes back with the new fields. They show "Enter a value" before anyone saw them. The same third answer, for a post with a new `_tag`, would draw them without errors.

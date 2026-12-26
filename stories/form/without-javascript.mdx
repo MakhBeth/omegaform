@@ -31,12 +31,25 @@ const posted = OmegaForm.read(ContactForm, await request.formData())
 if (posted.ok) {
   // Save `posted.value` as `save` does, then redirect with a 303.
 }
-// `posted.state` has what people typed and the errors.
+// Otherwise draw the page again, with a 422.
+ContactForm.Form(h, { props: { from: posted.state }, view })
+```
+
+The page comes back as after a submit in the browser: what people typed, the errors at the fields, and the summary, which gets the focus. Once the code runs, the form goes on from there.
+
+When your service refuses the values, add its errors:
+
+```ts
+{ from: { ...posted.state, rejected: error.errors } }
 ```
 
 `read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's.
 
 It is a function of `OmegaForm` and not of the form, so that a page that only draws the form doesn't load it.
+
+## Wake the page up
+
+`HtmlHydrate.hydrate` of Effect UI goes on from the page as it is, with what people typed before the code ran. A form with a secret in `initial` is the exception: the browser draws it again from `initial`.
 
 ## Fields the page doesn't draw
 
