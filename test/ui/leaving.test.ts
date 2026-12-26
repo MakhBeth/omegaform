@@ -111,6 +111,58 @@ const EditPage = Html.component({
     )
 })
 
+const PageForm = form.make("PageForm", Profile, { save: () => SaveProfile.make() })
+
+const NestedPage = Html.component({
+  name: "NestedPage",
+  model: Schema.Literals(["open", "closing", "closed"]),
+  message: Message
+}).make({
+  init: () => "open",
+  update: {
+    FollowedLink: ($) => $.run(Router.push(AppRoute, AppRoute.List()).pipe(Command.asNoop)),
+    Saved: ($) => $.model,
+    ToggledAddress: ($) => $.model,
+    AskedToClose: () => "closing",
+    Closed: () => "closed",
+    Stayed: () => "open"
+  },
+  view: (h, dialog) =>
+    h.div(
+      h.button.on("click", Message.FollowedLink()).children("List"),
+      h.button.on("click", Message.AskedToClose()).children("Close"),
+      OmegaForm.Leaving(h, {
+        view: ({ asking, discard }) =>
+          h.div(
+            PageForm.Form(h, {
+              props: { initial: { name: "Ada" } },
+              view: ({ root, submit }) =>
+                root(h.form).children(PageForm.Input(h, "name"), submit(h.button).children("Save"))
+            }),
+            asking
+              ? h.div.attr("data-testid", "page question").children(discard(h.button).children("Discard"))
+              : null,
+            dialog === "closed"
+              ? null
+              : OmegaForm.Leaving(h, {
+                  props: { closing: dialog === "closing" },
+                  onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
+                  view: ({ asking, discard }) =>
+                    h.div(
+                      AddressForm.Form(h, {
+                        props: { initial: { city: "London" } },
+                        view: ({ root }) => root(h.form).children(AddressForm.Input(h, "city"))
+                      }),
+                      asking
+                        ? h.div.attr("data-testid", "question").children(discard(h.button).children("Discard"))
+                        : null
+                    )
+                })
+          )
+      })
+    )
+})
+
 const layers = Layer.mergeAll(
   TestHost.layer(),
   SaveProfile.layer,
@@ -337,5 +389,63 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
       yield* play.click(discard)
       yield* play.expect(dialog).toHaveCount(0)
       expect(yield* held).toBe(false)
+    }))
+
+  const openNested = Effect.suspend(() => {
+    answer = Deferred.makeUnsafe()
+    return Effect.andThen(
+      Router.Router.use((router) => router.push(AppRoute.Edit())),
+      HtmlPlay.make(NestedPage, {})
+    )
+  })
+  const pageQuestion = Locator.testId("page question")
+
+  for (const first of ["page", "dialog"]) {
+    it.effect(`asks once for a dialog over a page, both changed, the ${first} first`, () =>
+      Effect.gen(function*() {
+        const play = yield* openNested
+        if (first === "page") yield* play.type(name, "Grace")
+        yield* play.type(city, "Rome")
+        if (first === "dialog") yield* play.type(name, "Grace")
+        yield* play.click(button("List"))
+        // The one that changed last asks.
+        yield* play.expect(first === "page" ? question : pageQuestion).toHaveCount(1)
+        yield* play.expect(first === "page" ? pageQuestion : question).toHaveCount(0)
+        yield* play.click(discard)
+        yield* play.expect(question).toHaveCount(0)
+        yield* play.expect(pageQuestion).toHaveCount(0)
+        yield* play.expect(name).toHaveValue("Ada")
+        yield* play.expect(city).toHaveValue("London")
+        expect(history.entries()).toEqual(["/", "/edit", "/list"])
+        yield* play.type(name, "Grace")
+        expect(yield* held).toBe(true)
+      }))
+  }
+
+  it.effect("closes a dialog without touching the page under it", () =>
+    Effect.gen(function*() {
+      const play = yield* openNested
+      yield* play.type(name, "Grace")
+      yield* play.type(city, "Rome")
+      yield* play.click(close)
+      yield* play.click(discard)
+      yield* play.expect(city).toHaveCount(0)
+      yield* play.expect(name).toHaveValue("Grace")
+      expect(yield* held).toBe(true)
+    }))
+
+  it.effect("doesn't discard a page that saves under the dialog", () =>
+    Effect.gen(function*() {
+      const play = yield* openNested
+      yield* play.type(name, "Grace")
+      yield* play.click(button("Save"))
+      yield* play.type(city, "Rome")
+      yield* play.click(button("List"))
+      yield* play.click(discard)
+      expect(at()).toBe("/edit")
+      yield* play.expect(name).toHaveValue("Grace")
+      yield* Deferred.fail(answer, refusal)
+      yield* play.expect(pageQuestion).toHaveCount(1)
+      expect(at()).toBe("/edit")
     }))
 })

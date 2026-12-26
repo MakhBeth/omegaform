@@ -32,6 +32,7 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 | `discard` during a save | Nothing: the write may already be done |
 | Written from outside during a save | Still dirty, so a question |
 | Two forms | One question. `discard` resets both |
+| A dialog over a page, each with its own `Leaving` | A link asks once, and `discard` resets both. Closing the dialog leaves the page alone |
 | A form disappears | It counts no more |
 | `reset` | Clean. `clear` too: the empty values are the new start |
 
@@ -44,7 +45,7 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 - The router is looked up when the hold starts, so its lack isn't an error of the compiler: an app without one still keeps the tab and the dialog.
 - The hold is a `Subscription.direct`. A Stream drops what waits in its queue when it stops, and a page that navigates right after its save stayed where it was.
 
-A small form, minified and with gzip: 152,307 bytes before, 152,453 with this change and no `Leaving`, 155,742 with it.
+A small form, minified and with gzip: 152,307 bytes before, 152,483 with this change and no `Leaving`, 155,922 with it.
 
 ## Approaches
 
@@ -58,5 +59,5 @@ A small form, minified and with gzip: 152,307 bytes before, 152,453 with this ch
 
 - Back and forward can only be undone: the address changes and comes back.
 - The browser may not ask when the tab closes, above all on a phone. Only drafts save what people wrote.
-- A `Leaving` in another, such as a dialog over a page with changes, has its own question. A link asks for the inner one first, then for the outer one.
+- With a `Leaving` in another, the one that started to hold last asks about a link, and its words count for both. If a form in the other one is saving, that one waits for the save, and asks if it is refused.
 - A `save` that never ends holds people too. It must always end, as `make` says already.

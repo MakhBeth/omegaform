@@ -1,7 +1,7 @@
 import { Context, Effect, Exit, Option, Schema, Scope } from "effect"
 import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { LeavingKey, Unsaved } from "./unsaved.ts"
+import { LeavingInside, LeavingKey, Unsaved } from "./unsaved.ts"
 
 const Close = Schema.TaggedStruct("Close", {})
 
@@ -22,7 +22,9 @@ const LeavingMessage = UiSchema.TaggedEnum({
   Asked: { target: Target },
   Withdrawn: {},
   ClickedStay: {},
-  ClickedDiscard: {}
+  ClickedDiscard: {},
+  DiscardedInside: {},
+  DiscardedAbove: {}
 })
 
 const Events = UiSchema.TaggedEnum({ Closed: {}, Stayed: {} })
@@ -165,6 +167,7 @@ export const Leaving = Html.component({
     key: LeavingKey,
     schema: Schema.Finite,
     value: ({ model }) => model.discarded,
+    receives: ["DiscardedInside"],
     collects: {
       schema: Unsaved,
       onChange: (forms) =>
@@ -176,6 +179,9 @@ export const Leaving = Html.component({
           }
         })
     }
+  },
+  reads: {
+    above: { provider: LeavingKey, optional: true, onChange: () => LeavingMessage.DiscardedAbove() }
   },
   restore: false
 }).make({
@@ -212,8 +218,19 @@ export const Leaving = Html.component({
       // While a form saves, what people would discard may already be on the server.
       if (target === undefined || unsaved.saving) return $.model
       const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
-      return isClose(target) ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
-    }
+      if (isClose(target)) return gone.emit(Events.Closed())
+      // A link leaves the page under the dialog too: one answer for both.
+      const both = $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
+      return both.run(Retry.make({ attempt: target }))
+    },
+    DiscardedInside: ($) => {
+      // While a form here saves, it holds the link itself, and asks if the save is refused.
+      if ($.model.unsaved.saving) return $.model
+      const gone = $.evolve({ discarded: $.model.discarded + 1, released: true })
+      return $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
+    },
+    // The forms reset, and the link goes on once they have.
+    DiscardedAbove: ($) => $.model.unsaved.saving ? $.model : $.evolve({ discarded: $.model.discarded + 1 })
   },
   subscriptions: ({ model }) => isHeld(model) ? [hold(model.last)] : [],
   parts: (p, { target, unsaved }): LeavingParts => ({

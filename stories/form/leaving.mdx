@@ -62,6 +62,8 @@ OmegaForm.Leaving(h, {
 
 `Closed` comes at once when there is nothing to lose. Always put `closing` back to `false` on `Stayed`, or the next press of Close does nothing.
 
+The page under the dialog can have a `Leaving` too. Closing the dialog leaves the page alone. A link leaves both, so there is one question and `discard` resets both: write words that fit both.
+
 ## While it saves
 
 Nobody is asked during a save. A link or a Close waits, then:
