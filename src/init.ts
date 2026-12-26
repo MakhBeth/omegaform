@@ -146,7 +146,8 @@ type BareComponents<Name extends string, T, E, A, R, Reg> = ReturnType<
   typeof partsFor<Name, T, E, A, R, Reg>
 >["components"]
 
-interface Generated<Name extends string, T, E, A, R> {
+// Not an interface: a file that exports a form couldn't name it.
+type Generated<Name extends string, T, E, A, R> = {
   /**
    * Every field of the schema, with sections, rows and unions. It doesn't include `Errors`, `Status` or the submit
    * button. A field it can't render, such as a record, is omitted with a console warning.
