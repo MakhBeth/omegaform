@@ -1,4 +1,4 @@
-import { Effect, Option, Queue, Schema, Stream } from "effect"
+import { Context, Effect, Exit, Option, Schema, Scope } from "effect"
 import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { LeavingKey, Unsaved } from "./unsaved.ts"
@@ -47,17 +47,19 @@ const remember = (last: LastFocus, target: EventTarget | null | undefined) => {
   if (target instanceof HTMLElement && target.closest("form[novalidate]") !== null) last.element = target
 }
 
-// The router is optional: an app without one can still lose a tab or a dialog.
+// The router is optional: an app without one can still lose a tab or a dialog. `direct`, because a Stream drops what
+// waits in its queue when it stops: a page that navigates right after its save would stay where it is.
 const hold = (last: LastFocus) =>
-  Subscription.make(
+  Subscription.direct<undefined, typeof LeavingMessage.Type>(
     "OmegaForm.leaving",
-    Stream.callback<typeof LeavingMessage.Type>((queue) =>
-      Effect.gen(function*() {
-        const router = yield* Effect.serviceOption(Router.Router)
+    undefined,
+    undefined,
+    (context, { emit }) => {
+      const router = Context.getOption(context, Router.Router)
+      const scope = Scope.makeUnsafe()
+      const start = Effect.gen(function*() {
         if (Option.isSome(router)) {
-          yield* router.value.block("OmegaForm.leaving", (target) => {
-            Queue.offerUnsafe(queue, LeavingMessage.Asked({ target }))
-          })
+          yield* router.value.block("OmegaForm.leaving", (target) => emit(LeavingMessage.Asked({ target })))
         }
         // No DOM in a test host.
         if (!("document" in globalThis)) return
@@ -68,7 +70,9 @@ const hold = (last: LastFocus) =>
           yield* listen<BeforeUnloadEvent>(window, "beforeunload", (event) => event.preventDefault())
         }
       })
-    )
+      Effect.runSync(Scope.provide(start, scope))
+      return () => Effect.runSync(Scope.close(scope, Exit.void))
+    }
   )
 
 const Retry = Command.make(
@@ -84,15 +88,31 @@ const Retry = Command.make(
     )
 )
 
+const frame = Effect.callback<void>((resume) => {
+  const id = requestAnimationFrame(() => resume(Effect.void))
+  return Effect.sync(() => cancelAnimationFrame(id))
+})
+
 const FocusBack = Command.make(
   "OmegaForm.focusBack",
   { args: { last: LastFocus } },
-  ({ last }) => Effect.sync(() => last.element?.focus()).pipe(Effect.as(Component.noop))
+  ({ last: { element } }) =>
+    Effect.gen(function*() {
+      if (element === undefined) return
+      element.focus()
+      if (element.matches(":focus")) return
+      // A modal keeps the page from the focus until it closes, and a frame later gives it back to its own opener.
+      yield* frame
+      yield* frame
+      element.focus()
+    }).pipe(Effect.as(Component.noop))
 )
 
 export type LeavingParts = {
   /** Someone wants to leave and would lose changes: draw your question. It stays `false` while a form is saving. */
   readonly asking: boolean
+  /** Put it around the question, or on it: Escape stays. */
+  readonly question: View.Part<"div", []>
   /** The button that stays: `stay(h.button).children("Keep editing")`. The focus goes back to the form. */
   readonly stay: View.Part<"button", []>
   /** The button that resets the forms and goes on to where people wanted. */
@@ -112,11 +132,11 @@ export type LeavingParts = {
  * @example
  * ```ts
  * OmegaForm.Leaving(h, {
- *   view: ({ asking, discard, stay }) =>
+ *   view: ({ asking, discard, question, stay }) =>
  *     h.div(
  *       ProfileForm.Form(h, { view: ({ root }) => root(h.form).children() }),
  *       asking
- *         ? h.div.attr("role", "alert").children(
+ *         ? question(h.div.attr("role", "alert")).children(
  *           h.p("Your changes aren't saved"),
  *           stay(h.button).children("Keep editing"),
  *           discard(h.button).children("Discard changes")
@@ -182,8 +202,9 @@ export const Leaving = Html.component({
     ClickedStay: ($) =>
       $.evolve({ target: undefined }).run(FocusBack.make({ last: $.model.last })).emit(Events.Stayed()),
     ClickedDiscard: ($) => {
-      const { discarded, target } = $.model
-      if (target === undefined) return $.model
+      const { discarded, target, unsaved } = $.model
+      // While a form saves, what people would discard may already be on the server.
+      if (target === undefined || unsaved.saving) return $.model
       const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
       return target._tag === "Close" ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
     }
@@ -191,6 +212,10 @@ export const Leaving = Html.component({
   subscriptions: ({ model }) => isHeld(model) ? [hold(model.last)] : [],
   parts: (p, { target, unsaved }): LeavingParts => ({
     asking: target !== undefined && !unsaved.saving,
+    question: p.part("div", (b) =>
+      b.on("keydown", ({ key }) => key === "Escape" ? LeavingMessage.ClickedStay() : undefined, {
+        preventDefault: true
+      })),
     stay: p.part("button", (b) => b.attr("type", "button").on("click", LeavingMessage.ClickedStay())),
     discard: p.part("button", (b) => b.attr("type", "button").on("click", LeavingMessage.ClickedDiscard()))
   })

@@ -27,10 +27,21 @@ class SaveProfile extends Command.Service<SaveProfile>()("SaveProfile", { error:
 }
 
 const form = OmegaForm.init()
-const ProfileForm = form.make("ProfileForm", Schema.Struct({ name: Schema.NonEmptyString }), {
+const Profile = Schema.Struct({ name: Schema.NonEmptyString, nick: Schema.NullOr(Schema.String) })
+const ProfileForm = form.make("ProfileForm", Profile, {
   save: () => SaveProfile.make()
 })
 const AddressForm = form.make("AddressForm", Schema.Struct({ city: Schema.NonEmptyString }))
+
+const Rename = Html.component({
+  name: "Rename",
+  model: Schema.Null,
+  message: UiSchema.TaggedEnum({ Clicked: {} })
+}).make({
+  init: () => null,
+  update: ($) => $.send(ProfileForm.Form, ProfileForm.write("name", "Linus")),
+  view: (h) => h.button.on("click", { _tag: "Clicked" }).children("Rename")
+})
 
 const Message = UiSchema.TaggedEnum({
   FollowedLink: {},
@@ -67,7 +78,7 @@ const EditPage = Html.component({
       dialog === "closed" ? null : OmegaForm.Leaving(h, {
         props: { closing: dialog === "closing" },
         onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
-        view: ({ asking, discard, stay }) =>
+        view: ({ asking, discard, question, stay }) =>
           h.div.attr("data-testid", "dialog").children(
             ProfileForm.Form(h, {
               props: { initial: { name: "Ada" } },
@@ -77,7 +88,8 @@ const EditPage = Html.component({
                   ProfileForm.Input(h, "name"),
                   submit(h.button).children("Save"),
                   reset(h.button).children("Reset"),
-                  clear(h.button).children("Clear")
+                  clear(h.button).children("Clear"),
+                  Rename(h, {})
                 )
             }),
             address
@@ -87,7 +99,7 @@ const EditPage = Html.component({
               })
               : null,
             asking
-              ? h.div.attr("data-testid", "question").children(
+              ? question(h.div).attr("data-testid", "question").children(
                 stay(h.button).children("Stay"),
                 discard(h.button).children("Discard")
               )
@@ -102,7 +114,6 @@ const layers = Layer.mergeAll(
   SaveProfile.layer,
   Layer.unwrap(Effect.sync(() => {
     history = Router.memoryHistory("/")
-    history.push("/edit", undefined)
     return Router.memory({ routes: AppRoute, history })
   }))
 )
@@ -111,7 +122,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   const open = (props = { goesOnSave: false, closesOnSave: false }) =>
     Effect.suspend(() => {
       answer = Deferred.makeUnsafe()
-      return HtmlPlay.make(EditPage, props)
+      return Effect.andThen(Router.Router.use((router) => router.push(AppRoute.Edit())), HtmlPlay.make(EditPage, props))
     })
   const at = () => history.entries()[history.index()]
   const held = Router.Router.use((router) => Effect.sync(() => router.blocked()))
@@ -120,9 +131,9 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("lets people go from a clean form, also after they undo a change", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       expect(yield* held).toBe(true)
-      yield* play.fill(name, "Ada")
+      yield* play.type(name, "Ada")
       expect(yield* held).toBe(false)
       yield* play.click(button("List"))
       yield* play.expect(question).toHaveCount(0)
@@ -132,7 +143,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("asks before a link, and stays with the values", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("List"))
       yield* play.expect(question).toHaveCount(1)
       expect(at()).toBe("/edit")
@@ -147,21 +158,21 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("discards and goes where people wanted", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("List"))
       yield* play.click(discard)
       expect(history.entries()).toEqual(["/", "/edit", "/list"])
       expect(at()).toBe("/list")
       // The page is still there: what is written from now on is held again.
       yield* play.expect(name).toHaveValue("Ada")
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       expect(yield* held).toBe(true)
     }))
 
   it.effect("discards and goes back", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       history.go(-1)
       yield* play.expect(question).toHaveCount(1)
       expect(at()).toBe("/edit")
@@ -172,7 +183,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("asks nothing when a save succeeds and then navigates", () =>
     Effect.gen(function*() {
       const play = yield* open({ goesOnSave: true, closesOnSave: false })
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("Save"))
       yield* Deferred.succeed(answer, undefined)
       yield* play.expect(button("Save")).toHaveAttribute("data-loading", false)
@@ -183,7 +194,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("asks nothing when a save succeeds and then closes the dialog", () =>
     Effect.gen(function*() {
       const play = yield* open({ goesOnSave: false, closesOnSave: true })
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("Save"))
       yield* Deferred.succeed(answer, undefined)
       yield* play.expect(dialog).toHaveCount(0)
@@ -192,7 +203,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("still asks after a refused save", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("Save"))
       yield* Deferred.fail(answer, refusal)
       yield* play.expect(button("Save")).toHaveAttribute("data-loading", false)
@@ -203,7 +214,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("waits for the save, then goes", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("Save"))
       yield* play.click(button("List"))
       yield* play.expect(question).toHaveCount(0)
@@ -230,20 +241,49 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("waits for the save, then asks when something else isn't saved", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(button("Save"))
-      yield* play.fill(city, "Rome")
+      yield* play.type(city, "Rome")
       yield* play.click(button("List"))
       yield* Deferred.succeed(answer, undefined)
       yield* play.expect(question).toHaveCount(1)
       expect(at()).toBe("/edit")
     }))
 
+  it.effect("waits for the save, then asks when the form was written meanwhile", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(name, "Grace")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Rename"))
+      yield* play.click(button("List"))
+      yield* play.expect(question).toHaveCount(0)
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(question).toHaveCount(1)
+      yield* play.expect(name).toHaveValue("Linus")
+      expect(at()).toBe("/edit")
+    }))
+
+  it.effect("doesn't discard while a form saves", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(name, "Grace")
+      yield* play.type(city, "Rome")
+      yield* play.click(button("List"))
+      yield* play.expect(question).toHaveCount(1)
+      yield* play.click(button("Save"))
+      yield* play.expect(question).toHaveCount(0)
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(question).toHaveCount(1)
+      yield* play.expect(name).toHaveValue("Grace")
+      expect(at()).toBe("/edit")
+    }))
+
   it.effect("asks one question for two forms", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
-      yield* play.fill(city, "Rome")
+      yield* play.type(name, "Grace")
+      yield* play.type(city, "Rome")
       yield* play.click(button("List"))
       yield* play.expect(question).toHaveCount(1)
       yield* play.click(discard)
@@ -256,7 +296,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("forgets a form that disappears", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(city, "Rome")
+      yield* play.type(city, "Rome")
       expect(yield* held).toBe(true)
       yield* play.click(button("Toggle address"))
       expect(yield* held).toBe(false)
@@ -268,7 +308,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
     Effect.gen(function*() {
       const play = yield* open()
       for (const press of ["Reset", "Clear"]) {
-        yield* play.fill(name, "Grace")
+        yield* play.type(name, "Grace")
         expect(yield* held).toBe(true)
         yield* play.click(button(press))
         expect(yield* held).toBe(false)
@@ -285,7 +325,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   it.effect("asks before closing a dialog, each time", () =>
     Effect.gen(function*() {
       const play = yield* open()
-      yield* play.fill(name, "Grace")
+      yield* play.type(name, "Grace")
       yield* play.click(close)
       yield* play.expect(question).toHaveCount(1)
       yield* play.click(stay)
