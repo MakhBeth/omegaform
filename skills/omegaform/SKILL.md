@@ -8,7 +8,7 @@ description: Use when writing, changing or reviewing a form built with @omega-ef
 What TypeScript and oxlint do not check. For the rest, follow the types and run both.
 
 - **Saving:** Put saving in `save`, not in the page. Always finish with success or `Rejected`. Set a timeout on every request.
-- **Success message:** Keep a `role="status"` element on the page even when empty. Clear it on each submit. Do not remove the form, or focus is lost.
+- **Success message:** Keep a `role="status"` element on the page even when empty. Clear it on each submit. If you replace the form, move focus to the confirmation.
 - **Another record or version:** Change `key` on `Form`. A new `initial` alone does nothing.
 - **When people cannot edit:** Show values as text, not a disabled form.
 - **Reset or clear button:** Do not add one. People rarely need it and may lose their work by mistake. Add one only for a strong reason, such as "Start a new ticket" on a form copied from another ticket.
