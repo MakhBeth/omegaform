@@ -315,7 +315,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the date input", (it) => {
     }))
 })
 
-const time = Locator.attr("name", "at")
+const time = Locator.attr("name", "at.time")
 const understood = HtmlLocator.role("status")
 const sentAt = (at: unknown) => [Emitted.Sent({ value: { at } })]
 const expected = "Enter a time like 14:30"

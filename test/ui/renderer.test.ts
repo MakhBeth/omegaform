@@ -170,7 +170,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) =>
       const form = play.root.query(Locator.tag("form")) ?? assert.fail("no form")
       assert.deepStrictEqual(
         Locator.elements(form).flatMap(({ tag }) => tag === "label" || tag === "input" ? [tag] : []),
-        ["label", "input", "input", "label"]
+        ["label", "input", "input", "input", "label"]
       )
       const box = HtmlLocator.role("checkbox", { name: "Terms" })
       yield* play.click(save)

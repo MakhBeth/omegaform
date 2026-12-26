@@ -203,10 +203,14 @@
     border-radius: var(--omega-radius);
   }
 
-  :where([data-omega-form="range"] > input, [data-omega-form="checkbox"] > input, [data-omega-form="choices"] > label > input) {
+  :where([data-omega-form="range"] > input, [data-omega-form="checkbox"] > span > input, [data-omega-form="choices"] > label > input) {
     flex: none;
     margin: 0;
     accent-color: var(--omega-accent);
+  }
+
+  :where([data-omega-form="checkbox"] > span) {
+    display: contents;
   }
 
   :where([data-omega-form="range"]) {
@@ -667,7 +671,7 @@
   }
 
   :where([data-omega-form="choices"][aria-invalid="true"],
-    [data-omega-form="checkbox"]:has(> [aria-invalid="true"]),
+    [data-omega-form="checkbox"]:has(> span > [aria-invalid="true"]),
     [data-omega-form="range"]:has(> [aria-invalid="true"]))::before {
     content: "";
     position: absolute;
@@ -680,7 +684,7 @@
   /* Focus */
 
   :where([data-omega-form="input"], [data-omega-form="submit"], [data-omega-form="clear"], [data-omega-form="chip"],
-    [data-omega-form="chip"] > button, [data-omega-form="range"] > input, [data-omega-form="checkbox"] > input,
+    [data-omega-form="chip"] > button, [data-omega-form="range"] > input, [data-omega-form="checkbox"] > span > input,
     [data-omega-form="choices"], [data-omega-form="choices"] > label > input, [data-omega-form="errors-link"], [data-omega-form="row"],
     [data-omega-form="row-add"], [data-omega-form="row-remove"], [data-omega-form="section"], [data-omega-form="section-add"],
     [data-omega-form="section-remove"]):where(:focus-visible),

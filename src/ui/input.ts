@@ -3,7 +3,7 @@ import { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DateParts, isPendingDate, isPendingTime, pendingDate, pendingTime } from "../core/date.ts"
 import { isPendingNumber, pendingNumber } from "../core/draft.ts"
-import type { FieldMeta, Node } from "../core/meta.ts"
+import { type FieldMeta, isLeaf } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
 import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
@@ -35,9 +35,6 @@ const Extra = Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
 const noOptions: ReadonlyArray<FieldOption> = []
 const noTexts = textsFor("", undefined)
 const englishDate: DateParts = { day: "Day", month: "Month", year: "Year" }
-
-const isMeta = (node: Node | undefined): node is FieldMeta =>
-  node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"
 
 export interface InputOptions {
   /** Defaults to a translation, the schema `title`, or the field name, so `firstName` becomes "First name". */
@@ -252,7 +249,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           saving: form.saving,
           guides: guides(path, validateOnBlur),
           attrs,
-          meta: isMeta(field.node) ? field.node : undefined,
+          meta: isLeaf(field.node) ? field.node : undefined,
           numeric,
           options: options ?? noOptions,
           texts: options === undefined ? noTexts : textsFor(label, form.trans),

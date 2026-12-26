@@ -46,11 +46,12 @@ const RadioControl = Html.component({
         .attrs(attrs)
         .disabled(locked)
         .children(
+          // So that the browser says something also when no radio is chosen.
+          h.input.key("").attrs({ type: "hidden", name: attrs.name, value: "" }),
           options.map(({ key, label, value }) =>
             h.label.key(key).attrs(marked(classes, "choice")).children(
               h.input
-                // The id keeps apart two forms with the same field.
-                .attrs({ ...marked(classes, "check"), type: "radio", name: `${attrs.id}-choice`, value: key })
+                .attrs({ ...marked(classes, "check"), type: "radio", name: attrs.name, value: key })
                 .checked(key === selected)
                 .on("change", Edit.Chose({ value })),
               label

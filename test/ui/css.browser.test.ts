@@ -290,7 +290,7 @@ it("--omega-step", async () => {
 it("one ring for a number", async () => {
   styles()
   const form = await mount([(h) => Input(h, "count")])
-  find(form, "input").focus()
+  find(form, "input:not([type=hidden])").focus()
   expectRing(mark(form, "number"))
   expect(look(find(form, "input")).outlineStyle).toBe("none")
 })
@@ -336,7 +336,7 @@ for (const direction of ["ltr", "rtl"]) {
     ], `direction: ${direction}`)
     const groups = [...form.querySelectorAll("[data-omega-form=choices], [data-omega-form=checkbox], [data-omega-form=range]")]
     expect(groups.length).toBe(4)
-    const firsts = () => groups.map((group) => box(find(group, "input")).left)
+    const firsts = () => groups.map((group) => box(find(group, "input:not([type=hidden])")).left)
     const before = firsts()
     await save.click()
     await expect.poll(() => form.querySelectorAll("[data-omega-form=error]").length).toBe(4)
@@ -490,7 +490,7 @@ it("the step buttons have a surface of their own", async () => {
 it("a chip has the ring too", async () => {
   styles()
   const form = await mount([(h) => Input(h, "cities", { kind: "autocompletemultiple", options: optionsOf(["Paris", "Rome"]) })])
-  find(form, "input").focus()
+  find(form, "input:not([type=hidden])").focus()
   await userEvent.keyboard("{ArrowLeft}")
   await expect.poll(() => document.activeElement).toBe(mark(form, "chip"))
   expectRing(mark(form, "chip"))
@@ -578,7 +578,7 @@ it("the ring of the summary", async () => {
   expectRing(mark(await failed(), "summary"))
   await cleanups.pop()?.()
   const form = await mount([text])
-  find(form, "input").focus()
+  find(form, "input:not([type=hidden])").focus()
   await userEvent.keyboard("{Enter}")
   await expect.poll(() => document.activeElement).toBe(mark(form, "summary"))
   expectRing(mark(form, "summary"))

@@ -38,6 +38,7 @@ const listed = (names: ReadonlyArray<string>) =>
 
 const english = {
   "validation.empty": () => "Enter a value",
+  "validation.again": () => "Enter it again",
   "validation.not_a_valid": ({ type, message }) => {
     if ((type === "select" || type === "multiple") && Predicate.isString(message)) return `Choose from ${message}`
     if (type === "boolean") return "Choose yes or no"

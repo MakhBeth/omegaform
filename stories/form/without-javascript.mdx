@@ -1,0 +1,73 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Form/Without JavaScript" />
+
+# Without JavaScript
+
+On a page drawn on the server, people can fill in a form and submit it before its code has loaded, or without JavaScript at all. The browser then posts the form to the server by itself. `OmegaForm.read` reads that post with the same schema.
+
+## Say where to post
+
+`action` and hidden fields are plain HTML. The form posts by default.
+
+```ts
+ContactForm.Form(h, {
+  view: ({ root, submit }) =>
+    root(h.form.attr("action", "/contact")).children(
+      h.input.attrs({ type: "hidden", name: "token", value: h.props.token }),
+      ContactForm.AutoGen(h),
+      ContactForm.Errors(h),
+      submit(h.button).children("Send")
+    )
+})
+```
+
+A form with a file needs `enctype="multipart/form-data"` too.
+
+## Read the post
+
+```ts
+const posted = OmegaForm.read(ContactForm, await request.formData())
+if (posted.ok) {
+  // Save `posted.value` as `save` does, then redirect with a 303.
+}
+// `posted.state` has what people typed and the errors.
+```
+
+`read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's.
+
+It is a function of `OmegaForm` and not of the form, so that a page that only draws the form doesn't load it.
+
+## Fields the page doesn't draw
+
+Pass the `initial` the page was drawn with. A field that isn't in the post keeps its value from there.
+
+```ts
+OmegaForm.read(UserForm, data, { initial: user })
+```
+
+- Anyone can post any field of the schema, also one the page doesn't draw. Leave out of the schema what people may not change.
+- Rows go by position. If the list may have changed since the page was drawn, draw the id of each row in a hidden field and check it.
+
+## Secrets and files
+
+`posted.state` never holds a secret (`Schema.Redacted`, `Schema.RedactedFromValue`) or a file. The field says "Enter it again". The schema decides what is a secret: `kind: "password"` on a plain `Schema.String` isn't one.
+
+## What each input does
+
+| Input | Without JavaScript |
+| --- | --- |
+| Text, email, password, textarea, tel, url, search | Works |
+| `number` | Works, with `.` or `,`. The − and + buttons do nothing |
+| `range` | Works, but the number next to it doesn't move. One without a value sends the middle |
+| `color` | Works. One without a value sends black |
+| `boolean`, `checkboxes`, `radio`, `select` | Work. × does nothing: a radio can't be taken back |
+| `date` | Works, in three parts: `born.day`, `born.month`, `born.year` |
+| `time` | Works, with the same texts, such as `9pm`. Its name is `opens.time` |
+| `autocomplete` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use `select` |
+| `autocompletemultiple` | Keeps the values it was drawn with, and takes one more, typed exactly. Use `checkboxes` |
+| `multiple` | Keeps the values it was drawn with. Use `checkboxes` |
+| Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
+| A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
+
+A renderer of your own works when its control has the name `field.attrs.name`. A checkbox needs a hidden input with the same name and the value `false` before it, because the browser sends nothing for an unticked box.

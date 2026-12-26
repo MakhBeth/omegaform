@@ -5,7 +5,7 @@ import { Select } from "effect/ui/kit"
 import type { Choice } from "../../core/options.ts"
 import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
-import { OptionProps } from "../options.ts"
+import { OptionProps, sentWith } from "../options.ts"
 import { renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({
@@ -68,6 +68,7 @@ const MultipleControl = Html.component({
       view: (select) =>
         // The popup is part of the field: moving into it is not leaving.
         h.div.on("focusout", ({ within }) => within ? undefined : Edit.Blurred()).children(
+          sentWith(h, attrs, selected),
           // OmegaForm's attributes come last: the part would take out `aria-required`.
           select.trigger(h.button.attrs(marked(classes, "input")))
             .attrs(attrs)
