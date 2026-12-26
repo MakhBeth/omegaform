@@ -14,7 +14,7 @@ A form that starts as a copy of another ticket, with a button to start from noth
 Both are parts of the form, like `submit`, and both remove the errors.
 
 - `clear` goes to the defaults of the schema: here title becomes empty and priority becomes Medium.
-- `reset` goes back to `initial`: here it would bring back the copied title and High.
+- `reset` goes back to `initial`: here it would bring back the copied title and High. In a form with `save`, it goes back to the last values saved.
 
 ```ts
 view: ({ clear, root, submit }) =>

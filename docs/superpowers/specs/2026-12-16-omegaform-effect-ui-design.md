@@ -89,6 +89,7 @@ UserForm.Form(h, {
 |---|---|
 | `Form` | headless component: state, validation, submit |
 | `Input(h, path, { label?, hint?, tip?, kind?, options?, required?, validateOnBlur?, attrs?, min?, max?, step? })` | one field, picked from the registry; `min`, `max` and `step` are for number fields |
+| `write(path, value)` | the message that writes a field from a component drawn in `Form`'s `view`: `$.send(UserForm.Form, UserForm.write("name", "Ada"))`. Details in the [design](2026-12-26-values-from-outside-design.md) |
 | `Errors(h)` | error summary |
 | `Status(h)` | `role="status"` with "Saving…" while saving |
 | `AutoGen(h, { pick?, omit?, order?, labelMap?, draw? })` | all fields from the Schema, with lists, unions and nested structs. `draw` draws one by hand: `draw: { notes: (path) => UserForm.Input(h, path, { kind: "textarea" }) }`. Details in the [design](2026-12-24-autogen-design.md) |
@@ -101,10 +102,10 @@ Parts passed to `Form`'s `view`:
 | `field(path, { validateOnBlur? })` | value, errors, label, `required`, control and error `id`s, and an `input` part, for rendering a field from scratch |
 | `array(path)` | `rows`, plus the parts `error` and `add`. Each row has `key`, `index`, `path`, and the parts `root`, `title` and `remove`. `row.path` holds the key of the row, `people.#3`, and goes in `Input` and `array`: to read a value, use `row.index`. Details in the [design](2026-12-24-arrays-unions-design.md) |
 | `tag(path)` | `{ _tag: "Cat" }`, or `null` while nobody has chosen: read it with `Match` to choose which branch to render. `tag()` for a union at the root |
-| `reset` | part for the button that restores initial values |
+| `reset` | part for the button that restores the initial values, or the last ones saved |
 | `clear` | part for the button that restarts the form from the Schema's defaults, ignoring `initial`: baseline, draft, errors and submit attempts, so a later `reset` stays on the defaults |
 | `values` | current read-only draft (`Draft`) |
-| `isDirty`, `isValid`, `submitted` | edits relative to startup, result of full validation for this draft, and whether a submit has been attempted. `isValid` is `undefined` until the current draft has been validated, and reading it never triggers validation |
+| `isDirty`, `isValid`, `submitted` | edits relative to startup or to the last save, result of full validation for this draft, and whether a submit has been attempted. `isValid` is `undefined` until the current draft has been validated, and reading it never triggers validation |
 | `submit` | part for the submit button: loading (`data-loading`) and `aria-disabled="true"` while saving, never `disabled` |
 | `saving` | true while saving |
 
@@ -122,7 +123,7 @@ Paths use dots only, including in arrays: `users.0.name`. Current OmegaForm uses
 | `Encoded` | Input type expected by the Schema. Determines paths and field types. | `{ name: "Ada", score: 3 }` |
 | `Type` | Result of successful decoding, delivered via `Submitted`. | With `Schema.DateFromString` a date enters as a string and leaves as a `Date`. |
 
-At startup, defaults are applied to keys absent from `initial`. The form keeps this draft as the baseline for `isDirty` and `reset`. Struct keys may be missing at any depth, including in array rows. An absent field remains distinct from a key present with the value `undefined`.
+At startup, defaults are applied to keys absent from `initial`. The form keeps this draft as the baseline for `isDirty` and `reset`, until a `save` succeeds: then it is the draft that was submitted. Struct keys may be missing at any depth, including in array rows. An absent field remains distinct from a key present with the value `undefined`.
 
 For fields whose encoded type is `number`, the draft may hold a `PendingNumber` while someone is typing `-` or `1,` in a comma-decimal locale. Once the number is complete, the control replaces it with the numeric value. For a Schema that accepts strings as input and produces numbers, the field keeps the string instead. Emptying the control follows the [emptied-field rules](#behaviors-to-keep). Reset also drops any in-progress text.
 

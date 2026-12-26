@@ -1,6 +1,6 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
 **Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
 **Next step:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside. Then phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
@@ -26,7 +26,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
 | 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
-| 7.bis. Values from outside | A clean form after saving, a field written from outside | ⬜ next |
+| 7.bis. Values from outside | A clean form after saving, a field written from outside | 🔄 in review |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 | 9. Unsaved changes | Persistence, a warning before leaving | ⬜ after v1 |
 
@@ -454,8 +454,14 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
 
 The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). [Design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) from 2026-12-26.
 
-- [ ] A clean form after saving: today `isDirty` stays `true` after a save that succeeds. For example, people change the name, save, and the page still says "Unsaved changes". In Vue it is `preventWindowExit: "prevent-and-reset"`. Phase 9 needs it, or it would warn people who have just saved
-- [ ] A field written from outside: for example, choosing the postcode `00184` writes "Roma" in `city`. In Vue it is `form.setFieldValue("city", "Roma")`; here there is no public way
+- [x] A clean form after saving, as `preventWindowExit: "prevent-and-reset"` in Vue: the values saved are the new start of `isDirty` and `reset`. Phase 9 needs it, or it would warn people who have just saved
+- [x] A field written from outside, as `form.setFieldValue("city", "Roma")` in Vue: `$.send(AddressForm.Form, AddressForm.write("city", "Roma"))`, from a component drawn in the form
+- [x] The pages [*Saved*](stories/form/saved.mdx) and [*Write from outside*](stories/form/write-from-outside.mdx)
+
+Known limits:
+
+- The page's own `update` can't write: the component that writes is inside the `view` of `Form`. A service the form listens to would lift this, if someone brings a case
+- `write` replacing a whole list keeps the row keys by position, so a late write to an old `row.path` can reach another person
 
 ## Phase 8. Release
 

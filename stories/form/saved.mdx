@@ -1,0 +1,43 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Saved" />
+
+# Saved
+
+Change the name to Grace: the page says "Unsaved changes". Save, and it says "Everything is saved".
+
+<Canvas of={FormStories.Saved} sourceState="none" />
+
+## The start moves
+
+When `save` succeeds, the values it saved become the new start of the form:
+
+- `isDirty` is `false` until people change something
+- `reset` goes back to Grace, not to Ada
+
+```ts
+view: ({ isDirty, root, submit }) =>
+  root(h.form).children(
+    // …
+    h.p(isDirty ? "Unsaved changes" : "Everything is saved")
+  )
+```
+
+## When it stays
+
+- **The save is refused:** the form is still dirty.
+- **People press `reset` or `clear` while it saves:** the start stays as it was. For example, they save Grace and press `reset` at once: the form shows Ada and is clean, also when the server has Grace.
+- **`make` has no `save`:** the form can't know whether the page saved.
+
+## Values the server changes
+
+The form keeps what people wrote. If they save "grace" and the server stores "Grace", the field still says "grace". To show the values of the server, change the `key` of `Form`: it starts again from `initial`.
+
+```ts
+ProfileForm.Form(h, { key: profile.version, props: { initial: profile }, /* … */ })
+```
+
+## Full code
+
+<Source of={FormStories.Saved} />
