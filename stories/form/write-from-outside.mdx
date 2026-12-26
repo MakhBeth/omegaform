@@ -19,7 +19,7 @@ update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino"))
 
 - Draw the component in the `view` of `Form`. It can be outside the `<form>`, like this button in the header.
 - The path and the value are checked: `write("city", 3)` doesn't compile.
-- A write to a row that isn't there does nothing. It doesn't add one.
+- A write to a row that isn't there does nothing. It doesn't add one. The first row of a `NonEmptyArray` is different: the schema requires it, so it can be written.
 - For the form it is an edit like one people make: it corrects the errors on show, and never shows new ones.
 
 ## A field that follows another

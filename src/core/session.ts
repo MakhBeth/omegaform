@@ -70,10 +70,11 @@ const recheck = <E extends { readonly path: string }>(
     onFailure: (errors) => ({ ...session, shown: errors.filter(({ path }) => shows(path)), isValid: false })
   })
 
-/** The errors on show, also on the items of a list that moved, but not on other fields of a struct written whole. */
+/** The errors on show. The items of a list have no field of their own, so theirs show wherever they moved. */
 const stillShown = (paths: ReadonlySet<string>, field: string) => {
-  const names = new Set([...paths].filter((path) => contains(field, path)).map(nameOf))
-  return (path: string) => paths.has(path) || (contains(field, path) && names.has(nameOf(path)))
+  const isOwn = (path: string) => contains(field, path) && nameOf(path) === nameOf(field)
+  const own = [...paths].some(isOwn)
+  return (path: string) => paths.has(path) || (own && isOwn(path))
 }
 
 // One of the errors on show may depend on another field. New ones wait for a submit.

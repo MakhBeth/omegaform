@@ -34,7 +34,7 @@ Clicked: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Milano"))
 - It is an edit like one people make. It corrects the errors on show, hides the server's error on that field, sets `isDirty`, and never shows new errors.
 - `null` and `undefined` empty the field where the schema takes them. A struct or a list written whole gets its missing fields.
 - It doesn't move the focus.
-- It never adds a row: `write("people.1.city", "Roma")` does nothing when there is one person.
+- It never adds a row: `write("people.1.city", "Roma")` does nothing when there is one person. The positions the schema requires, such as those of a tuple or the first of a `NonEmptyArray`, can be written.
 - The component can sit next to `root(h.form)`, so its button or dialog can be outside the `<form>` element.
 
 ### Three cases

@@ -449,6 +449,20 @@ describe("a change in a row that isn't there", () => {
     assert.strictEqual(change(root, one, "people.1.name", "Roma"), one)
     assert.strictEqual(change(root, one, "people.2.name", "Roma"), one)
   })
+
+  it("does nothing in a list of another branch", () => {
+    const Team = Schema.TaggedStruct("Team", { members: Schema.Array(Schema.Struct({ city: Schema.String })) })
+    const Who = Schema.Struct({ who: Schema.Union([Schema.TaggedStruct("One", { name: Schema.String }), Team]) })
+    const root = describeSchema(Who)
+    const state = init(root, { who: { _tag: "One", name: "Ada" } })
+    assert.strictEqual(change(root, state, "who.members.1.city", "Roma"), state)
+  })
+
+  it("fills in the second position of a tuple before the first", () => {
+    const root = describeSchema(Schema.Struct({ pair: Schema.Tuple([Schema.String, Schema.String]) }))
+    const second = change(root, init(root), "pair.1", "b")
+    assert.deepStrictEqual(change(root, second, "pair.0", "a").draft, { pair: ["a", "b"] })
+  })
 })
 
 describe("a save", () => {

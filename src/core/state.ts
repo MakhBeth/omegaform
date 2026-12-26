@@ -99,7 +99,8 @@ const reconcile = (
           })
       const [next, inside] = visitAll(
         afterKeys,
-        value.map((row: unknown, index) => ({
+        // `map` would skip the positions of a tuple that nobody has filled in.
+        Array.from(value, (row: unknown, index) => ({
           value: row,
           keyPath: child(keyPath, `#${keys[index]}`),
           path: child(path, String(index))
@@ -202,12 +203,12 @@ const editedPath = (root: Node, draft: unknown, path: string): string => {
   return keys.at(-1) === "_tag" && lookup(root, parent, draft)?.type === "union" ? parent : path
 }
 
-/** Whether `path` is in a row that a list doesn't have. */
+/** Whether `path` is in a row that isn't there. The positions a schema requires are fields: people can fill them in. */
 const isInMissingRow = (root: Node, draft: unknown, path: string): boolean =>
   segments(path).some((key, depth, keys) => {
-    const list = isIndex(key) ? lookup(root, keys.slice(0, depth).join("."), draft) : undefined
-    return list?.type === "array" && list.rest !== undefined && Number(key) >= list.elements.length
-      && !has(draft, keys.slice(0, depth + 1).join("."))
+    if (!isIndex(key) || has(draft, keys.slice(0, depth + 1).join("."))) return false
+    const list = lookup(root, keys.slice(0, depth).join("."), draft)
+    return list === undefined || (list.type === "array" && Number(key) >= list.elements.length)
   })
 
 export const change = (root: Node, state: FormState, path: string, value: unknown): FormState => {

@@ -337,8 +337,8 @@ describe("a value written whole", () => {
     })).session
     assert.deepStrictEqual(paths(failed), ["address.city", "people.0.city", "tags.1"])
     assert.notInclude(paths(change(failed, "address", { city: "Roma" })), "address.name")
-    const people = [{ city: "Roma" }, { name: "Ada", city: "" }]
-    assert.deepStrictEqual(paths(change(failed, "people", people)), ["address.city", "people.1.city", "tags.1"])
+    const people = [{ name: "Ada", city: "" }, { name: "Eva", city: "" }]
+    assert.deepStrictEqual(paths(change(failed, "people", people)), ["address.city", "people.0.city", "tags.1"])
     assert.deepStrictEqual(paths(change(failed, "tags", ["", "ok"])), ["address.city", "people.0.city", "tags.0"])
   })
 })
