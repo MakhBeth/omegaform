@@ -75,7 +75,7 @@ const isNoFile = (file: File) => file.size === 0 && file.name === ""
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === "" || Equal.equals(value, [])
 
-/** With a name sent twice the last value counts: a checkbox says `false`, then `true` when it is ticked. */
+/** With a name sent twice the last value counts: a group of radios says an empty one, then the one chosen. */
 const textOf = (sent: Sent | undefined): string | undefined => sent?.values.findLast(Predicate.isString)
 
 // The browser sends the lines of a textarea with `\r\n`, and gives them to the page with `\n`.
@@ -98,8 +98,6 @@ const datePart = (sent: Sent, part: keyof DateParts) => textOf(sent.inside.get(p
 
 /** `undefined` for an emptied field. One sent as it was drawn keeps what it holds, such as the time after a date. */
 const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
-  const time = textOf(sent.inside.get("time"))
-  if (time !== undefined && time !== held) return time.trim() === "" ? undefined : parseTime(time) ?? pendingTime(time)
   if (["day", "month", "year"].some((part) => sent.inside.has(part))) {
     const parts = { day: datePart(sent, "day"), month: datePart(sent, "month"), year: datePart(sent, "year") }
     if (Object.values(parts).every((part) => part.trim() === "")) return undefined
@@ -107,9 +105,11 @@ const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
     return writeDate(parts) ?? pendingDate(parts)
   }
   const value = sent.values.at(-1)
-  if (value === undefined) return held
+  if (value === undefined) return leaf.type === "boolean" && sent.inside.has("box") ? false : held
   if (Predicate.isString(value)) {
-    return Predicate.isString(held) && lines(held) === lines(value) ? held : fromText(leaf, value)
+    if (Predicate.isString(held) && lines(held) === lines(value)) return held
+    const isTime = sent.inside.has("time") && value.trim() !== ""
+    return isTime ? parseTime(value) ?? pendingTime(value) : fromText(leaf, value)
   }
   if (leaf.type !== "unknown") return held
   return isNoFile(value) ? undefined : value

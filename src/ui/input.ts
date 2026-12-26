@@ -9,7 +9,7 @@ import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
 import type { Path } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
-import { controlAttrs, guides, RowsToAdd, withAttrs } from "./field.ts"
+import { controlAttrs, guides, isLocked, RowsToAdd, withAttrs } from "./field.ts"
 import { FormMessage, type Made, Report } from "./form.ts"
 import { detect } from "./inputs/index.ts"
 import { NumericProps } from "./inputs/number.ts"
@@ -151,8 +151,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
         control: (builder) => builder.attrs(attrs),
         attrs,
         classes,
-        wrap: (control, { labelBeside = false } = {}) =>
-          wrapper(
+        wrap: (control, { labelBeside = false } = {}) => {
+          const drawn = wrapper(
             h,
             {
               id,
@@ -170,6 +170,18 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
             // Without a key, a hint that takes the place of the error draws the control again, without the focus.
             labelBeside ? control : h.div.key("control").children(control)
           )
+          // What the browser's own post doesn't say, and `read` has to know.
+          const marks = [
+            // An unticked box sends nothing, as one that isn't on the page.
+            field.meta?.type === "boolean" && !isLocked(attrs) ? "box" : undefined,
+            // `9pm` is a time here, and any text elsewhere.
+            field.kind === "time" && !isLocked(attrs) ? "time" : undefined
+          ].flatMap((mark) =>
+            mark === undefined ? [] : h.input.key(`mark-${mark}`).attrs({ type: "hidden", name: `${path}.${mark}`, value: "" })
+          )
+          if (marks.length === 0) return drawn
+          return View.isElementBuilder(drawn) ? View.withContent(drawn, marks) : h.div.children(drawn, marks)
+        }
       })
     }
   })

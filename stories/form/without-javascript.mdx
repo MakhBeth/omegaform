@@ -63,11 +63,11 @@ OmegaForm.read(UserForm, data, { initial: user })
 | `color` | Works. One without a value sends black |
 | `boolean`, `checkboxes`, `radio`, `select` | Work. × does nothing: a radio can't be taken back |
 | `date` | Works, in three parts: `born.day`, `born.month`, `born.year` |
-| `time` | Works, with the same texts, such as `9pm`. Its name is `opens.time` |
+| `time` | Works, with the same texts, such as `9pm` |
 | `autocomplete` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use `select` |
 | `autocompletemultiple` | Keeps the values it was drawn with, and takes one more, typed exactly. Use `checkboxes` |
 | `multiple` | Keeps the values it was drawn with. Use `checkboxes` |
 | Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
 | A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
 
-A renderer of your own works when its control has the name `field.attrs.name`. A checkbox needs a hidden input with the same name and the value `false` before it, because the browser sends nothing for an unticked box.
+A renderer of your own works when it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input where the post alone wouldn't say enough, such as for an unticked box.

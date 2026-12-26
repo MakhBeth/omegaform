@@ -49,6 +49,8 @@ describe("read", () => {
 
   it("reads each kind of control", () => {
     const Tags = Schema.Array(Schema.Literals(["x", "y"]))
+    assert.deepStrictEqual(valueOf(Schema.Boolean, [["a.box", ""]], true), { a: false })
+    assert.deepStrictEqual(valueOf(Schema.Boolean, [["a", "on"], ["a.box", ""]], true), { a: true })
     assert.deepStrictEqual(valueOf(Schema.Boolean, [["a", "false"]], true), { a: false })
     assert.deepStrictEqual(valueOf(Schema.Boolean, [["a", "on"]]), { a: true })
     assert.deepStrictEqual(valueOf(Schema.NullOr(Schema.Boolean), [["a", ""]], true), { a: null })
@@ -56,7 +58,7 @@ describe("read", () => {
     assert.deepStrictEqual(valueOf(Schema.Literals([1, "1", true]), [["a", "1'"]]), { a: "1" })
     assert.deepStrictEqual(valueOf(Tags, [["a", ""], ["a", "x"], ["a", "y"]]), { a: ["x", "y"] })
     assert.deepStrictEqual(valueOf(Tags, [["a", ""]], ["x"]), { a: [] })
-    assert.deepStrictEqual(valueOf(Schema.String, [["a.time", "9pm"]]), { a: "21:00" })
+    assert.deepStrictEqual(valueOf(Schema.String, [["a", "9pm"], ["a.time", ""]]), { a: "21:00" })
     assert.deepStrictEqual(valueOf(Schema.String, [["a", "one\r\ntwo"]]), { a: "one\ntwo" })
     assert.deepStrictEqual(
       valueOf(Schema.DateFromString, [["a.day", "3"], ["a.month", "2"], ["a.year", "2024"]]),
@@ -66,7 +68,7 @@ describe("read", () => {
 
   it("keeps text that isn't a value yet", () => {
     assert.deepStrictEqual(draftOf(Schema.Finite, [["a", "-"]]), { a: pendingNumber("-") })
-    assert.deepStrictEqual(draftOf(Schema.String, [["a.time", "9:"]]), { a: pendingTime("9:") })
+    assert.deepStrictEqual(draftOf(Schema.String, [["a", "9:"], ["a.time", ""]]), { a: pendingTime("9:") })
     assert.deepStrictEqual(
       draftOf(Schema.DateFromString, [["a.day", "31"], ["a.month", "2"], ["a.year", ""]]),
       { a: pendingDate({ day: "31", month: "2", year: "" }) }
@@ -88,7 +90,7 @@ describe("read", () => {
     assert.deepStrictEqual(valueOf(Schema.DateFromString, parts, "2024-02-03T10:00:00.000Z"), {
       a: new Date("2024-02-03T10:00:00.000Z")
     })
-    assert.deepStrictEqual(valueOf(Schema.String, [["a.time", "14:30:00"]], "14:30:00"), { a: "14:30:00" })
+    assert.deepStrictEqual(valueOf(Schema.String, [["a", "14:30:00"], ["a.time", ""]], "14:30:00"), { a: "14:30:00" })
   })
 
   it("keeps the initial value of a field the page doesn't draw", () => {
