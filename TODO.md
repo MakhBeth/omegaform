@@ -1,9 +1,9 @@
 # OmegaForm on Effect UI: where we stand
 
-Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
+Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside. Then phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Now:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside, is on `main`: [design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) and [plan](docs/superpowers/plans/2026-12-26-values-from-outside.md), built, tested, documented and reviewed (2026-12-26). The announcement of the city found hasn't been tried with VoiceOver.
+**Next step:** [phase 8](#phase-8-release), the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -12,6 +12,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
 - Review of the `feat/oxlint-plugin` branch, 2026-12-25: final reviewer (3 fixes), chicazzotelhachiesto (2 of 11 additions removed), Poteto (PASS WITH FOLLOW UPS, all done), Codex (10 findings: 8 fixed, 2 withdrawn). Davide had `errors-before-buttons` accept `Errors` before the first field too. Codex log: `/tmp/codex-review-chat-1798230803-49497.md`.
+- Review of the `feat/values-from-outside` branch, 2026-12-26: chicazzotelhachiesto (2 of 3 additions cut), Poteto (PASS after 2 fixes), Codex (4 rounds, approved, 5 findings: 4 fixed, 1 withdrawn). Codex log: `/tmp/codex-review-chat-1798288741-37867.md`.
 - [Decision 9](#9-when-to-use-effect-ui-kit) is closed: the built-in inputs stay as they are.
 - The package builds with `pnpm build` into `dist/package`. `pnpm verify:package` installs the tarball in an empty project, checks its types, renders a form and builds it with Vite. `private` stays in `package.json` until the release.
 
@@ -26,7 +27,7 @@ Updated on 2026-12-25. The [UX principles](README.md#ux-principles) guide the ch
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
 | 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
-| 7.bis. Values from outside | A clean form after saving, a field written from outside | ⬜ next |
+| 7.bis. Values from outside | A clean form after saving, a field written from outside | ✅ done and reviewed, on `main` |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 | 9. Unsaved changes | Persistence, a warning before leaving | ⬜ after v1 |
 
@@ -452,10 +453,16 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
 
 ## Phase 7.bis. Values from outside
 
-The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). Both need a design first.
+The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). [Design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) from 2026-12-26.
 
-- [ ] A clean form after saving: today `isDirty` stays `true` after a save that succeeds. For example, people change the name, save, and the page still says "Unsaved changes". In Vue it is `preventWindowExit: "prevent-and-reset"`. Phase 9 needs it, or it would warn people who have just saved
-- [ ] A field written from outside: for example, choosing the postcode `00184` writes "Roma" in `city`. In Vue it is `form.setFieldValue("city", "Roma")`; here there is no public way
+- [x] A clean form after saving, as `preventWindowExit: "prevent-and-reset"` in Vue: the values saved are the new start of `isDirty` and `reset`. Phase 9 needs it, or it would warn people who have just saved
+- [x] A field written from outside, as `form.setFieldValue("city", "Roma")` in Vue: `$.send(AddressForm.Form, AddressForm.write("city", "Roma"))`, from a component drawn in the form
+- [x] The pages [*Saved*](stories/form/saved.mdx) and [*Write from outside*](stories/form/write-from-outside.mdx)
+
+Known limits:
+
+- The page's own `update` can't write: the component that writes is inside the `view` of `Form`. A service the form listens to would lift this, if someone brings a case
+- `write` replacing a whole list keeps the row keys by position, so a late write to an old `row.path` can reach another person
 
 ## Phase 8. Release
 

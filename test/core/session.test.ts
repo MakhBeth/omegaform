@@ -32,7 +32,8 @@ const form = <T, E>(schema: Schema.Codec<T, E>) => {
     decoder,
     runs: () => runs,
     start: (initial?: unknown) => startSession(root, initial),
-    change: (session: Session, path: string, value: unknown) => changeField(root, decoder, session, path, value),
+    change: (session: Session, path: string, value: unknown, isControl = true) =>
+      changeField(root, decoder, session, path, value, isControl),
     leave: (session: Session, path: string) => leaveField(decoder, session, path),
     add: (session: Session, path: string) => addRowTo(root, decoder, session, path),
     remove: (session: Session, path: string, index: number) => removeRowFrom(root, decoder, session, path, index),
@@ -321,5 +322,30 @@ describe("decoding", () => {
     const { start, submit } = form(Schema.NonEmptyString)
     assert.deepStrictEqual(submit(start("ada")).value, Option.some("ada"))
     assert.isTrue(Option.isNone(submit(start("")).value))
+  })
+})
+
+describe("a value written whole", () => {
+  const Address = Schema.Struct({ name: Text, city: Text })
+  const All = Schema.Struct({ address: Address, people: Schema.Array(Address), tags: Schema.Array(Text) })
+
+  it("shows no error that wasn't there", () => {
+    const { change, start, submit } = form(All)
+    const failed = submit(start({
+      address: { name: "Ada", city: "" },
+      people: [{ name: "Ada", city: "" }],
+      tags: ["ok", ""]
+    })).session
+    assert.deepStrictEqual(paths(failed), ["address.city", "people.0.city", "tags.1"])
+    assert.notInclude(paths(change(failed, "address", { city: "Roma" }, false)), "address.name")
+    const people = [{ name: "Ada", city: "" }, { name: "Eva", city: "" }]
+    assert.deepStrictEqual(paths(change(failed, "people", people, false)), ["address.city", "people.0.city", "tags.1"])
+    assert.deepStrictEqual(paths(change(failed, "tags", ["", ""], false)), ["address.city", "people.0.city", "tags.1"])
+  })
+
+  it("shows the errors of a list in one control wherever they moved", () => {
+    const { change, start, submit } = form(Schema.Struct({ tags: Schema.Array(Text) }))
+    const failed = submit(start({ tags: ["ok", ""] })).session
+    assert.deepStrictEqual(paths(change(failed, "tags", ["", "ok"])), ["tags.0"])
   })
 })

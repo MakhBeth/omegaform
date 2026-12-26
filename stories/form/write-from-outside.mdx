@@ -1,0 +1,63 @@
+import { Canvas, Meta, Source } from "@storybook/addon-docs/blocks"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Write from outside" />
+
+# Write from outside
+
+Write the postcode 00184: after a second, the city is Roma. **Use the office city** writes Torino.
+
+<Canvas of={FormStories.WriteFromOutside} sourceState="none" />
+
+## A button
+
+`write` comes from `make`, with `Form` and `Input`. A component sends it to the form:
+
+```ts
+update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino"))
+```
+
+- Draw the component in the `view` of `Form`. It can be outside the `<form>`, like this button in the header.
+- The path and the value are checked: `write("city", 3)` doesn't compile.
+- A write to a row that isn't there does nothing. It doesn't add one. The first row of a `NonEmptyArray` is different: the schema requires it, so it can be written.
+- For the form it is an edit like one people make: it corrects the errors on show, and never shows new ones.
+
+## A field that follows another
+
+`CityLookup` gets the postcode as a prop, and looks up the city when it changes:
+
+```ts
+CityLookup(h, { props: { postcode: values.postcode ?? "", city: values.city ?? "", dirty: isDirty } })
+```
+
+A lookup takes time, and three things can go wrong:
+
+- **A reset changes the postcode too**, and the lookup would replace the starting city. So with `dirty` at `false`, look up nothing.
+- **A reset during a lookup:** Roma would arrive afterwards. So stop it with `Command.interrupt(FindCity)`.
+- **A save faster than the lookup**, in a form with `save`: the form is clean then too, and stopping the lookup would lose Roma. Pass `saving` as a prop too, and start `onPropsChange` with this line:
+
+```ts
+if (before.saving && !now.saving) return undefined
+```
+
+The page doesn't look anything up when it opens, so a city corrected by hand last time stays.
+
+Say what changed in a `role="status"`: people who use a screen reader don't notice a field that fills itself. Here `city` is a prop to take the message away once people write another one.
+
+## A dialog for one field
+
+If a dialog chooses the value of one field, make it the renderer of that field, with `f.change(value)`: see [*Custom kind*](?path=/docs/omegaform-customization-custom-kind--docs).
+
+## In a row
+
+Use `row.path`. It follows the row when others are removed, and once the row is gone the write does nothing.
+
+```ts
+PeopleForm.write(`${row.path}.city`, "Roma")
+```
+
+With `people.0.city`, a slow lookup could write in the row of another person. `row.path` doesn't help if `write` replaces the whole list meanwhile: the new rows take the keys of the old ones, by position.
+
+## Full code
+
+<Source of={FormStories.WriteFromOutside} />

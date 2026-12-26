@@ -14,6 +14,7 @@ import {
   reset,
   rowPath,
   rows,
+  saved,
   submit,
   unfilled
 } from "../../src/core/state.ts"
@@ -434,5 +435,72 @@ describe("values nobody gave", () => {
     const back = change(schema, emptied, "address", {})
     assert.deepStrictEqual(found(back), all)
     assert.deepStrictEqual(found(reset(back)), [])
+  })
+})
+
+describe("a change in a row that isn't there", () => {
+  it("does nothing, in an empty list, past its end or inside a list that is null", () => {
+    const people = Schema.Array(Schema.Struct({ name: Schema.String }))
+    const root = describeSchema(Schema.Struct({ people, more: Schema.NullOr(people) }))
+    const [empty, one] = [init(root), init(root, { people: [{ name: "Ada" }] })]
+    for (const path of ["people.0.name", "people.0", "people.1.name", "more.0.name"]) {
+      assert.strictEqual(change(root, empty, path, "Roma"), empty, path)
+    }
+    assert.strictEqual(change(root, one, "people.1.name", "Roma"), one)
+    assert.strictEqual(change(root, one, "people.2.name", "Roma"), one)
+  })
+
+  it("does nothing in a list of another branch", () => {
+    const Team = Schema.TaggedStruct("Team", { members: Schema.Array(Schema.Struct({ city: Schema.String })) })
+    const Who = Schema.Struct({ who: Schema.Union([Schema.TaggedStruct("One", { name: Schema.String }), Team]) })
+    const root = describeSchema(Who)
+    const state = init(root, { who: { _tag: "One", name: "Ada" } })
+    assert.strictEqual(change(root, state, "who.members.1.city", "Roma"), state)
+  })
+
+  it("fills in the second position of a tuple before the first", () => {
+    const root = describeSchema(Schema.Struct({ pair: Schema.Tuple([Schema.String, Schema.String]) }))
+    const second = change(root, init(root), "pair.1", "b")
+    assert.deepStrictEqual(change(root, second, "pair.0", "a").draft, { pair: ["a", "b"] })
+  })
+})
+
+describe("a save", () => {
+  const nameOf = (state: ReturnType<typeof start>) => (state.draft as { name: string }).name
+
+  it("makes what was submitted the new start", () => {
+    const sent = submit(change(root, start(), "name", "Grace"))
+    const after = saved(sent, sent)
+    assert.isFalse(isDirty(after))
+    assert.strictEqual(after.draft, sent.draft)
+    assert.strictEqual(after.rowKeys, sent.rowKeys)
+    assert.isTrue(after.submitted)
+    assert.strictEqual(nameOf(reset(change(root, after, "name", "Hedy"))), "Grace")
+  })
+
+  it("leaves out what changed meanwhile", () => {
+    const sent = submit(change(root, start(), "name", "Grace"))
+    const after = saved(change(root, sent, "name", "Hedy"), sent)
+    assert.strictEqual(nameOf(after), "Hedy")
+    assert.isTrue(isDirty(after))
+    assert.strictEqual(nameOf(reset(after)), "Grace")
+  })
+
+  it("keeps out a row taken out before it, and a reset gives new keys", () => {
+    const sent = submit(removeRow(root, start(), "users", 0))
+    const after = saved(sent, sent)
+    const back = reset(removeRow(root, after, "users", 0))
+    assert.deepStrictEqual(usersOf(back), initial.users.slice(1))
+    assert.isEmpty(keysOf(back, "users").filter((key) => keysOf(after, "users").includes(key)))
+  })
+
+  it("keeps the blanks of initial on their rows", () => {
+    const people = describeSchema(Schema.Struct({ people: Schema.Array(Schema.Struct({ id: Schema.String })) }))
+    const missing = (state: ReturnType<typeof init>) => unfilled(people, state, (name) => name === "people.id")
+    const given = init(people, { people: [{ id: "x" }, { id: "" }] })
+    const sent = submit(removeRow(people, given, "people", 0))
+    const back = reset(saved(sent, sent))
+    assert.deepStrictEqual(missing(back), [])
+    assert.deepStrictEqual(missing(addRow(people, back, "people")), ["people.1.id"])
   })
 })

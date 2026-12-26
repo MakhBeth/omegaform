@@ -6,9 +6,11 @@ import { press } from "../press.ts"
 import * as clear from "./clear.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
+import * as saved from "./saved.ts"
 import * as saving from "./saving.ts"
 import * as submitOutside from "./submit-outside.ts"
 import * as withErrors from "./with-errors.ts"
+import * as writeFromOutside from "./write-from-outside.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
 const meta: Meta = { title: "OmegaForm/Form", tags: ["!dev"] }
@@ -63,4 +65,14 @@ export const Clear = withCode(
 export const SubmitOutside = withCode(
   caseStory(Case.make(submitOutside.ArticlePage, { story: {} }).story),
   "./submit-outside.ts"
+)
+
+export const Saved = withCode(
+  caseStory(Case.make(saved.ProfilePage, { story: { layer: saved.SaveProfile.layer } }).story),
+  "./saved.ts"
+)
+
+export const WriteFromOutside = withCode(
+  caseStory(Case.make(writeFromOutside.AddressPage, { story: { layer: writeFromOutside.FindCity.layer } }).story),
+  "./write-from-outside.ts"
 )

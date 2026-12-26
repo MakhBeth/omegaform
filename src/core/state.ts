@@ -12,7 +12,7 @@ export type RowKeys = Readonly<Record<string, ReadonlyArray<string>>>
 
 export interface FormState {
   readonly draft: unknown
-  /** The draft the form started from, for `reset` and `isDirty`. */
+  /** The draft the form started from, or the last one saved, for `reset` and `isDirty`. */
   readonly baseline: unknown
   readonly submitted: boolean
   /** Paths changed since the last submit. */
@@ -22,7 +22,7 @@ export interface FormState {
   readonly nextKey: number
   /** Where `initial` holds `""`, `false` or `[]` on purpose, with row keys. */
   readonly blanks: ReadonlyArray<string>
-  /** The same at startup, with indexes, for `reset`. */
+  /** The same for `baseline`, with indexes, for `reset`. */
   readonly startBlanks: ReadonlyArray<string>
 }
 
@@ -99,7 +99,8 @@ const reconcile = (
           })
       const [next, inside] = visitAll(
         afterKeys,
-        value.map((row: unknown, index) => ({
+        // `map` would skip the positions of a tuple that nobody has filled in.
+        Array.from(value, (row: unknown, index) => ({
           value: row,
           keyPath: child(keyPath, `#${keys[index]}`),
           path: child(path, String(index))
@@ -202,7 +203,16 @@ const editedPath = (root: Node, draft: unknown, path: string): string => {
   return keys.at(-1) === "_tag" && lookup(root, parent, draft)?.type === "union" ? parent : path
 }
 
+/** Whether `path` is in a row that isn't there. The positions a schema requires are fields: people can fill them in. */
+const isInMissingRow = (root: Node, draft: unknown, path: string): boolean =>
+  segments(path).some((key, depth, keys) => {
+    if (!isIndex(key) || has(draft, keys.slice(0, depth + 1).join("."))) return false
+    const list = lookup(root, keys.slice(0, depth).join("."), draft)
+    return list === undefined || (list.type === "array" && Number(key) >= list.elements.length)
+  })
+
 export const change = (root: Node, state: FormState, path: string, value: unknown): FormState => {
+  if (isInMissingRow(root, state.draft, path)) return state
   const around = editedPath(root, state.draft, path)
   // A list that restarted with its branch is another list, so nothing a renderer kept for its rows survives.
   const restarted = around === path
@@ -225,6 +235,13 @@ export const submit = (state: FormState): FormState => ({ ...state, submitted: t
 /** Back to the starting draft. Its rows get new keys, so nothing a renderer kept for a row survives. */
 export const reset = ({ baseline, nextKey, startBlanks }: FormState): FormState =>
   startFrom(baseline, startBlanks, nextKey)
+
+/** What was `sent` is the new start. An edit made since then isn't saved, so the form stays dirty. */
+export const saved = (state: FormState, sent: FormState): FormState => ({
+  ...state,
+  baseline: sent.draft,
+  startBlanks: sent.blanks.flatMap((path) => indexPath(sent.rowKeys, path) ?? [])
+})
 
 /** Adds a row at the end of the array at `path`: `value` completed with initial values, or a fresh row. */
 export const addRow = (root: Node, state: FormState, path: string, value?: unknown): FormState => {

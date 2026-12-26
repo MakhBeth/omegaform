@@ -1,10 +1,12 @@
 import type { Schema } from "effect"
+import type { At, Path } from "./core/path.ts"
+import type { Initial } from "./core/shape.ts"
 import type { TransInput } from "./core/trans.ts"
 import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
 import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
 import type { Texts } from "./ui/field.ts"
-import { formFor, type SaveWith } from "./ui/form.ts"
+import { formFor, FormMessage, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { builtins } from "./ui/inputs/index.ts"
 import type { AnyRenderer, Builtins, Inputs, Overrides, Registry, Wrapper } from "./ui/renderer.ts"
@@ -48,6 +50,10 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
   return {
     Form: made.Form,
+    /** Writes a field from a component drawn in the `view` of `Form`: `$.send(Form, write("city", "Roma"))`. */
+    // `P extends Path<E>` would stop TypeScript on a 1000-field schema (TS2589).
+    write: <const P extends string>(path: P & Path<E>, value: Initial<At<E, P>>) =>
+      FormMessage.ChangedField({ path, value }),
     Input,
     AutoGen: autoGenFor(name, made, draw, parts.classes),
     Errors: errorsFor(name, made, parts.errors, parts.classes),

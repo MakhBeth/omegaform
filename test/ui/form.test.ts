@@ -229,6 +229,17 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
       yield* play.expect(output).toHaveText("undefined true false")
     }))
 
+  it.effect("without a save, stays dirty after a submit", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })
+      yield* play.type(a, "three")
+      yield* play.click(save)
+      assert.lengthOf(play.root.emitted, 1)
+      yield* play.expect(output).toHaveText("true true true")
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("one")
+    }))
+
   it.effect("resets to the initial values", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })
@@ -336,13 +347,14 @@ const SavedPage = Html.component(quiet).make({
     SavedForm.Form(h, {
       props: { initial: { a: "first", b: "ok" } },
       onEmit: { Submitted: ({ value }) => Emitted.Sent({ value }) },
-      view: ({ clear, field, reset, root, saving, submit }) => {
+      view: ({ clear, field, isDirty, reset, root, saving, submit }) => {
         const first = field("a")
         return root(h.form).children(
           first.input(h.input.attr("aria-label", "a")),
           h.p.attr("data-testid", "error").children(first.errors.join(" ")),
           field("b").input(h.input.attr("aria-label", "b")),
           h.output(String(saving)),
+          h.span.attr("data-testid", "dirty").children(String(isDirty)),
           clear(h.button).children("Clear"),
           reset(h.button).children("Reset"),
           submit(h.button).children("Save")
@@ -458,5 +470,53 @@ layer(Layer.mergeAll(TestHost.layer(), SavePair.layer), { buildPerTest: true })(
       yield* play.click(clear)
       yield* accept(9)
       assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: 9 })])
+    }))
+
+  const dirty = Locator.testId("dirty")
+
+  it.effect("is clean after a save, and resets to what it saved", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.type(a, "second")
+      yield* play.click(save)
+      yield* play.expect(dirty).toHaveText("true")
+      yield* accept(1)
+      yield* play.expect(dirty).toHaveText("false")
+      yield* play.expect(a).toHaveValue("second")
+      yield* play.type(a, "third")
+      yield* play.expect(dirty).toHaveText("true")
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("second")
+      yield* play.expect(dirty).toHaveText("false")
+    }))
+
+  it.effect("stays dirty after a refusal, and starts from the last save", () =>
+    Effect.gen(function*() {
+      const play = yield* open
+      yield* play.type(a, "second")
+      yield* play.click(save)
+      yield* accept(1)
+      yield* play.type(a, "third")
+      yield* play.click(save)
+      yield* refuse("a", "taken")
+      yield* play.expect(dirty).toHaveText("true")
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("second")
+    }))
+
+  it.effect("keeps its start after a save that people left with reset or clear", () =>
+    Effect.gen(function*() {
+      const leaves = [[reset, "first"], [clear, ""]] as const
+      for (const [leave, start] of leaves) {
+        const play = yield* open
+        yield* play.type(a, "second")
+        yield* play.click(save)
+        yield* play.click(leave)
+        yield* accept(1)
+        yield* play.expect(dirty).toHaveText("false")
+        yield* play.type(a, "third")
+        yield* play.click(reset)
+        yield* play.expect(a).toHaveValue(start)
+      }
     }))
 })

@@ -18,7 +18,7 @@ declare const fields:
 
 const Thousand = Schema.Struct(fields)
 
-const { AutoGen, Input } = OmegaForm.init().make("Thousand", Thousand)
+const { AutoGen, Input, write } = OmegaForm.init().make("Thousand", Thousand)
 
 declare const h: Html.H<never>
 
@@ -37,4 +37,8 @@ export const cases = () => {
   AutoGen(h, { omit: ["nope"] })
   // @ts-expect-error and here
   AutoGen(h, { draw: { nope: () => h.div() } })
+
+  write("text000", "x")
+  // @ts-expect-error a number is not text
+  write("text000", 1)
 }
