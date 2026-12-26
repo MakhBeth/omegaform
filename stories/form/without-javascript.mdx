@@ -64,7 +64,16 @@ OmegaForm.read(UserForm, data, { initial: user })
 
 ## Secrets and files
 
-`posted.state` never holds a secret (`Schema.Redacted`, `Schema.RedactedFromValue`) or a file. The field says "Enter it again". The schema decides what is a secret: `kind: "password"` on a plain `Schema.String` isn't one.
+`posted.state` never holds a secret or a file, so neither do the page and its data. The field says "Enter it again". A secret is:
+
+- a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however it is drawn
+- a field drawn by `Input` as a password, with `kind: "password"` or `type: "password"`, also when its schema is a plain `Schema.String`
+
+In these cases only `Schema.Redacted` keeps a plain string off the page:
+
+- a password input you draw yourself, with the `field` part or a renderer that doesn't use `field.wrap`
+- a password in `initial` that the page doesn't draw
+- an error message of your own that quotes the value
 
 ## What each input does
 

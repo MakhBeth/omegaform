@@ -1,12 +1,12 @@
 import { assert, it } from "@effect/vitest"
-import { Effect, Option, Redacted, type Schema } from "effect"
-import { HtmlServer } from "effect/ui/html"
+import { Effect, Option, Redacted, Schema } from "effect"
+import { Html, HtmlServer } from "effect/ui/html"
 import { fromJson, toJson } from "../../src/core/json.ts"
 import { OmegaForm } from "../../src/index.ts"
 import { ContactForm, ContactPage } from "./contact.ts"
 
 const wrong = new URLSearchParams(
-  "token=abc&name=&plan=&plan=Pro&size=M&topics=&topics=Bugs&news=false&news=true&guests=1,&born.day=31&born.month=2"
+  "token=abc&name=&plan=&plan=Pro&size=M&topics=&topics=Bugs&news=on&news.box=&guests=1,&born.day=31&born.month=2"
   + "&born.year=2024&notes=%3Cb%3E%0D%0Abye&password=hunter2hunter2"
 )
 
@@ -20,7 +20,7 @@ it.effect("draws a posted form with what was typed and the errors", () =>
     has("value=\"Pro\"", "checked")
     has("value=\"M\"", "selected")
     has("value=\"Bugs\"", "checked")
-    has("name=\"news\"", "value=\"true\"", "checked")
+    has("name=\"news\"", "checked")
     has("name=\"guests\"", "value=\"1,\"", "aria-invalid=\"true\"")
     has("name=\"born.day\"", "value=\"31\"", "aria-invalid=\"true\"")
     has("name=\"name\"", "aria-invalid=\"true\"")
@@ -41,6 +41,71 @@ it.effect("draws the errors found after reading", () =>
     const { html } = yield* HtmlServer.renderToHtml(ContactPage, { from })
     assert.include(html, "Too rude")
     assert.include(html, "Try tomorrow")
+  }))
+
+const Plain = Schema.Struct({
+  name: Schema.NonEmptyString,
+  password: Schema.String,
+  pin: Schema.Finite,
+  code: Schema.String
+})
+const PlainForm = OmegaForm.init().make("PlainForm", Plain)
+const PlainPage = Html.component({
+  name: "PlainPage",
+  props: Schema.Struct({
+    initial: Schema.optional(Plain),
+    from: Schema.optional(Schema.declare((_): _ is OmegaForm.Posted => true))
+  }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    PlainForm.Form(h, {
+      props: h.props,
+      view: ({ root }) =>
+        root(h.form).children(
+          PlainForm.Input(h, "name"),
+          PlainForm.Input(h, "password", { kind: "password" }),
+          PlainForm.Input(h, "pin", { attrs: { type: "password" } }),
+          PlainForm.Input(h, "code", { kind: "password", attrs: { disabled: "" } }),
+          PlainForm.Errors(h)
+        )
+    })
+})
+
+/** The names and values the browser would send for a page nobody touched, in the order of the page. */
+const sentBy = (html: string) =>
+  (html.match(/<input[^>]*>/g) ?? []).flatMap((tag) => {
+    const [name, value = ""] = [/ name="([^"]*)"/.exec(tag)?.[1], / value="([^"]*)"/.exec(tag)?.[1]]
+    return name === undefined || / disabled[ >]/.test(tag) ? [] : [[name, value] as const]
+  })
+
+it.effect("never sends back a password the schema calls plain text", () =>
+  Effect.gen(function*() {
+    const initial = { name: "", password: "", pin: 0, code: "hunter2-code" }
+    const first = yield* HtmlServer.renderToHtml(PlainPage, { initial })
+    const typed = new Map([["password", "hunter2-word"], ["pin", "hunter2-pin"]])
+    const data = sentBy(first.html).map(([name, value]) => [name, typed.get(name) ?? value] as const)
+    const posted = OmegaForm.read(PlainForm, data, { initial })
+    assert.isFalse(posted.ok)
+    assert.notInclude(JSON.stringify(posted.state), "hunter2")
+    const again = yield* HtmlServer.renderToHtml(PlainPage, { from: posted.state })
+    assert.notInclude(again.html, "hunter2")
+    assert.notInclude(HtmlServer.serializeState(again.state), "hunter2")
+    assert.property(again.state, "/PlainPage/PlainForm[]")
+    assert.include(again.html, "Enter it again")
+    assert.include(again.html, "Enter a number")
+  }))
+
+it.effect("saves a password the schema calls plain text", () =>
+  Effect.sync(() => {
+    const posted = OmegaForm.read(PlainForm, [
+      ...new URLSearchParams("name=Ada&password=hunter2&password.secret=&pin=12&pin.secret=&code=&code.secret=")
+    ])
+    assert.deepStrictEqual(posted.ok && posted.value, { name: "Ada", password: "hunter2", pin: 12, code: "" })
+    assert.notInclude(JSON.stringify(posted.state), "hunter2")
   }))
 
 it.effect("doesn't focus the summary of a form nobody sent", () =>

@@ -175,7 +175,9 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
             // An unticked box sends nothing, as one that isn't on the page.
             field.meta?.type === "boolean" && !isLocked(attrs) ? "box" : undefined,
             // `9pm` is a time here, and any text elsewhere.
-            field.kind === "time" && !isLocked(attrs) ? "time" : undefined
+            field.kind === "time" && !isLocked(attrs) ? "time" : undefined,
+            // The schema may say it is plain text. Also when it is disabled: its initial value doesn't go back either.
+            field.kind === "password" || attrs.type?.toLowerCase() === "password" ? "secret" : undefined
           ].flatMap((mark) =>
             mark === undefined ? [] : h.input.key(`mark-${mark}`).attrs({ type: "hidden", name: `${path}.${mark}`, value: "" })
           )

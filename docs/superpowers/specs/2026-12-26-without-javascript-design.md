@@ -14,8 +14,8 @@ OmegaForm reads a post and draws the form from it. The app owns the route, the t
 | Reading walks the schema, not the names in the post | A name out of the schema is never looked at, and a row number never makes a list longer than the post |
 | It writes with the same `write` as an edit on the page, and checks with the same decoder | One set of rules for what empties a field and what is valid |
 | A field that isn't in the post keeps its `initial` value | As in the browser, where a field nobody draws is saved with its initial value |
-| Radios, checkboxes and lists send an empty value too | Otherwise "nothing ticked" and "not on the page" look the same |
-| A time is named `opens.time` | The post has to say that `9pm` is a time, as the three parts say it of a date |
+| Radios, checkbox groups and lists send an empty value too | Otherwise "nothing ticked" and "not on the page" look the same |
+| A hidden input marks a checkbox (`news.box`), a time (`opens.time`) and a password (`pin.secret`) | The post alone doesn't say that a box was on the page, that `9pm` is a time, or that a plain string is a password. The controls keep their names |
 | `state` is a whole form session | The page draws it without any code of its own |
 | Secrets and files are taken out of `state` | The page never gets them back. The field says "Enter it again" |
 

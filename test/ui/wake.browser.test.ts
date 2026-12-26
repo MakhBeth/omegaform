@@ -63,7 +63,7 @@ it("keeps what people typed before the code ran, and saves it", async () => {
 
 it("goes on from a posted form", async () => {
   const data = new URLSearchParams(
-    "name=&plan=Pro&size=M&topics=&news=false&guests=3&born.day=31&born.month=2&born.year=2024&notes=hi"
+    "name=&plan=Pro&size=M&topics=&news.box=&guests=3&born.day=31&born.month=2&born.year=2024&notes=hi"
     + "&password=hunter2hunter2"
   )
   const { wake } = await served({ from: OmegaForm.read(ContactForm, data).state })

@@ -175,12 +175,14 @@ interface Kept {
   readonly gone: ReadonlyArray<string>
 }
 
-/** What may go back to the page. */
+const isGiven = ({ inside, values }: Sent) => values.length > 0 || [...inside.keys()].some((key) => key !== "secret")
+
+/** What may go back to the page. A secret is one for the schema, or one drawn in a password input. */
 const sendable = (node: Node | undefined, value: unknown, path: string, sent: Sent | undefined): Kept => {
   if (isEmpty(value)) return { value, gone: [] }
   const hasFile = isFile(value) || (Array.isArray(value) && value.some(isFile))
-  if (hasFile || (isLeaf(node) && hidesSecret(node.ast))) {
-    return { value: undefined, gone: sent === undefined ? [] : [path] }
+  if (hasFile || (isLeaf(node) && (sent?.inside.has("secret") || hidesSecret(node.ast)))) {
+    return { value: undefined, gone: sent !== undefined && isGiven(sent) ? [path] : [] }
   }
   if (node?.type === "union" && !Predicate.isObject(value)) return sendable(node.leaf, value, path, sent)
   if (node === undefined || isLeaf(node) || !Predicate.isObjectOrArray(value)) return { value, gone: [] }
@@ -203,6 +205,12 @@ const sendable = (node: Node | undefined, value: unknown, path: string, sent: Se
   }, { value, gone: [] })
 }
 
+/** Without the text typed, which some errors carry for their message. */
+const withoutText = (issue: ValidationIssue): ValidationIssue =>
+  "params" in issue && issue.params !== undefined && "actualValue" in issue.params
+    ? { ...issue, params: { ...issue.params, actualValue: "<redacted>" } }
+    : issue
+
 const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
   const root = describe(schema)
   const validate = issuesFor(schema)
@@ -212,9 +220,8 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
     const state = change(root, start, "", readNode(root, start.draft, sent))
     const { draft } = state
     // Every built-in control sends its name, also when it is empty: without it nobody saw the field.
-    const isSent = (path: string) =>
-      segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent) !== undefined
-    const unseen = unfilled(root, state, (_, node) => node.type === "string").filter((path) => !isSent(path))
+    const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
+    const unseen = unfilled(root, state, (_, node) => node.type === "string").filter((path) => sentAt(path) === undefined)
     const result = validate(draft)
     const found: ReadonlyArray<ValidationIssue> = [
       ...(Result.isFailure(result) ? result.failure : []),
@@ -225,7 +232,8 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
       .filter((path) => !found.some((issue) => contains(path, issue.path)))
       .map((path) => ({ path, key: "validation.again" }) as const)
     const shown = [...Arr.dedupeWith(found, Equal.equals), ...again]
-    const baseline = sendable(root, start.draft, "", undefined).value
+      .map((issue) => sentAt(issue.path)?.inside.has("secret") ? withoutText(issue) : issue)
+    const baseline = sendable(root, start.draft, "", sent).value
     const posted: Posted = {
       session: { state: submit({ ...state, draft: kept.value, baseline }), shown, isValid: shown.length === 0 }
     }
@@ -240,7 +248,7 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
  * JavaScript. It checks the values with the schema of the form, as a submit on the page does.
  *
  * `state` draws the form again, with what people typed and the errors: pass it to `Form` as `from`. It never holds a
- * secret (`Schema.Redacted` and `Schema.RedactedFromValue`) or a file.
+ * file or a secret: a `Schema.Redacted`, a `Schema.RedactedFromValue`, or what people typed in a password input.
  *
  * Anyone can post any field of the schema, also one the page doesn't draw. Names outside the schema are ignored.
  *
