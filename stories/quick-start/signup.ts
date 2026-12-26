@@ -23,16 +23,16 @@ const SignupForm = OmegaForm.init().make("SignupForm", Signup, {
   save: (signup) => SaveSignup.make({ signup })
 })
 
-const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
+const Message = UiSchema.TaggedEnum({ Attempted: {}, SignedUp: { name: Schema.String } })
 
 const Page = Html.component({ name: "SignupPage", model: Schema.String, message: Message }).make({
   init: () => "",
-  update: (_, { name }) => name,
+  update: { Attempted: () => "", SignedUp: (_, { name }) => name },
   view: (h, signedUp) =>
     SignupForm.Form(h, {
       onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value }) },
       view: ({ root, submit }) =>
-        root(h.form).children(
+        root(h.form).on("submit", Message.Attempted()).children(
           SignupForm.AutoGen(h),
           SignupForm.Errors(h),
           submit(h.button).children("Sign up"),

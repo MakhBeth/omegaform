@@ -47,7 +47,7 @@ Create `src/signup.ts`:
 <Source of={QuickStartStories.Signup} />
 
 - `Signup` is the only place where the fields are declared. Labels, types and validation come from it.
-- `SaveSignup` is the call to your server. It ends in a success, or in a `Rejected` with the errors to show.
+- `SaveSignup` is where the call to your server goes. Here it only waits a second. It ends in a success, or in a `Rejected` with the errors to show.
 - `AutoGen` draws every field. To place them yourself, use `SignupForm.Input(h, "name")`.
 - `Errors` is the summary of what to fix, and `Status` says that the form is saving.
 

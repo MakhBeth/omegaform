@@ -19,7 +19,7 @@ npm install --no-audit --no-fund --no-save "$tarball"
 skill=node_modules/@omega-effect/form/skills/omegaform/SKILL.md
 example() { awk -v n="$2" '/^```ts$/ { i++; on = 1; next } /^```$/ { on = 0 } on && i == n' "$1"; }
 example "$skill" 1 > skill.ts
-{ echo 'import { OmegaForm } from "@omega-effect/form"'; example "$skill" 2; echo 'export { form }'; } > skill-file.ts
+{ echo 'import { OmegaForm } from "@omega-effect/form"; import { Schema } from "effect"'; example "$skill" 2; echo "export { CvForm }"; } > skill-file.ts
 grep -q SignupPage skill.ts
 mkdir quick-start
 sed 's|../../src/index.ts|@omega-effect/form|' "$quick_start/signup.ts" > quick-start/signup.ts
