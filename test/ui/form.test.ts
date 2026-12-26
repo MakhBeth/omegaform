@@ -229,6 +229,17 @@ layer(TestHost.layer(), { buildPerTest: true })("Form", (it) => {
       yield* play.expect(output).toHaveText("undefined true false")
     }))
 
+  it.effect("without a save, stays dirty after a submit", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })
+      yield* play.type(a, "three")
+      yield* play.click(save)
+      assert.lengthOf(play.root.emitted, 1)
+      yield* play.expect(output).toHaveText("true true true")
+      yield* play.click(reset)
+      yield* play.expect(a).toHaveValue("one")
+    }))
+
   it.effect("resets to the initial values", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(PairPage, { initial: { a: "one", b: "two" } })

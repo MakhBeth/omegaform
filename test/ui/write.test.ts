@@ -45,12 +45,13 @@ const Message = UiSchema.TaggedEnum({
 
 const CityFill = Html.component({
   name: "CityFill",
-  props: Schema.Struct({ postcode: Schema.String, dirty: Schema.Boolean }),
+  props: Schema.Struct({ postcode: Schema.String, dirty: Schema.Boolean, saving: Schema.Boolean }),
   model: Schema.Null,
   message: Message
 }).make({
   init: () => null,
   onPropsChange: (now, before) => {
+    if (before.saving && !now.saving) return undefined
     if (!now.dirty) return before.dirty ? Message.WentClean() : undefined
     return now.postcode === before.postcode ? undefined : Message.ChangedPostcode({ postcode: now.postcode })
   },
@@ -77,7 +78,7 @@ const AddressPage = Html.component({
   view: (h) =>
     AddressForm.Form(h, {
       props: { initial: h.props },
-      view: ({ isDirty, reset, root, submit, values }) =>
+      view: ({ isDirty, reset, root, saving, submit, values }) =>
         h.div(
           root(h.form).children(
             AddressForm.Input(h, "postcode"),
@@ -86,7 +87,7 @@ const AddressPage = Html.component({
             submit(h.button).children("Save")
           ),
           h.span.attr("data-testid", "dirty").children(String(isDirty)),
-          CityFill(h, { props: { postcode: values.postcode ?? "", dirty: isDirty } })
+          CityFill(h, { props: { postcode: values.postcode ?? "", dirty: isDirty, saving } })
         )
     })
 })
@@ -171,6 +172,18 @@ layer(layers, { buildPerTest: true })("write", (it) => {
       yield* play.click(reset)
       yield* wait
       yield* play.expect(city).toHaveValue("By hand")
+    }))
+
+  it.effect("a save faster than the lookup doesn't stop it", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(postcode, "00184")
+      yield* play.click(save)
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(dirty).toHaveText("false")
+      yield* wait
+      yield* play.expect(city).toHaveValue("Roma")
+      yield* play.expect(dirty).toHaveText("true")
     }))
 
   it.effect("follows a row by its path, and does nothing once it is gone", () =>

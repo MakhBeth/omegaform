@@ -29,10 +29,15 @@ update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino"))
 CityLookup(h, { props: { postcode: values.postcode ?? "", dirty: isDirty } })
 ```
 
-A lookup takes time, and two things can go wrong:
+A lookup takes time, and three things can go wrong:
 
 - **A reset changes the postcode too**, and the lookup would replace the starting city. So with `dirty` at `false`, look up nothing.
 - **A reset during a lookup:** Roma would arrive afterwards. So stop it with `Command.interrupt(FindCity)`.
+- **A save faster than the lookup**, in a form with `save`: the form is clean then too, and stopping the lookup would lose Roma. Pass `saving` as a prop too, and start `onPropsChange` with this line:
+
+```ts
+if (before.saving && !now.saving) return undefined
+```
 
 The page doesn't look anything up when it opens, so a city corrected by hand last time stays.
 

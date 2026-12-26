@@ -42,10 +42,11 @@ Clicked: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Milano"))
 2. **A dialog that edits one field** is that field's renderer, with `f.change(value)`. It works today.
 3. **A reaction to an ordinary `Input`**, such as the postcode that fills in the city. A component takes `postcode: values.postcode` and `dirty: isDirty` as props, reacts in `onPropsChange`, and runs a lookup `Command` with `mode: "switch"`.
 
-Case 3 has two traps, which the story shows how to avoid:
+Case 3 has three traps, which the story shows how to avoid:
 
 - `reset` changes the postcode too, and the lookup would replace the starting city. When the form is clean after the change, look up nothing.
 - A slow lookup can end after a `reset`. When the form becomes clean, run `Command.interrupt(FindCity)`.
+- A save faster than the lookup makes the form clean too, and there the lookup has to go on. When `saving` has just ended, do nothing.
 
 Whether the lookup replaces a city people wrote by hand is up to the app. Nothing runs when the form appears, so a city corrected earlier stays.
 
@@ -71,7 +72,7 @@ Davide chose the first on 2026-12-26, after a review with Codex. Cases 1 and 3 w
 
 - Core: the new start after a save, with tests for each case in the table, rows included
 - UI: `write`, with type tests for wrong paths and values, row paths and unions, and the 1000-field schema still compiling
-- Tests on the form for the three cases, a write while saving, and both traps
+- Tests on the form for the three cases, a write while saving, and the three traps
 - Two pages in the Storybook: *Saved* (edit, save, clean) and *Write from outside* (a button, and the postcode with a slow lookup)
 - Updates to the main design, to [*Clear*](../../../stories/form/clear.mdx), where `reset` goes back to `initial`, and to the roadmap
 
