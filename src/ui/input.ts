@@ -11,8 +11,8 @@ import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
 import { controlAttrs, guides, RowsToAdd, withAttrs } from "./field.ts"
 import { FormMessage, type Made, Report } from "./form.ts"
-import { detect } from "./inputs/index.ts"
-import { NumericProps } from "./inputs/number.ts"
+import { detect } from "./inputs/detect.ts"
+import { NumericProps } from "./numeric.ts"
 import { ChoiceTextsProps, OptionProps } from "./options.ts"
 import {
   type AnyOptions,

@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html"
 import { formatNumber, parseNumber, stepNumber } from "../../core/number.ts"
 import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
+import { NumericProps } from "../numeric.ts"
 import { renderer } from "../renderer.ts"
 import { typing } from "./text.ts"
 
@@ -20,17 +21,6 @@ const Emitted = UiSchema.TaggedEnum({
   Changed: { value: Schema.Finite },
   Pending: { text: Schema.String },
   Left: {}
-})
-
-export const NumericProps = Schema.Struct({
-  min: Schema.UndefinedOr(Schema.Finite),
-  max: Schema.UndefinedOr(Schema.Finite),
-  step: Schema.Finite,
-  largeStep: Schema.Finite,
-  integer: Schema.Boolean,
-  decimalSeparator: Schema.String,
-  increase: Schema.String,
-  decrease: Schema.String
 })
 
 // Inline, because the stylesheet is optional.
