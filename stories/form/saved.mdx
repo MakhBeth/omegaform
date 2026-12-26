@@ -5,7 +5,7 @@ import * as FormStories from "./form.stories.ts"
 
 # Saved
 
-Change the name to Grace: the page says "Unsaved changes". Save, and it says "Everything is saved".
+Change the name to Grace: the page says "Unsaved changes". Save, and it goes away.
 
 <Canvas of={FormStories.Saved} sourceState="none" />
 
@@ -20,7 +20,7 @@ When `save` succeeds, the values it saved become the new start of the form:
 view: ({ isDirty, root, submit }) =>
   root(h.form).children(
     // …
-    h.p(isDirty ? "Unsaved changes" : "Everything is saved")
+    isDirty ? h.p("Unsaved changes") : null
   )
 ```
 

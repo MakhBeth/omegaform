@@ -32,7 +32,7 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.N
           ProfileForm.Errors(h),
           submit(h.button).children("Save"),
           ProfileForm.Status(h),
-          h.p(isDirty ? "Unsaved changes" : "Everything is saved")
+          isDirty ? h.p("Unsaved changes") : null
         )
     })
 })

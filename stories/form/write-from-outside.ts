@@ -8,7 +8,7 @@ const Address = Schema.Struct({
   city: Schema.NonEmptyString
 })
 
-const cities = new Map([["00184", "Roma"], ["20121", "Milano"], ["80132", "Napoli"]])
+const cities = new Map([["00184", "Roma"], ["20121", "Milano"]])
 
 export class FindCity extends Command.Service<FindCity>()("FindCity", {
   args: { postcode: Schema.String },
@@ -73,7 +73,7 @@ export const AddressPage = Html.component({ name: "AddressPage", model: Schema.S
         h.div(
           h.header.attr("class", "page-header").children(h.p("Delivery"), OfficeButton(h, {})),
           root(h.form).children(
-            AddressForm.Input(h, "postcode", { hint: "Try 00184, 20121 or 80132" }),
+            AddressForm.Input(h, "postcode", { hint: "Try 00184 or 20121" }),
             CityLookup(h, { props: { postcode: values.postcode ?? "", dirty: isDirty } }),
             AddressForm.Input(h, "city"),
             AddressForm.Errors(h),
