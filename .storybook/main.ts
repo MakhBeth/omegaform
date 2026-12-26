@@ -12,6 +12,7 @@ export default defineMain({
       [
         "README",
         "Quick start",
+        "Agents.md",
         "Benchmark",
         "Form",
         ["Ready", "With errors", "Saving", "Refused", "Clear", "Submit outside"],

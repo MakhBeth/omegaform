@@ -8,11 +8,19 @@ A form without its `Status` compiles, but screen readers don't hear that it is s
 
 ## Turn it on
 
+Install the [tested version of oxlint](#the-version-of-oxlint):
+
+```sh
+npm install --save-dev --save-exact oxlint@1.97.0
+```
+
 Add one line to `.oxlintrc.json`, and every rule is on, at its own level:
 
 ```json
 { "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
 ```
+
+Then run `npx oxlint`.
 
 Ten rules are errors: something breaks for people, or is lost without a word. Six are warnings: advice you can decline.
 
