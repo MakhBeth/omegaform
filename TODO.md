@@ -452,7 +452,7 @@ Reviews of the code, 2026-12-25: chicazzotelhachiesto (7 additions: 5 kept, 2 si
 
 ## Phase 7.bis. Values from outside
 
-The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). Both need a design first.
+The two gaps with today's OmegaForm that come before the release (Davide, 2026-12-25). [Design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) from 2026-12-26.
 
 - [ ] A clean form after saving: today `isDirty` stays `true` after a save that succeeds. For example, people change the name, save, and the page still says "Unsaved changes". In Vue it is `preventWindowExit: "prevent-and-reset"`. Phase 9 needs it, or it would warn people who have just saved
 - [ ] A field written from outside: for example, choosing the postcode `00184` writes "Roma" in `city`. In Vue it is `form.setFieldValue("city", "Roma")`; here there is no public way
