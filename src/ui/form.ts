@@ -21,7 +21,7 @@ import {
   trySubmit
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
-import { type FormState, indexPath, isDirty, rejections, rowPath, rows, unfilled } from "../core/state.ts"
+import { type FormState, indexPath, isDirty, rejections, rowPath, rows, saved, unfilled } from "../core/state.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
@@ -67,8 +67,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 const FormModel = Schema.Struct({
   session: sessionSchema<ValidationIssue>(),
   saving: Schema.Boolean,
-  /** Reset or cleared while it saved: a refusal is about a draft that is gone. */
-  outdated: Schema.Boolean,
+  /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
+  sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
   rejected: Errors,
   /** The paths, with row keys, left out without a value when the last submit stopped. */
   missing: Schema.Array(Schema.String),
@@ -311,7 +311,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     init: ($) => ({
       session: startSession<ValidationIssue>(root, $.props.initial),
       saving: false,
-      outdated: false,
+      sent: undefined,
       rejected: [],
       missing: [],
       removed: undefined
@@ -377,7 +377,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           )
         }
         if (save === undefined) return next.emit(submitted({ result: value.value }))
-        return $.evolve({ session, saving: true, outdated: false, rejected: [], missing, removed: undefined })
+        return $.evolve({ session, saving: true, sent: session.state, rejected: [], missing, removed: undefined })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
       // Saves only now, so even an immediate refusal finds the focus on the button.
@@ -390,7 +390,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ClickedReset: ($) =>
         $.evolve({
           session: resetSession($.model.session),
-          outdated: $.model.saving,
+          sent: undefined,
           rejected: [],
           missing: [],
           removed: undefined
@@ -398,16 +398,23 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ClickedClear: ($) =>
         $.evolve({
           session: clearSession(root, $.model.session),
-          outdated: $.model.saving,
+          sent: undefined,
           rejected: [],
           missing: [],
           removed: undefined
         }),
-      Saved: ($, { result }) => $.evolve({ saving: false }).emit(submitted({ result })),
+      Saved: ($, { result }) => {
+        const { sent, session } = $.model
+        return $.evolve({
+          saving: false,
+          sent: undefined,
+          session: sent === undefined ? session : { ...session, state: saved(session.state, sent) }
+        }).emit(submitted({ result }))
+      },
       Refused: ($, { errors }) => {
-        const rejected = $.model.outdated ? [] : errors
+        const rejected = $.model.sent === undefined ? [] : errors
         const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
-        return $.evolve({ saving: false, rejected }).run(FocusRejected.make({ summary }))
+        return $.evolve({ saving: false, sent: undefined, rejected }).run(FocusRejected.make({ summary }))
       }
     },
     parts: (p, model) => {

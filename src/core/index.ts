@@ -90,6 +90,7 @@ export {
   type RowKeys,
   rowPath,
   rows,
+  saved,
   submit,
   unfilled
 } from "./state.ts"

@@ -12,7 +12,7 @@ export type RowKeys = Readonly<Record<string, ReadonlyArray<string>>>
 
 export interface FormState {
   readonly draft: unknown
-  /** The draft the form started from, for `reset` and `isDirty`. */
+  /** The draft the form started from, or the last one saved, for `reset` and `isDirty`. */
   readonly baseline: unknown
   readonly submitted: boolean
   /** Paths changed since the last submit. */
@@ -22,7 +22,7 @@ export interface FormState {
   readonly nextKey: number
   /** Where `initial` holds `""`, `false` or `[]` on purpose, with row keys. */
   readonly blanks: ReadonlyArray<string>
-  /** The same at startup, with indexes, for `reset`. */
+  /** The same for `baseline`, with indexes, for `reset`. */
   readonly startBlanks: ReadonlyArray<string>
 }
 
@@ -225,6 +225,13 @@ export const submit = (state: FormState): FormState => ({ ...state, submitted: t
 /** Back to the starting draft. Its rows get new keys, so nothing a renderer kept for a row survives. */
 export const reset = ({ baseline, nextKey, startBlanks }: FormState): FormState =>
   startFrom(baseline, startBlanks, nextKey)
+
+/** What was `sent` is the new start. An edit made since then isn't saved, so the form stays dirty. */
+export const saved = (state: FormState, sent: FormState): FormState => ({
+  ...state,
+  baseline: sent.draft,
+  startBlanks: sent.blanks.flatMap((path) => indexPath(sent.rowKeys, path) ?? [])
+})
 
 /** Adds a row at the end of the array at `path`: `value` completed with initial values, or a fresh row. */
 export const addRow = (root: Node, state: FormState, path: string, value?: unknown): FormState => {

@@ -14,6 +14,7 @@ import {
   reset,
   rowPath,
   rows,
+  saved,
   submit,
   unfilled
 } from "../../src/core/state.ts"
@@ -434,5 +435,45 @@ describe("values nobody gave", () => {
     const back = change(schema, emptied, "address", {})
     assert.deepStrictEqual(found(back), all)
     assert.deepStrictEqual(found(reset(back)), [])
+  })
+})
+
+describe("a save", () => {
+  const nameOf = (state: ReturnType<typeof start>) => (state.draft as { name: string }).name
+
+  it("makes what was submitted the new start", () => {
+    const sent = submit(change(root, start(), "name", "Grace"))
+    const after = saved(sent, sent)
+    assert.isFalse(isDirty(after))
+    assert.strictEqual(after.draft, sent.draft)
+    assert.strictEqual(after.rowKeys, sent.rowKeys)
+    assert.isTrue(after.submitted)
+    assert.strictEqual(nameOf(reset(change(root, after, "name", "Hedy"))), "Grace")
+  })
+
+  it("leaves out what changed meanwhile", () => {
+    const sent = submit(change(root, start(), "name", "Grace"))
+    const after = saved(change(root, sent, "name", "Hedy"), sent)
+    assert.strictEqual(nameOf(after), "Hedy")
+    assert.isTrue(isDirty(after))
+    assert.strictEqual(nameOf(reset(after)), "Grace")
+  })
+
+  it("keeps out a row taken out before it, and a reset gives new keys", () => {
+    const sent = submit(removeRow(root, start(), "users", 0))
+    const after = saved(sent, sent)
+    const back = reset(removeRow(root, after, "users", 0))
+    assert.deepStrictEqual(usersOf(back), initial.users.slice(1))
+    assert.isEmpty(keysOf(back, "users").filter((key) => keysOf(after, "users").includes(key)))
+  })
+
+  it("keeps the blanks of initial on their rows", () => {
+    const people = describeSchema(Schema.Struct({ people: Schema.Array(Schema.Struct({ id: Schema.String })) }))
+    const missing = (state: ReturnType<typeof init>) => unfilled(people, state, (name) => name === "people.id")
+    const given = init(people, { people: [{ id: "x" }, { id: "" }] })
+    const sent = submit(removeRow(people, given, "people", 0))
+    const back = reset(saved(sent, sent))
+    assert.deepStrictEqual(missing(back), [])
+    assert.deepStrictEqual(missing(addRow(people, back, "people")), ["people.1.id"])
   })
 })
