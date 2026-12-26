@@ -1,4 +1,4 @@
-import { assert, layer } from "@effect/vitest"
+import { assert, it, layer } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { Html, HtmlServer } from "effect/ui/html"
 import { HtmlPlay } from "effect/ui/html/testing"
@@ -47,15 +47,15 @@ const first = OmegaForm.extend({
 })
 const second = first.extend({ classes: { submit: "second" }, inputs: { two: marked("second"), three: marked("three") } })
 
-layer(TestHost.layer(), { buildPerTest: true })("a base", (it) => {
-  it.effect("isn't needed: make alone draws the same as init", () =>
-    Effect.gen(function*() {
-      const made = yield* HtmlServer.renderToHtml(pageOf(OmegaForm), {})
-      const init = yield* HtmlServer.renderToHtml(pageOf(OmegaForm.init()), {})
-      assert.include(made.html, `data-omega-form="label"`)
-      assert.strictEqual(made.html, init.html)
-    }))
+it.live("make alone draws the same as init", () =>
+  Effect.gen(function*() {
+    const made = yield* HtmlServer.renderToHtml(pageOf(OmegaForm), {})
+    const init = yield* HtmlServer.renderToHtml(pageOf(OmegaForm.init()), {})
+    assert.include(made.html, `data-omega-form="label"`)
+    assert.strictEqual(made.html, init.html)
+  }))
 
+layer(TestHost.layer(), { buildPerTest: true })("a base", (it) => {
   it.effect("gives its parts to the forms made with it", () =>
     Effect.gen(function*() {
       const play = yield* mount(first, "one")
