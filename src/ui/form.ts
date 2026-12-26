@@ -27,6 +27,7 @@ import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.t
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
+import { LeavingKey } from "./unsaved.ts"
 
 const Errors = Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String }))
 
@@ -419,6 +420,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
+    },
+    reads: {
+      leaving: {
+        provider: LeavingKey,
+        optional: true,
+        report: ({ rejected, saving, session }) => ({
+          dirty: isDirty(session.state),
+          saving,
+          refused: rejected.length > 0
+        }),
+        onChange: () => FormMessage.ClickedReset()
+      }
     },
     restore: false
   }).make({

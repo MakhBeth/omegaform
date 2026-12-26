@@ -19,6 +19,7 @@ export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./c
 export type { Classes } from "./ui/classes.ts"
 export type { Summary, SummaryView } from "./ui/errors.ts"
 export { Rejected } from "./ui/form.ts"
+export { Leaving, type LeavingParts } from "./ui/leaving.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
   Attrs,

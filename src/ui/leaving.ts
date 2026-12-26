@@ -1,0 +1,197 @@
+import { Effect, Option, Queue, Schema, Stream } from "effect"
+import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { LeavingKey, Unsaved } from "./unsaved.ts"
+
+/** Where people want to go: a navigation the router stopped, or out of the dialog. */
+const Target = Schema.Union([Router.Attempt, Schema.TaggedStruct("Close", {})])
+
+/** The last control focused in a form. A cell: in the model, every focus would draw the page again. */
+interface LastFocus {
+  element: HTMLElement | undefined
+}
+
+const LastFocus = Schema.declare((_): _ is LastFocus => true)
+
+const LeavingMessage = UiSchema.TaggedEnum({
+  Reported: { unsaved: Unsaved },
+  Asked: { target: Target },
+  Withdrawn: {},
+  ClickedStay: {},
+  ClickedDiscard: {}
+})
+
+const Events = UiSchema.TaggedEnum({ Closed: {}, Stayed: {} })
+
+const Model = Schema.Struct({
+  unsaved: Unsaved,
+  target: Schema.UndefinedOr(Target),
+  discarded: Schema.Finite,
+  /** People chose to discard, and the forms haven't reset yet. */
+  released: Schema.Boolean,
+  last: LastFocus
+})
+
+const isHeld = ({ released, target, unsaved }: typeof Model.Type) =>
+  !released && (unsaved.dirty || unsaved.saving || target !== undefined)
+
+const listen = <E extends Event>(target: EventTarget, name: string, listener: (event: E) => void) =>
+  Effect.acquireRelease(
+    // SAFETY: each caller names the event its listener takes.
+    Effect.sync(() => target.addEventListener(name, listener as EventListener)),
+    () => Effect.sync(() => target.removeEventListener(name, listener as EventListener))
+  )
+
+const remember = (last: LastFocus, target: EventTarget | null | undefined) => {
+  // Only the `<form>` of an OmegaForm has it: a question drawn in a `<form method="dialog">` doesn't count.
+  if (target instanceof HTMLElement && target.closest("form[novalidate]") !== null) last.element = target
+}
+
+// The router is optional: an app without one can still lose a tab or a dialog.
+const hold = (last: LastFocus) =>
+  Subscription.make(
+    "OmegaForm.leaving",
+    Stream.callback<typeof LeavingMessage.Type>((queue) =>
+      Effect.gen(function*() {
+        const router = yield* Effect.serviceOption(Router.Router)
+        if (Option.isSome(router)) {
+          yield* router.value.block("OmegaForm.leaving", (target) => {
+            Queue.offerUnsafe(queue, LeavingMessage.Asked({ target }))
+          })
+        }
+        // No DOM in a test host.
+        if (!("document" in globalThis)) return
+        remember(last, document.activeElement)
+        yield* listen<FocusEvent>(document, "focusin", (event) => remember(last, event.composedPath()[0]))
+        // With a router, it is `BrowserRouter` that warns, unless the app turned `warnOnUnload` off.
+        if (Option.isNone(router)) {
+          yield* listen<BeforeUnloadEvent>(window, "beforeunload", (event) => event.preventDefault())
+        }
+      })
+    )
+  )
+
+const Retry = Command.make(
+  "OmegaForm.retry",
+  { args: { attempt: Router.Attempt } },
+  ({ attempt }) =>
+    Effect.serviceOption(Router.Router).pipe(
+      Effect.flatMap(Option.match({
+        onNone: () => Effect.void,
+        onSome: (router) => router.retry(attempt)
+      })),
+      Effect.as(Component.noop)
+    )
+)
+
+const FocusBack = Command.make(
+  "OmegaForm.focusBack",
+  { args: { last: LastFocus } },
+  ({ last }) => Effect.sync(() => last.element?.focus()).pipe(Effect.as(Component.noop))
+)
+
+export type LeavingParts = {
+  /** Someone wants to leave and would lose changes: draw your question. It stays `false` while a form is saving. */
+  readonly asking: boolean
+  /** The button that stays: `stay(h.button).children("Keep editing")`. The focus goes back to the form. */
+  readonly stay: View.Part<"button", []>
+  /** The button that resets the forms and goes on to where people wanted. */
+  readonly discard: View.Part<"button", []>
+}
+
+/**
+ * Keeps people from losing unsaved changes when they close the tab, follow a link or close a dialog. Put it around the
+ * forms it looks after: any number of them, and one question. It draws nothing: the question and its words are yours.
+ *
+ * Links need the router of Effect UI. Without it, closing the tab and a dialog still work. For the tab the browser
+ * asks, with its own words.
+ *
+ * To close a dialog, set `closing` instead of closing it, then listen: `Closed` when it can close, `Stayed` when people
+ * stay. On both set `closing` back to `false`.
+ *
+ * @example
+ * ```ts
+ * OmegaForm.Leaving(h, {
+ *   view: ({ asking, discard, stay }) =>
+ *     h.div(
+ *       ProfileForm.Form(h, { view: ({ root }) => root(h.form).children() }),
+ *       asking
+ *         ? h.div.attr("role", "alert").children(
+ *           h.p("Your changes aren't saved"),
+ *           stay(h.button).children("Keep editing"),
+ *           discard(h.button).children("Discard changes")
+ *         )
+ *         : null
+ *     )
+ * })
+ * ```
+ */
+export const Leaving = Html.component({
+  name: "OmegaFormLeaving",
+  props: Schema.Struct({
+    /** People asked to close the dialog that holds the forms. */
+    closing: Schema.optional(Schema.Boolean)
+  }),
+  model: Model,
+  message: LeavingMessage,
+  events: Events,
+  shares: {
+    key: LeavingKey,
+    schema: Schema.Finite,
+    value: ({ model }) => model.discarded,
+    collects: {
+      schema: Unsaved,
+      onChange: (forms) =>
+        LeavingMessage.Reported({
+          unsaved: {
+            dirty: forms.some(({ dirty }) => dirty),
+            saving: forms.some(({ saving }) => saving),
+            refused: forms.some(({ refused }) => refused)
+          }
+        })
+    }
+  },
+  restore: false
+}).make({
+  init: () => ({
+    unsaved: { dirty: false, saving: false, refused: false },
+    target: undefined,
+    discarded: 0,
+    released: false,
+    last: { element: undefined }
+  }),
+  onPropsChange: (now, before) => {
+    if (now.closing === before.closing) return undefined
+    return now.closing === true
+      ? LeavingMessage.Asked({ target: { _tag: "Close" } })
+      : LeavingMessage.Withdrawn()
+  },
+  update: {
+    Reported: ($, { unsaved }) => {
+      const { target } = $.model
+      const next = { unsaved, released: false }
+      if (target === undefined || unsaved.dirty || unsaved.saving || unsaved.refused) return $.evolve(next)
+      const gone = $.evolve({ ...next, target: undefined })
+      return target._tag === "Close" ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
+    },
+    Asked: ($, { target }) => {
+      if (isHeld($.model)) return $.evolve({ target })
+      return target._tag === "Close" ? $.emit(Events.Closed()) : $.run(Retry.make({ attempt: target }))
+    },
+    Withdrawn: ($) => $.model.target?._tag === "Close" ? $.evolve({ target: undefined }) : $.model,
+    ClickedStay: ($) =>
+      $.evolve({ target: undefined }).run(FocusBack.make({ last: $.model.last })).emit(Events.Stayed()),
+    ClickedDiscard: ($) => {
+      const { discarded, target } = $.model
+      if (target === undefined) return $.model
+      const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
+      return target._tag === "Close" ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
+    }
+  },
+  subscriptions: ({ model }) => isHeld(model) ? [hold(model.last)] : [],
+  parts: (p, { target, unsaved }): LeavingParts => ({
+    asking: target !== undefined && !unsaved.saving,
+    stay: p.part("button", (b) => b.attr("type", "button").on("click", LeavingMessage.ClickedStay())),
+    discard: p.part("button", (b) => b.attr("type", "button").on("click", LeavingMessage.ClickedDiscard()))
+  })
+})
