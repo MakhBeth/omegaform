@@ -18,7 +18,7 @@ Changing the month leaves the selected date alone.
 The renderer writes `YYYY-MM-DD` with `f.change`. On submit, `Schema.DateFromString` decodes that string to a `Date`.
 
 ```ts
-const form = OmegaForm.init({ inputs: { calendar } })
+const form = OmegaForm.extend({ inputs: { calendar } })
 const Appointment = form.make("Appointment", Schema.Struct({ visit: Schema.DateFromString }))
 
 Appointment.Input(h, "visit", { kind: "calendar", label: "Date of visit" })

@@ -15,7 +15,7 @@ const Invite = Schema.Struct({
   note: Schema.NullOr(Schema.String)
 })
 
-const InviteForm = OmegaForm.init().make("InviteForm", Invite, {
+const InviteForm = OmegaForm.make("InviteForm", Invite, {
   save: (invite) => SaveInvite.make({ invite })
 })
 
@@ -69,8 +69,7 @@ const Signup = Schema.Struct({
   nickname: Schema.NullOr(Schema.String)
 })
 
-const form = OmegaForm.init()
-const SignupForm = form.make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 
 // Inside an Effect UI component view:
 SignupForm.Form(h, {

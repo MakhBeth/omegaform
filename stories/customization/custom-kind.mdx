@@ -6,22 +6,22 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Custom kind
 
-Register your custom kinds once in a shared module with `OmegaForm.init`, then import that `form` everywhere in your app.
+Register your custom kinds once in a shared module with `OmegaForm.extend`, then import that `form` everywhere in your app.
 
 Here `switch` wraps Effect UI’s `Switch` while plain boolean fields keep OmegaForm’s default checkbox.
 
 <Canvas of={CustomizationStories.CustomKind} sourceState="none" />
 
-## Init once
+## Define the base once
 
-Create one module for your app that registers all shared custom kinds (alongside any shared `wrapper`, `errors`, `classes` or `trans`):
+Create one module for your app that registers all shared custom kinds (alongside any shared `wrapper`, `errors` or `classes`):
 
 ```ts
 // form.ts
 import { OmegaForm } from "@omega-effect/form"
 import { switchInput } from "./switch-input.ts"
 
-export const form = OmegaForm.init({
+export const form = OmegaForm.extend({
   inputs: { switch: switchInput }
 })
 ```
@@ -46,9 +46,22 @@ TypeScript merges your custom kinds on top of all built-ins and carries the resu
 - Passing an unregistered `kind` is a compile error.
 - Leaving `kind` out still draws the built-in checkbox.
 
+## Extend a base
+
+A group of forms that needs more extends the base. `form` stays as it is, and what is given later wins: key by key for `inputs` and `classes`, whole for `wrapper` and `errors`.
+
+```ts
+// admin/form.ts
+import { form } from "../form.ts"
+
+export const adminForm = form.extend({ inputs: { rating } })
+```
+
+Forms made with `adminForm` accept `kind: "switch"` and `kind: "rating"`, each only on fields of its type.
+
 ## Override a built-in kind
 
-To replace a built-in input across the whole app instead of opting in with a custom name, pass the built-in key (such as `boolean: switchInput`) in `init` — see [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
+To replace a built-in input across the whole app instead of opting in with a custom name, pass the built-in key (such as `boolean: switchInput`) in `extend` — see [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
 
 ## Full code
 

@@ -9,7 +9,7 @@ import type { Texts } from "./ui/field.ts"
 import { formFor, FormMessage, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { builtins } from "./ui/inputs/index.ts"
-import type { AnyRenderer, Builtins, Inputs, Overrides, Registry, Wrapper } from "./ui/renderer.ts"
+import type { AnyRenderer, Builtins, Inputs, Merge, Overrides, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
 import { wrapperWith } from "./ui/wrapper.ts"
 
@@ -37,6 +37,15 @@ interface Parts {
   readonly wrapper: Wrapper
   readonly errors: SummaryView
   readonly classes: Classes
+}
+
+/** What a base holds. Without a `wrapper` or `errors` of its own, `make` draws the default ones with its `classes`. */
+interface Setup<Reg> {
+  readonly registry: Reg & Inputs
+  readonly classes: Classes
+  readonly wrapper: Wrapper | undefined
+  readonly errors: SummaryView | undefined
+  readonly trans?: TransInput | undefined
 }
 
 const componentsFor = <const Name extends string, T, E, A, R, Reg>(
@@ -157,7 +166,7 @@ export interface Make<Reg> {
    *
    * @example
    * ```ts
-   * const SignupForm = form.make("SignupForm", Signup, {
+   * const SignupForm = OmegaForm.make("SignupForm", Signup, {
    *   save: (signup) => SaveSignup.make({ signup })
    * })
    * ```
@@ -179,7 +188,7 @@ export interface Make<Reg> {
    *
    * @example
    * ```ts
-   * const SearchForm = form.make("SearchForm", Search)
+   * const SearchForm = OmegaForm.make("SearchForm", Search)
    * ```
    */
   <const Name extends string, T, E>(
@@ -189,9 +198,7 @@ export interface Make<Reg> {
   ): Components<Name, T, E, T, never, Reg>
 }
 
-type InitOptions = {
-  /** Translations: messages by key, or an i18n library function. Omitted keys stay in English. */
-  readonly trans?: TransInput
+type BaseOptions = {
   /** Renders the markup around each control: label, hint, error and tip. */
   readonly wrapper?: Wrapper
   /** Renders the content of `Errors` when there are errors to fix. */
@@ -200,10 +207,61 @@ type InitOptions = {
   readonly classes?: Classes
 }
 
+type InputsOption<I> = {
+  /**
+   * Custom renderers by `kind`, alongside the built-in ones. Using a built-in name, such as `boolean`, overrides it in
+   * every form.
+   */
+  readonly inputs: I & Overrides<I>
+}
+
+/** What forms have in common. It never changes: `extend` returns a new one. */
+export interface Base<Reg> {
+  readonly make: Make<Reg>
+  readonly extend: Extend<Reg>
+}
+
 // Two overloads, so the registry the compiler sees is the one passed.
+export interface Extend<Reg> {
+  /**
+   * Creates a base for forms that share a `wrapper`, an error summary or classes. A base extends another one: what is
+   * given later wins, and `classes` are merged by key.
+   *
+   * @example
+   * ```ts
+   * // form.ts
+   * export const form = OmegaForm.extend({ classes: { label: "font-medium" } })
+   *
+   * // signup.ts
+   * const SignupForm = form.make("SignupForm", Signup)
+   * ```
+   */
+  (options: BaseOptions & { readonly inputs?: never }): Base<Reg>
+  /**
+   * Creates a base for forms that share custom inputs. A base extends another one: what is given later wins, and
+   * `inputs` and `classes` are merged by key.
+   *
+   * @example
+   * ```ts
+   * export const form = OmegaForm.extend({ inputs: { rating } })
+   * export const reviewForm = form.extend({ inputs: { stars } })
+   *
+   * ReviewForm.Input(h, "score", { kind: "rating" }) // made with either
+   * ```
+   */
+  <const I extends Readonly<Record<string, AnyRenderer>>>(
+    options: BaseOptions & InputsOption<I>
+  ): Base<Merge<Reg, I>>
+}
+
+type InitOptions = BaseOptions & {
+  /** Translations: messages by key, or an i18n library function. Omitted keys stay in English. */
+  readonly trans?: TransInput
+}
+
 export interface Init {
   /**
-   * Creates the shared configuration for an app's forms. Call it once, in a module that every form imports.
+   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
    *
    * @example
    * ```ts
@@ -216,42 +274,59 @@ export interface Init {
    */
   (options?: InitOptions & { readonly inputs?: never }): { readonly make: Make<Builtins> }
   /**
-   * Creates the shared configuration for an app's forms, with custom inputs. Call it once, in a module that every form
-   * imports.
+   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
    *
    * @example
    * ```ts
-   * export const form = OmegaForm.init({ inputs: { rating } })
+   * export const form = OmegaForm.init({ inputs: { rating }, trans: { "form.optional": "opzionale" } })
    *
    * ReviewForm.Input(h, "score", { kind: "rating" })
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
-    options: InitOptions & {
-      /**
-       * Custom renderers by `kind`, alongside the built-in ones. Using a built-in name, such as `boolean`, overrides it
-       * in every form.
-       */
-      readonly inputs: I & Overrides<I>
-    }
-  ): { readonly make: Make<Registry<I>> }
+    options: InitOptions & InputsOption<I>
+  ): { readonly make: Make<Merge<Builtins, I>> }
 }
 
-const makeWith = <Reg>(registry: Reg & Inputs, parts: Parts, trans: TransInput | undefined): Make<Reg> =>
+const makeWith = <Reg>(
+  { classes, errors = summaryWith(classes), registry, trans, wrapper = wrapperWith(classes) }: Setup<Reg>
+): Make<Reg> =>
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
     options?: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> | undefined }
   ) =>
-    componentsFor(name, schema, registry, parts, {
+    componentsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
       i18nNamespace: options?.i18nNamespace,
       save: options?.save
     })
 
-export const init: Init = (
-  { classes = {}, errors = summaryWith(classes), inputs, trans, wrapper = wrapperWith(classes) }: Partial<Parts> & {
-    readonly trans?: TransInput
-    readonly inputs?: Readonly<Record<string, AnyRenderer>>
-  } = {}
-) => ({ make: makeWith({ ...builtins, ...inputs }, { wrapper, errors, classes }, trans) })
+type AnyOptions = BaseOptions & { readonly inputs?: Readonly<Record<string, AnyRenderer>> }
+
+const over = <Reg>(
+  setup: Setup<Reg>,
+  { classes, errors = setup.errors, inputs, wrapper = setup.wrapper }: AnyOptions
+) => ({
+  ...setup,
+  wrapper,
+  errors,
+  registry: { ...setup.registry, ...inputs },
+  classes: { ...setup.classes, ...classes }
+})
+
+const extendWith = <Reg>(setup: Setup<Reg>): Extend<Reg> => (options: AnyOptions) => {
+  const next = over(setup, options)
+  return { make: makeWith(next), extend: extendWith(next) }
+}
+
+const defaults: Setup<Builtins> = { registry: builtins, classes: {}, wrapper: undefined, errors: undefined }
+
+// Marked, so a bundler drops the one an app doesn't use.
+export const make: Make<Builtins> = /* @__PURE__ */ makeWith(defaults)
+
+export const extend: Extend<Builtins> = /* @__PURE__ */ extendWith(defaults)
+
+export const init: Init = ({ trans, ...options }: AnyOptions & { readonly trans?: TransInput } = {}) => ({
+  make: makeWith({ ...over(defaults, options), trans })
+})

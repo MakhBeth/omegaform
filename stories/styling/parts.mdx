@@ -433,7 +433,7 @@ const code = OmegaForm.renderer<string>((h, f) =>
 A wrapper with classes of yours and the look of `omega-form.css`, for every form made with this `form`:
 
 ```ts
-export const form = OmegaForm.init({
+export const form = OmegaForm.extend({
   wrapper: (h, { error, errorId, hint, hintId, id, label, labelBeside, labelId, optional, tip, tipId }, control) => {
     const name = h.label.attrs({ "data-omega-form": "label", class: "field-label", id: labelId, for: id }).children(
       label,

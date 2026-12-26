@@ -48,7 +48,7 @@ const Trip = Schema.Struct({
   newsletter: Schema.Boolean
 })
 
-const TripForm = OmegaForm.init().make("TripForm", Trip)
+const TripForm = OmegaForm.make("TripForm", Trip)
 
 const Message = UiSchema.TaggedEnum({ Saved: { country: Schema.String } })
 

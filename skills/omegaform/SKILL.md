@@ -7,6 +7,7 @@ description: Use when writing, changing or reviewing a form built with @omega-ef
 
 What TypeScript and oxlint do not check. For the rest, follow the types and run both.
 
+- **What forms share:** Put `wrapper`, `errors`, `classes` and `inputs` in one base with `OmegaForm.extend`, and make forms from it. A group of forms that needs more extends that base. A form that shares nothing uses `OmegaForm.make`.
 - **Saving:** Put saving in `save`, not in the page. Always finish with success or `Rejected`. Set a timeout on every request.
 - **Success message:** Keep a `role="status"` element on the page even when empty. Clear it on each submit. If you replace the form, move focus to the confirmation.
 - **Another record or version:** Change `key` on `Form`. A new `initial` alone does nothing.

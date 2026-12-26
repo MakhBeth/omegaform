@@ -12,10 +12,10 @@ Build a control from scratch with native HTML and CSS, then connect it to OmegaF
 
 ## Register a renderer
 
-Give it a name in `init`, then ask for it with `kind`. TypeScript accepts it only on fields of its type, here a number.
+Give it a name in `extend`, then ask for it with `kind`. TypeScript accepts it only on fields of its type, here a number.
 
 ```ts
-const form = OmegaForm.init({ inputs: { rating } })
+const form = OmegaForm.extend({ inputs: { rating } })
 
 ReviewForm.Input(h, "score", { kind: "rating" })
 ```

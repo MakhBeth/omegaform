@@ -8,9 +8,7 @@ const Ticket = Schema.Struct({
   priority: Schema.NonEmptyString.pipe(Schema.withConstructorDefault(Effect.succeed("Medium")))
 })
 
-const form = OmegaForm.init()
-
-const TicketForm = form.make("TicketForm", Ticket)
+const TicketForm = OmegaForm.make("TicketForm", Ticket)
 
 const Message = UiSchema.TaggedEnum({ Created: { title: Schema.String } })
 

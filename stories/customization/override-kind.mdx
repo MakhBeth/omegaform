@@ -6,7 +6,7 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Override kind
 
-`OmegaForm.init({ inputs })` merges your renderers on top of the built-ins — it never drops the built-ins you didn’t list.
+`OmegaForm.extend({ inputs })` merges your renderers on top of the built-ins — it never drops the built-ins you didn’t list.
 
 Registering a renderer under a built-in name such as `boolean` replaces that built-in everywhere in every form made from that `form`, while all other built-ins (`email`, `string`, `number`, `date`, …) stay untouched.
 
@@ -21,7 +21,7 @@ Pass the built-in key in `inputs` inside your shared `form` module:
 import { OmegaForm } from "@omega-effect/form"
 import { switchInput } from "./switch-input.ts"
 
-export const form = OmegaForm.init({
+export const form = OmegaForm.extend({
   inputs: { boolean: switchInput }
 })
 ```

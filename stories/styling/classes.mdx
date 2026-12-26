@@ -15,13 +15,13 @@ import * as StylingStories from "./styling.stories.ts"
 
 ## Set the classes once
 
-One file calls `OmegaForm.init` with the classes. This one uses Tailwind 4:
+One file calls `OmegaForm.extend` with the classes. This one uses Tailwind 4:
 
 ```ts
 // form.ts
 import { OmegaForm } from "@omega-effect/form"
 
-export const form = OmegaForm.init({
+export const form = OmegaForm.extend({
   classes: {
     field: "mb-4 grid grid-cols-1 gap-1",
     label: "text-sm font-medium",

@@ -46,10 +46,9 @@ const Comment = Schema.Struct({
   replies: Schema.Array(Schema.suspend((): Schema.Codec<Comment> => Comment))
 })
 
-const form = OmegaForm.init()
 const Message = UiSchema.TaggedEnum({ Saved: { value: Schema.Unknown } })
 
-const make = <T, E>(name: string, schema: Schema.Codec<T, E>) => form.make(name, schema)
+const make = <T, E>(name: string, schema: Schema.Codec<T, E>) => OmegaForm.make(name, schema)
 type Made<T, E> = ReturnType<typeof make<T, E>>
 
 const pageOf = <T, E>(

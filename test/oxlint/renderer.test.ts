@@ -44,6 +44,10 @@ tester.run("wrapper-complete", wrapperComplete, {
       errors: [{ messageId: "incomplete", data: { missing: "`tip`, `tipId`" } }]
     },
     {
+      code: `form.extend({ wrapper: (h, ${all}, control) => ${body({ tip: "null" })} })`,
+      errors: [{ messageId: "incomplete", data: { missing: "`tip`, `tipId`" } }]
+    },
+    {
       code: init(`(h, ${all}, control) => ${body({ hint: "h.p({ id: hintId })" })}`),
       errors: [{ messageId: "incomplete", data: { missing: "`hint`" } }]
     },

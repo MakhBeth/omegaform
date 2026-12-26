@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 import "./classes.css"
 
-const form = OmegaForm.init({
+const form = OmegaForm.extend({
   classes: {
     field: "stack",
     label: "caption",

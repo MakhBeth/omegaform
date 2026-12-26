@@ -10,9 +10,7 @@ const Signup = Schema.Struct({
   nickname: Schema.NullOr(Schema.String)
 })
 
-const form = OmegaForm.init()
-
-const SignupForm = form.make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 
 const Message = UiSchema.TaggedEnum({ SignedUp: { name: Schema.String } })
 

@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
-const form = OmegaForm.init({
+const form = OmegaForm.extend({
   // Draws every field of every form made here: the box is the field, not a form.
   wrapper: (h, { error, errorId, hint, hintId, id, label, labelBeside, labelId, optional, tip, tipId }, control) => {
     const name = h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`)

@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 import { rating } from "./rating.ts"
 
-const form = OmegaForm.init({ inputs: { rating } })
+const form = OmegaForm.extend({ inputs: { rating } })
 
 const Review = Schema.Struct({
   name: Schema.NonEmptyString,

@@ -29,9 +29,10 @@ export const namesUsed = (fn: InlineFunction, index: number): ReadonlySet<string
 export const parameterReads = (fn: InlineFunction, index: number): ReadonlyArray<Node> =>
   fn.params.slice(index, index + 1).flatMap(localNames).flatMap((local) => reads(fn, local))
 
-/** The `wrapper` written inline in `init`. */
+/** The `wrapper` written inline in `extend` or `init`. */
 export const wrapperIn = (call: ESTree.CallExpression): InlineFunction | undefined => {
-  const wrapper = calledName(call) === "init" ? property(call.arguments[0], "wrapper") : undefined
+  const name = calledName(call)
+  const wrapper = name === "extend" || name === "init" ? property(call.arguments[0], "wrapper") : undefined
   return isFunction(wrapper) ? wrapper : undefined
 }
 
