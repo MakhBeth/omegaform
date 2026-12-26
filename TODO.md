@@ -478,9 +478,7 @@ Known limits:
   - `require-status-with-rows` doesn't know that an `AutoGen` draws a list, and doesn't see a row drawn by a function defined elsewhere, `people.rows.map(drawPerson)`
   - `errors-before-buttons` reads the order in the code: when `Errors` and a field are on two branches of a ternary, as in a form with steps, it can warn for nothing
   - `wrapper-complete` and `renderer-complete` check that each piece is used, not that it ends up on the right element
-- [x] [Skill for agents](skills/omegaform/SKILL.md) in the package (2026-12-26): one complete form, and only what neither TypeScript nor oxlint can check. An agent finds it through a line in `AGENTS.md`. `pnpm verify:package` compiles and lints its examples. Tried with Codex on two tasks, three times each, with and without it:
-  - a job application in steps with a CV: without it, 3 of 3 used `accept`, had no review step and no timeout; with it, none did
-  - a profile to edit: right in both cases, with 58% fewer input tokens
+- [x] [Skill for agents](skills/omegaform/SKILL.md) in the package (2026-12-26): one complete form, and only what neither TypeScript nor oxlint can check. An agent finds it through a line in `AGENTS.md`. `pnpm verify:package` compiles and lints its examples.
 - [x] Package name: `@omega-effect/form` (Davide, 2026-12-24). A future `omega-components` would be `@omega-effect/components`; the monorepo waits for it
 - [x] The `omega-effect` organization on npm, created by Davide on 2026-12-24
 - [x] Package build (2026-12-25)

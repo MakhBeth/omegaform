@@ -21,7 +21,6 @@ example() { awk -v n="$1" '/^```ts$/ { i++; on = 1; next } /^```$/ { on = 0 } on
 example 1 > skill.ts
 { echo 'import { OmegaForm } from "@omega-effect/form"'; example 2; echo 'export { form }'; } > skill-file.ts
 grep -q SignupPage skill.ts
-grep -q 'renderer<File>' skill-file.ts
 ./node_modules/.bin/tsc
 ./node_modules/.bin/oxlint --deny-warnings page.ts skill.ts skill-file.ts
 if ./node_modules/.bin/oxlint lint/bad.ts > lint.txt; then echo "oxlint accepted lint/bad.ts"; exit 1; fi

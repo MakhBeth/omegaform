@@ -16,11 +16,7 @@ class SaveSignup extends Command.Service<SaveSignup>()("SaveSignup", {
   error: OmegaForm.Rejected
 }) {
   // It stands in for your server.
-  static readonly layer = this.toLayer(({ signup }) =>
-    (signup.email === "taken@example.com"
-      ? Effect.fail(new OmegaForm.Rejected({ errors: [{ path: "email", message: "This email has an account" }] }))
-      : Effect.succeed(signup.name)).pipe(Effect.delay("1 second"))
-  )
+  static readonly layer = this.toLayer(({ signup }) => Effect.succeed(signup.name).pipe(Effect.delay("1 second")))
 }
 
 const SignupForm = OmegaForm.init().make("SignupForm", Signup, {
