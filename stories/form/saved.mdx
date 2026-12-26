@@ -13,7 +13,7 @@ Change the name to Grace: the page says "Unsaved changes". Save, and it goes awa
 
 When `save` succeeds, the values it saved become the new start of the form:
 
-- `isDirty` is `false` until people change something
+- `isDirty` is `false` until something changes. A value [written](?path=/docs/omegaform-form-write-from-outside--docs) while the form saves wasn't saved, so the form is still dirty
 - `reset` goes back to Grace, not to Ada
 
 ```ts

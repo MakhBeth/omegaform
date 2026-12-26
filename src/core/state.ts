@@ -202,7 +202,16 @@ const editedPath = (root: Node, draft: unknown, path: string): string => {
   return keys.at(-1) === "_tag" && lookup(root, parent, draft)?.type === "union" ? parent : path
 }
 
+/** Whether `path` is in a row that a list doesn't have. */
+const isInMissingRow = (root: Node, draft: unknown, path: string): boolean =>
+  segments(path).some((key, depth, keys) => {
+    const list = isIndex(key) ? lookup(root, keys.slice(0, depth).join("."), draft) : undefined
+    return list?.type === "array" && list.rest !== undefined && Number(key) >= list.elements.length
+      && !has(draft, keys.slice(0, depth + 1).join("."))
+  })
+
 export const change = (root: Node, state: FormState, path: string, value: unknown): FormState => {
+  if (isInMissingRow(root, state.draft, path)) return state
   const around = editedPath(root, state.draft, path)
   // A list that restarted with its branch is another list, so nothing a renderer kept for its rows survives.
   const restarted = around === path

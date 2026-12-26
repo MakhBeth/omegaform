@@ -33,7 +33,7 @@ const LookupMessage = UiSchema.TaggedEnum({
 
 const CityLookup = Html.component({
   name: "CityLookup",
-  props: Schema.Struct({ postcode: Schema.String, dirty: Schema.Boolean }),
+  props: Schema.Struct({ postcode: Schema.String, city: Schema.String, dirty: Schema.Boolean }),
   model: Schema.String,
   message: LookupMessage
 }).make({
@@ -45,12 +45,14 @@ const CityLookup = Html.component({
   },
   update: {
     ChangedPostcode: ($, { postcode }) =>
-      $.set("").run(FindCity.make({ postcode }).pipe(Command.map((city) => LookupMessage.FoundCity({ city })))),
-    WentClean: ($) => $.set("").run(Command.interrupt(FindCity)),
+      $.run(FindCity.make({ postcode }).pipe(Command.map((city) => LookupMessage.FoundCity({ city })))),
+    WentClean: ($) => $.run(Command.interrupt(FindCity)),
     FoundCity: ($, { city }) =>
       city === undefined ? $.model : $.set(city).send(AddressForm.Form, AddressForm.write("city", city))
   },
-  view: (h, city) => h.p.attr("role", "status").children(city === "" ? "" : `City set to ${city}`)
+  // Once people change the city, the message is no longer true.
+  view: (h, found) =>
+    h.p.attr("role", "status").children(found !== "" && found === h.props.city ? `City set to ${found}` : "")
 })
 
 const OfficeMessage = UiSchema.TaggedEnum({ ClickedOffice: {} })
@@ -74,7 +76,7 @@ export const AddressPage = Html.component({ name: "AddressPage", model: Schema.S
           h.header.attr("class", "page-header").children(h.p("Delivery"), OfficeButton(h, {})),
           root(h.form).children(
             AddressForm.Input(h, "postcode", { hint: "Try 00184 or 20121" }),
-            CityLookup(h, { props: { postcode: values.postcode ?? "", dirty: isDirty } }),
+            CityLookup(h, { props: { postcode: values.postcode ?? "", city: values.city ?? "", dirty: isDirty } }),
             AddressForm.Input(h, "city"),
             AddressForm.Errors(h),
             submit(h.button).children("Send"),

@@ -438,6 +438,19 @@ describe("values nobody gave", () => {
   })
 })
 
+describe("a change in a row that isn't there", () => {
+  it("does nothing, in an empty list, past its end or inside a list that is null", () => {
+    const people = Schema.Array(Schema.Struct({ name: Schema.String }))
+    const root = describeSchema(Schema.Struct({ people, more: Schema.NullOr(people) }))
+    const [empty, one] = [init(root), init(root, { people: [{ name: "Ada" }] })]
+    for (const path of ["people.0.name", "people.0", "people.1.name", "more.0.name"]) {
+      assert.strictEqual(change(root, empty, path, "Roma"), empty, path)
+    }
+    assert.strictEqual(change(root, one, "people.1.name", "Roma"), one)
+    assert.strictEqual(change(root, one, "people.2.name", "Roma"), one)
+  })
+})
+
 describe("a save", () => {
   const nameOf = (state: ReturnType<typeof start>) => (state.draft as { name: string }).name
 

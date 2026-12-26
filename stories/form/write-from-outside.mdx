@@ -19,6 +19,7 @@ update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino"))
 
 - Draw the component in the `view` of `Form`. It can be outside the `<form>`, like this button in the header.
 - The path and the value are checked: `write("city", 3)` doesn't compile.
+- A write to a row that isn't there does nothing. It doesn't add one.
 - For the form it is an edit like one people make: it corrects the errors on show, and never shows new ones.
 
 ## A field that follows another
@@ -26,7 +27,7 @@ update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino"))
 `CityLookup` gets the postcode as a prop, and looks up the city when it changes:
 
 ```ts
-CityLookup(h, { props: { postcode: values.postcode ?? "", dirty: isDirty } })
+CityLookup(h, { props: { postcode: values.postcode ?? "", city: values.city ?? "", dirty: isDirty } })
 ```
 
 A lookup takes time, and three things can go wrong:
@@ -41,7 +42,7 @@ if (before.saving && !now.saving) return undefined
 
 The page doesn't look anything up when it opens, so a city corrected by hand last time stays.
 
-Say what changed in a `role="status"`: people who use a screen reader don't notice a field that fills itself.
+Say what changed in a `role="status"`: people who use a screen reader don't notice a field that fills itself. Here `city` is a prop to take the message away once people write another one.
 
 ## A dialog for one field
 

@@ -1,6 +1,6 @@
 import { Option, Predicate, Result, Schema } from "effect"
 import type { Node } from "./meta.ts"
-import { contains, segments } from "./path.ts"
+import { contains, nameOf, segments } from "./path.ts"
 import { addRow, change, followRows, type FormState, init, rejections, removeRow, reset, submit } from "./state.ts"
 import type { FieldError } from "./validate.ts"
 
@@ -70,10 +70,10 @@ const recheck = <E extends { readonly path: string }>(
     onFailure: (errors) => ({ ...session, shown: errors.filter(({ path }) => shows(path)), isValid: false })
   })
 
-/** `field` is the one edited or left. One that holds a list has the errors on its items, wherever they moved. */
-const around = (paths: ReadonlySet<string>, field: string) => {
-  const own = [...paths].some((path) => contains(field, path))
-  return (path: string) => paths.has(path) || (own && contains(field, path))
+/** The errors on show, also on the items of a list that moved, but not on other fields of a struct written whole. */
+const stillShown = (paths: ReadonlySet<string>, field: string) => {
+  const names = new Set([...paths].filter((path) => contains(field, path)).map(nameOf))
+  return (path: string) => paths.has(path) || (contains(field, path) && names.has(nameOf(path)))
 }
 
 // One of the errors on show may depend on another field. New ones wait for a submit.
@@ -87,7 +87,7 @@ export const changeField = <E extends { readonly path: string }>(
   const state = change(root, session.state, path, value)
   if (state === session.state) return session
   const next: Session<E> = { ...session, state, isValid: undefined }
-  return session.shown.length === 0 ? next : recheck(decoder, next, around(shownPaths(session), path))
+  return session.shown.length === 0 ? next : recheck(decoder, next, stillShown(shownPaths(session), path))
 }
 
 // Fields that come with a new row or struct show their errors only on submit.
@@ -135,10 +135,11 @@ export const leaveField = <E extends { readonly path: string }>(
   decoder: Decoder<unknown, E>,
   session: Session<E>,
   path: string
-): Session<E> =>
-  isTouched(session.state, path)
-    ? recheck(decoder, session, around(new Set([...shownPaths(session), path]), path))
-    : session
+): Session<E> => {
+  if (!isTouched(session.state, path)) return session
+  const paths = shownPaths(session)
+  return recheck(decoder, session, (shown) => paths.has(shown) || contains(path, shown))
+}
 
 // A submit that is stopped keeps `edited`: the server's errors on those fields are still out of date.
 export const trySubmit = <T, E extends { readonly path: string }>(

@@ -323,3 +323,22 @@ describe("decoding", () => {
     assert.isTrue(Option.isNone(submit(start("")).value))
   })
 })
+
+describe("a value written whole", () => {
+  const Address = Schema.Struct({ name: Text, city: Text })
+  const All = Schema.Struct({ address: Address, people: Schema.Array(Address), tags: Schema.Array(Text) })
+
+  it("shows no error that wasn't there", () => {
+    const { change, start, submit } = form(All)
+    const failed = submit(start({
+      address: { name: "Ada", city: "" },
+      people: [{ name: "Ada", city: "" }],
+      tags: ["ok", ""]
+    })).session
+    assert.deepStrictEqual(paths(failed), ["address.city", "people.0.city", "tags.1"])
+    assert.notInclude(paths(change(failed, "address", { city: "Roma" })), "address.name")
+    const people = [{ city: "Roma" }, { name: "Ada", city: "" }]
+    assert.deepStrictEqual(paths(change(failed, "people", people)), ["address.city", "people.1.city", "tags.1"])
+    assert.deepStrictEqual(paths(change(failed, "tags", ["", "ok"])), ["address.city", "people.0.city", "tags.0"])
+  })
+})
