@@ -2,8 +2,8 @@
 
 Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the choices in the [design](docs/superpowers/specs/2026-12-16-omegaform-effect-ui-design.md). This file only tracks current status.
 
-**Now:** phase 7, AutoGen, is on `main`: [design](docs/superpowers/specs/2026-12-24-autogen-design.md) and [plan](docs/superpowers/plans/2026-12-24-autogen.md), with the 7 tasks of the plan built, tested, documented and reviewed (2026-12-25).
-**Next step:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside. Then phase 8, the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
+**Now:** [phase 7.bis](#phase-7bis-values-from-outside), a clean form after saving and a field written from outside, is on `main`: [design](docs/superpowers/specs/2026-12-26-values-from-outside-design.md) and [plan](docs/superpowers/plans/2026-12-26-values-from-outside.md), built, tested, documented and reviewed (2026-12-26). The announcement of the city found hasn't been tried with VoiceOver.
+**Next step:** [phase 8](#phase-8-release), the release, going on with the micro-skill for agents. The oxlint plugin is done: [design](docs/superpowers/specs/2026-12-25-oxlint-plugin-design.md) and [plan](docs/superpowers/plans/2026-12-25-oxlint-plugin.md). It is on `main` since 2026-12-25. VoiceOver checks are complete in Chrome on macOS for rows (phase 6) and the optional address section (phase 7).
 
 ## Where to pick up
 
@@ -27,7 +27,7 @@ Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the ch
 | 5.bis. Classes set once | Tailwind-style classes on the built-in inputs, given once in `init` | ✅ done, on `main` |
 | 6. Arrays and unions | Rows with stable keys, branch switching | ✅ done and reviewed, on `main` |
 | 7. AutoGen | Whole form generated from the Schema | ✅ done and reviewed, on `main` |
-| 7.bis. Values from outside | A clean form after saving, a field written from outside | 🔄 in review |
+| 7.bis. Values from outside | A clean form after saving, a field written from outside | ✅ done and reviewed, on `main` |
 | 8. Release | Example, docs, JSDoc, oxlint plugin, skill, package | ⬜ |
 | 9. Unsaved changes | Persistence, a warning before leaving | ⬜ after v1 |
 
