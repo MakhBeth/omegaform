@@ -1,5 +1,5 @@
 import { Effect, Exit, Layer, Schema, Scope } from "effect"
-import { Route, Router, UiSchema } from "effect/ui"
+import { Route, type Router, UiSchema } from "effect/ui"
 import { BrowserHost, BrowserRouter, Html } from "effect/ui/html"
 import { AlertDialog } from "effect/ui/kit"
 import { afterEach, expect, it } from "vitest"
@@ -23,31 +23,33 @@ const EditPage = Html.component({
     h.div(
       h.a.attr("href", "#/list").children("List"),
       h.button.on("click", Message.AskedToClose()).children("Close"),
-      state === "closed" ? null : OmegaForm.Leaving(h, {
-        props: { closing: state === "closing" },
-        onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
-        view: ({ asking, discard, question, stay }) =>
-          h.div(
-            ProfileForm.Form(h, {
-              props: { initial: { name: "Ada", city: "London" } },
-              view: ({ root }) =>
-                root(h.form).children(ProfileForm.Input(h, "name"), ProfileForm.Input(h, "city"))
-            }),
-            AlertDialog(h, {
-              props: { open: asking },
-              view: (dialog) =>
-                h.div(
-                  dialog.portal(h.div)?.children(
-                    question(dialog.popup(h.div)).children(
-                      dialog.title(h.h2).children("Leave without saving?"),
-                      stay(h.button).children("Stay"),
-                      discard(h.button).children("Discard")
+      state === "closed"
+        ? null
+        : OmegaForm.Leaving(h, {
+            props: { closing: state === "closing" },
+            onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
+            view: ({ asking, discard, question, stay }) =>
+              h.div(
+                ProfileForm.Form(h, {
+                  props: { initial: { name: "Ada", city: "London" } },
+                  view: ({ root }) =>
+                    root(h.form).children(ProfileForm.Input(h, "name"), ProfileForm.Input(h, "city"))
+                }),
+                AlertDialog(h, {
+                  props: { open: asking },
+                  view: (dialog) =>
+                    h.div(
+                      dialog.portal(h.div)?.children(
+                        question(dialog.popup(h.div)).children(
+                          dialog.title(h.h2).children("Leave without saving?"),
+                          stay(h.button).children("Stay"),
+                          discard(h.button).children("Discard")
+                        )
+                      )
                     )
-                  )
-                )
-            })
-          )
-      })
+                })
+              )
+          })
     )
 })
 
@@ -93,7 +95,8 @@ it.each(["Stay", "Escape"])("gives the focus back to the field people were in: %
   await mount()
   await userEvent.fill(city, "Rome")
   await userEvent.click(page.getByRole("button", { name: "Close" }))
-  await expect.element(question).toBeVisible()
+  // The dialog takes the focus a frame after it opens.
+  await expect.element(page.getByRole("button", { name: "Stay" })).toHaveFocus()
   if (way === "Escape") await userEvent.keyboard("{Escape}")
   else await userEvent.click(page.getByRole("button", { name: "Stay" }))
   await expect.element(question).not.toBeInTheDocument()

@@ -75,37 +75,39 @@ const EditPage = Html.component({
       h.button.on("click", Message.FollowedLink()).children("List"),
       h.button.on("click", Message.ToggledAddress()).children("Toggle address"),
       h.button.on("click", Message.AskedToClose()).children("Close"),
-      dialog === "closed" ? null : OmegaForm.Leaving(h, {
-        props: { closing: dialog === "closing" },
-        onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
-        view: ({ asking, discard, question, stay }) =>
-          h.div.attr("data-testid", "dialog").children(
-            ProfileForm.Form(h, {
-              props: { initial: { name: "Ada" } },
-              onEmit: { Submitted: () => Message.Saved() },
-              view: ({ clear, reset, root, submit }) =>
-                root(h.form).children(
-                  ProfileForm.Input(h, "name"),
-                  submit(h.button).children("Save"),
-                  reset(h.button).children("Reset"),
-                  clear(h.button).children("Clear"),
-                  Rename(h, {})
-                )
-            }),
-            address
-              ? AddressForm.Form(h, {
-                props: { initial: { city: "London" } },
-                view: ({ root }) => root(h.form).children(AddressForm.Input(h, "city"))
-              })
-              : null,
-            asking
-              ? question(h.div).attr("data-testid", "question").children(
-                stay(h.button).children("Stay"),
-                discard(h.button).children("Discard")
+      dialog === "closed"
+        ? null
+        : OmegaForm.Leaving(h, {
+            props: { closing: dialog === "closing" },
+            onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
+            view: ({ asking, discard, question, stay }) =>
+              h.div.attr("data-testid", "dialog").children(
+                ProfileForm.Form(h, {
+                  props: { initial: { name: "Ada" } },
+                  onEmit: { Submitted: () => Message.Saved() },
+                  view: ({ clear, reset, root, submit }) =>
+                    root(h.form).children(
+                      ProfileForm.Input(h, "name"),
+                      submit(h.button).children("Save"),
+                      reset(h.button).children("Reset"),
+                      clear(h.button).children("Clear"),
+                      Rename(h, {})
+                    )
+                }),
+                address
+                  ? AddressForm.Form(h, {
+                      props: { initial: { city: "London" } },
+                      view: ({ root }) => root(h.form).children(AddressForm.Input(h, "city"))
+                    })
+                  : null,
+                asking
+                  ? question(h.div).attr("data-testid", "question").children(
+                      stay(h.button).children("Stay"),
+                      discard(h.button).children("Discard")
+                    )
+                  : null
               )
-              : null
-          )
-      })
+          })
     )
 })
 

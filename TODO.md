@@ -491,9 +491,9 @@ Known limits:
 After v1. It starts from the clean form of phase 7.bis.
 
 - [ ] Persistence (local, session, querystring): for example, people reload the page and the name they typed is still there. In Vue `banKeys` is inverted: `banKeys: ["password"]` saves only the password. Decide too which wins between `initial` and what was saved, today `defaultValuesPriority`
-- [ ] A warning before leaving with unsaved changes: when closing the tab (`preventWindowExit`) and when closing a dialog (`usePreventClose`, `useOnClose`)
+- [x] A warning before leaving with unsaved changes: when closing the tab (`preventWindowExit`), when closing a dialog (`usePreventClose`, `useOnClose`) and when following a link. [Design](docs/superpowers/specs/2026-12-26-leaving-design.md) from 2026-12-26, page [*Leaving*](stories/form/leaving.mdx)
 
-Tests to translate: `WithDefaultConstructorPersistency` and `DialogBlockingI18n`.
+Tests to translate: `WithDefaultConstructorPersistency`. Of `DialogBlockingI18n` only the clean form is translated: the words of the question are the app's.
 
 ## After v1
 

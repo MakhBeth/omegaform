@@ -3,8 +3,12 @@ import { Command, Component, Router, Subscription, UiSchema, type View } from "e
 import { Html } from "effect/ui/html"
 import { LeavingKey, Unsaved } from "./unsaved.ts"
 
+const Close = Schema.TaggedStruct("Close", {})
+
 /** Where people want to go: a navigation the router stopped, or out of the dialog. */
-const Target = Schema.Union([Router.Attempt, Schema.TaggedStruct("Close", {})])
+const Target = Schema.Union([Router.Attempt, Close])
+
+const isClose = Schema.is(Close)
 
 /** The last control focused in a form. A cell: in the model, every focus would draw the page again. */
 interface LastFocus {
@@ -35,12 +39,14 @@ const Model = Schema.Struct({
 const isHeld = ({ released, target, unsaved }: typeof Model.Type) =>
   !released && (unsaved.dirty || unsaved.saving || target !== undefined)
 
-const listen = <E extends Event>(target: EventTarget, name: string, listener: (event: E) => void) =>
-  Effect.acquireRelease(
-    // SAFETY: each caller names the event its listener takes.
-    Effect.sync(() => target.addEventListener(name, listener as EventListener)),
-    () => Effect.sync(() => target.removeEventListener(name, listener as EventListener))
+const listen = <E extends Event>(target: EventTarget, name: string, listener: (event: E) => void) => {
+  // SAFETY: each caller names the event its listener takes.
+  const heard = listener as EventListener
+  return Effect.acquireRelease(
+    Effect.sync(() => target.addEventListener(name, heard)),
+    () => Effect.sync(() => target.removeEventListener(name, heard))
   )
+}
 
 const remember = (last: LastFocus, target: EventTarget | null | undefined) => {
   // Only the `<form>` of an OmegaForm has it: a question drawn in a `<form method="dialog">` doesn't count.
@@ -183,7 +189,7 @@ export const Leaving = Html.component({
   onPropsChange: (now, before) => {
     if (now.closing === before.closing) return undefined
     return now.closing === true
-      ? LeavingMessage.Asked({ target: { _tag: "Close" } })
+      ? LeavingMessage.Asked({ target: Close.make({}) })
       : LeavingMessage.Withdrawn()
   },
   update: {
@@ -192,13 +198,13 @@ export const Leaving = Html.component({
       const next = { unsaved, released: false }
       if (target === undefined || unsaved.dirty || unsaved.saving || unsaved.refused) return $.evolve(next)
       const gone = $.evolve({ ...next, target: undefined })
-      return target._tag === "Close" ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
+      return isClose(target) ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
     },
     Asked: ($, { target }) => {
       if (isHeld($.model)) return $.evolve({ target })
-      return target._tag === "Close" ? $.emit(Events.Closed()) : $.run(Retry.make({ attempt: target }))
+      return isClose(target) ? $.emit(Events.Closed()) : $.run(Retry.make({ attempt: target }))
     },
-    Withdrawn: ($) => $.model.target?._tag === "Close" ? $.evolve({ target: undefined }) : $.model,
+    Withdrawn: ($) => isClose($.model.target) ? $.evolve({ target: undefined }) : $.model,
     ClickedStay: ($) =>
       $.evolve({ target: undefined }).run(FocusBack.make({ last: $.model.last })).emit(Events.Stayed()),
     ClickedDiscard: ($) => {
@@ -206,7 +212,7 @@ export const Leaving = Html.component({
       // While a form saves, what people would discard may already be on the server.
       if (target === undefined || unsaved.saving) return $.model
       const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
-      return target._tag === "Close" ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
+      return isClose(target) ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
     }
   },
   subscriptions: ({ model }) => isHeld(model) ? [hold(model.last)] : [],

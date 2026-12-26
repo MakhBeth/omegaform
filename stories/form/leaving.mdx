@@ -1,0 +1,76 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import * as FormStories from "./form.stories.ts"
+
+<Meta title="OmegaForm/Form/Leaving" />
+
+# Leaving
+
+Change the name to Grace and press **Close**: the page asks first. Change it back to Ada and it closes at once.
+
+<Canvas of={FormStories.Leaving} sourceState="none" />
+
+## Around the forms
+
+`Leaving` goes around the forms it looks after. However many there are, there is one question. Without it, a form lets people go as before.
+
+```ts
+OmegaForm.Leaving(h, {
+  view: ({ asking, discard, question, stay }) =>
+    h.div(
+      ProfileForm.Form(h, { /* … */ }),
+      asking
+        ? question(h.div.attr("role", "alert")).children(
+          h.p("Your changes aren't saved."),
+          stay(h.button).children("Keep editing"),
+          discard(h.button).children("Discard changes")
+        )
+        : null
+    )
+})
+```
+
+- `asking` is `true` when someone wants to leave and would lose changes. The question, its words and its place are yours.
+- `stay` changes nothing, and the focus goes back to the field people were in. Escape does the same inside `question`.
+- `discard` resets the forms and goes on to where people wanted.
+
+A form whose changes don't matter, such as a search, goes outside `Leaving`.
+
+## The three ways to leave
+
+| | What it needs | Who asks |
+|---|---|---|
+| Close or reload the tab | Nothing | The browser, with its own words. It may not ask, above all on a phone |
+| Follow a link | The router of Effect UI | You |
+| Close a dialog or a panel | `closing`, below | You |
+
+With `BrowserRouter`, the router asks the browser about the tab: `warnOnUnload: false` turns that off.
+
+**Back and forward can't be stopped, only undone.** The address changes and comes back before the question. `discard` then goes where people were going.
+
+## A dialog
+
+Don't close it: say that people asked to, and wait for the answer.
+
+```ts
+OmegaForm.Leaving(h, {
+  props: { closing: panel === "closing" },
+  onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
+  // …
+})
+```
+
+`Closed` comes at once when there is nothing to lose. Always put `closing` back to `false` on `Stayed`, or the next press of Close does nothing.
+
+## While it saves
+
+Nobody is asked during a save. A link or a Close waits, then:
+
+- **The save succeeds** and nothing else changed: it goes on by itself.
+- **The save is refused**, or another form has changes: the question comes now.
+
+So a page that navigates on `Submitted` needs nothing more. In a form without `save`, the changes stay unsaved for `Leaving` too: put saving in `save`.
+
+## Full code
+
+<Source of={FormStories.Leaving} />
