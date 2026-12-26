@@ -28,7 +28,14 @@ class SaveSignup extends Command.Service<SaveSignup>()("SaveSignup", {
   error: OmegaForm.Rejected
 }) {
   static readonly layer = this.toLayer(({ signup }) =>
-    Effect.tryPromise((signal) => fetch("/api/signup", { method: "POST", body: JSON.stringify(signup), signal })).pipe(
+    Effect.tryPromise((signal) =>
+      fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(signup),
+        signal
+      })
+    ).pipe(
       Effect.timeout("20 seconds"),
       Effect.mapError(() => refuse("", "We couldn't reach the server. Try again")),
       Effect.flatMap(({ ok, status }) =>
