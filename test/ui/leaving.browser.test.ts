@@ -1,6 +1,6 @@
 import { Effect, Exit, Layer, Schema, Scope } from "effect"
 import { Route, type Router, UiSchema } from "effect/ui"
-import { BrowserHost, BrowserRouter, Html } from "effect/ui/html"
+import { BrowserHost, BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { AlertDialog } from "effect/ui/kit"
 import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
@@ -114,4 +114,30 @@ it("holds a link and the tab with the browser's router", async () => {
   await userEvent.click(page.getByRole("button", { name: "Discard" }))
   await expect.poll(() => location.hash).toBe("#/list")
   expect(warnsOnUnload()).toBe(false)
+})
+
+let startedOn = "the server"
+
+const Start = Html.component({ name: "Start", model: Schema.String, message: Schema.Never }).make({
+  init: () => startedOn,
+  update: ($) => $.model,
+  view: (h, place) => h.p(`Started on ${place}`)
+})
+
+const ServedPage = Html.component({ name: "ServedPage", model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => OmegaForm.Leaving(h, { view: () => h.div(Start(h, {})) })
+})
+
+it("lets the browser take over the page of the server under it", async () => {
+  const { html, state } = await Effect.runPromise(HtmlServer.renderToHtml(ServedPage, {}))
+  const container = document.body.appendChild(document.createElement("div"))
+  container.innerHTML = html
+  startedOn = "the client"
+  const scope = Scope.makeUnsafe()
+  await Effect.runPromise(HtmlHydrate.hydrateEffect(ServedPage, {}, container, state).pipe(Scope.provide(scope)))
+  await expect.element(page.getByText("Started on the server")).toBeVisible()
+  await Effect.runPromise(Scope.close(scope, Exit.void))
+  container.remove()
 })
