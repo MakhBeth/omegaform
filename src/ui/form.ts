@@ -23,15 +23,12 @@ import {
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
 import { type FormState, indexPath, isDirty, rejections, rowPath, rows, saved, unfilled } from "../core/state.ts"
-import { mergeTrans, resolveTrans, type Trans, type TransInput } from "../core/trans.ts"
+import { isErrorKey, mergeTrans, resolveTrans, type Trans, type TransInput } from "../core/trans.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 import { LeavingKey } from "./unsaved.ts"
-
-// `Schema.TemplateLiteral` says the same, and adds 1.2 kB gzipped to every app.
-const isErrorKey = (key: string): key is `${string}.errors.${string}` => key.includes(".errors.")
 
 const Errors = Schema.Array(Schema.Struct({
   path: Schema.String,

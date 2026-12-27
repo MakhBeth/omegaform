@@ -63,9 +63,11 @@ export type MessageKey = keyof MessageParams
 
 export type ValidationKey = Extract<MessageKey, `validation.${string}`>
 
+export type ErrorKey = `${string}.errors.${string}`
+
 /**
  * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace. The
- * keys with `.errors.` are for the errors of `Rejected`.
+ * keys with `.errors.` are for the errors of `Rejected` and the messages a schema writes.
  *
  * @example
  * ```ts
@@ -86,7 +88,7 @@ export type Messages = {
 } & {
   readonly [key: `${string}.fields.${string}`]: string | undefined
 } & {
-  readonly [key: `${string}.errors.${string}`]:
+  readonly [key: ErrorKey]:
     | string
     | ((params: Readonly<Record<string, string | number>>) => string)
     | undefined
@@ -94,6 +96,9 @@ export type Messages = {
   /** Not a message: it keeps a `{ from, texts }` from passing as messages. */
   readonly texts?: string
 }
+
+// `Schema.TemplateLiteral` says the same, and adds 1.2 kB gzipped to every app.
+export const isErrorKey = (key: string): key is ErrorKey => key.includes(".errors.")
 
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
 export type TransInput = Trans | Messages

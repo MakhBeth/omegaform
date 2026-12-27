@@ -328,6 +328,13 @@ describe("what the page would have given", () => {
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.Struct({ b: Schema.String })), []), { a: [] })
   })
 
+  it("keeps the params a schema gives to its own message, also on a secret", () => {
+    const short = { message: "Too short", key: "a.errors.short", params: { actualValue: 4 } } as const
+    const Pin = Schema.Redacted(Schema.String.check(Schema.isMinLength(6, short)))
+    const posted = read({ schema: Schema.Struct({ a: Pin }) }, [["a", "1234"], ["a.secret", ""]])
+    assert.deepStrictEqual(issuesIn(posted), [{ path: "a", ...short }])
+  })
+
   it("keeps the branch when another one has a secret", () => {
     const Pay = Schema.NullOr(Schema.Union([
       Schema.TaggedStruct("Card", { pin: Schema.Redacted(Schema.String) }),

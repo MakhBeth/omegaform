@@ -304,9 +304,9 @@ const sendable = (node: Node | undefined, value: unknown, path: string, sent: Se
   }, { value, gone: [] })
 }
 
-/** Without the text typed, which some errors carry for their message. */
+/** Without the text typed, which some of our errors carry for their message. The params of a schema are its own. */
 const withoutText = (issue: ValidationIssue): ValidationIssue =>
-  "params" in issue && issue.params !== undefined && "actualValue" in issue.params
+  !("message" in issue) && issue.params !== undefined && "actualValue" in issue.params
     ? { ...issue, params: { ...issue.params, actualValue: "<redacted>" } }
     : issue
 
