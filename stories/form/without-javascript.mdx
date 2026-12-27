@@ -43,7 +43,7 @@ When your service refuses the values, add its errors:
 { from: { ...posted.state, rejected: error.errors } }
 ```
 
-`read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's.
+`read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's. So is a limit on the size of the request and on the number of its fields: a post with thousands of rows makes a page with thousands of rows.
 
 It is a function of `OmegaForm` and not of the form, so that a page that only draws the form doesn't load it.
 
@@ -65,7 +65,7 @@ OmegaForm.read(UserForm, data, { initial: user })
 
 ## Passwords and files
 
-After a post with errors, passwords and files come back empty, and each field says "Enter it again". This applies to:
+After a post with errors, passwords and files come back empty. A field without another error says "Enter it again". This applies to:
 
 - a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however it is drawn
 - a field that `Input` draws as a password, with `kind: "password"` or `type: "password"`

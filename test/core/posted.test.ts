@@ -235,6 +235,34 @@ describe("what the page would have given", () => {
     assert.deepStrictEqual(valueOf(Schema.NullOr(Nested), [["a.c", "x"]]), { a: { b: 42, c: "x" } })
   })
 
+  it("reads a struct that wasn't there whatever the order of its fields", () => {
+    const Nested = Schema.NullOr(Schema.Struct({ b: WithDefault, c: Schema.String }))
+    for (const pairs of [[["a.b", ""], ["a.c", "x"]], [["a.c", "x"], ["a.b", ""]]] as const) {
+      assert.deepStrictEqual(valueOf(Nested, pairs), ["a.b validation.empty"])
+    }
+    assert.deepStrictEqual(valueOf(Nested, [["a.b", ""], ["a.c", ""]]), { a: null })
+  })
+
+  it("takes blanks in a time for an empty field", () => {
+    assert.deepStrictEqual(valueOf(Schema.NullOr(Schema.String), [["a", "  "], ["a.time", ""]]), { a: null })
+  })
+
+  it("keeps an edit in a field whose name is something else in another branch", () => {
+    const Delivery = Schema.Union([
+      Schema.TaggedStruct("Pickup", { address: Schema.String }),
+      Schema.TaggedStruct("Home", { address: Schema.Struct({ street: Schema.String, city: Schema.String }) })
+    ])
+    const home = (street: string) => ({ _tag: "Home", address: { street, city: "Rome" } })
+    assert.deepStrictEqual(valueOf(Delivery, [["a.address.street", "New"]], home("Old")), { a: home("New") })
+  })
+
+  it("leaves no row where a file was taken out", () => {
+    const Files = Schema.Struct({ files: Schema.Array(Schema.File), name: Schema.NonEmptyString })
+    const { state } = read({ schema: Files }, post(["files.0", new File(["x"], "x.txt")], ["name", ""])).state.session
+    assert.deepStrictEqual(state.draft, { files: [], name: "" })
+    assert.deepStrictEqual(state.rowKeys, { files: [] })
+  })
+
   it("tells apart options that read the same", () => {
     assert.deepStrictEqual(valueOf(Schema.Literals([1, "1"]), [["a", ""], ["a", "1"]], "1"), { a: 1 })
     assert.deepStrictEqual(valueOf(Schema.Literals([1, "1"]), [["a", ""], ["a", "1'"]], 1), { a: "1" })
@@ -266,6 +294,9 @@ describe("what the page would have given", () => {
     assert.deepStrictEqual(valueOf(Schema.Boolean, [["a.box", ""]]), { a: false })
     assert.deepStrictEqual(valueOf(Tags, [["a", ""]]), { a: [] })
     assert.deepStrictEqual(valueOf(Schema.Boolean, [], false), { a: false })
+    const Flags = Schema.Array(Schema.Boolean)
+    assert.deepStrictEqual(valueOf(Flags, []), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Flags, [["a", ""], ["a", "false"]]), { a: [false] })
     // A list of rows with no row sends nothing.
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.Struct({ b: Schema.String })), []), { a: [] })
   })
@@ -324,6 +355,9 @@ describe("a post nobody should trust", () => {
   it("takes no answer from a name with an empty or unknown part", () => {
     assert.deepStrictEqual(valueOf(Schema.String, [[".a", "x"], ["a.", "x"], ["a.__proto__", "x"], ["a.b", "x"]]), ["a validation.empty"])
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.String), [["a.0.b", "x"]]), { a: [] })
+    assert.deepStrictEqual(valueOf(Schema.String, [["a.box", "x"]]), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.String, [["a.day.b", "x"]], "Ada"), { a: "Ada" })
+    assert.deepStrictEqual(valueOf(Schema.Boolean, [["a.box.b", "x"]], true), { a: true })
   })
 
   it("never gives the page a value of another type", () => {
@@ -331,6 +365,7 @@ describe("a post nobody should trust", () => {
     assert.deepStrictEqual(draftOf(Schema.Boolean, [["a", "oops"]]), { a: false })
     assert.deepStrictEqual(draftOf(Schema.Literals(["x"]), [["a", "oops"]]), {})
     assert.deepStrictEqual(valueOf(Schema.Date, [["a", "oops"]]), ["a validation.not_a_valid"])
+    for (const field of [Schema.File, Schema.BigInt, Schema.URL]) assert.deepStrictEqual(draftOf(field, [["a", "oops"]]), {})
   })
 
   it("stops following a recursive schema", () => {
@@ -360,6 +395,9 @@ describe("a post nobody should trust", () => {
       [[`a.${index}.name`, ""], [`a.${index}.pin`, "x"]] as const).flat()
     const before = performance.now()
     assert.strictEqual((valueOf(Schema.Array(Row), rows) as ReadonlyArray<string>).length, 10_000)
+    const blanks = Array.from({ length: 10_000 }, (_, index) => [`a.${index}`, ""] as const)
+    const Pins = Schema.Array(Schema.Redacted(Schema.NonEmptyString))
+    assert.strictEqual((valueOf(Pins, blanks) as ReadonlyArray<string>).length, 10_000)
     assert.isBelow(performance.now() - before, 1500)
   })
 })

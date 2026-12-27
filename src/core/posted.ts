@@ -1,4 +1,4 @@
-import { Array as Arr, Equal, Match, Predicate, Result, type Schema } from "effect"
+import { Array as Arr, Equal, Match, Predicate, Result, Schema } from "effect"
 import { memoize } from "effect/Function"
 import { type DateParts, pendingDate, pendingTime, readDate, writeDate } from "./date.ts"
 import { fits, initDraft, pendingNumber, write } from "./draft.ts"
@@ -14,7 +14,7 @@ import {
 } from "./meta.ts"
 import { parseNumber } from "./number.ts"
 import { optionsFor } from "./options.ts"
-import { child, segments, set } from "./path.ts"
+import { around, child, get, segments, set } from "./path.ts"
 import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
 import { init, replace, submit, unfilled } from "./state.ts"
@@ -22,8 +22,8 @@ import { parseTime } from "./time.ts"
 import { type FieldError, issuesFor, type ValidationIssue } from "./validate.ts"
 
 /**
- * The form as it was sent, for drawing it again: pass it to `Form` as `from`. It has no secrets and no files: people
- * type and choose those again.
+ * The form as it was sent, for drawing it again: pass it to `Form` as `from`. The passwords and files of the post come
+ * back empty: people give those again.
  */
 export interface Posted {
   readonly session: Session<ValidationIssue>
@@ -98,23 +98,31 @@ const fromText = (leaf: FieldMeta, text: string): unknown => {
   )
 }
 
+/** Whether the post has `name` itself inside the field, and not just one that starts like it. */
+const says = ({ inside }: Sent, name: string) => (inside.get(name)?.values.length ?? 0) > 0
+
+const dateParts = ["day", "month", "year"] as const
+
+const isDateSent = (leaf: FieldMeta, sent: Sent) =>
+  (leaf.type === "date" || leaf.type === "string") && dateParts.some((part) => says(sent, part))
+
 const datePart = (sent: Sent, part: keyof DateParts) => textOf(sent.inside.get(part)) ?? ""
 
 /** `undefined` for an emptied field. One sent as it was drawn keeps what it holds, such as the time after a date. */
 const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
-  if (["day", "month", "year"].some((part) => sent.inside.has(part))) {
+  if (isDateSent(leaf, sent)) {
     const parts = { day: datePart(sent, "day"), month: datePart(sent, "month"), year: datePart(sent, "year") }
     if (Object.values(parts).every((part) => part.trim() === "")) return undefined
     if (Predicate.isString(held) && Equal.equals(readDate(held), parts)) return held
     return writeDate(parts) ?? pendingDate(parts)
   }
   const value = sent.values.at(-1)
-  if (value === undefined) return leaf.type === "boolean" && sent.inside.has("box") ? false : held
+  if (value === undefined) return leaf.type === "boolean" && says(sent, "box") ? false : held
   if (Predicate.isString(value)) {
     // The key of an option may read like the value of another one.
     if (leaf.type !== "select" && Predicate.isString(held) && lines(held) === lines(value)) return held
-    const isTime = sent.inside.has("time") && value.trim() !== ""
-    return isTime ? parseTime(value) ?? pendingTime(value) : fromText(leaf, value)
+    if (!says(sent, "time")) return fromText(leaf, value)
+    return value.trim() === "" ? undefined : parseTime(value) ?? pendingTime(value)
   }
   if (leaf.type !== "unknown") return held
   return isNoFile(value) ? undefined : value
@@ -133,17 +141,28 @@ const readItems = (item: FieldMeta, held: unknown, values: ReadonlyArray<string 
   return items.length === 0 ? undefined : [...chosen]
 }
 
-const parts = ["day", "month", "year", "box"]
-
-/** Whether the page drew `node`: the post has its name, also with nothing in it. */
-const isAnswered = (node: Node, { inside, values }: Sent): boolean => {
-  if (isLeaf(node)) return values.length > 0 || parts.some((part) => inside.has(part))
+/** Whether the page drew `node`, which holds `held`: the post has its name, also with nothing in it. */
+const isAnswered = (node: Node, held: unknown, sent: Sent): boolean => {
+  const { inside, values } = sent
+  if (isLeaf(node)) {
+    return values.length > 0 || isDateSent(node, sent) || (node.type === "boolean" && says(sent, "box"))
+  }
   if (values.length > 0 && ((node.type === "array" && isLeaf(node.rest)) || (node.type === "union" && isLeaf(node.leaf)))) {
     return true
   }
   return [...inside].some(([key, found]) => {
+    const field = lookup(node, key, held)
+    return field !== undefined && isAnswered(field, get(held, key), found)
+  })
+}
+
+/** Whether people wrote or chose something in `node`, or in a field inside it. */
+const hasContent = (node: Node, sent: Sent): boolean => {
+  if (sent.values.some((value) => isFile(value) ? !isNoFile(value) : value !== "")) return true
+  if (isLeaf(node)) return isDateSent(node, sent) && dateParts.some((part) => datePart(sent, part) !== "")
+  return [...sent.inside].some(([key, found]) => {
     const field = lookup(node, key)
-    return field !== undefined && isAnswered(field, found)
+    return field !== undefined && hasContent(field, found)
   })
 }
 
@@ -159,7 +178,7 @@ const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
   const drawn = (index: number) => {
     const row = list.elements[index] ?? list.rest
     const found = sent.inside.get(String(index))
-    return row !== undefined && found !== undefined && isAnswered(row, found) ? { row, found } : undefined
+    return row !== undefined && found !== undefined && isAnswered(row, before[index], found) ? { row, found } : undefined
   }
   // A row is new only right after the last one, so the number in a name never makes a list longer than the post.
   const next = Array.from({ length: sent.inside.size }, (_, step) => known + step)
@@ -179,26 +198,38 @@ const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
 
 const isNothing = (field: Node, value: unknown) => isEmpty(value) && !(field.type === "select" && value === "")
 
-const readFields = (node: Node, held: unknown, sent: Sent): unknown =>
+const readField = (node: Node, value: unknown, key: string, found: Sent): unknown => {
+  const field = lookup(node, key, value)
+  const before = get(value, key)
+  if (field === undefined || !isAnswered(field, before, found)) return value
+  const after = readNode(field, before, found)
+  if (Object.is(after, before) || (after === undefined && isNothing(field, before))) return value
+  return put(node, value, key, after)
+}
+
+const readFields = (node: Node, held: unknown, sent: Sent): unknown => {
+  const tag = node.type === "union" ? sent.inside.get("_tag") : undefined
   // Which fields a union has depends on its tag.
-  [...sent.inside].toSorted(([a], [b]) => Number(b === "_tag") - Number(a === "_tag"))
-    .reduce((value: unknown, [key, found]) => {
-      const field = lookup(node, key, value)
-      if (field === undefined || !isAnswered(field, found)) return value
-      const isThere = Predicate.isObject(value)
-      const before = isThere && Object.hasOwn(value, key) ? value[key] : undefined
-      const after = readNode(field, before, found)
-      if (Object.is(after, before) || (after === undefined && isNothing(field, before))) return value
-      // Without a branch yet, `initDraft` would give the fields of the first one.
-      return put(node, isThere ? value : key === "_tag" ? {} : initDraft(node, {}), key, after)
-    }, held)
+  const chosen = tag === undefined ? held : readField(node, Predicate.isObject(held) ? held : {}, "_tag", tag)
+  const isThere = Predicate.isObject(held) || get(chosen, "_tag") !== undefined
+  const fields = [...sent.inside].filter(([, found]) => found !== tag)
+  const readAll = (start: unknown) => fields.reduce((value, [key, found]) => readField(node, value, key, found), start)
+  if (isThere) return readAll(chosen)
+  // Nothing was here, and a page that draws its fields still sends them blank: only an answer makes it.
+  const isGiven = ([key, found]: readonly [string, Sent]) => {
+    const field = lookup(node, key)
+    return field !== undefined && hasContent(field, found)
+  }
+  return fields.some(isGiven) ? readAll(initDraft(node, {})) : held
+}
 
 const canBeEmpty = (union: UnionNode) => union.nullable !== false || union.optionalKey
 
 const readNode = (node: Node, held: unknown, sent: Sent): unknown => {
   if (isLeaf(node)) return readLeaf(node, held, sent)
   if (node.type === "array") {
-    return isLeaf(node.rest) && sent.values.length > 0 ? readItems(node.rest, held, sent.values) : readRows(node, held, sent)
+    const { rest } = node
+    return isLeaf(rest) && sent.values.length > 0 ? readItems(rest, held, sent.values) : readRows(node, held, sent)
   }
   if (node.type === "union") {
     if (isLeaf(node.leaf) && sent.values.length > 0) return readLeaf(node.leaf, held, sent)
@@ -213,16 +244,22 @@ interface Kept {
   readonly gone: ReadonlyArray<string>
 }
 
+/** `unknown` is what no built-in input draws, such as a file or a `bigint`: only its schema says if text is one. */
+const takesText = (leaf: FieldMeta, value: unknown) =>
+  !Predicate.isString(value) || Schema.is(Schema.toEncoded(Schema.make(leaf.ast)))(value)
+
 /** What may go back to the page. A secret is one for the schema, or one drawn in a password input. */
 const sendable = (node: Node | undefined, value: unknown, path: string, sent: Sent | undefined): Kept => {
   if (isEmpty(value)) return { value, gone: [] }
   const hasFile = isFile(value) || (Array.isArray(value) && value.some(isFile))
-  if (hasFile || (isLeaf(node) && (sent?.inside.has("secret") || hidesSecret(node)))) {
-    const isGiven = node !== undefined && sent !== undefined && isAnswered(node, sent)
+  if (hasFile || (isLeaf(node) && ((sent !== undefined && says(sent, "secret")) || hidesSecret(node)))) {
+    const isGiven = node !== undefined && sent !== undefined && isAnswered(node, value, sent)
     return { value: undefined, gone: isGiven ? [path] : [] }
   }
   // The page reads the draft with the types of the schema, and anyone can post `oops` for a date.
-  if (isLeaf(node) && !fits(node, value)) return { value: undefined, gone: [] }
+  if (isLeaf(node) && !(node.type === "unknown" ? takesText(node, value) : fits(node, value))) {
+    return { value: undefined, gone: [] }
+  }
   if (node?.type === "union" && !Predicate.isObject(value)) return sendable(node.leaf, value, path, sent)
   if (node === undefined || isLeaf(node) || !Predicate.isObjectOrArray(value)) return { value, gone: [] }
   const visit = (key: string, held: unknown) => {
@@ -250,15 +287,9 @@ const withoutText = (issue: ValidationIssue): ValidationIssue =>
     ? { ...issue, params: { ...issue.params, actualValue: "<redacted>" } }
     : issue
 
-/** The path of each issue and of everything around it. */
-const around = (issues: ReadonlyArray<ValidationIssue>): ReadonlySet<string> =>
-  new Set(issues.flatMap(({ path }) => {
-    const keys = segments(path)
-    return ["", ...keys.map((_, depth) => keys.slice(0, depth + 1).join("."))]
-  }))
-
 /** Whether a field always sends something once drawn. A list of rows without rows doesn't. */
-const isAlwaysSent = (node: Node) => node.type !== "array" || node.rest?.type === "select"
+const isAlwaysSent = (node: Node) =>
+  node.type !== "array" || node.rest?.type === "select" || node.rest?.type === "boolean"
 
 const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
   const root = describe(schema)
@@ -270,7 +301,10 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
     const { draft } = state
     const isDrawn = (path: string) => {
       const [node, found] = [lookup(root, path, draft), sentAt(path)]
-      return node !== undefined && found !== undefined && isAnswered(node, found)
+      if (node !== undefined && found !== undefined && isAnswered(node, get(draft, path), found)) return true
+      // A group of boxes sends its items under its own name.
+      const list = segments(path).slice(0, -1).join(".")
+      return lookup(root, list, draft)?.type === "array" && (sentAt(list)?.values.length ?? 0) > 0
     }
     // Every built-in control sends its name, also when it is empty: without it nobody saw the field.
     const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
@@ -283,15 +317,18 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
       ...unseen.filter((path) => !failedAt.has(path)).map((path) => ({ path, key: "validation.empty" }) as const)
     ]
     const kept = sendable(root, draft, "", sent)
-    const wrong = around(found)
+    const wrong = new Set(found.flatMap(({ path }) => around(path)))
     const again = kept.gone
       .filter((path) => !wrong.has(path))
       .map((path) => ({ path, key: "validation.again" }) as const)
     const shown = [...found, ...again]
-      .map((issue) => sentAt(issue.path)?.inside.has("secret") ? withoutText(issue) : issue)
+      .map((issue) => {
+        const at = sentAt(issue.path)
+        return at !== undefined && says(at, "secret") ? withoutText(issue) : issue
+      })
     const baseline = sendable(root, start.draft, "", sent).value
     const posted: Posted = {
-      session: { state: submit({ ...state, draft: kept.value, baseline }), shown, isValid: shown.length === 0 }
+      session: { state: submit({ ...replace(root, state, kept.value), baseline }), shown, isValid: shown.length === 0 }
     }
     return Result.isSuccess(result) && unseen.length === 0
       ? { ok: true, value: result.success, state: posted }
@@ -303,8 +340,9 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
  * Reads what the browser posts when it submits a form by itself, before the page's code has loaded or without
  * JavaScript. It checks the values with the schema of the form, as a submit on the page does.
  *
- * `state` draws the form again, with what people typed and the errors: pass it to `Form` as `from`. It never holds a
- * file or a secret: a `Schema.Redacted`, a `Schema.RedactedFromValue`, or what people typed in a password input.
+ * `state` draws the form again, with what people typed and the errors: pass it to `Form` as `from`. In it these are
+ * empty: a file, a `Schema.Redacted`, a `Schema.RedactedFromValue`, and what people typed in a password input that
+ * `Input` drew.
  *
  * Anyone can post any field of the schema, also one the page doesn't draw. Names outside the schema are ignored.
  *

@@ -2,7 +2,7 @@ import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type Sche
 import { dateProblem, isPendingDate, isPendingTime } from "./date.ts"
 import { candidate } from "./draft.ts"
 import { type ArrayNode, describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
-import { child, contains, get } from "./path.ts"
+import { around, child, get } from "./path.ts"
 import { type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
 
 export type { Trans } from "./trans.ts"
@@ -377,7 +377,7 @@ export const issuesFor = <T, E>(
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
     const issue = result.failure.issue
-    const secrets = secretPaths(issue, [])
+    const secrets = new Set(secretPaths(issue, []))
     const context: Context = {
       nodeAt: (path) => lookup(root, path, draft),
       openTagAt: (path) => openTag(root, draft, path),
@@ -386,7 +386,7 @@ export const issuesFor = <T, E>(
         return Array.isArray(held) ? held.length : 0
       },
       secret: false,
-      secretAround: (path) => secrets.find((secret) => contains(secret, path))
+      secretAround: (path) => around(path).find((outer) => secrets.has(outer))
     }
     return Result.fail(collect(issue, [], undefined, context))
   }
