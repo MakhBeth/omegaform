@@ -784,6 +784,30 @@ it("an error and the summary open from no height, and the summary does not reope
   expect(opened).toHaveLength(2)
 })
 
+it("an error element starts empty and takes no space until filled, or reserves space without shift", async () => {
+  styles()
+  const plain = await mount([text, (h) => Input(h, "free")])
+  const empty = mark(plain, "error")
+  expect(empty.matches(":empty")).toBe(true)
+  expect(empty.getBoundingClientRect().height).toBe(0)
+  expect(running()).toEqual([])
+  await cleanups.pop()?.()
+  await cleanups.pop()?.()
+
+  styles({
+    after: `
+      [data-omega-form="error"] { min-height: 1lh; margin-block-start: var(--omega-space-1); }
+      [data-omega-form="error"]:not(:empty) { animation-name: omega-form-appear; }
+    `
+  })
+  const reserved = await mount([text, (h) => Input(h, "free")])
+  const second = find(reserved, "[name=free]")
+  const before = second.getBoundingClientRect().top
+  await save.click()
+  await expect.poll(() => mark(reserved, "error").textContent).toBe("Enter a value")
+  expect(second.getBoundingClientRect().top).toBe(before)
+})
+
 it("the summary is all on the screen once open", async () => {
   await windowSize(400, 300)
   styles()
@@ -813,7 +837,7 @@ for (const [name, reduced, style] of [
     expect(running()).toEqual([])
     await userEvent.keyboard("{Escape}")
     await save.click()
-    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]").length).toBe(2)
+    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]:not(:empty)").length).toBe(2)
     expect(running()).toEqual([])
     await cleanups.pop()?.()
     const submit = await mountSaving(style)

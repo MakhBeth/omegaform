@@ -74,7 +74,7 @@
     margin-block-end: var(--omega-space-1);
   }
 
-  :where([data-omega-form="error"], [data-omega-form="tip"]) {
+  :where([data-omega-form="error"]:not(:empty), [data-omega-form="tip"]) {
     margin-block-start: var(--omega-space-1);
   }
 
@@ -449,7 +449,7 @@
     margin-block-end: var(--omega-space-4);
   }
 
-  :where([data-omega-form="error"] + [data-omega-form="row-add"]) {
+  :where([data-omega-form="error"]:not(:empty) + [data-omega-form="row-add"]) {
     margin-block-start: var(--omega-space-2);
   }
 
@@ -545,13 +545,13 @@
     transition-timing-function: var(--omega-ease);
   }
 
-  :where([data-omega-form="error"], [data-omega-form="errors"]) {
+  :where([data-omega-form="error"]:not(:empty), [data-omega-form="errors"]) {
     animation: omega-form-appear calc(var(--omega-time-enter) * var(--omega-speed)) ease-out;
   }
 
   /* Elsewhere a height can't move to `auto`, and it only fades. */
   @supports (interpolate-size: allow-keywords) {
-    :where([data-omega-form="error"]) {
+    :where([data-omega-form="error"]:not(:empty)) {
       interpolate-size: allow-keywords;
       animation-name: omega-form-appear, omega-form-open;
     }
