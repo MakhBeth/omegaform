@@ -2,7 +2,7 @@ import { Predicate } from "effect"
 
 export type Params = Readonly<Record<string, unknown>>
 
-/** Turns a message key and its parameters into text. `undefined` leaves the English default. */
+/** Turns a message key and its parameters into text. `undefined` leaves the text of the base, or the default. */
 export type Trans = (key: string, params?: Params) => string | undefined
 
 export interface MessageParams {
@@ -33,6 +33,8 @@ export interface MessageParams {
   readonly "form.month": Record<never, never>
   readonly "form.year": Record<never, never>
   readonly "validation.empty": Record<never, never>
+  /** For a password or a file, which a page drawn again after a post never gets back. */
+  readonly "validation.again": Record<never, never>
   readonly "validation.not_a_valid": { readonly type?: string | undefined; readonly message?: string | undefined }
   readonly "validation.number.expected": { readonly actualValue: string }
   readonly "validation.integer.expected": { readonly actualValue: string }
@@ -88,6 +90,9 @@ export type Messages = {
     | string
     | ((params: Readonly<Record<string, string | number>>) => string)
     | undefined
+} & {
+  /** Not a message: it keeps a `{ from, texts }` from passing as messages. */
+  readonly texts?: string
 }
 
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
@@ -95,9 +100,9 @@ export type TransInput = Trans | Messages
 
 export const resolveTrans = (input: TransInput | undefined): Trans | undefined => {
   if (input === undefined || Predicate.isFunction(input)) return input
-  const entries = new Map<string, unknown>(Object.entries(input))
   return (key, params) => {
-    const entry = entries.get(key)
+    // SAFETY: the key was just found in it.
+    const entry: unknown = Object.hasOwn(input, key) ? input[key as keyof Messages] : undefined
     if (Predicate.isString(entry)) return entry
     if (Predicate.isFunction(entry)) {
       // SAFETY: `Messages` only permits functions taking the key's params object and returning `string`.

@@ -1,10 +1,11 @@
 import { Array as Arr, Console, Effect, Option, pipe, Predicate, Schema } from "effect"
-import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
+import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup, type Node as MetaNode } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
+import type { Posted } from "../core/posted.ts"
 import { type At, contains, nameOf, type Path, segments } from "../core/path.ts"
 import {
   addRowTo,
@@ -28,12 +29,15 @@ import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 
+// `Schema.TemplateLiteral` says the same, and adds 1.2 kB gzipped to every app.
+const isErrorKey = (key: string): key is `${string}.errors.${string}` => key.includes(".errors.")
+
 const Errors = Schema.Array(Schema.Struct({
   path: Schema.String,
   /** What people read, unless `trans` has a text for `key`. */
   message: Schema.String,
-  /** Looked up in `trans`, for a form in several languages. In a dictionary it needs `.errors.` in it. */
-  key: Schema.optionalKey(Schema.String),
+  /** Looked up in `trans`, for a form in several languages, such as `signup.errors.taken`. */
+  key: Schema.optionalKey(Schema.String.pipe(Schema.refine(isErrorKey))),
   /** The values the translation puts in its text. */
   params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])))
 }))
@@ -70,7 +74,12 @@ export type FormProps<E> = {
    * record, change the `key` of `Form`.
    */
   readonly initial?: Initial<E> | undefined
-  /** The messages of this form. They override the ones of `extend` and `init`. */
+  /**
+   * The form as the browser posted it, from `OmegaForm.read`: it draws what people typed, with the errors. It takes the
+   * place of `initial`.
+   */
+  readonly from?: Posted | undefined
+  /** The messages of this form. They go over the `trans` of `init` and `extend`, one message at a time. */
   readonly trans?: TransInput | undefined
 }
 
@@ -88,7 +97,10 @@ export type FieldPart = {
 
 /** Parts are functions that take one of your elements and return it wired up: `submit(h.button).children("Save")`. */
 export type FormParts<T, E> = {
-  /** The `<form>`, required: `root(h.form)`. Without it nothing submits. */
+  /**
+   * The `<form>`, required: `root(h.form)`. Without it nothing submits. It gets `method="post"`, unless you set another
+   * one: until the page's code has loaded, a GET would write the values in the address.
+   */
   readonly root: View.Part<"form", []>
   /**
    * The submit button. While saving, it gets `aria-disabled` and `data-loading`, and presses are ignored. Never add
@@ -186,6 +198,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 
 const FormModel = Schema.Struct({
   session: sessionSchema<ValidationIssue>(),
+  /** Kept here, since the browser goes on from the state of the server without its `from`. */
+  isPosted: Schema.Boolean,
   saving: Schema.Boolean,
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
@@ -235,6 +249,16 @@ const mayLeaveOut = (collected: ReadonlyArray<Report>) => {
 }
 
 const Root = Html.ref("OmegaForm", "form")
+
+/** Until the code runs the browser submits the form itself, and its default, GET, writes the values in the address. */
+const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
+  View.wrapPart(part, <B extends View.PartTarget<"form">>(element: B): ReturnType<B["attr"]> =>
+    // SAFETY: a builder's `attr` returns the same builder.
+    // HTML ignores the case of a name, so `METHOD` is a method too.
+    part(View.isElementBuilder(element) && Object.keys(element.elementAttrs).some((name) => name.toLowerCase() === "method")
+      ? element
+      : element.attr("method", "post") as B))
+
 const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
 interface Focus {
@@ -268,6 +292,38 @@ const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer
     Effect.as(Component.noop)
   )
 
+const opening = (root: Element) =>
+  "getAnimations" in root && "CSSAnimation" in globalThis
+    ? root.getAnimations({ subtree: true }).flatMap((animation) =>
+        animation instanceof CSSAnimation
+        && animation.animationName === "omega-form-open"
+        && animation.playState !== "finished"
+          ? [animation.finished]
+          : []
+      )
+    : []
+
+const focusSummary = (form: HTMLFormElement, id: string): Effect.Effect<void> => {
+  // No DOM in a test host.
+  if (!("getRootNode" in form)) return Effect.void
+  // SAFETY: the form is on the page, so its root is the document or a shadow root.
+  const page = form.getRootNode() as Document | ShadowRoot
+  const target = page.getElementById(id)
+  if (target === null) return Effect.void
+  const animations = Node.prototype.contains.call(form, target)
+    ? opening(form)
+    : [...opening(form), ...opening(target)]
+  if (animations.length === 0) return Effect.sync(() => target.focus())
+  const before = page.activeElement
+  return Effect.promise(() => Promise.allSettled(animations)).pipe(
+    Effect.andThen(Effect.sync(() => {
+      if (!target.isConnected || target.childElementCount === 0) return
+      const { activeElement, body } = form.ownerDocument
+      if (page.activeElement === before || activeElement === null || activeElement === body) target.focus()
+    }))
+  )
+}
+
 // With a summary on the page people land on it, and its entries take them to each field.
 const FocusErrors = Command.make(
   "OmegaForm.focusErrors",
@@ -279,12 +335,9 @@ const FocusErrors = Command.make(
           Effect.andThen(FormFocusInvalid.make({ ref: Root }).effect)
         )
       : Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
-          Effect.map(Option.map((form) => {
-            // No DOM in a test host.
-            if (!("getRootNode" in form)) return
-            // SAFETY: the form is on the page, so its root is the document or a shadow root.
-            const page = form.getRootNode() as Document | ShadowRoot
-            page.getElementById(summary)?.focus()
+          Effect.flatMap(Option.match({
+            onNone: () => Effect.void,
+            onSome: (form) => focusSummary(form, summary)
           })),
           Effect.as(Component.noop)
         )
@@ -327,17 +380,19 @@ const FocusRow = Command.make(
 )
 
 /** To the form, the provider of any app. */
-export type PageProvider = Component.SharedKey<"OmegaForm.page", unknown>
+export type TextsProvider = Component.SharedKey<"OmegaForm.texts", unknown>
 
-/** The texts that come from a provider of the app: see `pageFrom`. */
-export interface PageTexts {
-  readonly reads: { readonly page: { readonly provider: PageProvider; readonly optional: true } }
-  readonly trans: (reads: { readonly page: unknown }) => Trans | undefined
+/** The texts that come from a provider of the app: see `textsFrom`. The `trans` of the form goes over them. */
+export interface ProviderTexts {
+  /** The fixed messages under those of the provider. */
+  readonly under: Trans | undefined
+  readonly reads: { readonly shared: { readonly provider: TextsProvider; readonly optional: true } }
+  readonly trans: (reads: { readonly shared: unknown }) => Trans | undefined
 }
 
 export type FormOptions<T, A, R> = Texts & {
   readonly save?: SaveWith<T, A, R> | undefined
-  readonly page?: PageTexts | undefined
+  readonly provided?: ProviderTexts | undefined
 }
 
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
@@ -346,7 +401,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   options: FormOptions<T, A, R>,
   classes: Classes
 ) => {
-  const { page, save } = options
+  const { provided, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
   const decoder = decoderFor(issuesFor(schema))
@@ -371,12 +426,12 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   ) => missing.length === 0 ? missing : Arr.intersection(missingIn(state, collected), missing)
 
   const share = (
-    { missing, rejected, removed, saving, session }: typeof FormModel.Type,
+    { isPosted, missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
-    override: TransInput | undefined,
-    reads: { readonly page: unknown }
+    { trans: override }: FormProps<E>,
+    reads: { readonly shared: unknown }
   ): Shared => {
-    const trans = mergeTrans(resolveTrans(override), page === undefined ? baseTrans : page.trans(reads))
+    const trans = mergeTrans(resolveTrans(override), mergeTrans(baseTrans, provided?.trans(reads)))
     const fields = fieldsIn(session.state, collected)
     const whole = new Set(session.shown.length === 0 ? [] : fields.map(({ path }) => path))
     const known = [
@@ -415,6 +470,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       messages: messagesByPath(errors),
       isValid: reported.length > 0 || (session.isValid === true && unfilledNow.length > 0) ? false : session.isValid,
       saving,
+      isPosted,
       removed,
       trans,
       fields,
@@ -432,6 +488,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
+    from: Schema.optional(Schema.declare((_): _ is Posted => true)),
     trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
   })
 
@@ -441,20 +498,21 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     model: FormModel,
     message: FormMessage,
     events: Events,
-    // SAFETY: only `page.trans` looks at what it reads. Without `page`, `reads` isn't even there.
-    reads: (page?.reads ?? {}) as PageTexts["reads"],
+    // SAFETY: only `provided.trans` looks at what it reads. Without `provided`, `reads` isn't even there.
+    reads: (provided?.reads ?? {}) as ProviderTexts["reads"],
     shares: {
-      value: ({ collected, model, props, reads }): Shared => share(model, collected, props.trans, reads),
+      value: ({ collected, model, props, reads }): Shared => share(model, collected, props, reads),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
     restore: false
   }).make({
     init: ($) => ({
-      session: startSession<ValidationIssue>(root, $.props.initial),
+      session: $.props.from?.session ?? startSession<ValidationIssue>(root, $.props.initial),
+      isPosted: $.props.from !== undefined,
       saving: false,
       sent: undefined,
-      rejected: [],
+      rejected: $.props.from?.rejected ?? [],
       missing: [],
       removed: undefined
     }),
@@ -562,7 +620,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
-      const form = share(model, p.collected, p.props.trans, p.reads)
+      const form = share(model, p.collected, p.props, p.reads)
       const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>
@@ -577,7 +635,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         removed: (path) => FormMessage.RemovedRow({ path })
       }, form.summary ?? p.id("rows"))
       return {
-        root: p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())),
+        root: postedByDefault(
+          p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm()))
+        ),
         submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
         clear: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedClear())),

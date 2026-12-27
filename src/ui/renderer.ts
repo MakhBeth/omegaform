@@ -139,7 +139,7 @@ export interface Field<V> {
   readonly control: <R>(builder: { readonly attrs: (attributes: Attrs) => R }) => R
   /** What `control` applies, for a control inside a component: passed as a prop, applied to its focusable element. */
   readonly attrs: Attrs
-  /** The ones given to `extend`. */
+  /** The ones given to `init` and `extend`. */
   readonly classes: Classes
   /**
    * Adds the label, hint, error and tip. With `labelBeside`, give the control a key so it doesn't lose focus when a
@@ -154,7 +154,7 @@ export interface Renderer<V> {
 
 /**
  * Defines a custom control that edits a `V`: the encoded value of the field, or the value inside a `Redacted`. Register
- * it under a name in the `inputs` of `extend`, then select it with `kind`.
+ * it under a name in the `inputs` of `init`, then select it with `kind`.
  *
  * @example
  * ```ts
@@ -167,7 +167,7 @@ export interface Renderer<V> {
  *   )
  * )
  *
- * const form = OmegaForm.extend({ inputs: { code } })
+ * const form = OmegaForm.init({ inputs: { code } })
  * ```
  */
 export const renderer = <V>(render: Renderer<V>["render"]): Renderer<V> => ({ render })

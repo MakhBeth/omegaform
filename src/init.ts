@@ -2,19 +2,20 @@ import type { Schema } from "effect"
 import type { Component } from "effect/ui"
 import type { At, Path } from "./core/path.ts"
 import type { Initial } from "./core/shape.ts"
-import type { TransInput } from "./core/trans.ts"
+import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
 import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
 import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
-import { formFor, FormMessage, type FormOptions, type PageTexts, type SaveWith } from "./ui/form.ts"
+import { formFor, FormMessage, type FormOptions, type ProviderTexts, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { builtins } from "./ui/inputs/index.ts"
-import { type AnyTransFrom, pageFrom, type TransFrom } from "./ui/page.ts"
+import { type AnyTransFrom, isFrom, textsFrom, type TransFrom } from "./ui/trans-from.ts"
 import type { AnyRenderer, Builtins, Inputs, Merge, Overrides, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
 import { wrapperWith } from "./ui/wrapper.ts"
 
 export type { DateParts } from "./core/date.ts"
+export { type Posted, type PostedEntries, read, type Read } from "./core/posted.ts"
 export type { Choice, ChoiceOption, ChoiceTexts, FieldOption } from "./core/options.ts"
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
 export type { Classes } from "./ui/classes.ts"
@@ -47,7 +48,7 @@ interface Setup<Reg> {
   readonly wrapper: Wrapper | undefined
   readonly errors: SummaryView | undefined
   readonly trans?: TransInput | undefined
-  readonly page?: PageTexts | undefined
+  readonly provided?: ProviderTexts | undefined
 }
 
 const componentsFor = <const Name extends string, T, E, A, R, Reg>(
@@ -60,6 +61,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
   return {
+    /** The schema given to `make`, for `OmegaForm.read`. */
+    schema,
     /**
      * The form. Its `view` receives the parts to attach to your markup. `Input`, `AutoGen`, `Errors` and `Status` work
      * only inside it.
@@ -97,7 +100,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
      * ```
      */
     // `P extends Path<E>` would stop TypeScript on a 1000-field schema (TS2589).
-    write: <const P extends string>(path: P & Path<E>, value: Initial<At<E, P>>) =>
+    // With one field TypeScript infers nothing for `P`, and takes the default: the path of that field.
+    write: <const P extends string = Path<E>>(path: P & Path<E>, value: Initial<At<E, P>>) =>
       FormMessage.ChangedField({ path, value }),
     /**
      * One field, with its label, hint, tip and error. The schema chooses the control; `kind` selects another control
@@ -201,7 +205,7 @@ export interface Make<Reg, Needs = never> {
   ): Components<Name, T, E, T, Needs, Reg>
 }
 
-type BaseOptions = {
+type LookOptions = {
   /** Renders the markup around each control: label, hint, error and tip. */
   readonly wrapper?: Wrapper
   /** Renders the content of `Errors` when there are errors to fix. */
@@ -210,7 +214,15 @@ type BaseOptions = {
   readonly classes?: Classes
 }
 
-type TransOption<P extends Component.Shared.Provider> = {
+type BaseOptions = LookOptions & {
+  /**
+   * Translations: messages by key, or an i18n library function. Omitted keys stay as in the base, or in English. For a
+   * language that changes while the page is open, pass `{ from, texts }`.
+   */
+  readonly trans?: TransInput
+}
+
+type FromOptions<P extends Component.Shared.Provider> = LookOptions & {
   /**
    * For an app in several languages: `from` is the provider that already shares the language, and `texts` turns what it
    * shares into messages. When it changes, so do labels and visible errors, and what people typed stays. A form
@@ -220,7 +232,7 @@ type TransOption<P extends Component.Shared.Provider> = {
    *
    * @example
    * ```ts
-   * OmegaForm.extend({ trans: { from: Settings, texts: ({ language }) => dictionaries[language] } })
+   * OmegaForm.init({ trans: { from: Settings, texts: ({ language }) => dictionaries[language] } })
    * ```
    */
   readonly trans: TransFrom<P>
@@ -234,59 +246,54 @@ type InputsOption<I> = {
   readonly inputs: I & Overrides<I>
 }
 
-/** What forms have in common. It never changes: `extend` returns a new one. */
+type NoInputs = { readonly inputs?: never }
+
+/** The settings that forms share. It never changes: `extend` returns a new one. */
 export interface Base<Reg, Needs = never> {
   readonly make: Make<Reg, Needs>
   readonly extend: Extend<Reg, Needs>
 }
 
-// Overloads, so the registry the compiler sees is the one passed. The ones with `trans` only add its provider.
+// Overloads, so the registry the compiler sees is the one passed. The ones with a provider only add it to `Needs`.
 export interface Extend<Reg, Needs = never> {
   <const I extends Readonly<Record<string, AnyRenderer>>, P extends Component.Shared.Provider>(
-    options: BaseOptions & InputsOption<I> & TransOption<P>
+    options: FromOptions<P> & InputsOption<I>
   ): Base<Merge<Reg, I>, Component.Shared.Of<P>>
-  <P extends Component.Shared.Provider>(
-    options: BaseOptions & TransOption<P> & { readonly inputs?: never }
-  ): Base<Reg, Component.Shared.Of<P>>
+  <P extends Component.Shared.Provider>(options: FromOptions<P> & NoInputs): Base<Reg, Component.Shared.Of<P>>
   /**
-   * Creates a base for forms that share a `wrapper`, an error summary or classes. A base extends another one: what is
-   * given later wins, and `classes` are merged by key.
+   * Creates another base from this one, for a group of forms that needs more. What is given later wins: key by key for
+   * `trans`, `classes` and `inputs`, whole for `wrapper` and `errors`.
    *
    * @example
    * ```ts
-   * // form.ts
-   * export const form = OmegaForm.extend({ classes: { label: "font-medium" } })
-   *
-   * // signup.ts
-   * const SignupForm = form.make("SignupForm", Signup)
+   * export const form = OmegaForm.init({ trans: italian })
+   * export const adminForm = form.extend({ classes: { label: "font-medium" } }) // still in Italian
    * ```
    */
-  (options: BaseOptions & { readonly inputs?: never; readonly trans?: never }): Base<Reg, Needs>
+  (options: BaseOptions & NoInputs): Base<Reg, Needs>
   /**
-   * Creates a base for forms that share custom inputs. A base extends another one: what is given later wins, and
-   * `inputs` and `classes` are merged by key.
+   * Creates another base from this one, with more custom inputs. What is given later wins: key by key for `trans`,
+   * `classes` and `inputs`, whole for `wrapper` and `errors`.
    *
    * @example
    * ```ts
-   * export const form = OmegaForm.extend({ inputs: { rating } })
-   * export const reviewForm = form.extend({ inputs: { stars } })
-   *
-   * ReviewForm.Input(h, "score", { kind: "rating" }) // made with either
+   * export const form = OmegaForm.init({ inputs: { rating } })
+   * export const adminForm = form.extend({ inputs: { color } }) // has rating and color
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
-    options: BaseOptions & InputsOption<I> & { readonly trans?: never }
+    options: BaseOptions & InputsOption<I>
   ): Base<Merge<Reg, I>, Needs>
 }
 
-type InitOptions = BaseOptions & {
-  /** Translations: messages by key, or an i18n library function. Omitted keys stay in English. */
-  readonly trans?: TransInput
-}
-
 export interface Init {
+  <const I extends Readonly<Record<string, AnyRenderer>>, P extends Component.Shared.Provider>(
+    options: FromOptions<P> & InputsOption<I>
+  ): Base<Merge<Builtins, I>, Component.Shared.Of<P>>
+  <P extends Component.Shared.Provider>(options: FromOptions<P> & NoInputs): Base<Builtins, Component.Shared.Of<P>>
   /**
-   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
+   * Creates the settings that an app's forms share, not a form: `make` creates each form from them. Call it once, in a
+   * module that every form imports. A form that shares nothing needs only `OmegaForm.make`.
    *
    * @example
    * ```ts
@@ -297,26 +304,28 @@ export interface Init {
    * const SignupForm = form.make("SignupForm", Signup)
    * ```
    */
-  (options?: InitOptions & { readonly inputs?: never }): { readonly make: Make<Builtins> }
+  (options?: BaseOptions & NoInputs): Base<Builtins>
   /**
-   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
+   * Creates the settings that an app's forms share, with custom inputs. Call it once, in a module that every form
+   * imports.
    *
    * @example
    * ```ts
-   * export const form = OmegaForm.init({ inputs: { rating }, trans: { "form.optional": "opzionale" } })
+   * export const form = OmegaForm.init({ inputs: { rating } })
    *
+   * const ReviewForm = form.make("ReviewForm", Review)
    * ReviewForm.Input(h, "score", { kind: "rating" })
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
-    options: InitOptions & InputsOption<I>
-  ): { readonly make: Make<Merge<Builtins, I>> }
+    options: BaseOptions & InputsOption<I>
+  ): Base<Merge<Builtins, I>>
 }
 
 const makeWith = <Reg>({
   classes,
   errors = summaryWith(classes),
-  page,
+  provided,
   registry,
   trans,
   wrapper = wrapperWith(classes)
@@ -328,38 +337,42 @@ const makeWith = <Reg>({
   ) =>
     componentsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
-      page,
+      provided,
       i18nNamespace: options?.i18nNamespace,
       save: options?.save
     })
 
-type AnyOptions = BaseOptions & { readonly inputs?: Readonly<Record<string, AnyRenderer>> }
+type AnyOptions = LookOptions & {
+  readonly inputs?: Readonly<Record<string, AnyRenderer>>
+  readonly trans?: TransInput | AnyTransFrom
+}
 
+/** Fixed messages go over those of a provider. A provider goes over the fixed ones, and replaces the one before. */
+const textsOver = <Reg>({ provided, trans: before }: Setup<Reg>, trans: AnyOptions["trans"]) =>
+  isFrom(trans)
+    ? { trans: undefined, provided: textsFrom(trans, mergeTrans(resolveTrans(before), provided?.under)) }
+    : { trans: mergeTrans(resolveTrans(trans), resolveTrans(before)), provided }
+
+// Each option is read by name: a spread would lose the methods of a class instance.
 const over = <Reg>(
   setup: Setup<Reg>,
-  { classes, errors = setup.errors, inputs, wrapper = setup.wrapper }: AnyOptions
+  { classes, errors = setup.errors, inputs, trans, wrapper = setup.wrapper }: AnyOptions
 ) => ({
-  ...setup,
+  ...textsOver(setup, trans),
   wrapper,
   errors,
   registry: { ...setup.registry, ...inputs },
   classes: { ...setup.classes, ...classes }
 })
 
-type ExtendOptions = AnyOptions & { readonly trans?: AnyTransFrom | undefined }
-
-const extendWith = <Reg>(setup: Setup<Reg>): Extend<Reg> => ({ trans, ...options }: ExtendOptions) => {
-  const next = { ...over(setup, options), page: trans === undefined ? setup.page : pageFrom(trans) }
-  return { make: makeWith(next), extend: extendWith(next) }
-}
+const baseWith = <Reg>(setup: Setup<Reg>): Base<Reg> => ({
+  make: makeWith(setup),
+  extend: (options: AnyOptions) => baseWith(over(setup, options))
+})
 
 const defaults: Setup<Builtins> = { registry: builtins, classes: {}, wrapper: undefined, errors: undefined }
 
-// Marked, so a bundler drops the one an app doesn't use.
+// Marked, so a bundler drops it from an app that only uses `init`.
 export const make: Make<Builtins> = /* @__PURE__ */ makeWith(defaults)
 
-export const extend: Extend<Builtins> = /* @__PURE__ */ extendWith(defaults)
-
-export const init: Init = ({ trans, ...options }: AnyOptions & { readonly trans?: TransInput } = {}) => ({
-  make: makeWith({ ...over(defaults, options), trans })
-})
+export const init: Init = (options: AnyOptions = {}) => baseWith(over(defaults, options))

@@ -12,10 +12,10 @@ Every field in a box. The wrapper draws what is around the control: the label, t
 
 ## Replace the wrapper
 
-Pass `wrapper` to `extend`: it applies to every field of every form made there.
+Pass `wrapper` to `init`: it applies to every field of every form made there.
 
 ```ts
-const form = OmegaForm.extend({
+const form = OmegaForm.init({
   wrapper: (h, { id, label, labelBeside, labelId /* … */ }, control) => {
     const name = h.label.attrs({ id: labelId, for: id }).children(label)
     return h.section(
