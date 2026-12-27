@@ -114,6 +114,12 @@ export interface Field<V> {
   readonly saving: boolean
   /** As the draft holds it: data from outside the form may not match `V`. */
   readonly value: V | null | undefined
+  /**
+   * Changes when the field starts again: after a reset, or from a new `initial` or the answer of a save with
+   * `followInitial`. A control that keeps the text as it was typed, such as `1.50` for `1.5`, drops it then, also when
+   * the value is the same.
+   */
+  readonly start: number
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
   /** Text that isn't a number or a time yet, such as `-` or `9:`. `value` is `undefined` meanwhile. */

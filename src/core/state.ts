@@ -244,6 +244,65 @@ export const follow = (root: Node, state: FormState, initial: unknown): FormStat
   return { ...next, ...keys, blanks: next.startBlanks.map((path) => rowPath(keys.rowKeys, path)) }
 }
 
+type Fields = Readonly<Record<string, unknown>>
+
+const isFields = (value: unknown): value is Fields =>
+  Predicate.isObject(value) && Object.getPrototypeOf(value) === Object.prototype
+
+interface Rebased {
+  readonly value: unknown
+  /** The paths where `mine` stays. None is inside a list. */
+  readonly kept: ReadonlyArray<string>
+}
+
+/** `theirs`, with what changed in `mine` since `base`. A list, or a union on another branch, stays whole. */
+const rebase = (base: unknown, mine: unknown, theirs: unknown, path: string): Rebased => {
+  if (Equal.equals(mine, base)) return { value: theirs, kept: [] }
+  const isSame = isFields(base) && isFields(mine) && isFields(theirs)
+    && mine["_tag"] === base["_tag"] && mine["_tag"] === theirs["_tag"]
+  if (!isSame) return { value: mine, kept: [path] }
+  const kept: Array<string> = []
+  const value: Record<string, unknown> = {}
+  for (const key of new Set([...Object.keys(theirs), ...Object.keys(mine), ...Object.keys(base)])) {
+    const isMissing = !Object.hasOwn(mine, key)
+    if (isMissing && Object.hasOwn(base, key)) {
+      kept.push(child(path, key))
+    } else if (isMissing || Object.hasOwn(theirs, key)) {
+      const inside = rebase(base[key], mine[key], theirs[key], child(path, key))
+      value[key] = inside.value
+      kept.push(...inside.kept)
+    } else if (!Equal.equals(mine[key], base[key])) {
+      value[key] = mine[key]
+      kept.push(child(path, key))
+    }
+  }
+  return { value, kept }
+}
+
+/** Starts from another `initial` and keeps the edits made since `baseline`, which it names in `kept`. */
+export const adopt = (
+  root: Node,
+  state: FormState,
+  initial: unknown
+): { readonly state: FormState; readonly kept: ReadonlyArray<string> } => {
+  const { draft: baseline, startBlanks } = init(root, initial)
+  const { kept, value: draft } = rebase(state.baseline, state.draft, baseline, "")
+  const isOther = (path: string, rows: unknown) => !Equal.equals(get(state.draft, path), rows)
+  const keys = reconcile(draft, state.rowKeys, state.nextKey, isOther)
+  const isKept = (path: string) => kept.some((around) => contains(around, path))
+  const blanks = [
+    ...state.blanks.filter(isKept),
+    ...startBlanks.filter((path) => !isKept(path)).map((path) => rowPath(keys.rowKeys, path))
+  ]
+  return { state: { ...state, draft, baseline, startBlanks, ...keys, blanks }, kept }
+}
+
+/** Whether a form that starts from `initial` starts where this one did. */
+export const isStart = (root: Node, state: FormState, initial: unknown): boolean => {
+  const { draft, startBlanks } = init(root, initial)
+  return Equal.equals(draft, state.baseline) && Equal.equals(startBlanks, state.startBlanks)
+}
+
 /** What was `sent` is the new start. An edit made since then isn't saved, so the form stays dirty. */
 export const saved = (state: FormState, sent: FormState): FormState => ({
   ...state,

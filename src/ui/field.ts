@@ -41,6 +41,8 @@ export interface Shared {
   }>
   /** The start of the ids of `add`: the id of the summary, when there is one. */
   readonly summary: string | undefined
+  /** How often the field at `path` started again. */
+  readonly startAt: (path: string) => number
   /** The `labelMap` of every `AutoGen`, by name. */
   readonly labels: Readonly<Record<string, string | undefined>>
   /** Whether every `AutoGen` of the form leaves a name out. `false` without any. */

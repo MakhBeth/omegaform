@@ -139,6 +139,43 @@ layer(Layer.mergeAll(TestHost.layer(), SavePrice.layer), { buildPerTest: true })
       yield* play.expect(output).toHaveText("1 dirty")
     }))
 
+  it.effect("gives the revision to an edit made while it saves, for the next save", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(amount, "20.00")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* accept(german("20", 2))
+      yield* play.expect(amount).toHaveValue("written")
+      yield* play.expect(output).toHaveText("2 dirty")
+      yield* play.click(button("Save"))
+      assert.deepStrictEqual(sent, [german("20.00", 1), german("written", 2)])
+    }))
+
+  it.effect("is where a reset goes after such an edit", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(amount, "20.00")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* accept(german("20", 2))
+      yield* play.click(button("Reset"))
+      yield* play.expect(amount).toHaveValue("20")
+      yield* play.expect(output).toHaveText("2")
+    }))
+
+  it.effect("stays the start when somebody else saves before the edit does", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(amount, "19.950")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* accept(german("19.95", 1))
+      yield* play.click(button("Load"))
+      yield* play.expect(amount).toHaveValue("written")
+      yield* play.expect(output).toHaveText("1 dirty")
+    }))
+
   it.effect("takes the place of an initial from before the save", () =>
     Effect.gen(function*() {
       const play = yield* open()

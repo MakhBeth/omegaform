@@ -4,12 +4,14 @@ import { pendingNumber } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
 import {
   addRow,
+  adopt,
   change,
   clearField,
   follow,
   indexPath,
   init,
   isDirty,
+  isStart,
   rejections,
   removeRow,
   reset,
@@ -515,5 +517,48 @@ describe("follow", () => {
     assert.isFalse(isDirty(same))
     const other = follow(root, before, { name: "Ada", users: [{ email: "x@y.z", phones: ["1"] }] })
     assert.notStrictEqual(rowPath(other.rowKeys, "users.0"), rowPath(before.rowKeys, "users.0"))
+  })
+})
+
+describe("adopt", () => {
+  const user = (email: string) => ({ email, phones: ["1"] })
+  const start = { name: "Ada", score: 1, users: [user("a@b.c")] }
+
+  it("keeps what changed, and takes the rest", () => {
+    const state = change(root, init(root, start), "name", "Grace")
+    const { kept, state: next } = adopt(root, state, { name: "ADA", score: 2, users: [user("x@y.z")] })
+    assert.deepStrictEqual(next.draft, { name: "Grace", score: 2, users: [user("x@y.z")] })
+    assert.deepStrictEqual(kept, ["name"])
+    assert.isTrue(isDirty(next))
+    assert.deepStrictEqual(reset(next).draft, { name: "ADA", score: 2, users: [user("x@y.z")] })
+  })
+
+  it("keeps a changed list whole, with its rows", () => {
+    const state = change(root, init(root, { ...start, users: [user("a"), user("b")] }), "users.1.email", "c")
+    const { kept, state: next } = adopt(root, state, { name: "Ada", score: 2, users: [user("A")] })
+    assert.deepStrictEqual(next.draft, { name: "Ada", score: 2, users: [user("a"), user("c")] })
+    assert.deepStrictEqual(kept, ["users"])
+    assert.strictEqual(rowPath(next.rowKeys, "users.1"), rowPath(state.rowKeys, "users.1"))
+  })
+
+  it("keeps a union on another branch whole", () => {
+    const Owner = Schema.Struct({
+      pet: Schema.Union([
+        Schema.TaggedStruct("Cat", { lives: Schema.Finite }),
+        Schema.TaggedStruct("Dog", { breed: Schema.String })
+      ]),
+      revision: Schema.Finite
+    })
+    const owner = describeSchema(Owner)
+    const state = change(owner, init(owner, { pet: { _tag: "Cat", lives: 9 }, revision: 1 }), "pet._tag", "Dog")
+    const { kept, state: next } = adopt(owner, state, { pet: { _tag: "Cat", lives: 8 }, revision: 2 })
+    assert.deepStrictEqual(next.draft, { ...state.draft as object, revision: 2 })
+    assert.deepStrictEqual(kept, ["pet"])
+  })
+
+  it("knows the same start", () => {
+    const state = change(root, init(root, start), "name", "Grace")
+    assert.isTrue(isStart(root, state, { ...start }))
+    assert.isFalse(isStart(root, state, { ...start, score: 2 }))
   })
 })

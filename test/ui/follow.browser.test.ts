@@ -1,4 +1,4 @@
-import { Effect, Exit, Schema, Scope } from "effect"
+import { Deferred, Effect, Exit, Schema, Scope } from "effect"
 import { Command } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { expect, it } from "vitest"
@@ -90,3 +90,127 @@ it("the answer of a save leaves the focus on the button", async () => {
   await Effect.runPromise(Scope.close(scope, Exit.void))
   container.remove()
 })
+
+const Stock = Schema.Struct({ count: Schema.NonEmptyString, weight: Schema.Finite, revision: Schema.Finite })
+type Stock = typeof Stock.Type
+
+let sent: Array<number> = []
+let answer = Deferred.makeUnsafe<Stock>()
+
+class SaveStock extends Command.Service<SaveStock>()("SaveStock", {
+  args: { stock: Stock },
+  success: Stock,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = this.toLayer(({ stock }) =>
+    Effect.suspend(() => {
+      sent.push(stock.revision)
+      return Deferred.await(answer)
+    })
+  )
+}
+
+const starting = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(f.control(h.input.attr("data-start", String(f.start))).value(f.value ?? "")
+    .on("input", ({ value }) => f.change(value)))
+)
+const StockForm = OmegaForm.init({ inputs: { starting } }).make("StockForm", Stock, {
+  save: (stock) => SaveStock.make({ stock }),
+  followInitial: (stock) => stock
+})
+const StockPage = Html.component({ name: "StockPage", props: Stock, model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    StockForm.Form(h, {
+      props: { initial: h.props },
+      view: ({ reset, root, submit }) =>
+        root(h.form).children(
+          StockForm.Input(h, "count", { kind: "starting" }),
+          StockForm.Input(h, "weight"),
+          reset(h.button).children("Reset"),
+          submit(h.button).children("Save")
+        )
+    })
+})
+
+const stock = (count: string, revision: number, weight = 1.5): Stock => ({ count, revision, weight })
+const count = page.getByRole("textbox", { name: "Count" })
+const weight = page.getByRole("textbox", { name: "Weight" })
+const saveStock = page.getByRole("button", { name: "Save" })
+const respond = (value: Stock) => {
+  const pending = answer
+  answer = Deferred.makeUnsafe()
+  Effect.runSync(Deferred.succeed(pending, value))
+}
+
+const withStock = async (use: (setProps: (props: Stock) => void, container: HTMLElement) => Promise<void>) => {
+  sent = []
+  answer = Deferred.makeUnsafe()
+  const container = document.createElement("div")
+  document.body.append(container)
+  const scope = Scope.makeUnsafe()
+  const mount = BrowserHost.mountEffect(StockPage, stock("1", 3), container)
+  const root = Effect.runSync(Scope.provide(Effect.provide(mount, SaveStock.layer), scope))
+  await use((props) => root.setProps(props), container)
+  await Effect.runPromise(Scope.close(scope, Exit.void))
+  container.remove()
+}
+
+it("an edit in the same instant as the submit goes out with the new revision", () =>
+  withStock(async (_, container) => {
+    await count.fill("2")
+    const input = container.querySelector<HTMLInputElement>("[data-start]")!
+    container.querySelector("form")!.requestSubmit()
+    input.value = "3"
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+    await expect.poll(() => sent).toEqual([3])
+    respond(stock("2", 4))
+    await expect.element(count).toBeEnabled()
+    await expect.element(count).toHaveValue("3")
+    // What people wrote meanwhile didn't start again.
+    await expect.element(count).toHaveAttribute("data-start", "0")
+    await saveStock.click()
+    await expect.poll(() => sent).toEqual([3, 4])
+    respond(stock("3", 5))
+    await expect.element(count).toHaveAttribute("data-start", "2")
+  }))
+
+it("a control knows when its field starts again, also from the same value", () =>
+  withStock(async (setProps) => {
+    await expect.element(count).toHaveAttribute("data-start", "0")
+    await count.fill("2")
+    setProps(stock("9", 9))
+    await expect.element(count).toHaveValue("2")
+    await expect.element(count).toHaveAttribute("data-start", "0")
+    await page.getByRole("button", { name: "Reset" }).click()
+    await expect.element(count).toHaveValue("9")
+    await expect.element(count).toHaveAttribute("data-start", "1")
+    await saveStock.click()
+    respond(stock("9", 10))
+    await expect.element(count).toHaveAttribute("data-start", "2")
+    await expect.element(count).toHaveValue("9")
+  }))
+
+it("the number input drops the text as it was typed once the form takes the answer", () =>
+  withStock(async () => {
+    await weight.fill("1.500")
+    await expect.element(weight).toHaveValue("1.500")
+    await saveStock.click()
+    respond(stock("1", 4))
+    await expect.element(weight).toHaveValue("1.5")
+  }))
+
+it("takes a waiting initial once people undo their edit and leave the field", () =>
+  withStock(async (setProps) => {
+    await count.fill("12")
+    setProps(stock("7", 4))
+    await count.fill("1")
+    await expect.element(count).toHaveFocus()
+    await expect.element(count).toHaveValue("1")
+    await userEvent.keyboard("{Tab}")
+    await expect.element(count).toHaveValue("7")
+    await expect.element(weight).toHaveFocus()
+    await saveStock.click()
+    await expect.poll(() => sent).toEqual([4])
+  }))

@@ -52,7 +52,7 @@ ProfileForm.Form(h, { props: { initial: profile }, /* … */ })
 - **Something is unsaved, or being saved:** everything stays, also the fields the page doesn't draw, such as a revision. The server can then refuse the save as out of date, and people keep what they wrote.
 - **After a save:** the form is clean, so it takes the values the server sends back.
 - **After `reset`:** it starts from the newest `initial`.
-- **People undo their edits by hand:** the form doesn't change under their fingers. It takes the newest `initial` when the next one comes, or when a save is refused.
+- **People undo their edits by hand:** the form doesn't change under their fingers. It takes the newest `initial` when they leave the field.
 
 ### What the server made of the values
 
@@ -66,6 +66,10 @@ const PriceForm = form.make("PriceForm", Price, {
 ```
 
 The function gets what `save` succeeded with, then the value that was sent, and returns the new `initial`, encoded. Return `undefined` when the answer doesn't have it. The form takes it at once, before the page has read anything, so the next save already has the new revision.
+
+An edit can slip in right after the submit, before the fields are disabled. It stays, and everything else comes from the answer. A list with such an edit stays whole.
+
+A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.
 
 With `followInitial: true`, people can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Finish `save` only after the page has read them, or give the function.
 
