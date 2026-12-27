@@ -575,7 +575,9 @@ it("a custom summary", async () => {
 
 it("the ring of the summary", async () => {
   styles()
-  expectRing(mark(await failed(), "summary"))
+  const first = mark(await failed(), "summary")
+  await expect.poll(() => document.activeElement).toBe(first)
+  expectRing(first)
   await cleanups.pop()?.()
   const form = await mount([text])
   find(form, "input:not([type=hidden])").focus()
@@ -754,23 +756,56 @@ it("an error and the summary fade in once", async () => {
   expect(started).toEqual(["error", "errors"])
 })
 
-it("an error opens from no height", async () => {
+it("an error and the summary open from no height, and the summary does not reopen on blur", async () => {
   styles()
   const form = await mount([text])
-  const opened = new Map<string, number>()
+  const opened: Array<[string, number]> = []
   form.addEventListener("animationstart", ({ animationName, target }) => {
     if (animationName !== "omega-form-open" || !(target instanceof HTMLElement)) return
     for (const animation of target.getAnimations()) {
       animation.pause()
       animation.currentTime = 0
     }
-    opened.set(target.dataset.omegaForm ?? "", target.getBoundingClientRect().height)
+    opened.push([target.dataset.omegaForm ?? "", target.getBoundingClientRect().height])
     expect.soft(look(target).overflowY).toBe("clip")
     for (const animation of target.getAnimations()) animation.finish()
   })
   await save.click()
-  await expect.poll(() => Object.fromEntries(opened)).toEqual({ error: 0 })
+  const summary = mark(form, "summary")
+  await expect.poll(() => document.activeElement).toBe(summary)
+  expect(opened).toHaveLength(2)
+  expect(Object.fromEntries(opened)).toEqual({ error: 0, summary: 0 })
   expect(mark(form, "error").getBoundingClientRect().height).toBeGreaterThan(10)
+  expect(summary.getBoundingClientRect().height).toBeGreaterThan(50)
+  await userEvent.click(find(summary, "a"))
+  await expect.poll(() => document.activeElement).toBe(find(form, "input"))
+  await frame()
+  await frame()
+  expect(opened).toHaveLength(2)
+})
+
+it("an error element starts empty and takes no space until filled, or reserves space without shift", async () => {
+  styles()
+  const plain = await mount([text, (h) => Input(h, "free")])
+  const empty = mark(plain, "error")
+  expect(empty.matches(":empty")).toBe(true)
+  expect(empty.getBoundingClientRect().height).toBe(0)
+  expect(running()).toEqual([])
+  await cleanups.pop()?.()
+  await cleanups.pop()?.()
+
+  styles({
+    after: `
+      [data-omega-form="error"] { min-height: 1lh; margin-block-start: var(--omega-space-1); }
+      [data-omega-form="error"]:not(:empty) { animation-name: omega-form-appear; }
+    `
+  })
+  const reserved = await mount([text, (h) => Input(h, "free")])
+  const second = find(reserved, "[name=free]")
+  const before = second.getBoundingClientRect().top
+  await save.click()
+  await expect.poll(() => mark(reserved, "error").textContent).toBe("Enter a value")
+  expect(second.getBoundingClientRect().top).toBe(before)
 })
 
 it("the summary is all on the screen once open", async () => {
@@ -802,7 +837,7 @@ for (const [name, reduced, style] of [
     expect(running()).toEqual([])
     await userEvent.keyboard("{Escape}")
     await save.click()
-    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]").length).toBe(2)
+    await expect.poll(() => form.querySelectorAll("[data-omega-form=error]:not(:empty)").length).toBe(2)
     expect(running()).toEqual([])
     await cleanups.pop()?.()
     const submit = await mountSaving(style)
