@@ -65,7 +65,7 @@
     "bench": "node bench/run.ts",
     "bench:agent": "node bench/agent/eval.ts",
     "verify": "pnpm check && pnpm lint && pnpm lint:anti-slop && pnpm test",
-    "build": "rm -rf dist/package && tsc -p tsconfig.build.json && cp src/ui/omega-form.css dist/package/ui/",
+    "build": "rm -rf dist/package && tsc -p tsconfig.build.json && node scripts/mark-pure.js && cp src/ui/omega-form.css dist/package/ui/",
     "prepack": "pnpm build",
     "verify:package": "bash scripts/verify-package.sh",
     "storybook": "storybook dev -p 6006",
