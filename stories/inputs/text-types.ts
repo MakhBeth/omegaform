@@ -41,7 +41,7 @@ export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.S
             attrs: { autocomplete: "new-password" }
           }),
           ProfileForm.Input(h, "bio", { kind: "textarea", tip: "Several lines: Enter starts a new one." }),
-          // The next four are built in, and shorthand for `attrs`. `inputs` in `extend` replaces them.
+          // The next four are built in, and shorthand for `attrs`. `inputs` in `init` replaces them.
           ProfileForm.Input(h, "phone", {
             kind: "tel",
             tip: "Phone keypad and autofill, the same as attrs: { type: \"tel\", autocomplete: \"tel\" }."

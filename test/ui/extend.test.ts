@@ -39,7 +39,7 @@ const pageOf = (form: Pick<typeof OmegaForm, "make">, kind?: string) => {
 
 const mount = (form: Pick<typeof OmegaForm, "make">, kind?: string) => HtmlPlay.make(pageOf(form, kind), {})
 
-const first = OmegaForm.extend({
+const first = OmegaForm.init({
   wrapper: section,
   errors: wrong,
   classes: { input: "first", submit: "first" },
@@ -95,8 +95,32 @@ layer(TestHost.layer(), { buildPerTest: true })("a base", (it) => {
 
   it.effect("draws the default parts with the classes of every base", () =>
     Effect.gen(function*() {
-      const play = yield* mount(OmegaForm.extend({ classes: { label: "a" } }).extend({ classes: { field: "b" } }))
+      const play = yield* mount(OmegaForm.init({ classes: { label: "a" } }).extend({ classes: { field: "b" } }))
       yield* play.expect(part("label")).toHaveAttribute("class", "a")
       yield* play.expect(part("field")).toHaveAttribute("class", "b")
+    }))
+
+  it.effect("keeps the translations a later one doesn't change", () =>
+    Effect.gen(function*() {
+      const italian = OmegaForm.init({ trans: { "general.fields.text": "Testo", "validation.empty": "Scrivi qualcosa" } })
+      const later = italian.extend({ trans: { "validation.empty": "Manca" } }).extend({ classes: { field: "b" } })
+      const play = yield* mount(later)
+      yield* play.expect(part("label")).toHaveText("Testo")
+      yield* play.click(part("submit"))
+      yield* play.expect(part("error")).toHaveText("Manca")
+      const before = yield* mount(italian)
+      yield* before.click(part("submit"))
+      yield* before.expect(part("error")).toHaveText("Scrivi qualcosa")
+    }))
+
+  it.effect("reads options that are methods of a class", () =>
+    Effect.gen(function*() {
+      class Theme {
+        wrapper(...[h, , control]: Parameters<OmegaForm.Wrapper>) {
+          return h.section(control)
+        }
+      }
+      yield* (yield* mount(OmegaForm.init(new Theme()))).expect(Locator.tag("section")).toHaveCount(1)
+      yield* (yield* mount(OmegaForm.init().extend(new Theme()))).expect(Locator.tag("section")).toHaveCount(1)
     }))
 })

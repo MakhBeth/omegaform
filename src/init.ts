@@ -1,7 +1,7 @@
 import type { Schema } from "effect"
 import type { At, Path } from "./core/path.ts"
 import type { Initial } from "./core/shape.ts"
-import type { TransInput } from "./core/trans.ts"
+import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
 import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
 import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
@@ -203,6 +203,11 @@ export interface Make<Reg> {
 }
 
 type BaseOptions = {
+  /**
+   * Translations: messages by key, or an i18n library function. Omitted keys stay as in the base, or in English. For a
+   * language that changes while the page is open, use `trans` in the `props` of `Form`.
+   */
+  readonly trans?: TransInput
   /** Renders the markup around each control: label, hint, error and tip. */
   readonly wrapper?: Wrapper
   /** Renders the content of `Errors` when there are errors to fix. */
@@ -219,7 +224,7 @@ type InputsOption<I> = {
   readonly inputs: I & Overrides<I>
 }
 
-/** What forms have in common. It never changes: `extend` returns a new one. */
+/** The settings that forms share. It never changes: `extend` returns a new one. */
 export interface Base<Reg> {
   readonly make: Make<Reg>
   readonly extend: Extend<Reg>
@@ -228,29 +233,24 @@ export interface Base<Reg> {
 // Two overloads, so the registry the compiler sees is the one passed.
 export interface Extend<Reg> {
   /**
-   * Creates a base for forms that share a `wrapper`, an error summary or classes. A base extends another one: what is
-   * given later wins, and `classes` are merged by key.
+   * Creates another base from this one, for a group of forms that needs more. What is given later wins: key by key for
+   * `trans`, `classes` and `inputs`, whole for `wrapper` and `errors`.
    *
    * @example
    * ```ts
-   * // form.ts
-   * export const form = OmegaForm.extend({ classes: { label: "font-medium" } })
-   *
-   * // signup.ts
-   * const SignupForm = form.make("SignupForm", Signup)
+   * export const form = OmegaForm.init({ trans: italian })
+   * export const adminForm = form.extend({ classes: { label: "font-medium" } }) // still in Italian
    * ```
    */
   (options: BaseOptions & { readonly inputs?: never }): Base<Reg>
   /**
-   * Creates a base for forms that share custom inputs. A base extends another one: what is given later wins, and
-   * `inputs` and `classes` are merged by key.
+   * Creates another base from this one, with more custom inputs. What is given later wins: key by key for `trans`,
+   * `classes` and `inputs`, whole for `wrapper` and `errors`.
    *
    * @example
    * ```ts
-   * export const form = OmegaForm.extend({ inputs: { rating } })
-   * export const reviewForm = form.extend({ inputs: { stars } })
-   *
-   * ReviewForm.Input(h, "score", { kind: "rating" }) // made with either
+   * export const form = OmegaForm.init({ inputs: { rating } })
+   * export const adminForm = form.extend({ inputs: { color } }) // has rating and color
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
@@ -258,14 +258,10 @@ export interface Extend<Reg> {
   ): Base<Merge<Reg, I>>
 }
 
-type InitOptions = BaseOptions & {
-  /** Translations: messages by key, or an i18n library function. Omitted keys stay in English. */
-  readonly trans?: TransInput
-}
-
 export interface Init {
   /**
-   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
+   * Creates the settings that an app's forms share, not a form: `make` creates each form from them. Call it once, in a
+   * module that every form imports. A form that shares nothing needs only `OmegaForm.make`.
    *
    * @example
    * ```ts
@@ -276,20 +272,22 @@ export interface Init {
    * const SignupForm = form.make("SignupForm", Signup)
    * ```
    */
-  (options?: InitOptions & { readonly inputs?: never }): { readonly make: Make<Builtins> }
+  (options?: BaseOptions & { readonly inputs?: never }): Base<Builtins>
   /**
-   * Same as `extend`, with the `trans` of every form too. Without `trans`, use `make` and `extend`.
+   * Creates the settings that an app's forms share, with custom inputs. Call it once, in a module that every form
+   * imports.
    *
    * @example
    * ```ts
-   * export const form = OmegaForm.init({ inputs: { rating }, trans: { "form.optional": "opzionale" } })
+   * export const form = OmegaForm.init({ inputs: { rating } })
    *
+   * const ReviewForm = form.make("ReviewForm", Review)
    * ReviewForm.Input(h, "score", { kind: "rating" })
    * ```
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
-    options: InitOptions & InputsOption<I>
-  ): { readonly make: Make<Merge<Builtins, I>> }
+    options: BaseOptions & InputsOption<I>
+  ): Base<Merge<Builtins, I>>
 }
 
 const makeWith = <Reg>(
@@ -308,29 +306,26 @@ const makeWith = <Reg>(
 
 type AnyOptions = BaseOptions & { readonly inputs?: Readonly<Record<string, AnyRenderer>> }
 
+// Each option is read by name: a spread would lose the methods of a class instance.
 const over = <Reg>(
   setup: Setup<Reg>,
-  { classes, errors = setup.errors, inputs, wrapper = setup.wrapper }: AnyOptions
+  { classes, errors = setup.errors, inputs, trans, wrapper = setup.wrapper }: AnyOptions
 ) => ({
-  ...setup,
   wrapper,
   errors,
+  trans: mergeTrans(resolveTrans(trans), resolveTrans(setup.trans)),
   registry: { ...setup.registry, ...inputs },
   classes: { ...setup.classes, ...classes }
 })
 
-const extendWith = <Reg>(setup: Setup<Reg>): Extend<Reg> => (options: AnyOptions) => {
-  const next = over(setup, options)
-  return { make: makeWith(next), extend: extendWith(next) }
-}
+const baseWith = <Reg>(setup: Setup<Reg>): Base<Reg> => ({
+  make: makeWith(setup),
+  extend: (options: AnyOptions) => baseWith(over(setup, options))
+})
 
 const defaults: Setup<Builtins> = { registry: builtins, classes: {}, wrapper: undefined, errors: undefined }
 
-// Marked, so a bundler drops the one an app doesn't use.
+// Marked, so a bundler drops it from an app that only uses `init`.
 export const make: Make<Builtins> = /* @__PURE__ */ makeWith(defaults)
 
-export const extend: Extend<Builtins> = /* @__PURE__ */ extendWith(defaults)
-
-export const init: Init = ({ trans, ...options }: AnyOptions & { readonly trans?: TransInput } = {}) => ({
-  make: makeWith({ ...over(defaults, options), trans })
-})
+export const init: Init = (options: AnyOptions = {}) => baseWith(over(defaults, options))

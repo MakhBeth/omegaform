@@ -36,7 +36,8 @@ tester.run("wrapper-complete", wrapperComplete, {
     init("(h, f, control) => draw(h, f, control)"),
     init("(...all) => draw(...all)"),
     init("(h, { label, ...rest }, control) => h.div(label, drawRest(rest), control)"),
-    "App.init({ wrapper: shared })"
+    "App.init({ wrapper: shared })",
+    "Markdown.extend({ wrapper: (content) => content.trim() })"
   ],
   invalid: [
     {
