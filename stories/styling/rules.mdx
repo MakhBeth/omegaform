@@ -4,11 +4,11 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Rules
 
-Which CSS wins over `omega-form.css`, and what to keep when you change something.
+This page explains which CSS wins over `omega-form.css`, and what you should keep when you change something.
 
 ## 1. CSS outside a layer always wins
 
-Everything in `omega-form.css` is in `@layer omega-form`, with a specificity of zero. Any selector of yours is enough, and never needs `!important`:
+Everything in `omega-form.css` is in `@layer omega-form`, with a specificity of zero. Any selector that you write wins, and you never need `!important`:
 
 ```css
 input {
@@ -16,9 +16,9 @@ input {
 }
 ```
 
-## 2. A reset goes in an earlier layer
+## 2. Put a reset in an earlier layer
 
-A reset outside a layer wins too, and takes away what you wanted to keep. This one undoes the 16px minimum of the controls:
+A reset outside a layer also wins, and it removes styles that you wanted to keep. This one removes the 16px minimum from the controls:
 
 ```css
 /* Wrong */
@@ -39,7 +39,7 @@ Put it in a layer that comes before `omega-form`:
 
 ## 3. Declare the order before the imports
 
-Later layers win. The first line that names them sets the order, so write it at the top of the first CSS file:
+Later layers win. The first line that names the layers sets their order, so write it at the top of the first CSS file:
 
 ```css
 @layer reset, base, omega-form, components, utilities;
@@ -48,11 +48,11 @@ Later layers win. The first line that names them sets the order, so write it at 
 - Before `omega-form`: resets and rules on plain elements, such as `input` or `p`
 - After it: your components and utility classes
 
-Without that line, the order is the one of the imports.
+Without that line, the layers follow the order of the imports.
 
 ## 4. A token holds a value, not a link to another token
 
-A token of `:root` that reads another variable takes the value that variable has **on `:root`**. Changing the variable further down changes nothing:
+If a token on `:root` reads another variable, it takes the value that the variable has **on `:root`**. If you change the variable on an element further down, the token doesn't change:
 
 ```css
 /* Wrong: the forms in .sale stay blue */
@@ -76,7 +76,7 @@ Read the variable again where it changes:
 }
 ```
 
-The same goes for a theme set by a class on an element other than `<html>`.
+The same is true if you set a theme with a class on an element other than `<html>`.
 
 ## 5. Change the color and the text over it together
 
@@ -94,7 +94,7 @@ Check both light and dark.
 
 ## 6. Use `data-omega-form`, not the tags
 
-The tags inside a part can change, and the attributes stay. Attributes also leave your own elements in the form alone:
+We may change the tags inside a part, but the attributes stay the same. If you use the attributes, you also don't style your own elements in the form by mistake:
 
 ```css
 /* Wrong: also your own paragraphs */
@@ -108,7 +108,7 @@ form p {
 }
 ```
 
-States are in the attributes the browser and screen readers use, so there is no class to add:
+States are in the attributes that the browser and screen readers use, so you don't have to add a class:
 
 ```css
 [data-omega-form="input"][aria-invalid="true"],
@@ -122,7 +122,7 @@ States are in the attributes the browser and screen readers use, so there is no 
 }
 ```
 
-## 7. A class reaches one element
+## 7. A class applies to one element
 
 <Markdown>{`
 | Class on | How |
@@ -134,7 +134,7 @@ States are in the attributes the browser and screen readers use, so there is no 
 | The error summary | [\`errors\`](?path=/docs/omegaform-customization-summary--docs) in \`init\` |
 `}</Markdown>
 
-On a control made of several elements, the class goes on one of them:
+If a control has several elements, the class goes on one of them:
 
 <Markdown>{`
 | Kind | Element with the class |
@@ -146,15 +146,15 @@ On a control made of several elements, the class goes on one of them:
 | \`autocomplete\`, \`autocompletemultiple\` | The \`<input>\`, not the list nor the chips |
 `}</Markdown>
 
-For the rest use `data-omega-form`. For the same look on every control too: `[data-omega-form="input"]` is one rule, a class on each `Input` is one to remember every time.
+To style the other elements, use `data-omega-form`. Use it also to give every control the same look. You write one rule on `[data-omega-form="input"]`, and you don't have to remember a class on each `Input`.
 
 ## 8. What to keep
 
-- **16px or more** in the controls. Under that, iOS zooms the page when a field takes the focus.
-- **44px or more** for what people tap. Only pages used with a mouse can go lower.
-- **A focus ring people can see.** Change its color with `--omega-focus`, don't remove it.
-- **The message of an error in words.** Color alone doesn't say what is wrong.
-- **No movement for who asks for less.** Multiply the durations you add by `--omega-speed`, which is `0` for them:
+- **16px or more** in the controls. Under that size, iOS zooms the page when a field receives the focus.
+- **44px or more** for what people tap. Use a smaller size only on pages that people use with a mouse.
+- **A focus ring that people can see.** You can change its color with `--omega-focus`, but don't remove it.
+- **Error messages in words.** Color alone doesn't tell people what is wrong.
+- **No movement for people who ask for less motion.** If you add durations, multiply them by `--omega-speed`, which is `0` for these people:
 
 ```css
 [data-omega-form="label"] {

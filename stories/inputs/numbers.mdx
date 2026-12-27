@@ -12,7 +12,7 @@ A number in the schema becomes a number input. Its limits come from the schema's
 
 ## A limit that depends on another field
 
-The buttons keep children from going past guests. Change **Guests**, then press + on **Children**: it stops at the new number.
+With the buttons, people can't choose more children than guests. Change **Guests**, then press + on **Children**. The number stops at the new limit.
 
 ```ts
 BookingForm.Input(h, "children", {
@@ -20,15 +20,15 @@ BookingForm.Input(h, "children", {
 })
 ```
 
-`values` holds what the form contains now, so the view computes `max` again when guests changes. While guests is empty there is no maximum.
+`values` holds the current values of the form, so the view computes `max` again when `guests` changes. While `guests` is empty, there is no maximum.
 
-This `max` only guides the keys and the buttons. A larger number can still be typed, and the form accepts it: to refuse it, add a check to the schema.
+This `max` limits only the keys and the buttons. People can still type a larger number, and the form accepts it. To refuse it, add a check to the schema.
 
 ## Keys
 
-- Up and down arrows: one `step`, which is 1 unless you pass another
+- Up and down arrows: one `step`, which is 1 unless you pass another value
 - Page Up and Page Down: ten steps
-- Home and End: the minimum and the maximum, when there is one
+- Home and End: the minimum and the maximum, if there is one
 
 ```ts
 BookingForm.Input(h, "price", { step: 0.5 })
@@ -36,7 +36,7 @@ BookingForm.Input(h, "price", { step: 0.5 })
 
 ## Slider
 
-`kind: "range"` draws a slider. Prefer the number input: a slider is hard to set to an exact value.
+`kind: "range"` draws a slider. We recommend the number input instead, because it is hard to set a slider to an exact value.
 
 To move or hide the buttons, see **Step buttons**.
 

@@ -15,9 +15,7 @@ export class SaveProfile extends Command.Service<SaveProfile>()("SaveProfile", {
   static readonly layer = this.toLayer(() => Effect.sleep("1 second"))
 }
 
-const form = OmegaForm.init()
-
-const ProfileForm = form.make("ProfileForm", Profile, { save: (profile) => SaveProfile.make({ profile }) })
+const ProfileForm = OmegaForm.make("ProfileForm", Profile, { save: (profile) => SaveProfile.make({ profile }) })
 
 export const ProfilePage = Html.component({ name: "ProfilePage", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,

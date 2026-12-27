@@ -7,13 +7,13 @@ import * as StylingStories from "./styling.stories.ts"
 
 # Custom theme
 
-The form *With errors* in green, with square corners and a summary with only a line at its start. The default accent is black, or white in dark: the green comes from this example.
+This is the form from *With errors* in green. It has square corners, and its summary has only a line at the start. The default accent is black, or white in dark mode. The green comes from this example.
 
 <Canvas of={StylingStories.CustomTheme} sourceState="none" />
 
 ## Change the tokens
 
-The form has a class, and the class sets four tokens of `omega-form.css`:
+The form has a class, and that class sets four tokens of `omega-form.css`:
 
 <Source code={css} language="css" />
 
@@ -21,7 +21,7 @@ The form has a class, and the class sets four tokens of `omega-form.css`:
 - `--omega-radius`: the corners of the controls, the button and the summary
 - `--omega-errors-border`, `--omega-errors-border-inline-start`: the border of the summary
 
-Only the forms inside `.green-theme` change. For the whole app, set the tokens on `:root`. The full list is in [Basics](?path=/docs/omegaform-styling-basics--docs).
+Only the forms inside `.green-theme` change. To change the whole app, set the tokens on `:root`. For the full list of tokens, see [Basics](?path=/docs/omegaform-styling-basics--docs).
 
 ## Full code
 

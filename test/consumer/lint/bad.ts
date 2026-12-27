@@ -2,7 +2,7 @@ import { OmegaForm } from "@omega-effect/form"
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 
-const SignupForm = OmegaForm.init().make("SignupForm", Schema.Struct({ name: Schema.NonEmptyString }))
+const SignupForm = OmegaForm.make("SignupForm", Schema.Struct({ name: Schema.NonEmptyString }))
 
 export const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,

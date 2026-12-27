@@ -5,7 +5,7 @@ import * as AutoGenStories from "./autogen.stories.ts"
 
 # Labels
 
-`AutoGen` labels a field as `Input` does: with a translation, the `title` in the schema, or the name of the field. `labelMap` comes before all of them.
+`AutoGen` chooses the label of a field as `Input` does. It uses a translation, the `title` in the schema, or the name of the field. A label in `labelMap` comes before all of these.
 
 The examples start from this schema:
 
@@ -20,7 +20,7 @@ const Customer = Schema.Struct({
 
 ## `labelMap`
 
-It changes the labels of this `AutoGen`, titles of sections and lists included. The error summary uses them too: empty a name and press **Save**.
+`labelMap` changes the labels of this `AutoGen`, including the titles of sections and lists. The error summary uses the same labels. To see this, empty a name and press **Save**.
 
 ```ts
 CustomerForm.AutoGen(h, {
@@ -32,7 +32,7 @@ CustomerForm.AutoGen(h, {
 
 ## Rows
 
-A row takes the `title` of its struct, and without one the label of the list:
+The title of a row comes from the `title` of its struct. If the struct has none, it comes from the label of the list:
 
 ```ts
 people: Schema.Array(Schema.Struct({ name: Schema.String }).annotate({ title: "Person" }))
@@ -42,7 +42,7 @@ people: Schema.Array(Schema.Struct({ name: Schema.String }))
 // People 1
 ```
 
-That `title` isn't translated. For a form in several languages leave it out, and the rows take the translated label of the list:
+OmegaForm doesn't translate that `title`. If your form is in several languages, leave it out. The rows then use the translated label of the list:
 
 ```ts
 trans: { "general.fields.people": "Persone" }
@@ -51,14 +51,14 @@ trans: { "general.fields.people": "Persone" }
 
 ## Unions
 
-The radio buttons of a union take the label of the union. `AutoGen` doesn't read the translation of its tag, which `Input` does:
+The radio buttons of a union use the label of the union. `Input` reads the translation of the tag, but `AutoGen` doesn't:
 
 ```ts
 trans: { "general.fields.pet": "Animale" }      // AutoGen writes "Animale"
 trans: { "general.fields.pet._tag": "Animale" } // AutoGen writes "Pet"
 ```
 
-A union at the root, or one that is a row, has no such name. There the label is "Type", and `_tag` changes it:
+A union at the root of the schema, or one that is a row, has no name of its own. Its label is "Type", and you can change it with `_tag`:
 
 ```ts
 labelMap: { _tag: "Delivery" }       // a union at the root
@@ -67,7 +67,7 @@ labelMap: { "stops._tag": "Kind" }   // a union in each row of stops
 
 ## Buttons and titles
 
-`trans` changes the texts that `AutoGen` writes by itself:
+Use `trans` to change the texts that `AutoGen` writes by itself:
 
 ```ts
 OmegaForm.init({

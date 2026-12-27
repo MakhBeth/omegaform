@@ -115,7 +115,9 @@ export const errorsFor = <const Name extends string, T, E, A, R>(
         id: h.id("summary"),
         tabindex: "-1",
         role: "alert",
-        "aria-live": "polite"
+        "aria-live": "polite",
+        // Without code nothing else takes people to it.
+        autofocus: form.isPosted && form.errors.length > 0 ? "" : undefined
       })
       if (form.errors.length === 0) return container
       const general = new Set(form.errors.flatMap(({ message, path }) => path === "" ? [message] : []))

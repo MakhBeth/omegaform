@@ -5,7 +5,7 @@ import * as AutoGenStories from "./autogen.stories.ts"
 
 # Structs that can be missing
 
-A struct that can be `null`, `undefined` or without its key has two buttons: one adds it, one takes it away.
+Some structs can be `null` or `undefined`, or their key can be missing. `AutoGen` draws two buttons for these: one adds the struct, and the other removes it.
 
 ```ts
 const Parcel = Schema.Struct({
@@ -16,7 +16,7 @@ const Parcel = Schema.Struct({
 
 <Canvas of={AutoGenStories.Optional} sourceState="none" />
 
-"Add Address" opens the section, and the focus goes to its first field. "Remove" takes it away with what people wrote in it, and the focus goes back to "Add Address". Press **Save** while it's missing, and it's `null`:
+"Add Address" opens the section and moves the focus to its first field. "Remove" removes the section and everything that people wrote in it, then moves the focus back to "Add Address". If you press **Save** while the address is missing, its value is `null`:
 
 ```ts
 { code: "A1", address: null }
@@ -32,7 +32,7 @@ props: { initial: { address: { street: "Via Roma 1", city: "Turin" } } }
 
 ## With a default
 
-A struct with a decoding default is always there, so its section has no "Remove". Without the struct, the schema would save the default:
+If a struct has a decoding default, its section is always on the page and has no "Remove". If people could remove the struct, the schema would save the default instead:
 
 ```ts
 const home = Effect.succeed({ street: "Via Roma 1", city: "Turin" })
@@ -46,7 +46,7 @@ address: Schema.NullOr(Address).pipe(Schema.withDecodingDefaultKey(home))
 
 ## In a list
 
-A list in which a struct can be `null` draws a `null` row as if the struct were there:
+In some lists, a row can be either a struct or `null`. `AutoGen` draws a `null` row as if the struct were there:
 
 ```ts
 const Trip = Schema.Struct({ stops: Schema.Array(Schema.NullOr(Address)) })

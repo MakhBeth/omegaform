@@ -11,9 +11,7 @@ const Booking = Schema.Struct({
   arrival: Schema.NonEmptyString
 })
 
-const form = OmegaForm.init()
-
-const BookingForm = form.make("BookingForm", Booking)
+const BookingForm = OmegaForm.make("BookingForm", Booking)
 
 const Message = UiSchema.TaggedEnum({ Saved: { birthday: Schema.Date, arrival: Schema.String } })
 

@@ -6,13 +6,13 @@ import * as TranslationsStories from "./translations.stories.ts"
 
 # External i18n
 
-Messages that come from an i18n library, such as i18next, Paraglide or FormatJS.
+The messages of a form can come from an i18n library, such as i18next, Paraglide or FormatJS.
 
 <Canvas of={TranslationsStories.ExternalI18n} sourceState="none" />
 
 ## Connect the library
 
-`trans` can also be a function: it receives the key and the parameters, and returns the text. Return `undefined` for a key you don't have, and the form uses the default English.
+`trans` can also be a function. It receives the key and the parameters, and returns the text. If you don't have a key, return `undefined`. The form then uses the text of its base, or the default English text.
 
 ```ts
 const t: OmegaForm.Trans = (key, params) => {
@@ -26,7 +26,7 @@ In this story a `Map` stands in for the library.
 
 ## Change one form only
 
-`trans` in the props goes on top of the one in `init`, one message at a time.
+Pass `trans` in the props of the form. Its messages replace those from `init`, one message at a time.
 
 ```ts
 SignupForm.Form(h, {

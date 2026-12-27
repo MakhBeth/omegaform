@@ -96,6 +96,12 @@ export const child = (path: string, name: string): string => path === "" ? name 
 export const contains = (around: string, path: string): boolean =>
   around === "" || path === around || path.startsWith(`${around}.`)
 
+/** `path` and everything around it, from the outside: `""`, `people`, `people.0`. */
+export const around = (path: string): ReadonlyArray<string> => {
+  const keys = segments(path)
+  return ["", ...keys.map((_, depth) => keys.slice(0, depth + 1).join("."))]
+}
+
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
   Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 

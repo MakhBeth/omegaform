@@ -29,7 +29,7 @@ const Invite = Schema.Struct({
   note: Schema.NullOr(Schema.String)
 })
 
-const InviteForm = OmegaForm.init().make(
+const InviteForm = OmegaForm.make(
   "InviteForm",
   Invite,
   { save: (invite) => SaveInvite.make({ invite }) }
@@ -56,7 +56,7 @@ InviteForm.Form(h, {
 
 <p><img src="assets/logo.svg" alt="OmegaForm" width="176" /></p>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It turns an Effect Schema into a strictly typed form with validation, error summaries, focus management, saving states and server rejections built in. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI. It is designed for teams in which people and coding agents write code together. It turns an Effect Schema into a strictly typed form. Validation, error summaries, focus management, saving states and server rejections are built in. OmegaForm is strongly opinionated, so that every form is compact, accessible and consistent.
 
 <div className="omega-hero">
   <div className="omega-hero-pane omega-hero-code">
@@ -68,15 +68,15 @@ OmegaForm is a form library built on [Effect](https://effect.website) and Effect
     <div className="omega-hero-demo sb-unstyled">
       <Story of={IntroStories.Invite} />
       <div className="omega-hero-hint">
-        Press <strong>Send invite</strong> empty to see validation, focus and the error summary.
-        Choose a role and enter <code>taken@example.com</code> to trigger a server rejection, or any other email to watch the saving state.
+        Press <strong>Send invite</strong> with the email empty to see validation, focus and the error summary.
+        Choose a role and enter <code>taken@example.com</code> to see how the form shows an error from the server. Enter any other email to see the saving state.
       </div>
     </div>
   </div>
 </div>
 
 <details className="omega-hero-full">
-  <summary>View complete runnable component</summary>
+  <summary>View the full component</summary>
   <Source of={IntroStories.Invite} />
 </details>
 
