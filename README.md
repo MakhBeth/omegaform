@@ -1,6 +1,6 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI. It is designed for teams in which people and coding agents write code together. It turns an Effect Schema into a strictly typed form. Validation, error summaries, focus management, saving states and server rejections are built in. OmegaForm is strongly opinionated, so that every form is compact, accessible and consistent.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI. It is designed for mixed human and agentic workflows, where people and coding agents write code together. It turns an Effect Schema into a strictly typed form. Validation, error summaries, focus management, saving states and server rejections are built in. OmegaForm is strongly opinionated, so every form is accessible and delivers a consistent UX.
 
 **[Quick start →](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-quick-start--docs)** · **[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
 
@@ -33,7 +33,7 @@ InviteForm.Form(h, {
 })
 ```
 
-For the full component, which you can run and which includes `SaveInvite` and `Message`, see [stories/intro/invite.ts](stories/intro/invite.ts).
+For the full component, see [stories/intro/invite.ts](stories/intro/invite.ts).
 
 <a href="https://makhbeth.github.io/omegaform/">
 <picture>
@@ -47,13 +47,13 @@ For the full component, which you can run and which includes `SaveInvite` and `M
 
 ## Why OmegaForm
 
-OmegaForm brings the full Effect model into your forms, and `effect` is its only runtime dependency. The schema is the single source of truth. Paths and decoded values are type-safe from end to end. Errors are typed, and you save with Effect commands.
+OmegaForm brings the full Effect model into your forms, and `effect` is its only runtime dependency. The schema is the single source of truth. Paths and decoded values are type-safe from end to end. Errors are typed, and you save with Effect commands. "If you can express it in a Schema, it can become a form" is the dream.
 
-The [core](src/core/index.ts) derives labels and field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
+The [core](src/core/index.ts) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
 
 - **Efficient by design.** You don't have to wire up a form again on every screen. The API is intentionally small: bind fields by path or use `AutoGen`, and let the library handle the rest. People have less boilerplate to read and maintain. Coding agents generate far fewer tokens and lines of code (see the [benchmark](#ai-agent-and-code-benchmark)).
-- **Predictable, tested UX and accessibility.** OmegaForm includes established patterns for forms: visible labels, ARIA attributes, focus management, validation on submit, error summaries and saving states. Browser tests verify them. AI output varies from one run to the next, so you don't have to rely on it for subtle details of interaction and accessibility. Every form behaves the same way.
-- **Strictly typed end to end.** TypeScript checks field paths, initial values, input bindings and decoded payloads against the schema. If a coding agent invents a field name or attaches an input to the wrong form, the code does not compile. You therefore need to write fewer tests for the wiring of your forms.
+- **Predictable, tested UX and accessibility.** OmegaForm includes established UX patterns for forms: visible labels, ARIA attributes, focus management, validation on submit, error summaries and saving states. Browser tests verify them. AI output varies from one run to the next, so you don't have to rely on it for subtle details of interaction and accessibility. Every form behaves the same way.
+- **Strictly typed end to end.** TypeScript checks field paths, initial values, input bindings and decoded payloads against the schema. If a coding agent invents a field name or attaches an input to the wrong form, the code does not compile. You therefore need to write fewer tests for the wiring of your forms. And for what TypeScript can't check, we provide lint rules.
 
 Effect UI already provides headless primitives for forms (`effect/ui/kit`) and a `Validation` module. [OmegaForm and Effect UI](docs/effect-ui.md) explains how they differ, which parts of the kit OmegaForm uses, and when to use each one.
 
@@ -144,7 +144,7 @@ These principles guide both built-in controls and custom renderers. The Effect U
 - Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what they need to fix.
 - Avoid reset buttons on regular forms: people rarely need them and can click them by mistake.
 - While a form is saving, disable its fields and show the submit button as loading. Use `aria-disabled="true"` on that button instead of `disabled`, so that it can keep the focus. Ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that you have just disabled.
-- Avoid toggle switches. If people turn on a preference that takes effect after saving, use a checkbox. If they must answer yes or no, use radio buttons. If the action takes effect on the page immediately, use a toggle button with a clear verb.
+- Avoid toggle switches. If people turn on a preference that takes effect after saving, use a checkbox. If they must answer yes or no, use radio buttons. If an action takes effect immediately and you really must use a toggle, label it with a clear verb.
 - Show the options. Use radio buttons for one choice and checkboxes for several, even when the list is long. If a list is too long for the page, use an autocomplete. A [select is the last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/). OmegaForm draws one only when you ask for it.
 
 ### Support keyboard use throughout
