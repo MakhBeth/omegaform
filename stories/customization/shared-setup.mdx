@@ -68,10 +68,11 @@ When both bases set the same option, the later one wins:
 
 - `trans`, `classes` and `inputs`: merged key by key. `form.extend({ classes: { hint: "text-sm" } })` keeps the class of `label`.
 - `wrapper` and `errors`: replaced as a whole.
+- `trans` with `from`: replaces the first base's `from`, and goes over its fixed messages.
 
 ## What goes where
 
-- `trans`: [Translated](?path=/docs/omegaform-translations-translated--docs). For a language that changes while the page is open, see [Live switch](?path=/docs/omegaform-translations-live-switch--docs).
+- `trans`: [Translated](?path=/docs/omegaform-translations-translated--docs). For a language that changes while the page is open, `trans` can follow it: see [Live switch](?path=/docs/omegaform-translations-live-switch--docs).
 - `classes`: [Classes](?path=/docs/omegaform-styling-classes--docs)
 - `inputs`: [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs)
 - `wrapper`: [Wrapper](?path=/docs/omegaform-customization-wrapper--docs)

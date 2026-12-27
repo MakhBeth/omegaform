@@ -364,7 +364,7 @@ For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes
 
 **Decided by Davide on 2026-12-24:** the factory, `init`, is the way to set OmegaForm up once. The names of the parts can change, because the feature is always in beta. For a look that changes while the app runs, the classes stay and an attribute above them changes: no shared key.
 
-**Decided by Davide on 2026-12-27:** `OmegaForm.make` creates a form that shares nothing, `init` the base that forms share, and `extend` on a base another one with more. There is no `OmegaForm.extend`: without a base there is nothing to extend.
+**Decided by Davide on 2026-12-27:** `OmegaForm.make` creates a form that shares nothing, `init` the base that forms share, and `extend` on a base another one with more. There is no `OmegaForm.extend`: without a base there is nothing to extend. `trans` can follow a provider of the app, `{ from, texts }`: unlike the shared key turned down for the classes, a forgotten provider doesn't compile.
 
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`. The checkbox in the wrapper and the last five names came after: Codex again (2 findings, fixed, approved). Log: `/tmp/codex-review-chat-1798124750-96586.md`.
 

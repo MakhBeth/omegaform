@@ -13,6 +13,12 @@ export interface FieldError {
   readonly message: string
 }
 
+/** An error of the server. With a `key`, `trans` can translate its message: `.errors.` keeps it apart from our own. */
+export interface ServerError extends FieldError {
+  readonly key?: `${string}.errors.${string}`
+  readonly params?: Readonly<Record<string, string | number>>
+}
+
 /** A language-independent validation issue, formatted on read so locale changes never stale errors or caches. */
 export type ValidationIssue =
   | {

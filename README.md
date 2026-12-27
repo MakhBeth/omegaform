@@ -96,7 +96,7 @@ export const form = OmegaForm.init({ trans: italian, classes: { label: "font-med
 const LoginForm = form.make("LoginForm", Login)
 ```
 
-For a group of forms that needs more settings, use `form.extend`: see [Shared setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-shared-setup--docs).
+For a group of forms that needs more settings, use `form.extend`: see [Shared setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-shared-setup--docs). For an app where people change the language, see [Live switch](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-translations-live-switch--docs).
 
 Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
 

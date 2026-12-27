@@ -64,7 +64,8 @@ export type MessageKey = keyof MessageParams
 export type ValidationKey = Extract<MessageKey, `validation.${string}`>
 
 /**
- * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace.
+ * Form messages and labels by key. Label keys have no row numbers, and every form reads the `general` namespace. The
+ * keys with `.errors.` are for the errors of `Rejected`.
  *
  * @example
  * ```ts
@@ -72,7 +73,8 @@ export type ValidationKey = Extract<MessageKey, `validation.${string}`>
  *   "form.optional": "opzionale",
  *   "form.clear": ({ label }) => `Svuota ${label}`,
  *   "signup.fields.name": "Nome",
- *   "general.fields.people.city": "Città"
+ *   "general.fields.people.city": "Città",
+ *   "signup.errors.taken": ({ email }) => `${email} ha già un account`
  * }
  * ```
  */
@@ -83,6 +85,14 @@ export type Messages = {
       : string | ((params: MessageParams[K]) => string)
 } & {
   readonly [key: `${string}.fields.${string}`]: string | undefined
+} & {
+  readonly [key: `${string}.errors.${string}`]:
+    | string
+    | ((params: Readonly<Record<string, string | number>>) => string)
+    | undefined
+} & {
+  /** Not a message: it keeps a `{ from, texts }` from passing as messages. */
+  readonly texts?: string
 }
 
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
@@ -90,9 +100,9 @@ export type TransInput = Trans | Messages
 
 export const resolveTrans = (input: TransInput | undefined): Trans | undefined => {
   if (input === undefined || Predicate.isFunction(input)) return input
-  const entries = new Map<string, unknown>(Object.entries(input))
   return (key, params) => {
-    const entry = entries.get(key)
+    // SAFETY: the key was just found in it.
+    const entry: unknown = Object.hasOwn(input, key) ? input[key as keyof Messages] : undefined
     if (Predicate.isString(entry)) return entry
     if (Predicate.isFunction(entry)) {
       // SAFETY: `Messages` only permits functions taking the key's params object and returning `string`.

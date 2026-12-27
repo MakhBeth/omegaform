@@ -19,7 +19,7 @@ import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
 import { indexPath, init, replace, submit, unfilled } from "./state.ts"
 import { parseTime } from "./time.ts"
-import { type FieldError, issuesFor, type ValidationIssue } from "./validate.ts"
+import { issuesFor, type ServerError, type ValidationIssue } from "./validate.ts"
 
 /**
  * The form as it was sent, for drawing it again: pass it to `Form` as `from`. The passwords and files of the post come
@@ -31,7 +31,7 @@ export interface Posted {
    * Errors found after `read`, such as those of the `Rejected` your service fails with:
    * `{ ...posted.state, rejected: error.errors }`.
    */
-  readonly rejected?: ReadonlyArray<FieldError> | undefined
+  readonly rejected?: ReadonlyArray<ServerError> | undefined
 }
 
 export type Read<T> =
