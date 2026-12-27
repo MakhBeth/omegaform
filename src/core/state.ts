@@ -236,6 +236,14 @@ export const submit = (state: FormState): FormState => ({ ...state, submitted: t
 export const reset = ({ baseline, nextKey, startBlanks }: FormState): FormState =>
   startFrom(baseline, startBlanks, nextKey)
 
+/** Starts again from a new `initial`. A list that is still the same keeps its row keys, and so the focus in it. */
+export const follow = (root: Node, state: FormState, initial: unknown): FormState => {
+  const next = init(root, initial)
+  const isOther = (path: string, rows: unknown) => !Equal.equals(get(state.draft, path), rows)
+  const keys = reconcile(next.draft, state.rowKeys, state.nextKey, isOther)
+  return { ...next, ...keys, blanks: next.startBlanks.map((path) => rowPath(keys.rowKeys, path)) }
+}
+
 /** What was `sent` is the new start. An edit made since then isn't saved, so the form stays dirty. */
 export const saved = (state: FormState, sent: FormState): FormState => ({
   ...state,

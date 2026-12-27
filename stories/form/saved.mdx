@@ -39,6 +39,23 @@ The form keeps what people wrote. If they save "grace" and the server stores "Gr
 ProfileForm.Form(h, { key: profile.version, props: { initial: profile }, /* … */ })
 ```
 
+## When the record changes elsewhere
+
+A page that reads its values again, for example when people come back to the tab, may get what somebody else saved meanwhile. With `followInitial`, the form takes a new `initial` as long as nothing is unsaved:
+
+```ts
+const ProfileForm = form.make("ProfileForm", Profile, { followInitial: true, save })
+
+ProfileForm.Form(h, { props: { initial: profile }, /* … */ })
+```
+
+- **Something is unsaved, or being saved:** everything stays, also the fields the page doesn't draw, such as a revision. The server can then refuse the save as out of date, and people keep what they wrote.
+- **After a save:** the form is clean, so it takes the values the server sends back.
+- **After `reset`:** it starts from the newest `initial`.
+- **People undo their edits by hand:** the form doesn't change under their fingers. It takes the newest `initial` when the next one comes, or when a save is refused.
+
+People can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Keep the form busy until they are there: finish `save` only after the page has read them.
+
 ## Full code
 
 <Source of={FormStories.Saved} />

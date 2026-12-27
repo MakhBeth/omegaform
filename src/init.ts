@@ -44,7 +44,10 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   schema: Schema.Codec<T, E>,
   registry: Reg & Inputs,
   parts: Parts,
-  options: Texts & { readonly save?: SaveWith<T, A, R> | undefined }
+  options: Texts & {
+    readonly save?: SaveWith<T, A, R> | undefined
+    readonly followInitial?: boolean | undefined
+  }
 ) => {
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
@@ -149,6 +152,12 @@ type Components<Name extends string, T, E, A, R, Reg> = ReturnType<typeof compon
 type MakeOptions = {
   /** Where `trans` looks for labels first: with `"signup"`, the label for `name` is `signup.fields.name`. */
   readonly i18nNamespace?: string
+  /**
+   * With `true`, a form with nothing unsaved starts again when `initial` changes, for example when somebody else has
+   * saved the same record. While something is unsaved or being saved, it keeps what people wrote, and takes the newest
+   * `initial` after a reset. The same values in a new object change nothing.
+   */
+  readonly followInitial?: boolean
 }
 
 export interface Make<Reg> {
@@ -241,12 +250,13 @@ const makeWith = <Reg>(registry: Reg & Inputs, parts: Parts, trans: TransInput |
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options?: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> | undefined }
+    options?: MakeOptions & { readonly save?: SaveWith<T, A, R> | undefined }
   ) =>
     componentsFor(name, schema, registry, parts, {
       trans,
       i18nNamespace: options?.i18nNamespace,
-      save: options?.save
+      save: options?.save,
+      followInitial: options?.followInitial
     })
 
 export const init: Init = (

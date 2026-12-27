@@ -6,6 +6,7 @@ import {
   addRow,
   change,
   clearField,
+  follow,
   indexPath,
   init,
   isDirty,
@@ -502,5 +503,17 @@ describe("a save", () => {
     const back = reset(saved(sent, sent))
     assert.deepStrictEqual(missing(back), [])
     assert.deepStrictEqual(missing(addRow(people, back, "people")), ["people.1.id"])
+  })
+})
+
+describe("follow", () => {
+  it("keeps the row keys of a list that stays the same", () => {
+    const users = [{ email: "a@b.c", phones: ["1"] }]
+    const before = init(root, { name: "Ada", users })
+    const same = follow(root, before, { name: "Grace", users })
+    assert.strictEqual(rowPath(same.rowKeys, "users.0.phones.0"), rowPath(before.rowKeys, "users.0.phones.0"))
+    assert.isFalse(isDirty(same))
+    const other = follow(root, before, { name: "Ada", users: [{ email: "x@y.z", phones: ["1"] }] })
+    assert.notStrictEqual(rowPath(other.rowKeys, "users.0"), rowPath(before.rowKeys, "users.0"))
   })
 })
