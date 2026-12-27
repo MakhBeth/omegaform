@@ -743,7 +743,7 @@ describe("a message the schema writes itself", () => {
     const Address = Schema.Struct({ country: Schema.String, zip: Schema.String }).check(
       Schema.makeFilter(({ country, zip }) => {
         if (country !== "US") return "Country not supported"
-        const result = Schema.decodeUnknownResult(Zip)(zip)
+        const result = Schema.decodeResult(Zip)(zip)
         return Result.isSuccess(result) || { path: ["zip"], issue: result.failure.issue }
       }, { key: "address.errors.country" })
     )
