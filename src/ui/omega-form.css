@@ -577,9 +577,12 @@
   :where([data-omega-form="submit"][data-loading])::after {
     content: "";
     display: inline-block;
-    width: 0.75em;
-    height: 0.75em;
+    box-sizing: border-box;
+    width: 1em;
+    height: 1em;
     margin-inline-start: 0.5em;
+    /* Centred on the capitals: on the baseline it would stick out above them. */
+    vertical-align: calc((1cap - 1em) / 2);
     border: 2px solid currentcolor;
     border-block-start-color: transparent;
     border-radius: 50%;
