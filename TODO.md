@@ -170,7 +170,7 @@ Intended differences from today:
 
 Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 
-- [x] `OmegaForm.init` and `form.make`
+- [x] `OmegaForm.init` and `form.make`, then `OmegaForm.make` and `form.extend` (2026-12-27)
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [x] `initial` and reactive `trans` props (`Form` accepts a `Trans` function or typed `Messages` dictionary, merged over `init`'s `trans`; validation issues stay language-independent so switching locale updates labels, `(optional)`, summary, status, and visible errors without losing the draft). Saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
 - [x] `Input` with the text renderer only and compiler-checked paths, rejecting paths whose `At` is `never`
@@ -364,6 +364,8 @@ For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes
 
 **Decided by Davide on 2026-12-24:** the factory, `init`, is the way to set OmegaForm up once. The names of the parts can change, because the feature is always in beta. For a look that changes while the app runs, the classes stay and an attribute above them changes: no shared key.
 
+**Decided by Davide on 2026-12-27:** `OmegaForm.make` creates a form that shares nothing, `init` the base that forms share, and `extend` on a base another one with more. There is no `OmegaForm.extend`: without a base there is nothing to extend. `trans` can follow a provider of the app, `{ from, texts }`: unlike the shared key turned down for the classes, a forgotten provider doesn't compile.
+
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`. The checkbox in the wrapper and the last five names came after: Codex again (2 findings, fixed, approved). Log: `/tmp/codex-review-chat-1798124750-96586.md`.
 
 ## Phase 6. Arrays and unions
@@ -491,9 +493,9 @@ Known limits:
 After v1. It starts from the clean form of phase 7.bis.
 
 - [ ] Persistence (local, session, querystring): for example, people reload the page and the name they typed is still there. In Vue `banKeys` is inverted: `banKeys: ["password"]` saves only the password. Decide too which wins between `initial` and what was saved, today `defaultValuesPriority`
-- [ ] A warning before leaving with unsaved changes: when closing the tab (`preventWindowExit`) and when closing a dialog (`usePreventClose`, `useOnClose`)
+- [x] A warning before leaving with unsaved changes: when closing the tab (`preventWindowExit`), closing a dialog (`usePreventClose`, `useOnClose`) and following a link. [Design](docs/superpowers/specs/2026-12-26-leaving-design.md), by Patrick Roza in [#6](https://github.com/MakhBeth/omegaform/pull/6). The page [*Leaving*](stories/qol/leaving.mdx) starts the group *QOL*, beside [*Persistence*](stories/qol/persistence.mdx), which only outlines what is coming
 
-Tests to translate: `WithDefaultConstructorPersistency` and `DialogBlockingI18n`.
+Tests to translate: `WithDefaultConstructorPersistency`. `DialogBlockingI18n` is in `test/ui/leaving.test.ts`: the words of the question are the app's.
 
 ## After v1
 

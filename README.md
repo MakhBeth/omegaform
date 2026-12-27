@@ -1,6 +1,6 @@
 <h1><img src="assets/logo.svg" alt="OmegaForm" width="176"></h1>
 
-OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI, designed for modern mixed human/agentic workflows. It turns an Effect Schema into a strictly typed form with validation, error summaries, focus management, saving states and server rejections built in. It is strongly opinionated to guarantee a compact, accessible and consistent UX.
+OmegaForm is a form library built on [Effect](https://effect.website) and Effect UI. It is designed for mixed human and agentic workflows, where people and coding agents write code together. It turns an Effect Schema into a strictly typed form. Validation, error summaries, focus management, saving states and server rejections are built in. OmegaForm is strongly opinionated, so every form is accessible and delivers a consistent UX.
 
 **[Quick start →](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-quick-start--docs)** · **[Try the interactive demo →](https://makhbeth.github.io/omegaform/)**
 
@@ -33,7 +33,7 @@ InviteForm.Form(h, {
 })
 ```
 
-Full runnable component (including `SaveInvite` and `Message`): [stories/intro/invite.ts](stories/intro/invite.ts).
+For the full component, see [stories/intro/invite.ts](stories/intro/invite.ts).
 
 <a href="https://makhbeth.github.io/omegaform/">
 <picture>
@@ -47,17 +47,19 @@ Full runnable component (including `SaveInvite` and `Message`): [stories/intro/i
 
 ## Why OmegaForm
 
-Because `effect` is its only runtime dependency, OmegaForm brings the full Effect model straight into your forms: schemas as the single source of truth, end-to-end type safety on paths and decoded values, typed errors and Effect commands for saving. The [core](src/core/index.ts) derives field metadata and labels from an Effect schema, keeps a draft of what people enter, and decodes that draft into a typed value or a list of errors.
+OmegaForm brings the full Effect model into your forms, and `effect` is its only runtime dependency. The schema is the single source of truth. Paths and decoded values are type-safe from end to end. Errors are typed, and you save with Effect commands. "If you can express it in a Schema, it can become a form" is the dream.
 
-- **Efficient by design.** Stop reinventing form wiring on every screen. The API is intentionally short: bind fields by path or use `AutoGen` and let the library handle the rest. That means less boilerplate for humans to read and maintain, and far fewer generated tokens and lines of code for coding agents (see the [benchmark](#ai-agent-and-code-benchmark)).
-- **Deterministic, tested UX and accessibility.** Established form UX patterns (visible labels, ARIA wiring, focus management, submit-time validation, error summaries and saving states) are built in and verified by browser tests. Instead of leaving subtle interaction and accessibility details to non-deterministic AI output, OmegaForm turns them into deterministic, reusable behaviour.
-- **Strictly typed end to end.** Field paths, initial values, input bindings and decoded payloads are all checked against the schema at compile time. An AI cannot hallucinate field names or attach an input to the wrong form: it simply will not compile. That cuts down the tests you need to write for form wiring.
+The [core](src/core/index.ts) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
 
-Effect UI already provides headless form primitives (`effect/ui/kit`) and a `Validation` module. See [OmegaForm and Effect UI](docs/effect-ui.md) for how they differ, what OmegaForm builds on from the kit, and when to use each.
+- **Efficient by design.** You don't have to wire up a form again on every screen. The API is intentionally small: bind fields by path or use `AutoGen`, and let the library handle the rest. People have less boilerplate to read and maintain. Coding agents generate far fewer tokens and lines of code (see the [benchmark](#ai-agent-and-code-benchmark)).
+- **Predictable, tested UX and accessibility.** OmegaForm includes established UX patterns for forms: visible labels, ARIA attributes, focus management, validation on submit, error summaries and saving states. Browser tests verify them. AI output varies from one run to the next, so you don't have to rely on it for subtle details of interaction and accessibility. Every form behaves the same way.
+- **Strictly typed end to end.** TypeScript checks field paths, initial values, input bindings and decoded payloads against the schema. If a coding agent invents a field name or attaches an input to the wrong form, the code does not compile. You therefore need to write fewer tests for the wiring of your forms. And for what TypeScript can't check, we provide lint rules.
+
+Effect UI already provides headless primitives for forms (`effect/ui/kit`) and a `Validation` module. [OmegaForm and Effect UI](docs/effect-ui.md) explains how they differ, which parts of the kit OmegaForm uses, and when to use each one.
 
 ## Example
 
-When you want explicit control over every field's placement, bind each field by typed path with `Input`:
+When you want to place every field yourself, bind each one with `Input` and its typed path:
 
 ```ts
 import { Schema } from "effect"
@@ -86,9 +88,23 @@ SignupForm.Form(h, {
 })
 ```
 
-Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
+`make` creates one form. When several forms share translations, classes or custom inputs, set them once with `init`, then call `make` on the result:
 
-For a form with nothing special, such as one in a backoffice, `AutoGen` draws every field of the schema, lists, unions and nested structs included. You write by hand only what differs:
+```ts
+// form.ts
+export const form = OmegaForm.init({ trans: italian, classes: { label: "font-medium" } })
+
+// login.ts
+const LoginForm = form.make("LoginForm", Login)
+```
+
+If a group of forms needs more settings, use `form.extend`: see [Shared setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-shared-setup--docs). If people can change the language in your app, see [Live switch](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-translations-live-switch--docs).
+
+TypeScript checks field paths, initial values and the decoded `Submitted` payload against `Signup`.
+
+To let the form save by itself, pass `save` to `make`. It is a function that returns an Effect command. While the form saves, OmegaForm shows the loading state, disables the fields and preserves the focus. `SignupForm.Status(h)` announces that the form is saving. If the server refuses the values with `OmegaForm.Rejected`, the form shows the errors.
+
+Some forms need nothing special, such as those in a back office. For these, `AutoGen` draws every field of the schema, including lists, unions and nested structs. You write by hand only the fields that differ:
 
 ```ts
 SignupForm.Form(h, {
@@ -104,67 +120,69 @@ SignupForm.Form(h, {
 })
 ```
 
-The options, each with an example, are in [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen-basics--docs).
+For all the options, each with an example, see [AutoGen](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-autogen-basics--docs).
 
 ## Principles
 
-- **User-centric.** When the needs of the person filling in the form and the developer's convenience conflict, the person wins. The [UX principles](#ux-principles) spell out what that means.
-- **Write your schema once.** Fields, labels, types and validation all come from the same Effect schema. Nothing is declared twice.
-- **If it compiles, it works.** A wrong path, initial value or binding is a compile error, not a bug to find in the browser.
+- **User-centric.** The needs of the person who fills in the form come before the convenience of the developer. The [UX principles](#ux-principles) explain what that means in practice.
+- **Write your schema once.** Fields, labels, types and validation all come from the same Effect schema. You never declare anything twice.
+- **If it compiles, it works.** A wrong path, initial value or binding is a compile error, not a bug that you have to find in the browser.
 - **Accessible by default.** Labels, focus and error messages work without setup. You don't have to remember to turn them on.
-- **Opinionated, with a way out.** There is one recommended way to do things, and custom renderers for when it doesn't fit.
+- **Opinionated, with a way out.** There is one recommended way to do things. When it doesn't fit, you can write a custom renderer.
 
 ## UX principles
 
-These principles guide both built-in controls and custom renderers. The Effect UI components are still in development. The [roadmap](TODO.md) tracks what’s implemented.
+These principles guide both built-in controls and custom renderers. The Effect UI components are still in development. The [roadmap](TODO.md) shows which parts are ready.
 
 ### Make every control understandable
 
-- Give every field a visible, descriptive label in sentence case. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled. Mark optional fields with `(optional)` (translated via `trans`) rather than marking required fields with `*`.
-- Use persistent text instead of `placeholder` attributes: a `hint` above the control for what people must know before they fill it in ("At least 14 characters"), a `tip` below it for advice they can ignore ("Three random words are easy to remember").
+- Give every field a visible, descriptive label in sentence case. Link it to the control with `for` and a unique `id`. Keep the label visible when the field is filled. Mark optional fields with `(optional)`, which you can translate with `trans`. Don't mark required fields with `*`.
+- Use text that stays visible instead of `placeholder` attributes. Put a `hint` above the control for what people must know before they fill it in ("At least 14 characters"). Put a `tip` below it for advice that they can ignore ("Three random words are easy to remember").
 - Make the **default**, **hover**, **focus**, **filled** and **error** states distinguishable. A focused field with an error should still look focused.
-- Explain each error in text and say how to fix it when possible. Colour alone is insufficient. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
-- Put the error summary at the end of the form, right before its buttons, so people find it where they pressed submit. Link each entry to its control with `<a href="#id">`.
-- Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what needs fixing.
+- Explain each error in text and, when possible, say how to fix it. Colour alone is not enough. Mark the field with `aria-invalid` and link the visible message through `aria-describedby`.
+- Put the error summary at the end of the form, right before its buttons. People then find it close to the button that they have just pressed. Link each entry to its control with `<a href="#id">`.
+- Keep inputs and buttons enabled unless you can explain why they are unavailable. Put the reason where people can read it without interacting with the disabled control. Let people submit an incomplete form to find out what they need to fix.
 - Avoid reset buttons on regular forms: people rarely need them and can click them by mistake.
-- While a form is saving, disable its fields and show the submit button as loading. Keep that button focusable with `aria-disabled="true"` instead of `disabled`, ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that has just been disabled.
-- Avoid toggle switches. Use a checkbox for an opt-in preference that takes effect after saving, radio buttons for an explicit yes/no choice, or a toggle button with a clear verb for an immediate in-page action.
-- Show the options. Use radio buttons for one choice and checkboxes for several, even when the list is long. For lists too long for the page, use an autocomplete. A [select is the last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/). OmegaForm draws one only when asked.
+- While a form is saving, disable its fields and show the submit button as loading. Use `aria-disabled="true"` on that button instead of `disabled`, so that it can keep the focus. Ignore further presses, and say in text that the form is saving. Never leave keyboard focus on a field that you have just disabled.
+- Avoid toggle switches. If people turn on a preference that takes effect after saving, use a checkbox. If they must answer yes or no, use radio buttons. If an action takes effect immediately and you really must use a toggle, label it with a clear verb.
+- Show the options. Use radio buttons for one choice and checkboxes for several, even when the list is long. If a list is too long for the page, use an autocomplete. A [select is the last resort](https://adamsilver.io/articles/form-design-from-zero-to-hero-all-in-one-blog-post/). OmegaForm draws one only when you ask for it.
 
 ### Support keyboard use throughout
 
-Every control must be reachable and operable by keyboard. **Universal Focus** means every interactive element on the page has a consistent, visible focus indicator. That includes links, buttons, custom controls and actions such as removing a row.
+People must be able to reach and operate every control with the keyboard. **Universal Focus** means that every interactive element on the page has a consistent, visible focus indicator. This includes links, buttons, custom controls and actions such as removing a row.
 
-Use a native `<form>` and submit button. **Enter** in a single-line input submits the form. In a `<textarea>` it inserts a newline. Preserve Enter when someone is confirming composed text or choosing a suggestion.
+Use a native `<form>` and submit button. **Enter** in a single-line input submits the form. In a `<textarea>` it inserts a newline. Don't submit the form when someone presses Enter to confirm composed text or to choose a suggestion.
 
 ### Respect what people type
 
-- Preserve the text people enter, including pasted values and unfinished numbers like `-` or `1,`. Accept both `.` and `,` as decimal separators. Avoid forced formatting and silent corrections.
-- Default to `autocapitalize="none"`, `autocorrect="off"` and `spellcheck="false"`. Allow per-field overrides for prose such as comments.
-- Set the appropriate HTML `autocomplete` token whenever the field’s purpose is known. Examples include `email`, `postal-code`, `current-password` and `new-password`.
+- Preserve the text that people enter, including pasted values and unfinished numbers like `-` or `1,`. Accept both `.` and `,` as decimal separators. Don't reformat or correct the text silently.
+- Default to `autocapitalize="none"`, `autocorrect="off"` and `spellcheck="false"`. Allow developers to change these values on fields for prose, such as comments.
+- Set the right HTML `autocomplete` token whenever you know the purpose of the field. Examples include `email`, `postal-code`, `current-password` and `new-password`.
 
 ### Validate on submit
 
-Let people finish entering a value before showing an error. Once they see an error, tell them as soon as they have fixed it.
+Let people finish entering a value before you show an error. Once they see an error, tell them as soon as they have fixed it.
 
 | Interaction | What happens |
 | --- | --- |
 | Focus | Keep the message visible. Focusing a field never validates it or clears its errors. |
-| Typing | Update the draft without running validation while there are no visible schema errors. |
-| Leaving a field | Validate on blur only when the edited value drives another part of the UI, such as a filter or a form branch. Show feedback for that field only. |
-| Submitting | Validate the entire draft. If validation fails, show the errors and move the focus to the error summary, or to the first invalid control when the form has no summary. |
-| Correcting an error | Recheck on value changes. Update existing messages and remove each one as soon as its cause is fixed. Save new errors for the next submit or applicable blur. |
+| Typing | Update the draft. Don't run validation while no schema errors are visible. |
+| Leaving a field | Validate on blur only when the edited value changes another part of the UI, such as a filter or a branch of the form. Show feedback for that field only. |
+| Submitting | Validate the entire draft. If validation fails, show the errors and move the focus to the error summary. If the form has no summary, move the focus to the first invalid control. |
+| Correcting an error | Check again each time the value changes. Update the existing messages, and remove each one as soon as people fix its cause. Show new errors only at the next submit, or on a blur that validates. |
 | Reset | Restore the initial values, clear errors and return to the initial validation behaviour. |
 
-For example, if two passwords differ, editing either one can resolve the mismatch. Once all reported errors are resolved, typing no longer triggers validation. Server errors stay visible until the relevant value changes or the form resets.
+For example, if two passwords differ, people can fix the mismatch by editing either one. Once people have fixed all the errors that they can see, typing no longer triggers validation. Server errors stay visible until the relevant value changes or the form resets.
 
 ### Review before sending
 
-Every multi-step form ends with a review step. Show the answers, mask secrets and let people go back to edit without losing their work. Submitting an intermediate step advances to the next one. Only confirmation on the review step sends the form.
+End every multi-step form with a review step. Show the answers, mask secrets and let people go back to edit without losing their work. When people submit an intermediate step, take them to the next one. Send the form only when they confirm on the review step.
 
 ## AI agent and code benchmark
 
-Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeatable `contacts` array with `minLength(1)`, tagged union `payout` branches, nullable `notes`, saving state and server `Rejected` errors) verified in Chromium against a shared 13-test suite split into **7 core functionality/a11y checks** and **6 OmegaForm UX checks** (`gpt-6.3-astra`, `codex-cli 0.180.0`, 3 interleaved runs per arm; [full benchmark, methodology and replayable candidates](docs/benchmark.md)):
+We compared OmegaForm with Effect UI code written by hand, on a realistic `Supplier` form. The form has text fields, an email pattern, radio buttons, a list of `contacts` with at least one row, a tagged union for `payout` and an optional `notes` field. It also has a saving state and shows `Rejected` errors from the server.
+
+Every version runs against the same 13 tests in Chromium. **7 checks** cover core functionality and accessibility, and **6 checks** cover the UX rules of OmegaForm. The agent was `gpt-6.3-astra` on `codex-cli 0.180.0`, with 3 interleaved runs for each approach. The [full benchmark](docs/benchmark.md) describes the method and explains how to replay the results.
 
 | Comparison (same 13 Chromium checks) | Manual Effect UI | OmegaForm | Difference |
 | --- | ---: | ---: | --- |
@@ -176,4 +194,8 @@ Measured on a realistic `Supplier` form (text, email pattern, radio enum, repeat
 | **AI agent (detailed spec) — full pass (0 TS err & 13/13)** | 1 / 3 | **3 / 3** | **100% vs 33%** |
 | **AI agent (detailed spec) — generation time** | 95.1 s | **12.0 s** | **7.9× faster** |
 
-On a shorter natural product prompt (without enumerating OmegaForm's 12 UX rules), the manual arm passed 7/7 core functionality/a11y checks on all 3 runs, but scored 4/6 on OmegaForm UX checks (placing the error summary at the top/outside the form and using native `disabled` on the saving button), produced 19 TypeScript errors across 2 of 3 runs (0/3 full pass), and used **13.8× more output tokens** (5,350 vs 389) and **13.8× more LOC** (660 vs 48), while OmegaForm passed 0 TS errors and 13/13 checks on 3/3 runs.
+We also tried a shorter prompt, which describes the product in natural language and doesn't list the 12 UX rules of OmegaForm:
+
+- **OmegaForm:** all 3 runs passed 13/13 checks with no TypeScript errors.
+- **Manual Effect UI:** all 3 runs passed the 7 core checks but only 4 of the 6 UX checks. The agent put the error summary at the top of the form or outside it, and used native `disabled` on the button while the form was saving. Two of the 3 runs had TypeScript errors, 19 in total, so no run passed everything.
+- **Size:** the manual version used **13.8× more output tokens** (5,350 vs 389) and **13.8× more LOC** (660 vs 48).

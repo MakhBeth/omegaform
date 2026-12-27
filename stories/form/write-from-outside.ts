@@ -58,7 +58,7 @@ const OfficeMessage = UiSchema.TaggedEnum({ ClickedOffice: {} })
 const OfficeButton = Html.component({ name: "OfficeButton", model: Schema.Null, message: OfficeMessage }).make({
   init: () => null,
   update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Torino")),
-  view: (h) => h.button.attr("type", "button").on("click", OfficeMessage.ClickedOffice()).children("Use the office city")
+  view: (h) => h.button.attrs({ type: "button", class: "secondary" }).on("click", OfficeMessage.ClickedOffice()).children("Use the office city")
 })
 
 const Message = UiSchema.TaggedEnum({ Sent: { city: Schema.String } })
@@ -78,7 +78,7 @@ export const AddressPage = Html.component({ name: "AddressPage", model: Schema.S
             AddressForm.Input(h, "city"),
             AddressForm.Errors(h),
             submit(h.button).children("Send"),
-            reset(h.button).children("Reset"),
+            reset(h.button.attr("class", "secondary")).children("Reset"),
             sent === "" ? null : h.p(`Sent to ${sent}`)
           )
         )

@@ -7,21 +7,21 @@ import * as StylingStories from "./styling.stories.ts"
 
 # Classes
 
-> **Always in beta.** OmegaForm is strictly biased about the experience it gives to the people who fill in a form. It is also biased about how to build that experience.
+> **Always in beta.** OmegaForm has strong opinions about the experience of the people who fill in a form. It also has strong opinions about how to build that experience.
 >
-> We have always believed that atomic classes are a bad idea: see Zeldman's [Kiss My Classname](https://zeldman.com/2017/01/03/kiss-my-classname/). They tie the look of a form to its structure and logic. When those layers mix, it is hard, if not impossible, to improve one without breaking the other. That is why this feature will always be in beta.
+> We have always believed that atomic classes are a bad idea: see Zeldman's [Kiss My Classname](https://zeldman.com/2017/01/03/kiss-my-classname/). They tie the look of a form to its structure and logic. When you mix those layers, it is hard, if not impossible, to improve one without breaking the other. That is why this feature will always be in beta.
 >
-> But there is no silver bullet in DX, and legacy solutions will be around for a long time. With modern CSS and AI we don't consider atomic CSS a best practice. But we care more that the people who use your app get a look as consistent as possible. So here is how to set up OmegaForm with a class-based system.
+> But there is no silver bullet in DX, and people will use legacy solutions for a long time. With modern CSS and AI, we don't consider atomic CSS a best practice. But we care more about the people who use your app, and we want them to see a look that is as consistent as possible. So this page explains how to set up OmegaForm with classes.
 
 ## Set the classes once
 
-One file calls `OmegaForm.extend` with the classes. This one uses Tailwind 4:
+Call `OmegaForm.init` with your classes in one file. This example uses Tailwind 4:
 
 ```ts
 // form.ts
 import { OmegaForm } from "@omega-effect/form"
 
-export const form = OmegaForm.extend({
+export const form = OmegaForm.init({
   classes: {
     field: "mb-4 grid grid-cols-1 gap-1",
     label: "text-sm font-medium",
@@ -52,7 +52,7 @@ export const form = OmegaForm.extend({
 })
 ```
 
-Every form of the app imports `form` from there, and has the classes already:
+Import `form` from that file in every form of the app. The forms then already have the classes:
 
 ```ts
 // signup.ts
@@ -72,15 +72,15 @@ const CheckoutForm = form.make("CheckoutForm", Checkout)
 CheckoutForm.Input(h, "bottles")
 ```
 
-Here are two forms made with the same `form`. The classes are written by hand, over `omega-form.css`: any system works.
+These two forms come from the same `form`. We wrote the classes by hand, on top of `omega-form.css`, but you can use any system.
 
 <Canvas of={StylingStories.Classes} sourceState="none" />
 
-`omega-form.css` is optional here too. If you import it, your classes go over its look: see [Frameworks](?path=/docs/omegaform-styling-frameworks--docs) for the order of the layers.
+`omega-form.css` is optional here too. If you import it, your classes win over its look: see [Frameworks](?path=/docs/omegaform-styling-frameworks--docs) for the order of the layers.
 
 ## The keys
 
-A key is the name of a part, the same as in [Parts](?path=/docs/omegaform-styling-parts--docs). A key that doesn't exist doesn't compile.
+A key is the name of a part, and the names are the same as in [Parts](?path=/docs/omegaform-styling-parts--docs). If a key doesn't exist, the code doesn't compile.
 
 <Markdown>{`
 | Key | Element |
@@ -93,20 +93,20 @@ A key is the name of a part, the same as in [Parts](?path=/docs/omegaform-stylin
 | \`choices\`, \`choice\` | A group of radio buttons or checkboxes, and the label around each |
 | \`check\` | The radio button or the checkbox itself |
 | \`date\`, \`date-part\`, \`date-label\` | The group of the three inputs of a date, the box of each, and its label |
-| \`time\` | The time understood |
+| \`time\` | The time as the form understood it |
 | \`clearable\`, \`clear\` | The box around a select, an autocomplete or radio buttons and their ×, and the × |
 | \`arrow\` | The ▾ of \`multiple\` |
 | \`chips\`, \`chips-input\`, \`chip\`, \`chip-remove\` | An \`autocompletemultiple\`: the box, the input in it, each value, its × |
 | \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
-| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that takes it out, and the one that adds a row |
-| \`section\`, \`section-title\`, \`section-remove\`, \`section-add\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the box around a struct, its title, and the buttons that take out and add one that can be missing |
+| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that removes it, and the button that adds a row |
+| \`section\`, \`section-title\`, \`section-remove\`, \`section-add\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the box around a struct, its title, and the buttons that remove and add a struct that can be missing |
 | \`list-title\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the label above the rows of a list |
 | \`submit\` | The submit button |
 | \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | The error summary |
-| \`summary\`, \`status\` | The containers of the errors, and of "Saving…" and "Row 2 removed, 2 left". They are always on the page, also when empty: a border here always shows |
+| \`summary\`, \`status\` | The containers of the errors, and of "Saving…" and "Row 2 removed, 2 left". They are always on the page, even when they are empty, so a border here is always visible |
 `}</Markdown>
 
-In a number and among chips the border goes on the box, so the input in it doesn't take the classes of `input`. Otherwise there would be a border inside a border:
+In a number and among chips, the border goes on the box. The input inside the box therefore doesn't use the classes of `input`. Otherwise, people would see a border inside a border:
 
 ```ts
 classes: {
@@ -116,7 +116,7 @@ classes: {
 }
 ```
 
-`clearable` puts the × beside the control. Over it, the × would cover the arrow of a select:
+Use `clearable` to put the × beside the control. If you put the × over the control, it covers the arrow of a select:
 
 ```ts
 classes: {
@@ -125,7 +125,7 @@ classes: {
 }
 ```
 
-What you draw yourself, you style yourself. With a custom [wrapper](?path=/docs/omegaform-customization-wrapper--docs), `field`, `label`, `hint`, `error`, `tip` and `checkbox` reach nothing: write the classes in the wrapper. A custom [renderer](?path=/docs/omegaform-customization-custom-ui--docs) finds the classes in its field:
+If you draw something yourself, you also style it yourself. With a custom [wrapper](?path=/docs/omegaform-customization-wrapper--docs), the keys `field`, `label`, `hint`, `error`, `tip` and `checkbox` have no effect, so write the classes in the wrapper. In a custom [renderer](?path=/docs/omegaform-customization-custom-ui--docs), read the classes from the field:
 
 ```ts
 const code = OmegaForm.renderer<string>((h, f) =>
@@ -140,7 +140,7 @@ const code = OmegaForm.renderer<string>((h, f) =>
 
 ## One field that differs
 
-A class in `attrs` **replaces** the shared one. It isn't added: between two utilities in conflict, the order in the CSS would decide, not you.
+A class in `attrs` **replaces** the shared one. OmegaForm doesn't add it to the shared one, because if two utilities conflicted, the result would depend on their order in the CSS and not on you.
 
 ```ts
 SignupForm.Input(h, "email")
@@ -150,7 +150,7 @@ SignupForm.Input(h, "email", { attrs: { class: "rounded-full border px-5 py-2" }
 // class="rounded-full border px-5 py-2"
 ```
 
-It reaches the main element only: for a date the group of its three inputs, for a list that opens the button or the input. The other parts keep the shared classes.
+The class applies only to the main element. For a date, this is the group of its three inputs. For a list that opens, it is the button or the input. The other parts keep the shared classes.
 
 The submit button works the same way:
 
@@ -162,7 +162,7 @@ submit(h.button.attr("class", "w-full bg-green-700 py-2 text-white"))
 // class="w-full bg-green-700 py-2 text-white"
 ```
 
-So do the parts of a row:
+The parts of a row also work the same way:
 
 ```ts
 person.root(h.fieldset)
@@ -174,7 +174,7 @@ person.root(h.fieldset.attr("class", "border-t pt-4"))
 
 ## A textarea
 
-A textarea is an `input`: it takes the same classes, and has no key of its own. With Tailwind 4, `@custom-variant` adds a prefix for what only a textarea needs:
+A textarea is an `input`, so it uses the same classes and has no key of its own. With Tailwind 4, you can use `@custom-variant` to add a prefix for the styles that only a textarea needs:
 
 ```css
 @custom-variant textarea (&:is(textarea));
@@ -204,7 +204,7 @@ textarea.field-input {
 
 ## States
 
-The classes never change. The state is in an attribute, and a variant reads it:
+The classes never change. The state is in an attribute, and you read it with a variant:
 
 ```ts
 classes: {
@@ -223,13 +223,13 @@ In plain CSS:
 }
 ```
 
-Keep a clear mark on the focus and on the highlighted option: who uses the keyboard needs both.
+Always make the focus and the highlighted option easy to see. People who use the keyboard need both.
 
 ## When the look changes while the app runs
 
-Keep the classes, and change an attribute above them. The cascade does the rest: try *Compact* in the example above.
+Keep the classes, and change an attribute on an element around them. The cascade does the rest. To see this, try *Compact* in the example above.
 
-With Tailwind 4, `@custom-variant` adds a prefix of your own, like `dark:` or `hover:`. This one adds `compact:`, for what is inside an element with `data-density="compact"`:
+With Tailwind 4, you can use `@custom-variant` to add your own prefix, like `dark:` or `hover:`. This example adds `compact:`, which applies inside an element with `data-density="compact"`:
 
 ```css
 @custom-variant compact (&:where([data-density="compact"], [data-density="compact"] *));
@@ -245,7 +245,7 @@ classes: { input: "px-3 py-2 compact:py-1 pointer-coarse:min-h-11" }
 h.section.attr("data-density", "compact").children(SignupPage(h, {}))
 ```
 
-The inputs have `py-1` in that section, and `py-2` everywhere else. So the same form can have two looks in two places. With `pointer-coarse:min-h-11` they stay 44px tall on a touch screen, where a smaller field is hard to tap.
+The inputs have `py-1` in that section and `py-2` everywhere else. So the same form can look different in two places. With `pointer-coarse:min-h-11`, the inputs stay at least 44px tall on a touch screen, where people find it hard to tap a smaller field.
 
 In plain CSS:
 

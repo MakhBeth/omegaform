@@ -20,6 +20,7 @@ const Person = Schema.Struct({
 })
 
 const { Form, write } = OmegaForm.init().make("PersonForm", Person)
+const One = OmegaForm.init().make("OneForm", Schema.Struct({ name: Schema.String }))
 
 const Message = UiSchema.TaggedEnum({ Clicked: {} })
 const Writer = Html.component({ name: "Writer", model: Schema.Null, message: Message }).make({
@@ -58,6 +59,11 @@ export const cases = () => {
   write("people", [{ name: "Ada" }])
   write("pet._tag", "Cat")
   write("pet", { _tag: "Dog" })
+  One.write("name", "Ada")
+  // @ts-expect-error unknown path in a form with one field
+  One.write("nope", "Ada")
+  // @ts-expect-error a number is not text, with one field too
+  One.write("name", 3)
   // @ts-expect-error unknown path
   write("nope", "Ada")
   // @ts-expect-error a number is not text

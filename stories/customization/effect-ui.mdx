@@ -6,10 +6,10 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Effect UI
 
-Wrap a headless primitive from `effect/ui/kit` inside `OmegaForm.renderer`: Effect UI drives the widget interaction while OmegaForm handles the schema, label, validation and submission.
+Wrap a headless primitive from `effect/ui/kit` inside `OmegaForm.renderer`. Effect UI handles how people interact with the widget. OmegaForm handles the schema, the label, validation and submission.
 
-Pick a day in Effect UI’s `Calendar` with the mouse or use the arrow keys and press Enter.
-Changing the month leaves the selected date alone.
+Pick a day in the `Calendar` of Effect UI with the mouse, or use the arrow keys and press Enter.
+If you change the month, the selected date stays the same.
 
 <Canvas of={CustomizationStories.EffectUi} sourceState="none" />
 
@@ -18,7 +18,7 @@ Changing the month leaves the selected date alone.
 The renderer writes `YYYY-MM-DD` with `f.change`. On submit, `Schema.DateFromString` decodes that string to a `Date`.
 
 ```ts
-const form = OmegaForm.extend({ inputs: { calendar } })
+const form = OmegaForm.init({ inputs: { calendar } })
 const Appointment = form.make("Appointment", Schema.Struct({ visit: Schema.DateFromString }))
 
 Appointment.Input(h, "visit", { kind: "calendar", label: "Date of visit" })

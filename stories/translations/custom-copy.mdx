@@ -6,13 +6,13 @@ import * as TranslationsStories from "./translations.stories.ts"
 
 # Custom copy
 
-The default English with a few messages of your own. The form was submitted, to show them.
+This form uses the default English text with a few custom messages. It has already been submitted, so that you can see them.
 
 <Canvas of={TranslationsStories.CustomCopy} sourceState="none" />
 
 ## Change the wording
 
-Pass `trans` to `init` with the messages to change. The others keep their default.
+Pass `trans` to `init` with the messages that you want to change. The others keep their default text.
 
 ```ts
 const form = OmegaForm.init({
@@ -23,7 +23,7 @@ const form = OmegaForm.init({
 })
 ```
 
-A message with parameters can be a function. TypeScript knows the keys and the parameters of each.
+If a message has parameters, you can write it as a function. TypeScript knows every key and the parameters of each message.
 
 ## Full code
 

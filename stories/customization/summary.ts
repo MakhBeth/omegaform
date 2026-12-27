@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
-const form = OmegaForm.extend({
+const form = OmegaForm.init({
   // Replaces what `Errors` draws in every form made here.
   errors: (h, { entries, focus, general }) =>
     h.div(

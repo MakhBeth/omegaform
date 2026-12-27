@@ -36,7 +36,7 @@ const Language = Html.component({
   update: ($) => $.model === "it" ? "en" : "it"
 })
 
-const form = OmegaForm.extend({ trans: { from: Language, texts: (language) => texts[language] } })
+const form = OmegaForm.init({ trans: { from: Language, texts: (language) => texts[language] } })
 
 const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
 

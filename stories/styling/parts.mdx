@@ -4,7 +4,7 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Parts
 
-Every element OmegaForm draws has a `data-omega-form` attribute. Copy an example after the import of `omega-form.css`.
+Every element that OmegaForm draws has a `data-omega-form` attribute. If you copy an example, put it after the import of `omega-form.css`.
 
 <Markdown>{`
 | Value | Element |
@@ -17,23 +17,23 @@ Every element OmegaForm draws has a `data-omega-form` attribute. Copy an example
 | \`choices\`, \`choice\` | A group of radio buttons or checkboxes, and the label around each |
 | \`check\` | The radio button or the checkbox itself |
 | \`date\`, \`date-part\`, \`date-label\` | The group of the three inputs of a date, the box of each, and its label |
-| \`time\` | The time understood |
+| \`time\` | The time as the form understood it |
 | \`clearable\`, \`clear\` | The box around a select, an autocomplete or radio buttons and their ×, and the × |
 | \`arrow\` | The ▾ of \`multiple\` |
-| \`chips\`, \`chip\`, \`chip-remove\` | The values picked in an \`autocompletemultiple\` with its input, each value, and its × |
+| \`chips\`, \`chip\`, \`chip-remove\` | In an \`autocompletemultiple\`, the box with the chosen values and the input, each value, and its × |
 | \`positioner\`, \`popup\`, \`option\`, \`option-check\`, \`empty\` | A list that opens, each option, its ✓, and what an autocomplete says when nothing matches |
-| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that takes it out, and the one that adds a row |
-| \`section\`, \`section-title\`, \`section-remove\`, \`section-add\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the box around a struct, its title, and the buttons that take out and add one that can be missing |
+| \`row\`, \`row-title\`, \`row-remove\`, \`row-add\` | A row of a list, its title, the button that removes it, and the button that adds a row |
+| \`section\`, \`section-title\`, \`section-remove\`, \`section-add\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the box around a struct, its title, and the buttons that remove and add a struct that can be missing |
 | \`list-title\` | In [AutoGen](?path=/docs/omegaform-autogen-basics--docs), the label above the rows of a list |
 | \`submit\` | The submit button |
-| \`summary\` | The container of the errors, always there: only a focus ring |
-| \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in it |
+| \`summary\` | The container of the errors, which is always on the page. Its only style is a focus ring |
+| \`errors\`, \`errors-title\`, \`errors-message\`, \`errors-list\`, \`errors-link\` | What the default summary draws in that container |
 | \`status\` | "Saving…", and "Row 2 removed, 2 left" |
 `}</Markdown>
 
 ## Field
 
-The label, the hint, the control, the error and the tip, one under the other.
+A field contains the label, the hint, the control, the error and the tip, one under the other.
 
 ```html
 <div data-omega-form="field">
@@ -45,7 +45,7 @@ The label, the hint, the control, the error and the tip, one under the other.
 </div>
 ```
 
-Bold labels and quieter hints:
+Make labels bold and hints less prominent:
 
 ```css
 [data-omega-form="label"] {
@@ -57,7 +57,7 @@ Bold labels and quieter hints:
 }
 ```
 
-Less space between fields:
+Leave less space between fields:
 
 ```css
 [data-omega-form="field"] {
@@ -65,7 +65,7 @@ Less space between fields:
 }
 ```
 
-Labels beside the controls, where there is room:
+Put labels beside the controls, where there is enough space:
 
 ```css
 @media (min-width: 40rem) {
@@ -87,7 +87,7 @@ Labels beside the controls, where there is room:
 }
 ```
 
-Two fields on one line. The row is an element of yours around them:
+Put two fields on one line. The row is an element that you draw around them:
 
 ```ts
 root(h.form).children(
@@ -110,7 +110,7 @@ root(h.form).children(
 
 `input` is on text inputs, textareas, selects, and the button or the input of a list that opens.
 
-Only a line under the text. Numbers keep their box, which holds the buttons too:
+Show only a line under the text. Numbers keep their box, because it also contains the buttons:
 
 ```css
 [data-omega-form="input"]:not([data-omega-form="number"] *) {
@@ -121,7 +121,7 @@ Only a line under the text. Numbers keep their box, which holds the buttons too:
 }
 ```
 
-A tint on the fields with an error:
+Add a tint to the fields that have an error:
 
 ```css
 [data-omega-form="input"][aria-invalid="true"] {
@@ -129,7 +129,7 @@ A tint on the fields with an error:
 }
 ```
 
-A textarea grows with its text, where the browser can. One of a fixed height, which follows `rows`:
+A textarea grows with its text, if the browser supports this. To give it a fixed height that follows `rows`:
 
 ```css
 textarea[data-omega-form="input"] {
@@ -140,7 +140,7 @@ textarea[data-omega-form="input"] {
 
 ## Numbers
 
-`number` is the box, with the input and the two `step` buttons in it. The border is on the box.
+`number` is the box that contains the input and the two `step` buttons. The border is on the box.
 
 ```css
 /* + above −, as in a desktop app */
@@ -156,7 +156,7 @@ textarea[data-omega-form="input"] {
 
 [Step buttons](?path=/docs/omegaform-inputs-step-buttons--docs) shows the four values.
 
-Buttons of another color than the field. Under the pointer they take `--omega-surface-hover`, and in a disabled field they have no color of their own:
+Give the buttons a different color from the field. Under the pointer they use `--omega-surface-hover`, and in a disabled field they have no color of their own:
 
 ```css
 :root {
@@ -164,7 +164,7 @@ Buttons of another color than the field. Under the pointer they take `--omega-su
 }
 ```
 
-Digits aligned to the end, as in a table:
+Align digits to the end, as in a table:
 
 ```css
 [data-omega-form="number"] > input {
@@ -177,7 +177,7 @@ Digits aligned to the end, as in a table:
 
 `choices` is a group of radio buttons or checkboxes, with a `<label>` around each. `checkbox` is a single one with its label.
 
-On one line, when they fit:
+Put the choices on one line, if they fit:
 
 ```css
 [data-omega-form="choices"] {
@@ -186,7 +186,7 @@ On one line, when they fit:
 }
 ```
 
-As cards, with the picked one outlined:
+Show the choices as cards, and outline the chosen one:
 
 ```css
 [data-omega-form="choices"] > label {
@@ -200,7 +200,7 @@ As cards, with the picked one outlined:
 }
 ```
 
-Bigger boxes to tick:
+Make the boxes and the radio buttons bigger:
 
 ```css
 [data-omega-form="choices"] > label > input,
@@ -212,9 +212,9 @@ Bigger boxes to tick:
 
 ## Lists that open
 
-`popup` is the list of `multiple` and of the autocompletes. The options have the role `option`, and `data-highlighted` on the one the arrow keys are on.
+`popup` is the list of `multiple` and of the autocompletes. The options have the role `option`. The option that people reach with the arrow keys has `data-highlighted`.
 
-A list without a shadow, with a softer highlight:
+Remove the shadow of the list, and use a softer highlight:
 
 ```css
 :root {
@@ -228,9 +228,9 @@ A list without a shadow, with a softer highlight:
 }
 ```
 
-Keep a clear mark on the highlighted option: it is the focus of who uses the keyboard.
+Always make the highlighted option easy to see. For people who use the keyboard, it shows where the focus is.
 
-Round chips:
+Make the chips round:
 
 ```css
 [data-omega-form="chip"],
@@ -241,7 +241,7 @@ Round chips:
 
 ## Rows
 
-`row` is around each row of a [list](?path=/docs/omegaform-rows-and-branches-arrays--docs), `row-title` is its name, and `row-remove` and `row-add` the two buttons.
+`row` is around each row of a [list](?path=/docs/omegaform-rows-and-branches-arrays--docs), `row-title` is its title, and `row-remove` and `row-add` are the two buttons.
 
 ```html
 <fieldset data-omega-form="row">
@@ -252,7 +252,7 @@ Round chips:
 <button data-omega-form="row-add">Add another person</button>
 ```
 
-Only a line between rows, instead of a box:
+Show only a line between rows, instead of a box:
 
 ```css
 [data-omega-form="row"] {
@@ -262,7 +262,7 @@ Only a line between rows, instead of a box:
 }
 ```
 
-"Remove" as a link:
+Make "Remove" look like a link:
 
 ```css
 [data-omega-form="row-remove"] {
@@ -273,7 +273,7 @@ Only a line between rows, instead of a box:
 }
 ```
 
-A row takes the focus when the one before it goes. Keep its ring.
+When people remove a row, the next row receives the focus. Don't remove its focus ring.
 
 ## Sections
 
@@ -291,7 +291,7 @@ A row takes the focus when the one before it goes. Keep its ring.
 <button data-omega-form="row-add">Add another</button>
 ```
 
-Bigger titles, for rows, sections and lists together:
+Make the titles of rows, sections and lists bigger:
 
 ```css
 [data-omega-form="row-title"],
@@ -301,7 +301,7 @@ Bigger titles, for rows, sections and lists together:
 }
 ```
 
-No box around a section, only its title:
+Remove the box around a section and keep only its title:
 
 ```css
 [data-omega-form="section"] {
@@ -316,7 +316,7 @@ No box around a section, only its title:
 
 ## Submit button
 
-As wide as the form:
+Make the button as wide as the form:
 
 ```css
 [data-omega-form="submit"] {
@@ -324,7 +324,7 @@ As wide as the form:
 }
 ```
 
-Only an outline:
+Show only an outline:
 
 ```css
 [data-omega-form="submit"] {
@@ -337,7 +337,7 @@ Only an outline:
 }
 ```
 
-While it saves, the button has `data-loading` and shows a spinner. Without it:
+While the form saves, the button has `data-loading` and shows a spinner. To remove the spinner:
 
 ```css
 [data-omega-form="submit"][data-loading]::after {
@@ -345,7 +345,7 @@ While it saves, the button has `data-loading` and shows a spinner. Without it:
 }
 ```
 
-Your other buttons have no style from us. One to put beside submit:
+OmegaForm doesn't style your other buttons. This is an example of a button that you can put beside submit:
 
 ```ts
 submit(h.button).children("Save"),
@@ -366,7 +366,7 @@ h.button.attrs({ type: "button", class: "secondary" }).children("Cancel")
 
 ## The error summary
 
-What `Errors` draws has tokens of its own. Each falls back to a general one, so `--omega-danger` alone changes the whole summary.
+The error summary has its own tokens. Each one falls back to a general token, so you can change the color of the summary with `--omega-danger` alone.
 
 <Markdown>{`
 | Token | Falls back to |
@@ -382,9 +382,9 @@ What `Errors` draws has tokens of its own. Each falls back to a general one, so 
 | \`--omega-errors-shadow\` | \`none\` |
 `}</Markdown>
 
-A border token holds the whole border, as the CSS property does. Set these tokens on `summary` or around it, so that the focus ring follows the corners.
+A border token contains the whole border, like the CSS property. Set these tokens on `summary` or on an element around it, so that the focus ring follows the corners.
 
-Only a thick line at its start:
+Show only a thick line at the start:
 
 ```css
 [data-omega-form="summary"] {
@@ -394,7 +394,7 @@ Only a thick line at its start:
 }
 ```
 
-Plain text, without a box:
+Show plain text, without a box:
 
 ```css
 [data-omega-form="summary"] {
@@ -404,7 +404,7 @@ Plain text, without a box:
 }
 ```
 
-Full red, with light text:
+Use a red background with light text:
 
 ```css
 [data-omega-form="summary"] {
@@ -414,11 +414,11 @@ Full red, with light text:
 }
 ```
 
-## Parts drawn by you
+## Parts that you draw
 
-In a custom [wrapper](?path=/docs/omegaform-customization-wrapper--docs), [summary](?path=/docs/omegaform-customization-summary--docs) or [renderer](?path=/docs/omegaform-customization-custom-ui--docs), write the same values to get the same look, or leave them out to start from nothing.
+In a custom [wrapper](?path=/docs/omegaform-customization-wrapper--docs), [summary](?path=/docs/omegaform-customization-summary--docs) or [renderer](?path=/docs/omegaform-customization-custom-ui--docs), write the same values of `data-omega-form` to get the same look. If you want to start without any style, leave them out.
 
-A renderer that looks like the other text inputs:
+This renderer looks like the other text inputs:
 
 ```ts
 const code = OmegaForm.renderer<string>((h, f) =>
@@ -430,10 +430,10 @@ const code = OmegaForm.renderer<string>((h, f) =>
 )
 ```
 
-A wrapper with classes of yours and the look of `omega-form.css`, for every form made with this `form`:
+This wrapper has your own classes and the look of `omega-form.css`. It applies to every form that you create from this `form`:
 
 ```ts
-export const form = OmegaForm.extend({
+export const form = OmegaForm.init({
   wrapper: (h, { error, errorId, hint, hintId, id, label, labelBeside, labelId, optional, tip, tipId }, control) => {
     const name = h.label.attrs({ "data-omega-form": "label", class: "field-label", id: labelId, for: id }).children(
       label,

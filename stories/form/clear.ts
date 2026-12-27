@@ -26,7 +26,7 @@ export const TicketPage = Html.component({ name: "TicketPage", model: Schema.Str
           TicketForm.Errors(h),
           submit(h.button).children("Create ticket"),
           // Goes to the defaults of the schema, so priority becomes Medium. `reset` would go back to `initial`.
-          clear(h.button).children("Start a new ticket"),
+          clear(h.button.attr("class", "secondary")).children("Start a new ticket"),
           created === "" ? null : h.p(`Created: ${created}`)
         )
     })

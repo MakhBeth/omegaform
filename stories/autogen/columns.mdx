@@ -5,7 +5,7 @@ import * as AutoGenStories from "./autogen.stories.ts"
 
 # Two columns
 
-Two `AutoGen` in the same form split it. A field that one leaves out and the other draws needs nothing in `initial`:
+To split a form in two, use two `AutoGen` in it. If one leaves out a field and the other draws it, you don't need to give that field a value in `initial`:
 
 ```ts
 h.div.attr("class", "columns").children(
@@ -26,7 +26,7 @@ h.div.attr("class", "columns").children(
 
 ## How to split the fields
 
-The form tells them apart by the first name in `pick`. Only one of them can be without `pick`, and two `pick` can't start with the same name:
+The form uses the first name in `pick` to tell the two `AutoGen` apart. Only one of them can omit `pick`, and two `pick` lists can't start with the same name:
 
 ```ts
 // Fails when the form opens
@@ -44,7 +44,7 @@ CustomerForm.AutoGen(h, { pick: ["name", "notes"] }),
 CustomerForm.AutoGen(h, { pick: ["name", "people"] })
 ```
 
-Keep that first name the same while people type. When it changes, the fields are created again and lose the focus:
+Keep that first name the same while people type. If it changes, the form creates the fields again and people lose the focus:
 
 ```ts
 pick: values.name === "" ? ["name"] : ["notes", "name"] // loses the focus
@@ -53,7 +53,7 @@ pick: values.name === "" ? ["name"] : ["name", "notes"] // keeps it
 
 ## Lists and optional structs
 
-A [struct that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be-missing--docs) goes whole in one of the two. Split, it has two "Add Address":
+A [struct that can be missing](?path=/docs/omegaform-autogen-structs-that-can-be-missing--docs) must be entirely in one of the two. If you split it, people see two "Add Address" buttons:
 
 ```ts
 // address: Schema.NullOr(Address)
@@ -61,14 +61,14 @@ ParcelForm.AutoGen(h, { pick: ["address.street"] }),
 ParcelForm.AutoGen(h, { omit: ["address.street"] })
 ```
 
-A list goes whole in one of the two as well. Split, its rows and its "Add another" are there twice, and the focus goes to the first:
+A list must also be entirely in one of the two. If you split it, its rows and its "Add another" button appear twice, and the focus goes to the first copy:
 
 ```ts
 CustomerForm.AutoGen(h, { pick: ["people.name"] }),
 CustomerForm.AutoGen(h, { omit: ["people.name"] })
 ```
 
-Give a name the same label in both. The error summary takes the last one:
+Give each name the same label in both. If the labels differ, the error summary uses the last one:
 
 ```ts
 CustomerForm.AutoGen(h, { pick: ["people"], labelMap: { people: "Employees" } }),

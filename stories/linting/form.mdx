@@ -4,26 +4,26 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Form
 
-The rules on `make` and on what a form draws.
+These rules check `make` and what a form draws.
 
 ## no-make-in-view
 
-Error. `make` in a view creates a new form at every render, and what people wrote is lost.
+Error. If you call `make` in a view, you create a new form at every render, and people lose what they wrote.
 
 ```ts
 // Wrong
 view: (h) => {
-  const SignupForm = form.make("SignupForm", Signup)
+  const SignupForm = OmegaForm.make("SignupForm", Signup)
   return SignupForm.Form(h, { /* … */ })
 }
 
 // Right: at the top level of the module
-const SignupForm = form.make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 ```
 
 ## require-root-part
 
-Error. Without `root` nothing submits the form.
+Error. Without `root`, people can't submit the form.
 
 ```ts
 // Wrong
@@ -36,7 +36,7 @@ view: ({ root, submit }) =>
 
 ## no-disabled-submit
 
-Error. A disabled button can't say what is missing, and it loses the focus. OmegaForm already ignores further presses while it saves.
+Error. A disabled button doesn't tell people what is missing, and it loses the focus. OmegaForm already ignores further presses while the form saves.
 
 ```ts
 // Wrong
@@ -48,7 +48,7 @@ submit(h.button).children("Sign up")
 
 ## errors-before-buttons
 
-Warning. After the button, or between two fields, people can miss what went wrong.
+Warning. If the errors are after the button or between two fields, people can miss them.
 
 ```ts
 // Wrong
@@ -66,11 +66,11 @@ root(h.form).children(
 )
 ```
 
-Before the first field works too: after a failed submit, OmegaForm moves the focus to `Errors` wherever it is.
+You can also put `Errors` before the first field. After a failed submit, OmegaForm moves the focus to `Errors` wherever it is.
 
 ## require-errors-on-large-form
 
-Warning. With more than 2 fields, or an `AutoGen` without `pick`, an error can be off screen.
+Warning. If a form has more than 2 fields, or an `AutoGen` without `pick`, an error can be off screen.
 
 ```ts
 // Wrong
@@ -86,10 +86,10 @@ root(h.form).children(
 
 ## require-status-with-save
 
-Error. Without `Status` screen readers don't hear that the form is saving. The rule needs the `make` in the same file.
+Error. Without `Status`, people who use a screen reader don't hear that the form is saving. The rule works only if `make` is in the same file.
 
 ```ts
-const SignupForm = form.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
+const SignupForm = OmegaForm.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
 
 // Wrong
 root(h.form).children(SignupForm.Input(h, "name"), submit(h.button).children("Sign up"))

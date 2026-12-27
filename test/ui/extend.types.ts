@@ -17,7 +17,7 @@ const yesNo = renderer<boolean>((h) => h.span(""))
 
 const Bare = OmegaForm.make("Bare", User)
 
-const rated = OmegaForm.extend({ inputs: { rating } })
+const rated = OmegaForm.init({ inputs: { rating } })
 const Rated = rated.make("Rated", User)
 
 const both = rated.extend({ inputs: { yesNo } })
@@ -78,15 +78,16 @@ export const Page = Html.component({ name: "Page", model: Schema.Null, message: 
 
 export const cases = () => {
   // @ts-expect-error an override keeps the value of the built-in
-  OmegaForm.extend({ inputs: { email: rating } })
+  OmegaForm.init({ inputs: { email: rating } })
   // @ts-expect-error also in a base that extends another
   both.extend({ inputs: { email: rating } })
   // @ts-expect-error also when the base has overridden it
-  OmegaForm.extend({ inputs: { email: text } }).extend({ inputs: { email: rating } })
+  OmegaForm.init({ inputs: { email: text } }).extend({ inputs: { email: rating } })
   // @ts-expect-error a registry that may be missing at runtime
   both.extend({ inputs: maybe ? { rating } : undefined })
   // @ts-expect-error no such key
   both.extend({ classes: { labels: "a" } })
-  // @ts-expect-error the language belongs to the page
-  OmegaForm.extend({ trans: { "form.optional": "opzionale" } })
+  rated.extend({ trans: { "form.optional": "opzionale" } })
+  // @ts-expect-error no such message
+  rated.extend({ trans: { "form.optionl": "opzionale" } })
 }

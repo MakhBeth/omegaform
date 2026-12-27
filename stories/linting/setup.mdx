@@ -4,7 +4,7 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Setup
 
-A form without its `Status` compiles, but screen readers don't hear that it is saving. The oxlint plugin finds 16 mistakes like this one, and says what to write instead.
+A form without its `Status` compiles, but people who use a screen reader don't hear that it is saving. The oxlint plugin finds 16 mistakes like this one, and tells you what to write instead.
 
 ## Turn it on
 
@@ -14,7 +14,7 @@ Install the [tested version of oxlint](#the-version-of-oxlint):
 npm install --save-dev --save-exact oxlint@1.97.0
 ```
 
-Add one line to `.oxlintrc.json`, and every rule is on, at its own level:
+Add one line to `.oxlintrc.json`. This turns on every rule, each at its own level:
 
 ```json
 { "extends": ["./node_modules/@omega-effect/form/oxlint.json"] }
@@ -22,7 +22,7 @@ Add one line to `.oxlintrc.json`, and every rule is on, at its own level:
 
 Then run `npx oxlint`.
 
-Ten rules are errors: something breaks for people, or is lost without a word. Six are warnings: advice you can decline.
+Ten rules are errors. They find mistakes that break something for people or lose something without a message. Six rules are warnings. They give advice that you can decline.
 
 ## Change a level
 
@@ -47,7 +47,7 @@ SignupForm.Input(h, "code", { attrs: { placeholder: "ABC-123" } })
 
 ## What it checks
 
-The rules read forms whose `view` is written inline. When a rule can't see enough, it stays silent. Here `fields` may draw the errors and the status, so no rule says that they are missing:
+The rules read forms whose `view` you write inline. If a rule can't see enough of the code, it reports nothing. Here `fields` may draw the errors and the status, so no rule says that they are missing:
 
 ```ts
 SignupForm.Form(h, {
@@ -57,7 +57,7 @@ SignupForm.Form(h, {
 
 ## The version of oxlint
 
-Plugins written in JavaScript are in alpha in oxlint, and can break in any release. We test this one with oxlint 1.97.0. If an update breaks it, go back to that version.
+In oxlint, plugins written in JavaScript are still in alpha, and any release can break them. We test this plugin with oxlint 1.97.0. If an update breaks it, go back to that version.
 
 ## The rules
 

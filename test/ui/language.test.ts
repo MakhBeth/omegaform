@@ -36,7 +36,7 @@ const Settings = Html.component({
   }
 }).make({ init: ($) => $.props.start, update: () => "it" })
 
-const app = OmegaForm.extend({ trans: { from: Settings, texts: ({ language }) => texts[language] } })
+const app = OmegaForm.init({ trans: { from: Settings, texts: ({ language }) => texts[language] } })
 
 class Refuse extends Command.Service<Refuse>()("Refuse", { success: Schema.Void, error: OmegaForm.Rejected }) {
   static readonly layer = this.toLayer(() =>
@@ -88,6 +88,35 @@ const Props = Html.component({ name: "Props", model: Schema.Null, message: Schem
     })
 })
 
+const NoteForm = app.make("NoteForm", Fields)
+const Dialog = Html.component({
+  name: "Dialog",
+  model: Schema.Literals(["open", "closing"]),
+  message: UiSchema.TaggedEnum({ Switched: {}, AskedToClose: {} })
+}).make({
+  init: () => "open",
+  update: {
+    Switched: ($) => $.send(Settings, Switched.Switched()),
+    AskedToClose: () => "closing"
+  },
+  view: (h, dialog) =>
+    h.div(
+      h.button.on("click", { _tag: "Switched" }).children("IT"),
+      h.button.on("click", { _tag: "AskedToClose" }).children("Close"),
+      OmegaForm.Leaving(h, {
+        props: { closing: dialog === "closing" },
+        view: ({ asking, discard }) =>
+          h.div(
+            NoteForm.Form(h, {
+              props: { initial: { name: "Ada" } },
+              view: ({ root }) => root(h.form).children(NoteForm.Input(h, "name"))
+            }),
+            asking ? discard(h.button).children("Discard") : null
+          )
+      })
+    )
+})
+
 layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the language of the app", (it) => {
   it.effect("changes labels and visible errors, refused ones included, and keeps the draft", () =>
     Effect.gen(function*() {
@@ -105,6 +134,18 @@ layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the 
       yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Not created.*Nome.*Ada ha già un account/)
     }))
 
+  it.effect("goes with a `Leaving`: a new language discards nothing, and a discard keeps the language", () =>
+    Effect.gen(function*() {
+      const Page = Component.provide(Dialog, [{ provider: Settings, props: () => ({ start: "en" as const }) }])
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(textbox("Name"), "Grace")
+      yield* play.click(button("IT"))
+      yield* play.expect(textbox("Nome")).toHaveValue("Grace")
+      yield* play.click(button("Close"))
+      yield* play.click(button("Discard"))
+      yield* play.expect(textbox("Nome")).toHaveValue("Ada")
+    }))
+
   it.effect("goes under the props of the form, one message at a time, also in a later base", () =>
     Effect.gen(function*() {
       const Page = Component.provide(Props, [{ provider: Settings, props: () => ({ start: "it" as const }) }])
@@ -113,6 +154,72 @@ layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the 
       yield* play.expect(textbox("Note (opzionale)")).toExist()
     }))
 })
+
+const FixedForm = OmegaForm.init({ trans: { "general.fields.name": "under", "general.fields.note": "Under" } })
+  .extend({ trans: { from: Settings, texts: ({ language }) => texts[language] } })
+  .extend({ trans: { "form.optional": "over" } })
+  .make("FixedForm", Fields)
+const Fixed = Html.component({
+  name: "Fixed",
+  props: Schema.Struct({ rejected: Schema.Boolean }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { state } = OmegaForm.read(FixedForm, new URLSearchParams("name=Ada&note="))
+    return FixedForm.Form(h, {
+      props: h.props.rejected
+        ? {
+            from: {
+              ...state,
+              rejected: [{ path: "name", message: "Taken", key: "signup.errors.taken", params: { name: "Ada" } }]
+            }
+          }
+        : {},
+      view: ({ root }) =>
+        root(h.form).children(FixedForm.Input(h, "name"), FixedForm.Input(h, "note"), FixedForm.Errors(h))
+    })
+  }
+})
+const fixedIn = Component.provide(Fixed, [{ provider: Settings, props: () => ({ start: "it" as const }) }])
+
+it.live("goes over the fixed messages of the base, and under those of a later one", () =>
+  Effect.gen(function*() {
+    const { html } = yield* HtmlServer.renderToHtml(fixedIn, { rejected: false })
+    assert.include(html, "Nome")
+    assert.notInclude(html, "under")
+    assert.include(html, "Under")
+    assert.include(html, "over")
+    assert.notInclude(html, "opzionale")
+  }))
+
+it.live("takes a dictionary with a key called `from`", () =>
+  Effect.gen(function*() {
+    const trans = { from: "Da", "form.optional": "facoltativo" }
+    const Catalog = OmegaForm.init({ trans }).make("Catalog", Fields)
+    const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+      init: () => null,
+      update: ($) => $.model,
+      view: (h) => Catalog.Form(h, { view: ({ root }) => root(h.form).children(Catalog.Input(h, "note")) })
+    })
+    const { html } = yield* HtmlServer.renderToHtml(Page, {})
+    assert.include(html, "facoltativo")
+  }))
+
+it("refuses a key of ours for an error of the server", () => {
+  const isRejected = Schema.is(OmegaForm.Rejected.fields.errors)
+  assert.isTrue(isRejected([{ path: "name", message: "Taken", key: "signup.errors.taken" }]))
+  assert.isFalse(isRejected([{ path: "name", message: "Taken", key: "validation.empty" }]))
+})
+
+it.live("translates the errors added to a post", () =>
+  Effect.gen(function*() {
+    const { html } = yield* HtmlServer.renderToHtml(fixedIn, { rejected: true })
+    assert.include(html, "Ada ha già un account")
+    assert.notInclude(html, "Taken")
+  }))
 
 it.live("doesn't mix two pages drawn on the server at the same time", () =>
   Effect.gen(function*() {

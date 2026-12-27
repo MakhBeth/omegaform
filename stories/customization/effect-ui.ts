@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 import { calendar } from "./calendar-input.ts"
 
-const form = OmegaForm.extend({ inputs: { calendar } })
+const form = OmegaForm.init({ inputs: { calendar } })
 const Appointment = form.make("Appointment", Schema.Struct({ visit: Schema.DateFromString }))
 
 const Message = UiSchema.TaggedEnum({ Booked: { visit: Schema.Date } })

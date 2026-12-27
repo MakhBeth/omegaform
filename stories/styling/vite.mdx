@@ -4,9 +4,9 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Vite
 
-This page is only for apps that import `omega-form.css`. OmegaForm works without it, and then Vite needs nothing.
+Read this page only if your app imports `omega-form.css`. OmegaForm also works without that file, and in that case you don't have to configure Vite.
 
-With `omega-form.css`, add one line to your config. Without that line, forms can lose their colors in production, while in development they look right:
+If you import `omega-form.css`, add one line to your config. Without that line, forms look right in development but can lose their colors in production:
 
 ```ts
 // vite.config.ts
@@ -19,13 +19,13 @@ export default defineConfig({
 })
 ```
 
-It is the same with Tailwind's plugin for Vite.
+You need the same line if you use the Vite plugin of Tailwind.
 
 ## Why
 
-`omega-form.css` writes its colors with `light-dark()`: one for light, one for dark. Browsers have it since Chrome 123, Firefox 120 and Safari 17.5, the last of them in May 2024.
+`omega-form.css` writes its colors with `light-dark()`, which contains one color for light mode and one for dark mode. Browsers support it from Chrome 123, Firefox 120 and Safari 17.5. The last of these came out in May 2024.
 
-By default Vite 8 builds for browsers of 2023, so it rewrites `light-dark()` for everyone, also for who has the latest Chrome. The rewritten colors depend on the `color-scheme` that Vite finds in your CSS files:
+By default, Vite 8 builds for browsers from 2023. It therefore rewrites `light-dark()` for everyone, even for people who have the latest Chrome. The rewritten colors depend on the `color-scheme` that Vite finds in your CSS files:
 
 <Markdown>{`
 | \`color-scheme\` | Default build | With \`cssTarget\` |
@@ -36,11 +36,11 @@ By default Vite 8 builds for browsers of 2023, so it rewrites `light-dark()` for
 | In a \`style\` attribute, or in the HTML | **Ignored** | Right |
 `}</Markdown>
 
-`cssTarget` says which browsers your CSS is for. With these, Vite leaves `light-dark()` as it is.
+With `cssTarget`, you tell Vite which browsers your CSS is for. For the browsers in this list, Vite leaves `light-dark()` as it is.
 
 ## If you support older browsers
 
-`cssTarget` counts for all the CSS of your app, not only for `omega-form.css`: Vite stops rewriting the rest for older browsers too. If you need them, leave it out and declare `color-scheme` on `:root`, in a CSS file:
+`cssTarget` applies to all the CSS of your app, not only to `omega-form.css`. Vite therefore stops rewriting the rest of your CSS for older browsers too. If you support those browsers, leave `cssTarget` out and declare `color-scheme` on `:root`, in a CSS file:
 
 ```css
 :root {
@@ -48,4 +48,4 @@ By default Vite 8 builds for browsers of 2023, so it rewrites `light-dark()` for
 }
 ```
 
-Use `light` for an app without a dark theme. A `color-scheme` on one part of the page doesn't change the forms in it: give that part its [tokens](?path=/docs/omegaform-styling-basics--docs) instead.
+If your app has no dark theme, use `light`. In this setup, a `color-scheme` on one part of the page doesn't change the forms in it. Set the [tokens](?path=/docs/omegaform-styling-basics--docs) on that part instead.
