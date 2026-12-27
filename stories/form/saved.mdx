@@ -54,7 +54,20 @@ ProfileForm.Form(h, { props: { initial: profile }, /* … */ })
 - **After `reset`:** it starts from the newest `initial`.
 - **People undo their edits by hand:** the form doesn't change under their fingers. It takes the newest `initial` when the next one comes, or when a save is refused.
 
-People can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Keep the form busy until they are there: finish `save` only after the page has read them.
+### What the server made of the values
+
+Somebody types `19.9500`, and the server stores `19.95`, as before. The page gives the same `initial` again, so the form can't know. Let it read the answer of `save`:
+
+```ts
+const PriceForm = form.make("PriceForm", Price, {
+  save: (price) => SavePrice.make({ price }),
+  followInitial: (saved) => saved
+})
+```
+
+The function gets what `save` succeeded with, then the value that was sent, and returns the new `initial`, encoded. Return `undefined` when the answer doesn't have it. The form takes it at once, before the page has read anything, so the next save already has the new revision.
+
+With `followInitial: true`, people can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Finish `save` only after the page has read them, or give the function.
 
 ## Full code
 

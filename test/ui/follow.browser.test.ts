@@ -1,7 +1,8 @@
 import { Effect, Exit, Schema, Scope } from "effect"
+import { Command } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { expect, it } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
 const Team = Schema.Struct({
@@ -46,6 +47,46 @@ it("a new initial leaves the focus where it is, also in a row", async () => {
   root.setProps({ name: "three", revision: 3 })
   await expect.element(name).toHaveValue("three")
   await expect.element(name).toHaveFocus()
+  await Effect.runPromise(Scope.close(scope, Exit.void))
+  container.remove()
+})
+
+const Price = Schema.Struct({ amount: Schema.NonEmptyString })
+
+class SavePrice extends Command.Service<SavePrice>()("SavePrice", {
+  success: Price,
+  error: OmegaForm.Rejected
+}) {
+  static readonly layer = this.toLayer(() => Effect.succeed({ amount: "19.95" }).pipe(Effect.delay("50 millis")))
+}
+
+const PriceForm = OmegaForm.init().make("PriceForm", Price, {
+  save: () => SavePrice.make(),
+  followInitial: (price) => price
+})
+
+const PricePage = Html.component({ name: "PricePage", model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    PriceForm.Form(h, {
+      props: { initial: { amount: "19.95" } },
+      view: ({ root, submit }) =>
+        root(h.form).children(PriceForm.Input(h, "amount"), submit(h.button).children("Save"))
+    })
+})
+
+it("the answer of a save leaves the focus on the button", async () => {
+  const container = document.createElement("div")
+  document.body.append(container)
+  const scope = Scope.makeUnsafe()
+  const mount = BrowserHost.mountEffect(PricePage, {}, container)
+  Effect.runSync(Scope.provide(Effect.provide(mount, SavePrice.layer), scope))
+  const amount = page.getByRole("textbox", { name: "Amount" })
+  await amount.fill("19.9500")
+  await userEvent.keyboard("{Enter}")
+  await expect.element(amount).toHaveValue("19.95")
+  await expect.element(page.getByRole("button", { name: "Save" })).toHaveFocus()
   await Effect.runPromise(Scope.close(scope, Exit.void))
   container.remove()
 })

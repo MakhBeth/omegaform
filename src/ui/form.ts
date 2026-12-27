@@ -67,6 +67,9 @@ export type FormProps<E> = {
   readonly trans?: TransInput | undefined
 }
 
+/** `true`, or also what `save` answered, as the new `initial`. `undefined` when the answer doesn't have it. */
+export type FollowInitial<T, E, A> = boolean | ((result: A, sent: T) => Initial<E> | undefined)
+
 export type FieldPart = {
   readonly value: string
   readonly label: string
@@ -174,7 +177,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   ClickedReset: {},
   ClickedClear: {},
   ShownSaving: { value: Schema.Unknown },
-  Saved: { result: Schema.Unknown },
+  Saved: { result: Schema.Unknown, answer: Schema.Unknown },
   Refused: { errors: Errors }
 })
 
@@ -327,11 +330,11 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   schema: Schema.Codec<T, E>,
   options: Texts & {
     readonly save?: SaveWith<T, A, R> | undefined
-    readonly followInitial?: boolean | undefined
+    readonly followInitial?: FollowInitial<T, E, A> | undefined
   },
   classes: Classes
 ) => {
-  const { save } = options
+  const { followInitial = false, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
   const decoder = decoderFor(issuesFor(schema))
@@ -440,7 +443,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     restore: false
   }).make({
     onPropsChange: (props, previous) =>
-      options.followInitial !== true || Equal.equals(props.initial, previous.initial)
+      followInitial === false || Equal.equals(props.initial, previous.initial)
         ? undefined
         : FormMessage.ChangedInitial(),
     init: ($) => ({
@@ -521,7 +524,11 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ShownSaving: ($, { value }) =>
         // SAFETY: only `SubmittedForm` sends this, with a decoded value, and only with a `save`.
         $.run(Command.match(save!(value as T), {
-          onSuccess: (result) => FormMessage.Saved({ result }),
+          onSuccess: (result) =>
+            FormMessage.Saved({
+              result,
+              answer: Predicate.isFunction(followInitial) ? followInitial(result, value as T) : undefined
+            }),
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
         })),
       ChangedInitial: ($) => {
@@ -552,13 +559,16 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           missing: [],
           removed: undefined
         }),
-      Saved: ($, { result }) => {
+      Saved: ($, { answer, result }) => {
         const { newer, sent, session } = $.model
         const next = sent === undefined ? session : { ...session, state: saved(session.state, sent) }
         // One from before the save lacks what people saved.
         const fresh = newer === "while saving" ? newer : undefined
-        return $.evolve({ saving: false, sent: undefined, ...settled(next, fresh, $.props) })
-          .emit(submitted({ result }))
+        // The page may give the same `initial` again, so only the answer says what the server made of the values.
+        const start = fresh === undefined && answer !== undefined && !isDirty(next.state)
+          ? { session: followSession(root, next, answer), newer: undefined }
+          : settled(next, fresh, $.props)
+        return $.evolve({ saving: false, sent: undefined, ...start }).emit(submitted({ result }))
       },
       Refused: ($, { errors }) => {
         const rejected = $.model.sent === undefined ? [] : errors
