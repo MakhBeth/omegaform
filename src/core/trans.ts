@@ -33,6 +33,8 @@ export interface MessageParams {
   readonly "form.month": Record<never, never>
   readonly "form.year": Record<never, never>
   readonly "validation.empty": Record<never, never>
+  /** For a password or a file, which a page drawn again after a post never gets back. */
+  readonly "validation.again": Record<never, never>
   readonly "validation.not_a_valid": { readonly type?: string | undefined; readonly message?: string | undefined }
   readonly "validation.number.expected": { readonly actualValue: string }
   readonly "validation.integer.expected": { readonly actualValue: string }
