@@ -8,9 +8,7 @@ const Account = Schema.Struct({
   password: Schema.Redacted(Schema.String.check(Schema.isMinLength(14)))
 })
 
-const form = OmegaForm.init()
-
-const AccountForm = form.make("AccountForm", Account)
+const AccountForm = OmegaForm.make("AccountForm", Account)
 
 const Message = UiSchema.TaggedEnum({ Created: { username: Schema.String } })
 

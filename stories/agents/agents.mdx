@@ -9,15 +9,15 @@ OmegaForm includes a minimal skill file (`SKILL.md`) for coding agents. It cover
 
 ## How to use it
 
-Add this line to your project's `AGENTS.md` (or the instruction file your agent reads, such as `CLAUDE.md`):
+Add this line to your project's `AGENTS.md` (or to the instruction file that your agent reads, such as `CLAUDE.md`):
 
 ```md
 Before you write or change a form, read `node_modules/@omega-effect/form/skills/omegaform/SKILL.md`.
 ```
 
-You do not need to copy the file. It ships in the package and updates with it. Put project-specific rules, such as where forms live or which `init` to import, in your `AGENTS.md` next to this line.
+You do not need to copy the file. It is part of the package and updates with it. Put project-specific rules, such as where forms live or which `init` to import, in your `AGENTS.md` next to this line.
 
-Also enable [the oxlint plugin](?path=/docs/omegaform-linting-setup--docs) and let the agent run both oxlint and `tsc`. The skill relies on both.
+Also turn on [the oxlint plugin](?path=/docs/omegaform-linting-setup--docs), and let the agent run both oxlint and `tsc`. The skill relies on both.
 
 ## Why it is minimal
 
@@ -25,9 +25,9 @@ An agent reads the whole file before working on a form, so every line uses conte
 
 - **TypeScript** catches unknown fields and wrong value types.
 - **Oxlint** catches mistakes like a disabled submit button or a missing `Status`, and suggests the fix.
-- **The skill** covers the rest: choices that compile and pass the linter, but still hurt users (for example, a multi-step form without a review step).
+- **The skill** covers the rest: choices that compile and pass the linter, but still cause problems for users. An example is a multi-step form without a review step.
 
-The skill has no examples and no API list. The agent reads the TypeScript types instead, which always match the installed version.
+The skill has no examples and doesn't list the API. The agent reads the TypeScript types instead, because they always match the installed version.
 
 ## What the skill contains
 

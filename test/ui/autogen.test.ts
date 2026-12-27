@@ -61,7 +61,11 @@ interface Playing {
 }
 const names = ({ root }: Playing) => {
   const drawn = root.query(Locator.attr("id", "drawn"))
-  return drawn === undefined ? [] : Locator.elements(drawn).flatMap(({ attrs }) => attrs?.["name"] ?? [])
+  const controls = drawn === undefined
+    ? []
+    : Locator.elements(drawn).filter(({ attrs }) => attrs?.["type"] !== "hidden")
+  const found = controls.flatMap(({ attrs }) => attrs?.["name"] ?? [])
+  return [...new Set(found)]
 }
 
 const Flat = Schema.Struct({ string: Schema.String, number: Schema.Finite })
@@ -378,7 +382,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       yield* play.click(button("Add Address"))
       yield* play.expect(button("Add Address")).toBeAbsent()
       yield* play.expect(group("Address")).toExist()
-      yield* play.expect(mark("error")).toBeAbsent()
+      yield* play.expect(mark("error").pipe(Locator.and(Locator.not(Locator.text("", { exact: true }))))).toBeAbsent()
       yield* play.click(save)
       yield* play.expect(link("Street")).toExist()
       yield* play.expect(link("City")).toExist()
@@ -511,7 +515,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       yield* play.click(button("Add Address"))
       yield* play.focus(textbox("Street"))
       yield* play.blur(textbox("Street"))
-      yield* play.expect(mark("error")).toBeAbsent()
+      yield* play.expect(mark("error").pipe(Locator.and(Locator.not(Locator.text("", { exact: true }))))).toBeAbsent()
     }))
 
   it.effect("labels the buttons of an optional struct from labelMap and trans", () =>

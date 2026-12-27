@@ -4,11 +4,11 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Fields and schemas
 
-The rules on the schema and on the options of `Input`.
+These rules check the schema and the options of `Input`.
 
 ## annotate-after-check
 
-Error. An annotation before `.check` is lost: here OmegaForm wouldn't know that the field is an email.
+Error. If you write an annotation before `.check`, it is lost. Here OmegaForm wouldn't know that the field is an email.
 
 ```ts
 // Wrong
@@ -34,7 +34,7 @@ BookingForm.Input(h, "name")
 
 ## no-placeholder
 
-Warning. A placeholder goes away as soon as people type. A hint stays.
+Warning. A placeholder disappears as soon as people type. A hint stays visible.
 
 ```ts
 // Wrong
@@ -46,7 +46,7 @@ SignupForm.Input(h, "code", { hint: "Such as ABC-123" })
 
 ## owned-attrs
 
-Warning. OmegaForm takes care of these attributes, and writing them in `attrs` breaks something.
+Warning. OmegaForm sets these attributes by itself. If you write them in `attrs`, you break something.
 
 ```ts
 // Wrong
@@ -59,10 +59,10 @@ SignupForm.Input(h, "website", { kind: "url", required: true })
 <Markdown>{`
 | Attribute | What it breaks | Instead |
 |---|---|---|
-| \`type\` | Changes the control, not how OmegaForm reads it | \`kind\` |
+| \`type\` | Changes the control, but not how OmegaForm reads its value | \`kind\` |
 | \`form\` | Enter no longer submits this form | Remove it |
 | \`required\` | Some screen readers call an empty field invalid before any submit | The \`required\` option |
-| \`disabled\` | Overrides the one OmegaForm sets while it saves | Text instead of a field |
-| \`aria-required\` | Overrides the one from the schema | The \`required\` option |
-| \`aria-invalid\` | OmegaForm moves the focus by it | Remove it |
+| \`disabled\` | Overrides the value that OmegaForm sets while the form saves | Show text instead of a field |
+| \`aria-required\` | Overrides the value that comes from the schema | The \`required\` option |
+| \`aria-invalid\` | OmegaForm uses it to decide where to move the focus | Remove it |
 `}</Markdown>

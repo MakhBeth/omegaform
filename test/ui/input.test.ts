@@ -333,6 +333,25 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.expect(Locator.text("h", { exact: true })).toExist()
       yield* play.expect(textbox("Name")).toBeFocused()
     }))
+
+  it.effect("keeps an empty error element when the field has no error", () =>
+    Effect.gen(function*() {
+      const error = Locator.attr("data-omega-form", "error")
+      const play = yield* HtmlPlay.make(pageOf({}), {})
+      const before = play.root.query(error) ?? assert.fail("no error element")
+      assert.strictEqual(before.children?.length ?? 0, 0)
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", false)
+      yield* play.click(save)
+      yield* play.expect(error).toHaveText("Enter at least 2 characters")
+      const during = play.root.query(error) ?? assert.fail("no error element")
+      assert.strictEqual(during.attrs?.["id"], before.attrs?.["id"])
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", before.attrs?.["id"] ?? assert.fail("no id"))
+      yield* play.type(textbox("Name"), "ada")
+      const after = play.root.query(error) ?? assert.fail("no error element")
+      assert.strictEqual(after.children?.length ?? 0, 0)
+      assert.strictEqual(after.attrs?.["id"], before.attrs?.["id"])
+      yield* play.expect(textbox("Name")).toHaveAttribute("aria-describedby", false)
+    }))
 })
 
 let answer = Deferred.makeUnsafe<null, OmegaForm.Rejected>()

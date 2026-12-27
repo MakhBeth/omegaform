@@ -232,7 +232,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       yield* play.click(button("Add some"))
       yield* play.expect(named("maybe.0")).toExist()
       yield* play.expect(named("some.0")).toExist()
-      yield* play.expect(mark("error")).toBeAbsent()
+      yield* play.expect(mark("error").pipe(Locator.and(Locator.not(Locator.text("", { exact: true }))))).toBeAbsent()
     })))
 
   it.effect("ignore what comes from one that is gone", () =>

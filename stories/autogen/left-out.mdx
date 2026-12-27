@@ -5,7 +5,7 @@ import * as AutoGenStories from "./autogen.stories.ts"
 
 # Fields left out
 
-The form starts a text at `""`, and people see it on the page. Off the page nobody does, so `AutoGen` asks for a value that somebody gave. Press **Save** here:
+A text starts at `""`. When the field is on the page, people can see that it is empty. When it isn't, nobody can, so you have to give the field a value yourself. Press **Save** here to see what happens if you don't:
 
 ```ts
 TicketForm.AutoGen(h, { omit: ["id"] })
@@ -35,7 +35,7 @@ TicketForm.AutoGen(h, { omit: ["id"] }),
 TicketForm.Input(h, "id")
 ```
 
-The default has to be on the field. A `""` that comes from one on the struct around it doesn't count:
+The default has to be on the field itself. A `""` doesn't count if it comes from a default on the struct around the field:
 
 ```ts
 // omit: ["address.id"] stops the submit
@@ -50,7 +50,7 @@ address: Schema.Struct({
 })
 ```
 
-The default has to be right for its own schema. When it isn't, the form starts from `""` and saves that:
+The default has to be valid for its own schema. If it isn't, the form starts from `""` and saves that:
 
 ```ts
 code: Schema.String.check(Schema.isMaxLength(1)).pipe(Schema.withConstructorDefault(Effect.succeed("42")))
@@ -59,7 +59,7 @@ code: Schema.String.check(Schema.isMaxLength(1)).pipe(Schema.withConstructorDefa
 
 ## When `initial` isn't enough
 
-`initial` can't reach a row or a struct that people add. Give the field a default, or draw it:
+`initial` doesn't apply to a row or a struct that people add. Give the field a default, or draw it:
 
 ```ts
 // address: Schema.NullOr(Schema.Struct({ id: Schema.String, city: Schema.String }))
@@ -67,7 +67,7 @@ AutoGen(h, { omit: ["address.id"] })
 // "Add Address", then Save: "Id Enter a value"
 ```
 
-A struct or a row that goes takes along what `initial` gave it:
+When people remove a struct or a row, the values that came from `initial` go away with it:
 
 ```ts
 props: { initial: { address: { id: "42", city: "Turin" } } }
@@ -85,7 +85,7 @@ props: { initial: { id: "42" } }
 
 ## A form in steps
 
-When `pick` changes from step to step, a text people saw and left empty is off the page at the last one, and stops the submit. Put it in `initial`:
+If `pick` changes from step to step, people may leave a text empty in one step and submit in another. The text is no longer on the page, so it stops the submit. Put it in `initial`:
 
 ```ts
 AutoGen(h, { pick: step === 1 ? ["name", "notes"] : ["address"] })
@@ -96,7 +96,7 @@ props: { initial: { notes: "" } } // Save at step 2: notes is ""
 
 ## Drawn with `field` or `array`
 
-These two parts of `Form` don't tell it that they are on the page. A field in `omit` that you draw with one of them counts as left out:
+When you draw a field with `field` or `array`, the form doesn't know that the field is on the page. If the field is also in `omit`, the form treats it as left out:
 
 ```ts
 view: ({ field, root }) => {
@@ -117,13 +117,13 @@ view: ({ field, root }) => {
 | \`""\` | Leave it empty, or write and erase | Saves \`""\` |
 `}</Markdown>
 
-Use `draw` in place of `omit`, and the field counts as on the page. Left empty, it saves `""`:
+Use `draw` instead of `omit`, and the form knows that the field is on the page. If people leave it empty, the form saves `""`:
 
 ```ts
 TicketForm.AutoGen(h, { draw: { id: (path) => TicketForm.Input(h, path) } })
 ```
 
-A list that can be missing, such as one in `Schema.optional` or `Schema.NullOr`, or that has a default, doesn't stop the submit. A row added with `array` and left empty is saved:
+Some lists don't stop the submit: those that can be missing, such as one in `Schema.optional` or `Schema.NullOr`, and those that have a default. If people add a row with `array` and leave it empty, the form saves it:
 
 ```ts
 links: Schema.optional(Schema.Array(Schema.String))
@@ -132,7 +132,7 @@ links: Schema.optional(Schema.Array(Schema.String))
 { links: [""] }
 ```
 
-To refuse it, say so in the schema:
+To refuse empty rows, say so in the schema:
 
 ```ts
 links: Schema.optional(Schema.Array(Schema.NonEmptyString))
