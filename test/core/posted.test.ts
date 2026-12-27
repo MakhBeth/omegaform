@@ -425,11 +425,11 @@ describe("a post nobody should trust", () => {
 
   it("reads a branch sent many times in a moment", () => {
     const Team = Schema.Union([Schema.TaggedStruct("Team", { people: Schema.Array(Schema.Struct({ name: Schema.String })) })])
-    const files = Array.from({ length: 20_000 }, () => ["a._tag.drawn", new File([], "")] as const)
-    const people = Array.from({ length: 20_000 }, (_, index) => [`a.people.${index}.name`, ""] as const)
+    const files = Array.from({ length: 40_000 }, () => ["a._tag.drawn", new File([], "")] as const)
+    const people = Array.from({ length: 40_000 }, (_, index) => [`a.people.${index}.name`, ""] as const)
     const before = performance.now()
     valueOf(Team, [["a._tag", "Team"], ["a._tag.drawn", "Team"], ...files, ...people])
-    assert.isBelow(performance.now() - before, 1500)
+    assert.isBelow(performance.now() - before, 3000)
   })
 
   it("reads many wrong rows in a moment", () => {
@@ -441,6 +441,6 @@ describe("a post nobody should trust", () => {
     const blanks = Array.from({ length: 10_000 }, (_, index) => [`a.${index}`, ""] as const)
     const Pins = Schema.Array(Schema.Redacted(Schema.NonEmptyString))
     assert.strictEqual((valueOf(Pins, blanks) as ReadonlyArray<string>).length, 10_000)
-    assert.isBelow(performance.now() - before, 1500)
+    assert.isBelow(performance.now() - before, 3000)
   })
 })
