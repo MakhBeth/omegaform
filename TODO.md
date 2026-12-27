@@ -170,7 +170,7 @@ Intended differences from today:
 
 Details in the [plan](docs/superpowers/plans/2026-12-18-minimal-form.md).
 
-- [x] `OmegaForm.init` and `form.make`
+- [x] `OmegaForm.init` and `form.make`, then `OmegaForm.make` and `form.extend` (2026-12-27)
 - [x] `Form`: `root`, `field`, `submit`, `reset`, `values`, `isDirty`, `isValid`, `submitted`
 - [x] `initial` and reactive `trans` props (`Form` accepts a `Trans` function or typed `Messages` dictionary, merged over `init`'s `trans`; validation issues stay language-independent so switching locale updates labels, `(optional)`, summary, status, and visible errors without losing the draft). Saving via `save` in `make`, which can fail with `Rejected`. While saving: inputs disabled, loading submit button with `aria-disabled` but still focusable, status announced by `Status`, focus never lost
 - [x] `Input` with the text renderer only and compiler-checked paths, rejecting paths whose `At` is `never`
@@ -363,6 +363,8 @@ For an app that styles with classes, as with Tailwind: `OmegaForm.init({ classes
 - [x] The page [*Classes*](stories/styling/classes.mdx), always in beta, with an example for every point. The Tailwind ones were tried in a project outside the repository, without `omega-form.css`
 
 **Decided by Davide on 2026-12-24:** the factory, `init`, is the way to set OmegaForm up once. The names of the parts can change, because the feature is always in beta. For a look that changes while the app runs, the classes stay and an attribute above them changes: no shared key.
+
+**Decided by Davide on 2026-12-27:** `OmegaForm.make` creates a form that shares nothing, `init` the base that forms share, and `extend` on a base another one with more. There is no `OmegaForm.extend`: without a base there is nothing to extend.
 
 Reviews of the code, 2026-12-24: chicazzotelhachiesto (2 additions, both kept: `f.classes` for custom renderers and the type `OmegaForm.Classes`); Poteto (CHANGES REQUIRED, 4 findings, all fixed: three on the tests, one on the README); Codex (4 findings, all fixed, approved). Codex log: `/tmp/codex-review-chat-1798123838-86335.md`. The checkbox in the wrapper and the last five names came after: Codex again (2 findings, fixed, approved). Log: `/tmp/codex-review-chat-1798124750-96586.md`.
 

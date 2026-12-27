@@ -27,7 +27,7 @@ export class SaveInvite extends Command.Service<SaveInvite>()("SaveInvite", {
   )
 }
 
-const InviteForm = OmegaForm.init().make("InviteForm", Invite, {
+const InviteForm = OmegaForm.make("InviteForm", Invite, {
   save: (invite) => SaveInvite.make({ invite })
 })
 

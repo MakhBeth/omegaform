@@ -68,7 +68,7 @@ export type FormProps<E> = {
    * place of `initial`.
    */
   readonly from?: Posted | undefined
-  /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
+  /** For changing the language while the page is open. It overrides the `trans` of `init` and `extend`. */
   readonly trans?: TransInput | undefined
 }
 

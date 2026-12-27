@@ -15,7 +15,7 @@ const Invite = Schema.Struct({
   note: Schema.NullOr(Schema.String)
 })
 
-const InviteForm = OmegaForm.init().make("InviteForm", Invite, {
+const InviteForm = OmegaForm.make("InviteForm", Invite, {
   save: (invite) => SaveInvite.make({ invite })
 })
 
@@ -69,8 +69,7 @@ const Signup = Schema.Struct({
   nickname: Schema.NullOr(Schema.String)
 })
 
-const form = OmegaForm.init()
-const SignupForm = form.make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 
 // Inside an Effect UI component view:
 SignupForm.Form(h, {
@@ -86,6 +85,18 @@ SignupForm.Form(h, {
     )
 })
 ```
+
+`make` creates one form. When several forms share translations, classes or custom inputs, set them once with `init`, then call `make` on the result:
+
+```ts
+// form.ts
+export const form = OmegaForm.init({ trans: italian, classes: { label: "font-medium" } })
+
+// login.ts
+const LoginForm = form.make("LoginForm", Login)
+```
+
+For a group of forms that needs more settings, use `form.extend`: see [Shared setup](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-customization-shared-setup--docs).
 
 Field paths, initial values and the decoded `Submitted` payload are all type-checked against `Signup`. Pass a `save` Effect command to `make` to also handle loading state, disabled fields, focus preservation, `SignupForm.Status(h)` and server-side `OmegaForm.Rejected` errors.
 

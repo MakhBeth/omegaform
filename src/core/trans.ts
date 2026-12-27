@@ -2,7 +2,7 @@ import { Predicate } from "effect"
 
 export type Params = Readonly<Record<string, unknown>>
 
-/** Turns a message key and its parameters into text. `undefined` leaves the English default. */
+/** Turns a message key and its parameters into text. `undefined` leaves the text of the base, or the default. */
 export type Trans = (key: string, params?: Params) => string | undefined
 
 export interface MessageParams {

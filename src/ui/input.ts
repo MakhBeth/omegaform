@@ -56,7 +56,7 @@ export interface Untyped extends InputOptions {
 }
 
 export interface Typed<T> extends InputOptions {
-  /** The renderer to use: a built-in one, such as `"textarea"`, or one passed to `init`. */
+  /** The renderer to use: a built-in one, such as `"textarea"`, or one passed to `init` or `extend`. */
   readonly kind: T
   readonly attrs?: AttributesOf<T>
 }

@@ -23,10 +23,9 @@ const Payment = Schema.Union([
   Schema.Struct({ method: Schema.Literal("transfer"), iban: Schema.NonEmptyString })
 ])
 
-const form = OmegaForm.init()
-const DeliveryForm = form.make("DeliveryForm", Delivery)
-const OwnerForm = form.make("OwnerForm", Owner)
-const PaymentForm = form.make("PaymentForm", Payment)
+const DeliveryForm = OmegaForm.make("DeliveryForm", Delivery)
+const OwnerForm = OmegaForm.make("OwnerForm", Owner)
+const PaymentForm = OmegaForm.make("PaymentForm", Payment)
 
 const Message = UiSchema.TaggedEnum({ Saved: { value: Schema.Unknown } })
 

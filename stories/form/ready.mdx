@@ -15,7 +15,7 @@ A form that saves by itself. Fill in the email and press **Sign up**: the save t
 Pass `save` to `make`: a function from the decoded value to a command.
 
 ```ts
-const SignupForm = form.make("SignupForm", Signup, {
+const SignupForm = OmegaForm.make("SignupForm", Signup, {
   save: (signup) => SaveSignup.make({ signup })
 })
 ```
