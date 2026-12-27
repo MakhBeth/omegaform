@@ -6,22 +6,26 @@ import * as TranslationsStories from "./translations.stories.ts"
 
 # Live switch
 
-Change language while the form is open. Write something, then press **Switch to English**: the labels and the errors change, what you wrote stays.
+Change the language while the form is open. Type something, then press **Switch to English**: the labels and errors change, and what you typed stays.
 
 <Canvas of={TranslationsStories.LiveSwitch} sourceState="none" />
 
-## Pass the language as a prop
+## Say where the language comes from
 
-`init` fixes the messages once. For a language that changes, pass `trans` in the props of the form.
+An app in several languages already has a component that shares the language with every view. Tell the forms once which component that is, and how to turn what it shares into messages:
 
 ```ts
-SignupForm.Form(h, {
-  props: { trans: locale === "it" ? italian : undefined }
-  // …
+// form.ts
+export const form = OmegaForm.init({
+  trans: { from: Language, texts: (language) => texts[language] }
 })
 ```
 
-With `undefined`, the form goes back to the messages of `init`: here the default English.
+`texts` gets exactly what `Language` shares. If it returns `undefined` for a language, the forms use the messages of their base, or the default English if there are none. Keep the dictionaries in constants: `texts` runs on every render.
+
+Pages stay as they are. If nothing above a form shares the language, mounting the page doesn't compile: `Type 'Shared<"Language">' is not assignable to type 'never'`.
+
+For a single form, pass `trans` in the props of its `Form`. It goes on top, one message at a time.
 
 ## Full code
 

@@ -23,7 +23,7 @@ const Supplier = Schema.Struct({
   notes: Schema.String
 })
 
-const SupplierForm = form.make("SupplierForm", Supplier)
+const SupplierForm = OmegaForm.make("SupplierForm", Supplier)
 ```
 
 ```ts

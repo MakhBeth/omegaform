@@ -165,7 +165,7 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
         [(h) => Styled.Input(h, "at", { kind: "time" }), ["input", "time"]]
       ]
       for (const [draw, keys] of kinds) {
-        assert.deepStrictEqual(drawn(yield* mount(draw)), named("field", "label", ...keys))
+        assert.deepStrictEqual(drawn(yield* mount(draw)), named("field", "label", "error", ...keys))
       }
     }))
 
@@ -192,10 +192,10 @@ layer(Layer.mergeAll(TestHost.layer(), Refuse.layer, Wait.layer), { buildPerTest
         [(h) => Styled.Input(h, "at", { kind: "time", attrs }), ["time"]]
       ]
       for (const [draw, keys] of kinds) {
-        assert.deepStrictEqual(drawn(yield* mount(draw)), [...named("field", "label", ...keys), "mine"])
+        assert.deepStrictEqual(drawn(yield* mount(draw)), [...named("field", "label", "error", ...keys), "mine"])
       }
       const none = yield* mount((h) => Styled.Input(h, "text", { attrs: { class: undefined } }))
-      assert.deepStrictEqual(drawn(none), named("field", "label"))
+      assert.deepStrictEqual(drawn(none), named("field", "label", "error"))
     }))
 
   it.effect("are the button's own on submit, when it has some", () =>

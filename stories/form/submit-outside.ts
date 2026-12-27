@@ -8,9 +8,7 @@ const Article = Schema.Struct({
   summary: Schema.NullOr(Schema.String)
 })
 
-const form = OmegaForm.init()
-
-const ArticleForm = form.make("ArticleForm", Article)
+const ArticleForm = OmegaForm.make("ArticleForm", Article)
 
 const Message = UiSchema.TaggedEnum({ Published: { title: Schema.String } })
 
