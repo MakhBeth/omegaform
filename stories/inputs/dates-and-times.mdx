@@ -6,15 +6,15 @@ import * as InputsStories from "./inputs.stories.ts"
 
 # Dates and times
 
-A `Schema.DateFromString` becomes three inputs: day, month and year. A time is one input that understands many formats.
+A `Schema.DateFromString` becomes three inputs: day, month and year. A time is a single input that accepts many formats.
 
 <Canvas of={InputsStories.DatesAndTimes} sourceState="none" />
 
-A date that is incomplete or doesn't exist, such as 31 February, stays as typed and never leaves the form. The error says what to fix.
+If a date is incomplete or doesn't exist, such as 31 February, the form keeps it as people typed it and never submits it. The error says what to fix.
 
 ## Read the date
 
-The `Date` you get is midnight in UTC, so read it in UTC. In New York, `getDate()` would give the day before.
+The `Date` that you receive is midnight in UTC, so read it in UTC. In New York, `getDate()` would return the day before.
 
 ```ts
 value.birthday.getUTCDate()
@@ -22,7 +22,7 @@ value.birthday.getUTCDate()
 
 ## Get a string instead
 
-Pass `kind: "date"` on a string: the form writes `2026-03-27`.
+Pass `kind: "date"` on a string field, and the form writes a string such as `2026-03-27`.
 
 ```ts
 const Booking = Schema.Struct({
@@ -32,7 +32,7 @@ const Booking = Schema.Struct({
 BookingForm.Input(h, "birthday", { kind: "date" })
 ```
 
-What people type is always checked as a date. The pattern also checks an `initial` value that nobody edits.
+The form always checks that people type a real date. The pattern also checks an `initial` value that nobody edits.
 
 ## Earliest and latest date
 
@@ -44,7 +44,7 @@ checkOut: Schema.DateFromString.check(
 )
 ```
 
-For an earlier date the form shows "Enter 1 January 2027 or later". You don't write this message: OmegaForm takes the day from the check. For a latest date, use `isLessThanOrEqualToDate`.
+If people enter an earlier date, the form shows "Enter 1 January 2027 or later". You don't have to write this message, because OmegaForm reads the day from the check. To set a latest date, use `isLessThanOrEqualToDate`.
 
 People see the error only after they submit, so write the limit in the `hint` too:
 
@@ -62,15 +62,15 @@ BookingForm.Input(h, "birthday", { attrs: { autocomplete: "bday" } })
 
 ## Times
 
-Pass `kind: "time"` on a string: the form writes `14:30`. People can type:
+Pass `kind: "time"` on a string field, and the form writes a string such as `14:30`. People can type:
 
 - `14:30`, `14.30`, `14 30`, `14h30` or `1430`
 - `2:30pm` or `2 p.m.`
-- `9`, which is 09:00: without am or pm the 24-hour clock applies
+- `9`, which means 09:00, because times without am or pm use the 24-hour clock
 
-When the text says the time another way, the one understood shows next to it on leaving the field. Type `2` and `02:00` appears, so that who meant 14:00 can fix it.
+If people write the time in another format, the form shows how it understood the time when they leave the field. For example, if they type `2`, then `02:00` appears next to it. People who meant 14:00 can then fix it.
 
-Text that may mean more than one time, such as `9:5`, is not guessed: the error asks for a time like 14:30.
+If the text could mean more than one time, such as `9:5`, the form doesn't guess. The error asks for a time like 14:30.
 
 ## Full code
 

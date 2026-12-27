@@ -277,6 +277,9 @@ const holds = (node: Node, value: unknown, path: string, wasText: WasText): bool
   )
 }
 
+/** Whether a page can draw `value` in `node`, as what people wrote or as what it holds. */
+export const fits = (node: Node, value: unknown): boolean => holds(node, value, "", () => true)
+
 /** The fields of the branch a union is now on: the ones it can't hold start again. */
 const refit = (struct: StructNode, value: Fields, building: Building, path: string, wasText: WasText): Fields => {
   const within = inside(building, struct)

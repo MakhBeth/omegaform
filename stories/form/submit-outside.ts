@@ -8,9 +8,7 @@ const Article = Schema.Struct({
   summary: Schema.NullOr(Schema.String)
 })
 
-const form = OmegaForm.init()
-
-const ArticleForm = form.make("ArticleForm", Article)
+const ArticleForm = OmegaForm.make("ArticleForm", Article)
 
 const Message = UiSchema.TaggedEnum({ Published: { title: Schema.String } })
 
@@ -21,7 +19,7 @@ export const ArticlePage = Html.component({ name: "ArticlePage", model: Schema.S
     h.div(
       h.header.attr("class", "page-header").children(
         h.p("New article"),
-        h.button.attrs({ type: "submit", form: "article" }).children("Publish")
+        h.button.attrs({ type: "submit", form: "article", class: "primary" }).children("Publish")
       ),
       ArticleForm.Form(h, {
         onEmit: { Submitted: ({ value }) => Message.Published({ title: value.title }) },

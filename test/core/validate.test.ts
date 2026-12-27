@@ -3,6 +3,7 @@ import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
 import { pendingDate, pendingTime } from "../../src/core/date.ts"
 import { initDraft, pendingNumber, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
+import type { Messages } from "../../src/core/trans.ts"
 import { type FieldError, formatIssue, issuesFor, validatorFor, type Trans } from "../../src/core/validate.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
@@ -684,5 +685,80 @@ describe("dates and times", () => {
     for (const check of [Schema.isLessThanDate(noon), Schema.isLessThanOrEqualToDate(noon)]) {
       assert.strictEqual(refusal(check, after, english), "Enter 1 January 2027 or earlier")
     }
+  })
+})
+
+describe("a message the schema writes itself", () => {
+  const twice = (tags: ReadonlyArray<string>) => new Set(tags).size === tags.length || "Name each tag once"
+  const Fields = Schema.Struct({
+    name: Schema.String.check(
+      Schema.isMinLength(3, { message: "Too short!", key: "signup.errors.short", params: { least: 3 } })
+    ),
+    tags: Schema.Array(Schema.String).check(Schema.makeFilter(twice, { key: "signup.errors.twice" })),
+    plain: Schema.Array(Schema.String).check(Schema.makeFilter(twice))
+  })
+  const draft = { name: "A", tags: ["a", "a"], plain: ["a", "a"] }
+  const inEnglish = [
+    { path: "name", message: "Too short!" },
+    { path: "tags", message: "Name each tag once" },
+    { path: "plain", message: "Name each tag once" }
+  ]
+
+  it("is translated by its key, and stays as it is without one", () => {
+    assert.deepStrictEqual(errorsOf(Fields, draft), [
+      { path: "name", message: "signup.errors.short {\"least\":3}" },
+      { path: "tags", message: "signup.errors.twice" },
+      { path: "plain", message: "Name each tag once" }
+    ])
+  })
+
+  it("stays as it is with a `key` that isn't for errors", () => {
+    const Annotated = Schema.Struct({
+      name: Schema.String.check(Schema.isMinLength(3, { message: "Too short!", key: "name" }))
+    })
+    assert.deepStrictEqual(errorsOf(Annotated, { name: "A" }), [{ path: "name", message: "Too short!" }])
+  })
+
+  it("stays as it is without a translation", () => {
+    assert.deepStrictEqual(errorsOf(Fields, draft, () => undefined), inEnglish)
+  })
+
+  it("takes the texts of a dictionary", () => {
+    const italian: Messages = {
+      "signup.errors.short": ({ least }) => `Almeno ${least} caratteri`,
+      "signup.errors.twice": "Scrivi ogni tag una volta"
+    }
+    const result = validatorFor(Fields, italian)(draft)
+    assert.deepStrictEqual(Result.isFailure(result) ? result.failure.map(({ message }) => message) : [], [
+      "Almeno 3 caratteri",
+      "Scrivi ogni tag una volta",
+      "Name each tag once"
+    ])
+  })
+
+  it("doesn't take the key of a check around it", () => {
+    const Zip = Schema.String.check(
+      Schema.makeFilter((zip) => zip.length === 5 || "Enter 5 digits")
+    )
+    const Address = Schema.Struct({ country: Schema.String, zip: Schema.String }).check(
+      Schema.makeFilter(({ country, zip }) => {
+        if (country !== "US") return "Country not supported"
+        const result = Schema.decodeResult(Zip)(zip)
+        return Result.isSuccess(result) || { path: ["zip"], issue: result.failure.issue }
+      }, { key: "address.errors.country" })
+    )
+    assert.deepStrictEqual(errorsOf(Address, { country: "US", zip: "12" }), [{ path: "zip", message: "Enter 5 digits" }])
+    assert.deepStrictEqual(errorsOf(Address, { country: "FR", zip: "12" }), [
+      { path: "", message: "address.errors.country" }
+    ])
+  })
+
+  it("is translated on the field a check of the whole form points to", () => {
+    const Pair = Schema.Struct({ a: Schema.String, b: Schema.String }).check(
+      Schema.makeFilter(({ a, b }) => a !== b || { path: ["b"], issue: "Not the same as A" }, {
+        key: "pair.errors.same"
+      })
+    )
+    assert.deepStrictEqual(errorsOf(Pair, { a: "x", b: "x" }), [{ path: "b", message: "pair.errors.same" }])
   })
 })

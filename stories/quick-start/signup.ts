@@ -19,7 +19,7 @@ class SaveSignup extends Command.Service<SaveSignup>()("SaveSignup", {
   static readonly layer = this.toLayer(({ signup }) => Effect.succeed(signup.name).pipe(Effect.delay("1 second")))
 }
 
-const SignupForm = OmegaForm.init().make("SignupForm", Signup, {
+const SignupForm = OmegaForm.make("SignupForm", Signup, {
   save: (signup) => SaveSignup.make({ signup })
 })
 

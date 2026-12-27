@@ -1,4 +1,5 @@
-import { Option, Predicate, Result, Schema } from "effect"
+import { Effect, Option, Predicate, Result, Schema, SchemaIssue, SchemaTransformation } from "effect"
+import { fromJson, toJson } from "./json.ts"
 import type { Node } from "./meta.ts"
 import { contains, segments } from "./path.ts"
 import { addRow, change, followRows, type FormState, init, rejections, removeRow, reset, submit } from "./state.ts"
@@ -11,8 +12,32 @@ export interface Session<E extends { readonly path: string } = FieldError> {
   readonly isValid: boolean | undefined
 }
 
-export const sessionSchema = <E extends { readonly path: string } = FieldError>() =>
-  Schema.declare((value): value is Session<E> => Predicate.isObject(value) && "state" in value && "shown" in value)
+/**
+ * A session goes from the server to the browser with the page, so the form goes on from the elements and the text
+ * already there. One with a value JSON can't say doesn't: the browser then draws the form from the start.
+ */
+export const sessionSchema = <E extends { readonly path: string } = FieldError>() => {
+  const isSession = (value: unknown): value is Session<E> =>
+    Predicate.isObject(value) && "state" in value && "shown" in value
+  const forbid = (message: string) => Effect.fail(new SchemaIssue.Forbidden({ message }))
+  return Schema.declare(isSession, {
+    toCodecJson: () =>
+      Schema.link<Session<E>>()(
+        Schema.Json,
+        SchemaTransformation.transformEffect({
+          decode: (json) => {
+            const session = fromJson(json)
+            return isSession(session) ? Effect.succeed(session) : forbid("not the state of a form")
+          },
+          encode: (session) =>
+            Option.match(toJson(session), {
+              onNone: () => forbid("the form holds a value JSON can't say, such as a file"),
+              onSome: (json) => Effect.succeed(json)
+            })
+        })
+      )
+  })
+}
 
 export const Session = sessionSchema()
 

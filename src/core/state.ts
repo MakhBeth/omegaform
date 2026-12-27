@@ -227,6 +227,10 @@ export const change = (root: Node, state: FormState, path: string, value: unknow
   return edit({ ...state, edited: kept }, draft, around, restarted)
 }
 
+/** Takes a whole draft as it is. `change` would give the emptied fields their defaults back. */
+export const replace = (root: Node, state: FormState, draft: unknown): FormState =>
+  edit(state, draft === undefined ? clear(root, state.draft, "") : draft, "")
+
 export const clearField = (root: Node, state: FormState, path: string): FormState =>
   edit(state, clear(root, state.draft, path), editedPath(root, state.draft, path))
 
@@ -290,7 +294,7 @@ export const rows = (state: FormState, path: string): ReadonlyArray<Row> =>
   }))
 
 /** Hides those on a changed path, inside it or around it. Adding or taking out a row changes the whole array. */
-export const rejections = (state: FormState, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> =>
+export const rejections = <E extends FieldError>(state: FormState, rejected: ReadonlyArray<E>): ReadonlyArray<E> =>
   rejected.filter(({ path }) =>
     !state.edited.some((changed) => contains(changed, path) || (path !== "" && contains(path, changed)))
   )

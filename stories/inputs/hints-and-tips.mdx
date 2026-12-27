@@ -6,14 +6,14 @@ import * as InputsStories from "./inputs.stories.ts"
 
 # Hints and tips
 
-Two kinds of help: the hint above the control, the tip below it.
+You can give people two kinds of help: a hint above the control and a tip below it.
 
 <Canvas of={InputsStories.HintsAndTips} sourceState="none" />
 
 ## Which one to use
 
 - `hint`: what people must know before they fill in the field, such as what the schema asks for
-- `tip`: advice they can ignore
+- `tip`: advice that they can ignore
 
 ```ts
 AccountForm.Input(h, "password", {
@@ -23,7 +23,7 @@ AccountForm.Input(h, "password", {
 })
 ```
 
-Both stay visible while people type, which a placeholder doesn't, and screen readers read them with the control.
+Both stay visible while people type, unlike a placeholder. Screen readers read them together with the control.
 
 ## Full code
 
