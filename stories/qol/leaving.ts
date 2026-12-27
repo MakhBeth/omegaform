@@ -34,12 +34,16 @@ export const ProfilePage = Html.component({
     Stayed: () => "open"
   },
   view: (h, panel) => {
-    if (panel === "closed") return h.button.on("click", Message.ClickedEdit()).children("Edit the profile")
+    if (panel === "closed") return h.button.attr("class", "button").on("click", Message.ClickedEdit()).children("Edit the profile")
     return OmegaForm.Leaving(h, {
       props: { closing: panel === "closing" },
       onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
       view: ({ asking, discard, question, stay }) =>
-        h.section(
+        h.section.attr("class", "panel").children(
+          h.header(
+            h.h2("Profile"),
+            h.button.attr("class", "button").on("click", Message.ClickedClose()).children("Close")
+          ),
           ProfileForm.Form(h, {
             props: { initial: { name: "Ada", city: "London" } },
             view: ({ root, submit }) =>
@@ -51,13 +55,12 @@ export const ProfilePage = Html.component({
                 ProfileForm.Status(h)
               )
           }),
-          h.button.on("click", Message.ClickedClose()).children("Close"),
           question(h.div.attr("role", "alert")).children(
             asking
-              ? h.div(
+              ? h.div.attr("class", "question").children(
                   h.p("Your changes aren't saved."),
-                  stay(h.button).children("Keep editing"),
-                  discard(h.button).children("Discard changes")
+                  stay(h.button.attr("class", "button")).children("Keep editing"),
+                  discard(h.button.attr("class", "button danger")).children("Discard changes")
                 )
               : null
           )

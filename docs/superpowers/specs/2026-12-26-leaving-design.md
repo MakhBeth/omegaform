@@ -29,10 +29,12 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 | A save succeeds, then the page navigates | No question |
 | A save is refused | Still a question |
 | Someone leaves during a save | They wait. Saved and clean, they go. Otherwise the question comes, also when a clean form was refused: the refusal would go unread |
+| One form was refused earlier, and another saves | They go: that refusal was already seen |
+| A save closes the dialog, and someone follows a link in the meantime | Both: the link goes on, then the dialog closes |
 | `discard` during a save | Nothing: the write may already be done |
 | Written from outside during a save | Still dirty, so a question |
 | Two forms | One question. `discard` resets both |
-| A dialog over a page, each with its own `Leaving` | A link asks once, and `discard` resets both. Closing the dialog leaves the page alone |
+| A dialog over a page, each with its own `Leaving` | A link asks once, and `discard` resets both. Closing the dialog leaves the page alone. A newer link replaces the one waiting in the other, so there is never a second question |
 | A form disappears | It counts no more |
 | `reset` | Clean. `clear` too: the empty values are the new start |
 
@@ -41,12 +43,12 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 ## How it works
 
 - A report changes when a form becomes dirty or clean, not on each key. Only then is the `view` of `Leaving` drawn again, and the pages in it, being components, are not.
-- The form reports `dirty`, `saving` and `refused` to an optional shared key. Without a `Leaving` above, nothing is computed and `Leaving` isn't in the bundle.
+- The form reports `dirty`, `saving` and `refused`, with its id, to an optional shared key. `refused` is the outcome of the last save, not its errors, which can be an empty list. The id tells a new refusal from one already seen. Without a `Leaving` above, nothing is computed and `Leaving` isn't in the bundle.
 - One hold for all the forms: `router.block`, which `BrowserRouter` turns into the browser's warning too. Without a router, a `beforeunload` listener.
 - The router is looked up when the hold starts, so its lack isn't an error of the compiler: an app without one still keeps the tab and the dialog.
 - The hold is a `Subscription.direct`. A Stream drops what waits in its queue when it stops, and a page that navigates right after its save stayed where it was.
 
-A small form, minified and with gzip: 152,307 bytes before, 152,551 with this change and no `Leaving`, 155,991 with it.
+A form with one field, minified and with gzip, on 2026-12-27: 137,221 bytes without `Leaving`, 140,363 with it.
 
 ## Approaches
 

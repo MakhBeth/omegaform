@@ -112,6 +112,9 @@ const EditPage = Html.component({
 })
 
 const PageForm = form.make("PageForm", Profile, { save: () => SaveProfile.make() })
+const NickForm = form.make("NickForm", Schema.Struct({ nick: Schema.NullOr(Schema.String) }), {
+  save: () => SaveProfile.make()
+})
 
 const NestedPage = Html.component({
   name: "NestedPage",
@@ -138,6 +141,10 @@ const NestedPage = Html.component({
               props: { initial: { name: "Ada" } },
               view: ({ root, submit }) =>
                 root(h.form).children(PageForm.Input(h, "name"), submit(h.button).children("Save"))
+            }),
+            NickForm.Form(h, {
+              view: ({ root, submit }) =>
+                root(h.form).children(NickForm.Input(h, "nick"), submit(h.button).children("Save second"))
             }),
             asking
               ? h.div.attr("data-testid", "page question").children(discard(h.button).children("Discard"))
@@ -292,6 +299,44 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
       expect(at()).toBe("/list")
     }))
 
+  it.effect("asks also when the refusal has no errors", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.click(button("Save"))
+      yield* play.click(button("List"))
+      yield* Deferred.fail(answer, new OmegaForm.Rejected({ errors: [] }))
+      yield* play.expect(question).toHaveCount(1)
+      expect(at()).toBe("/edit")
+    }))
+
+  it.effect("goes after a save, also when another form was refused before", () =>
+    Effect.gen(function*() {
+      const play = yield* openNested
+      yield* play.click(button("Save"))
+      yield* Deferred.fail(answer, refusal)
+      yield* play.expect(button("Save")).toHaveAttribute("data-loading", false)
+      answer = Deferred.makeUnsafe()
+      yield* play.type(textbox("Nick (optional)"), "Gracie")
+      yield* play.click(button("Save second"))
+      yield* play.click(button("List"))
+      expect(at()).toBe("/edit")
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(button("Save second")).toHaveAttribute("data-loading", false)
+      yield* play.expect(pageQuestion).toHaveCount(0)
+      expect(at()).toBe("/list")
+    }))
+
+  it.effect("keeps a link followed during a save that then closes the dialog", () =>
+    Effect.gen(function*() {
+      const play = yield* open({ goesOnSave: false, closesOnSave: true })
+      yield* play.type(name, "Grace")
+      yield* play.click(button("Save"))
+      yield* play.click(button("List"))
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(dialog).toHaveCount(0)
+      expect(at()).toBe("/list")
+    }))
+
   it.effect("waits for the save, then asks when something else isn't saved", () =>
     Effect.gen(function*() {
       const play = yield* open()
@@ -419,6 +464,25 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
         expect(history.entries()).toEqual(["/", "/edit", "/list"])
         yield* play.type(name, "Grace")
         expect(yield* held).toBe(true)
+      }))
+  }
+
+  for (const [first, second] of [["page", "dialog"], ["dialog", "page"]] as const) {
+    it.effect(`forgets the link the ${first} asked about when the ${second} asks about another`, () =>
+      Effect.gen(function*() {
+        const play = yield* openNested
+        const [mine, other] = first === "page" ? [pageQuestion, question] : [question, pageQuestion]
+        yield* first === "page" ? play.type(name, "Grace") : play.type(city, "Rome")
+        yield* play.click(button("List"))
+        yield* play.expect(mine).toHaveCount(1)
+        yield* first === "page" ? play.type(city, "Rome") : play.type(name, "Grace")
+        history.go(-1)
+        yield* play.expect(other).toHaveCount(1)
+        yield* play.expect(mine).toHaveCount(0)
+        yield* play.click(discard)
+        yield* play.expect(name).toHaveValue("Ada")
+        yield* play.expect(city).toHaveValue("London")
+        expect(at()).toBe("/")
       }))
   }
 

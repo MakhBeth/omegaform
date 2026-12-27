@@ -1,7 +1,7 @@
-import { Context, Effect, Exit, Option, Schema, Scope } from "effect"
+import { Array as Arr, Context, Effect, Exit, Option, Schema, Scope } from "effect"
 import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { LeavingInside, LeavingKey, Unsaved } from "./unsaved.ts"
+import { LeavingInside, LeavingKey, Said, Unsaved } from "./unsaved.ts"
 
 const Close = Schema.TaggedStruct("Close", {})
 
@@ -9,6 +9,14 @@ const Close = Schema.TaggedStruct("Close", {})
 const Target = Schema.Union([Router.Attempt, Close])
 
 const isClose = Schema.is(Close)
+
+/** The reports of all the forms in one. */
+const Forms = Schema.Struct({
+  dirty: Schema.Boolean,
+  saving: Schema.Boolean,
+  /** The forms whose last save was refused. */
+  refused: Schema.Array(Schema.String)
+})
 
 /** The last control focused in a form. A cell: in the model, every focus would draw the page again. */
 interface LastFocus {
@@ -18,21 +26,26 @@ interface LastFocus {
 const LastFocus = Schema.declare((_): _ is LastFocus => true)
 
 const LeavingMessage = UiSchema.TaggedEnum({
-  Reported: { unsaved: Unsaved },
+  Reported: { unsaved: Forms },
   Asked: { target: Target },
+  Went: {},
   Withdrawn: {},
   ClickedStay: {},
   ClickedDiscard: {},
+  AskedInside: {},
   DiscardedInside: {},
+  AskedAbove: {},
   DiscardedAbove: {}
 })
 
 const Events = UiSchema.TaggedEnum({ Closed: {}, Stayed: {} })
 
 const Model = Schema.Struct({
-  unsaved: Unsaved,
+  unsaved: Forms,
   target: Schema.UndefinedOr(Target),
-  discarded: Schema.Finite,
+  /** The forms refused before people wanted to leave: they know already. */
+  known: Schema.Array(Schema.String),
+  said: Said,
   /** People chose to discard, and the forms haven't reset yet. */
   released: Schema.Boolean,
   last: LastFocus
@@ -40,6 +53,12 @@ const Model = Schema.Struct({
 
 const isHeld = ({ released, target, unsaved }: typeof Model.Type) =>
   !released && (unsaved.dirty || unsaved.saving || target !== undefined)
+
+const say = ({ said }: typeof Model.Type, what: typeof Said.Type["what"]) => ({ count: said.count + 1, what })
+
+/** A newer link takes the place of the one that waits, but the dialog still has to close. */
+const superseded = ({ target }: typeof Model.Type, { closing }: { readonly closing?: boolean | undefined }) =>
+  target === undefined || isClose(target) ? target : closing === true ? Close.make({}) : undefined
 
 const listen = <E extends Event>(target: EventTarget, name: string, listener: (event: E) => void) => {
   // SAFETY: each caller names the event its listener takes.
@@ -92,7 +111,7 @@ const Retry = Command.make(
         onNone: () => Effect.void,
         onSome: (router) => router.retry(attempt)
       })),
-      Effect.as(Component.noop)
+      Effect.as(LeavingMessage.Went())
     )
 )
 
@@ -166,9 +185,9 @@ export const Leaving = Html.component({
   events: Events,
   shares: {
     key: LeavingKey,
-    schema: Schema.Finite,
-    value: ({ model }) => model.discarded,
-    receives: ["DiscardedInside"],
+    schema: Said,
+    value: ({ model }) => model.said,
+    receives: ["AskedInside", "DiscardedInside"],
     collects: {
       schema: Unsaved,
       onChange: (forms) =>
@@ -176,20 +195,25 @@ export const Leaving = Html.component({
           unsaved: {
             dirty: forms.some(({ dirty }) => dirty),
             saving: forms.some(({ saving }) => saving),
-            refused: forms.some(({ refused }) => refused)
+            refused: forms.flatMap(({ form, refused }) => refused ? [form] : [])
           }
         })
     }
   },
   reads: {
-    above: { provider: LeavingKey, optional: true, onChange: () => LeavingMessage.DiscardedAbove() }
+    above: {
+      provider: LeavingKey,
+      optional: true,
+      onChange: ({ what }) => what === "discarded" ? LeavingMessage.DiscardedAbove() : LeavingMessage.AskedAbove()
+    }
   },
   restore: false
 }).make({
   init: () => ({
-    unsaved: { dirty: false, saving: false, refused: false },
+    unsaved: { dirty: false, saving: false, refused: [] },
     target: undefined,
-    discarded: 0,
+    known: [],
+    said: { count: 0, what: "asked" },
     released: false,
     last: { element: undefined }
   }),
@@ -202,36 +226,54 @@ export const Leaving = Html.component({
   update: {
     Reported: ($, { unsaved }) => {
       const { target } = $.model
-      const next = { unsaved, released: false }
-      if (target === undefined || unsaved.dirty || unsaved.saving || unsaved.refused) return $.evolve(next)
+      const known = Arr.intersection($.model.known, unsaved.refused)
+      const next = { unsaved, known, released: false }
+      if (target === undefined || unsaved.dirty || unsaved.saving || unsaved.refused.length > known.length) {
+        return $.evolve(next)
+      }
       const gone = $.evolve({ ...next, target: undefined })
-      return isClose(target) ? gone.emit(Events.Closed()) : gone.run(Retry.make({ attempt: target }))
+      if (isClose(target)) return gone.emit(Events.Closed())
+      return gone.run(Retry.make({ attempt: target }))
     },
     Asked: ($, { target }) => {
-      if (isHeld($.model)) return $.evolve({ target })
-      return isClose(target) ? $.emit(Events.Closed()) : $.run(Retry.make({ attempt: target }))
+      if (!isHeld($.model)) {
+        return isClose(target) ? $.emit(Events.Closed()) : $.run(Retry.make({ attempt: target }))
+      }
+      const before = $.model.target
+      const known = before === undefined ? $.model.unsaved.refused : $.model.known
+      // A link that waits stays: once people go, the dialog closes too.
+      if (isClose(target)) return $.evolve({ target: before ?? target, known })
+      const asked = $.evolve({ target, known, said: say($.model, "asked") })
+      return $.reads.above === undefined ? asked : asked.send(LeavingKey, LeavingInside.AskedInside())
     },
+    // Only now: a dialog that closes stops its commands, and the link with them.
+    Went: ($) => $.props.closing === true && $.model.target === undefined ? $.emit(Events.Closed()) : $.model,
     Withdrawn: ($) => isClose($.model.target) ? $.evolve({ target: undefined }) : $.model,
     ClickedStay: ($) =>
       $.evolve({ target: undefined }).run(FocusBack.make({ last: $.model.last })).emit(Events.Stayed()),
     ClickedDiscard: ($) => {
-      const { discarded, target, unsaved } = $.model
+      const { target, unsaved } = $.model
       // While a form saves, what people would discard may already be on the server.
       if (target === undefined || unsaved.saving) return $.model
-      const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
+      const gone = $.evolve({ target: undefined, said: say($.model, "discarded"), released: true })
       if (isClose(target)) return gone.emit(Events.Closed())
       // A link leaves the page under the dialog too: one answer for both.
       const both = $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
       return both.run(Retry.make({ attempt: target }))
     },
+    AskedInside: ($) => {
+      const asked = $.evolve({ target: superseded($.model, $.props) })
+      return $.reads.above === undefined ? asked : asked.send(LeavingKey, LeavingInside.AskedInside())
+    },
+    AskedAbove: ($) => $.evolve({ target: superseded($.model, $.props), said: say($.model, "asked") }),
     DiscardedInside: ($) => {
       // While a form here saves, it holds the link itself, and asks if the save is refused.
       if ($.model.unsaved.saving) return $.model
-      const gone = $.evolve({ discarded: $.model.discarded + 1, released: true })
+      const gone = $.evolve({ said: say($.model, "discarded"), released: true })
       return $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
     },
     // The forms reset, and the link goes on once they have.
-    DiscardedAbove: ($) => $.model.unsaved.saving ? $.model : $.evolve({ discarded: $.model.discarded + 1 })
+    DiscardedAbove: ($) => $.model.unsaved.saving ? $.model : $.evolve({ said: say($.model, "discarded") })
   },
   subscriptions: ({ model }) => isHeld(model) ? [hold(model.last)] : [],
   parts: (p, { target, unsaved }): LeavingParts => ({

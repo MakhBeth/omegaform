@@ -21,7 +21,7 @@ export default defineMain({
         "Rows and branches",
         ["Arrays", "Unions"],
         "QOL",
-        ["Leaving"],
+        ["Leaving", "Persistence (WIP)"],
         "AutoGen",
         [
           "Basics",

@@ -211,6 +211,8 @@ const FormModel = Schema.Struct({
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
   rejected: Errors,
+  /** The last save was refused, even without errors to show. */
+  refused: Schema.Boolean,
   /** The paths, with row keys, left out without a value when the last submit stopped. */
   missing: Schema.Array(Schema.String),
   removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite }))
@@ -497,6 +499,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     session,
     sent: undefined,
     rejected: [],
+    refused: false,
     missing: [],
     removed: undefined
   })
@@ -525,12 +528,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       leaving: {
         provider: LeavingKey,
         optional: true,
-        report: ({ rejected, saving, session }, { askBeforeLeaving = true }) => ({
+        report: ({ refused, saving, session }, { askBeforeLeaving = true }, id) => ({
+          form: id("form"),
           dirty: askBeforeLeaving && isDirty(session.state),
           saving: askBeforeLeaving && saving,
-          refused: askBeforeLeaving && rejected.length > 0
+          refused: askBeforeLeaving && refused
         }),
-        onChange: () => FormMessage.DiscardedChanges()
+        onChange: ({ what }) => what === "discarded" ? FormMessage.DiscardedChanges() : undefined
       }
     },
     restore: false
@@ -541,6 +545,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       saving: false,
       sent: undefined,
       rejected: $.props.from?.rejected ?? [],
+      refused: false,
       missing: [],
       removed: undefined
     }),
@@ -606,7 +611,15 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           )
         }
         if (save === undefined) return next.emit(submitted({ result: value.value }))
-        return $.evolve({ session, saving: true, sent: session.state, rejected: [], missing, removed: undefined })
+        return $.evolve({
+          session,
+          saving: true,
+          sent: session.state,
+          rejected: [],
+          refused: false,
+          missing,
+          removed: undefined
+        })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
       // Saves only now, so even an immediate refusal finds the focus on the button.
@@ -629,9 +642,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         }).emit(submitted({ result }))
       },
       Refused: ($, { errors }) => {
-        const rejected = $.model.sent === undefined ? [] : errors
+        const refused = $.model.sent !== undefined
+        const rejected = refused ? errors : []
         const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
-        return $.evolve({ saving: false, sent: undefined, rejected }).run(FocusRejected.make({ summary }))
+        return $.evolve({ saving: false, sent: undefined, rejected, refused }).run(FocusRejected.make({ summary }))
       }
     },
     parts: (p, model): FormParts<T, E> => {

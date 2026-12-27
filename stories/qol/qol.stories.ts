@@ -2,6 +2,7 @@ import { caseStory, type Meta, type StoryObj } from "@makhbeth/storybook-effect-
 import { Case } from "effect/ui/testing"
 import "../../src/ui/omega-form.css"
 import "../form/form.css"
+import "./leaving.css"
 import * as leaving from "./leaving.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
