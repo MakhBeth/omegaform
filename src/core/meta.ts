@@ -482,8 +482,7 @@ export const holdsSecret = (ast: AST.AST): boolean => {
   return source.redacted || (AST.isUnion(source.ast) && membersOf(source.ast, source).some(({ redacted }) => redacted))
 }
 
-/** Whether a secret is anywhere in the field, also where a form has no name for it, such as in a record. */
-export const hidesSecret = memoize((ast: AST.AST): boolean => {
+const hidesIn = memoize((ast: AST.AST): boolean => {
   const seen = new Set<AST.AST>()
   const visit = (declared: AST.AST): boolean => {
     if (seen.has(declared)) return false
@@ -497,6 +496,11 @@ export const hidesSecret = memoize((ast: AST.AST): boolean => {
   }
   return visit(ast)
 })
+
+/** Whether a secret is anywhere in the field, also where a form has no name for it, such as in a record. */
+export const hidesSecret = (field: FieldMeta): boolean =>
+  // The `_tag` of a union has the whole union as its `ast`, with the secrets of every branch.
+  field.type === "select" ? field.secret !== undefined : hidesIn(field.ast)
 
 export const isLeaf = (node: Node | undefined): node is FieldMeta =>
   node !== undefined && node.type !== "struct" && node.type !== "array" && node.type !== "union"

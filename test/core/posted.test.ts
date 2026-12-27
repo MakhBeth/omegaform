@@ -217,6 +217,71 @@ describe("secrets", () => {
   })
 })
 
+describe("what the page would have given", () => {
+  const WithDefault = Schema.Finite.pipe(Schema.withConstructorDefault(Effect.succeed(42)))
+
+  it("doesn't put a default back in an emptied field", () => {
+    assert.deepStrictEqual(valueOf(WithDefault, [["a", ""]], 7), ["a validation.empty"])
+    const Nested = Schema.Struct({ b: WithDefault, c: Schema.String })
+    assert.deepStrictEqual(valueOf(Nested, [["a.b", ""], ["a.c", "x"]]), ["a.b validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.Array(Nested), [["a.0.b", ""], ["a.0.c", "x"]]), ["a.0.b validation.empty"])
+    const secret = Schema.Struct({ b: WithDefault, pin: Schema.Redacted(Schema.String) })
+    assert.deepStrictEqual(draftOf(secret, [["a.b", ""], ["a.pin", "1234"]]), { a: { pin: "" } })
+  })
+
+  it("gives the defaults of what the page doesn't draw in a new row or struct", () => {
+    const Nested = Schema.Struct({ b: WithDefault, c: Schema.String })
+    assert.deepStrictEqual(valueOf(Schema.Array(Nested), [["a.0.c", "x"]]), { a: [{ b: 42, c: "x" }] })
+    assert.deepStrictEqual(valueOf(Schema.NullOr(Nested), [["a.c", "x"]]), { a: { b: 42, c: "x" } })
+  })
+
+  it("tells apart options that read the same", () => {
+    assert.deepStrictEqual(valueOf(Schema.Literals([1, "1"]), [["a", ""], ["a", "1"]], "1"), { a: 1 })
+    assert.deepStrictEqual(valueOf(Schema.Literals([1, "1"]), [["a", ""], ["a", "1'"]], 1), { a: "1" })
+  })
+
+  it("takes an empty option for a choice", () => {
+    assert.deepStrictEqual(valueOf(Schema.Literals(["", "Sea"]), [["a", ""], ["a", "'"]]), { a: "" })
+    assert.deepStrictEqual(valueOf(Schema.Literals([" ", "Sea"]), [["a", ""], ["a", " "]]), { a: " " })
+    assert.deepStrictEqual(valueOf(Schema.Literals(["", "Sea"]), [["a", ""]], ""), ["a validation.empty"])
+  })
+
+  it("keeps a list of choices nobody changed", () => {
+    const Tags = Schema.Array(Schema.Literals(["x", "y"]))
+    assert.deepStrictEqual(valueOf(Tags, [["a", ""], ["a", "x"], ["a", "y"]], ["y", "x", "x"]), { a: ["y", "x", "x"] })
+    assert.deepStrictEqual(valueOf(Tags, [["a", ""], ["a", "x"]], ["y", "x"]), { a: ["x"] })
+  })
+
+  it("keeps the required rows left blank", () => {
+    const Links = Schema.NonEmptyArray(Schema.String)
+    assert.deepStrictEqual(valueOf(Links, [["a.0", ""]]), { a: [""] })
+    assert.deepStrictEqual(valueOf(Links, [["a.0", ""], ["a.1", "next"]]), { a: ["", "next"] })
+    assert.deepStrictEqual(valueOf(Schema.Tuple([Schema.String, Schema.String]), [["a.0", ""], ["a.1", "b"]]), { a: ["", "b"] })
+  })
+
+  it("asks for a box or a choice the page didn't draw", () => {
+    const Tags = Schema.Array(Schema.Literals(["x", "y"]))
+    assert.deepStrictEqual(valueOf(Schema.Boolean, []), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Tags, []), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.Boolean, [["a.box", ""]]), { a: false })
+    assert.deepStrictEqual(valueOf(Tags, [["a", ""]]), { a: [] })
+    assert.deepStrictEqual(valueOf(Schema.Boolean, [], false), { a: false })
+    // A list of rows with no row sends nothing.
+    assert.deepStrictEqual(valueOf(Schema.Array(Schema.Struct({ b: Schema.String })), []), { a: [] })
+  })
+
+  it("keeps the branch when another one has a secret", () => {
+    const Pay = Schema.NullOr(Schema.Union([
+      Schema.TaggedStruct("Card", { pin: Schema.Redacted(Schema.String) }),
+      Schema.TaggedStruct("Transfer", { iban: Schema.NonEmptyString })
+    ]))
+    const transfer: Pairs = [["a._tag", ""], ["a._tag", "Transfer"], ["a.iban", ""]]
+    assert.deepStrictEqual(valueOf(Pay, transfer), ["a.iban validation.empty"])
+    assert.deepStrictEqual(draftOf(Pay, transfer), { a: { _tag: "Transfer", iban: "" } })
+    assert.deepStrictEqual(draftOf(Pay, [["a._tag", "Card"], ["a.pin", "1234"]]), { a: { _tag: "Card", pin: "" } })
+  })
+})
+
 describe("a post nobody should trust", () => {
   const List = Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Schema.String })) })
 
@@ -256,6 +321,18 @@ describe("a post nobody should trust", () => {
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.Literals(["x"])), [["a", "z"]]), ["a.0 validation.not_a_valid"])
   })
 
+  it("takes no answer from a name with an empty or unknown part", () => {
+    assert.deepStrictEqual(valueOf(Schema.String, [[".a", "x"], ["a.", "x"], ["a.__proto__", "x"], ["a.b", "x"]]), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.Array(Schema.String), [["a.0.b", "x"]]), { a: [] })
+  })
+
+  it("never gives the page a value of another type", () => {
+    assert.deepStrictEqual(draftOf(Schema.Date, [["a", "oops"]]), {})
+    assert.deepStrictEqual(draftOf(Schema.Boolean, [["a", "oops"]]), { a: false })
+    assert.deepStrictEqual(draftOf(Schema.Literals(["x"]), [["a", "oops"]]), {})
+    assert.deepStrictEqual(valueOf(Schema.Date, [["a", "oops"]]), ["a validation.not_a_valid"])
+  })
+
   it("stops following a recursive schema", () => {
     interface Tree {
       readonly name: string
@@ -275,5 +352,14 @@ describe("a post nobody should trust", () => {
     const posted = read({ schema: List }, rows)
     assert.isTrue(posted.ok)
     assert.isBelow(performance.now() - before, 3000)
+  })
+
+  it("reads many wrong rows in a moment", () => {
+    const Row = Schema.Struct({ name: Schema.NonEmptyString, pin: Schema.Redacted(Schema.NonEmptyString) })
+    const rows = Array.from({ length: 5000 }, (_, index) =>
+      [[`a.${index}.name`, ""], [`a.${index}.pin`, "x"]] as const).flat()
+    const before = performance.now()
+    assert.strictEqual((valueOf(Schema.Array(Row), rows) as ReadonlyArray<string>).length, 10_000)
+    assert.isBelow(performance.now() - before, 1500)
   })
 })

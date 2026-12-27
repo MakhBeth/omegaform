@@ -49,7 +49,7 @@ It is a function of `OmegaForm` and not of the form, so that a page that only dr
 
 ## Wake the page up
 
-`HtmlHydrate.hydrate` of Effect UI goes on from the page as it is, with what people typed before the code ran. A form with a secret in `initial` is the exception: the browser draws it again from `initial`.
+Effect UI's `HtmlHydrate.hydrate` picks up from the page as it is, keeping what people typed before the code ran. The exception is a form with values that JSON can't represent, such as a file or an object with a `~` key in `initial`: the browser draws it again from `initial`, and what people typed is lost.
 
 ## Fields the page doesn't draw
 
@@ -59,21 +59,20 @@ Pass the `initial` the page was drawn with. A field that isn't in the post keeps
 OmegaForm.read(UserForm, data, { initial: user })
 ```
 
+- Without it, a text field, a checkbox or a group of choices missing from the post gives the error "Enter a value". A list of rows missing from the post is treated as empty: with no rows, there is nothing to send.
 - Anyone can post any field of the schema, also one the page doesn't draw. Leave out of the schema what people may not change.
 - Rows go by position. If the list may have changed since the page was drawn, draw the id of each row in a hidden field and check it.
 
-## Secrets and files
+## Passwords and files
 
-`posted.state` never holds a secret or a file, so neither do the page and its data. The field says "Enter it again". A secret is:
+After a post with errors, passwords and files come back empty, and each field says "Enter it again". This applies to:
 
 - a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however it is drawn
-- a field drawn by `Input` as a password, with `kind: "password"` or `type: "password"`, also when its schema is a plain `Schema.String`
+- a field that `Input` draws as a password, with `kind: "password"` or `type: "password"`
 
-In these cases only `Schema.Redacted` keeps a plain string off the page:
+A password with `Schema.String` in an input you draw yourself comes back like any other text. Use `Schema.Redacted` instead.
 
-- a password input you draw yourself, with the `field` part or a renderer that doesn't use `field.wrap`
-- a password in `initial` that the page doesn't draw
-- an error message of your own that quotes the value
+This only applies to the post. A secret in `initial` goes to the page like any other value: don't pass anything people shouldn't see.
 
 ## What each input does
 
@@ -91,5 +90,7 @@ In these cases only `Schema.Redacted` keeps a plain string off the page:
 | `multiple` | Keeps the values it was drawn with. Use `checkboxes` |
 | Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
 | A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
+
+Radio buttons use their field's name, such as `plan`. Previously, they used a generated name, `<id>-choice`: update any test or script that looks for it.
 
 A renderer of your own works when it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input where the post alone wouldn't say enough, such as for an unticked box.

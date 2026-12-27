@@ -113,10 +113,37 @@ it.effect("doesn't focus the summary of a form nobody sent", () =>
     assert.notInclude((yield* HtmlServer.renderToHtml(ContactPage, {})).html, "autofocus")
   }))
 
-it.effect("sends no state for a form with a secret in `initial`", () =>
+it.effect("sends the state of a form with a secret in `initial`", () =>
   Effect.gen(function*() {
     const page = yield* HtmlServer.renderToHtml(ContactPage, { initial: { password: Redacted.make("hunter2") } })
-    assert.notInclude(JSON.stringify(page.state), "hunter2")
+    assert.deepStrictEqual(page.state["~deferred"] ?? [], [])
+    assert.property(page.state, "/ContactPage/ContactForm[]")
+  }))
+
+const Chips = Schema.Struct({ chips: Schema.Array(Schema.Literals(["x", "y"])) })
+const ChipsForm = OmegaForm.init().make("ChipsForm", Chips)
+const ChipsPage = Html.component({
+  name: "ChipsPage",
+  props: Schema.Struct({ kind: Schema.Literals(["autocompletemultiple", "multiple"]) }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    ChipsForm.Form(h, {
+      props: { initial: { chips: ["x"] } },
+      view: ({ root }) => root(h.form).children(ChipsForm.Input(h, "chips", { kind: h.props.kind, attrs: { readonly: "" } }))
+    })
+})
+
+it.effect("keeps the values of a readonly list", () =>
+  Effect.gen(function*() {
+    for (const kind of ["autocompletemultiple", "multiple"] as const) {
+      const { html } = yield* HtmlServer.renderToHtml(ChipsPage, { kind })
+      const posted = OmegaForm.read(ChipsForm, sentBy(html))
+      assert.deepStrictEqual(posted.ok && posted.value, { chips: ["x"] }, kind)
+    }
   }))
 
 it("says as JSON everything a draft holds, except a file", () => {

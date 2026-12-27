@@ -1,7 +1,7 @@
 import { Array as Arr, Equal, Match, Predicate, Result, type Schema } from "effect"
 import { memoize } from "effect/Function"
 import { type DateParts, pendingDate, pendingTime, readDate, writeDate } from "./date.ts"
-import { pendingNumber, write } from "./draft.ts"
+import { fits, initDraft, pendingNumber, write } from "./draft.ts"
 import {
   type ArrayNode,
   describe,
@@ -14,10 +14,10 @@ import {
 } from "./meta.ts"
 import { parseNumber } from "./number.ts"
 import { optionsFor } from "./options.ts"
-import { child, contains, segments } from "./path.ts"
+import { child, segments, set } from "./path.ts"
 import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
-import { change, init, submit, unfilled } from "./state.ts"
+import { init, replace, submit, unfilled } from "./state.ts"
 import { parseTime } from "./time.ts"
 import { type FieldError, issuesFor, type ValidationIssue } from "./validate.ts"
 
@@ -57,7 +57,7 @@ const sentIn = (entries: PostedEntries): Sent => {
   const root = nothing()
   for (const [name, value] of entries) {
     const keys = segments(name)
-    if (keys.length > deepest) continue
+    if (keys.length === 0 || keys.length > deepest || keys.includes("")) continue
     const at = keys.reduce((around, key) => {
       const found = around.inside.get(key) ?? nothing()
       around.inside.set(key, found)
@@ -81,11 +81,15 @@ const textOf = (sent: Sent | undefined): string | undefined => sent?.values.find
 // The browser sends the lines of a textarea with `\r\n`, and gives them to the page with `\n`.
 const lines = (text: string) => text.replaceAll("\r\n", "\n")
 
+/** The option with that key. Text that is no option stays, for the schema to refuse. */
+const chosenIn = (leaf: FieldMeta, text: string): unknown =>
+  optionsFor(leaf, undefined, undefined, undefined)?.find(({ key }) => key === text)?.value ?? (text === "" ? undefined : text)
+
 const fromText = (leaf: FieldMeta, text: string): unknown => {
+  // First, since an option may be a space.
+  if (leaf.type === "select") return chosenIn(leaf, text)
   if (text.trim() === "" && leaf.type !== "string") return undefined
-  const options = optionsFor(leaf, undefined, undefined, undefined)
   return Match.value(leaf.type).pipe(
-    Match.when("select", () => options?.find(({ key }) => key === text)?.value ?? text),
     Match.when("number", () => parseNumber(text) ?? pendingNumber(text)),
     // `on` is what a checkbox without a value sends.
     Match.when("boolean", () => text === "true" || text === "on" ? true : text === "false" ? false : text),
@@ -107,7 +111,8 @@ const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
   const value = sent.values.at(-1)
   if (value === undefined) return leaf.type === "boolean" && sent.inside.has("box") ? false : held
   if (Predicate.isString(value)) {
-    if (Predicate.isString(held) && lines(held) === lines(value)) return held
+    // The key of an option may read like the value of another one.
+    if (leaf.type !== "select" && Predicate.isString(held) && lines(held) === lines(value)) return held
     const isTime = sent.inside.has("time") && value.trim() !== ""
     return isTime ? parseTime(value) ?? pendingTime(value) : fromText(leaf, value)
   }
@@ -116,48 +121,76 @@ const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
 }
 
 /** Several values under the name of a list: ticked boxes, or files. */
-const readItems = (item: FieldMeta, values: ReadonlyArray<string | File>): unknown => {
+const readItems = (item: FieldMeta, held: unknown, values: ReadonlyArray<string | File>): unknown => {
   const items = values.flatMap((value) => {
     if (isFile(value)) return item.type === "unknown" && !isNoFile(value) ? [value] : []
     return fromText(item, value) ?? []
   })
-  return items.length === 0 ? undefined : Arr.dedupe(items)
+  const chosen = new Set(items)
+  // The boxes come in the order of the options: the same ones ticked are no edit.
+  const before = new Set<unknown>(Array.isArray(held) ? held : [])
+  if (before.size === chosen.size && items.every((item) => before.has(item))) return held
+  return items.length === 0 ? undefined : [...chosen]
 }
 
-/** Whether a name in the post is one of `row`, also when what it says is empty. */
-const isDrawn = (row: Node, sent: Sent) => [...sent.inside.keys()].some((key) => lookup(row, key) !== undefined)
+const parts = ["day", "month", "year", "box"]
+
+/** Whether the page drew `node`: the post has its name, also with nothing in it. */
+const isAnswered = (node: Node, { inside, values }: Sent): boolean => {
+  if (isLeaf(node)) return values.length > 0 || parts.some((part) => inside.has(part))
+  if (values.length > 0 && ((node.type === "array" && isLeaf(node.rest)) || (node.type === "union" && isLeaf(node.leaf)))) {
+    return true
+  }
+  return [...inside].some(([key, found]) => {
+    const field = lookup(node, key)
+    return field !== undefined && isAnswered(field, found)
+  })
+}
+
+/** Writes a field already read. `write` would give the fields people emptied inside it their defaults back. */
+const put = (node: Node, value: unknown, key: string, after: unknown): unknown =>
+  Predicate.isObjectOrArray(after) && !isLeaf(lookup(node, key, value))
+    ? set(value, key, after)
+    : write(node, value, key, after)
 
 const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
   const before: ReadonlyArray<unknown> = Array.isArray(held) ? held : []
-  const rows = before.slice()
-  // A row is new only right after the last one, so the number in a name never makes a list longer than the post.
-  for (let index = 0; ; index++) {
+  const known = Math.max(before.length, list.elements.length)
+  const drawn = (index: number) => {
     const row = list.elements[index] ?? list.rest
     const found = sent.inside.get(String(index))
-    const isNew = index >= Math.max(rows.length, list.elements.length)
-    if (row === undefined || (found === undefined && isNew)) break
-    if (found === undefined) continue
-    const read = readNode(row, rows[index], found)
-    const isBlank = read === undefined && rows[index] === undefined && !isLeaf(row)
-    if (isBlank && isNew && !isDrawn(row, found)) break
-    // A row left blank is still a row: its fields say what they need, and others may follow it.
-    const value = isBlank && row.nullable === false && isDrawn(row, found) ? row.type === "array" ? [] : {} : read
-    if (!Object.is(value, rows[index]) || isNew) rows[index] = value === undefined ? write(row, undefined, "", value) : value
+    return row !== undefined && found !== undefined && isAnswered(row, found) ? { row, found } : undefined
   }
-  return Equal.equals(rows, before) ? held : rows
+  // A row is new only right after the last one, so the number in a name never makes a list longer than the post.
+  const next = Array.from({ length: sent.inside.size }, (_, step) => known + step)
+  const added = Arr.takeWhile(next, (index) => drawn(index) !== undefined)
+  const changes = Array.from({ length: known + added.length }, (_, index) => {
+    const at = drawn(index)
+    if (at === undefined) return []
+    const isThere = Object.hasOwn(before, index)
+    const start = isThere ? before[index] : initDraft(at.row)
+    const read = readNode(at.row, start, at.found)
+    const value = read === undefined ? write(at.row, undefined, "", undefined) : read
+    return isThere && Object.is(value, start) ? [] : [[index, value] as const]
+  }).flat()
+  // `with` or a spread would fill in the required rows nobody has drawn.
+  return changes.length === 0 ? held : Object.assign(before.slice(), Object.fromEntries(changes))
 }
+
+const isNothing = (field: Node, value: unknown) => isEmpty(value) && !(field.type === "select" && value === "")
 
 const readFields = (node: Node, held: unknown, sent: Sent): unknown =>
   // Which fields a union has depends on its tag.
   [...sent.inside].toSorted(([a], [b]) => Number(b === "_tag") - Number(a === "_tag"))
     .reduce((value: unknown, [key, found]) => {
       const field = lookup(node, key, value)
-      if (field === undefined) return value
-      const fields = Predicate.isObject(value) ? value : {}
-      const before = Object.hasOwn(fields, key) ? fields[key] : undefined
+      if (field === undefined || !isAnswered(field, found)) return value
+      const isThere = Predicate.isObject(value)
+      const before = isThere && Object.hasOwn(value, key) ? value[key] : undefined
       const after = readNode(field, before, found)
-      if (Object.is(after, before) || (isEmpty(after) && isEmpty(before))) return value
-      return write(node, fields, key, after)
+      if (Object.is(after, before) || (after === undefined && isNothing(field, before))) return value
+      // Without a branch yet, `initDraft` would give the fields of the first one.
+      return put(node, isThere ? value : key === "_tag" ? {} : initDraft(node, {}), key, after)
     }, held)
 
 const canBeEmpty = (union: UnionNode) => union.nullable !== false || union.optionalKey
@@ -165,7 +198,7 @@ const canBeEmpty = (union: UnionNode) => union.nullable !== false || union.optio
 const readNode = (node: Node, held: unknown, sent: Sent): unknown => {
   if (isLeaf(node)) return readLeaf(node, held, sent)
   if (node.type === "array") {
-    return isLeaf(node.rest) && sent.values.length > 0 ? readItems(node.rest, sent.values) : readRows(node, held, sent)
+    return isLeaf(node.rest) && sent.values.length > 0 ? readItems(node.rest, held, sent.values) : readRows(node, held, sent)
   }
   if (node.type === "union") {
     if (isLeaf(node.leaf) && sent.values.length > 0) return readLeaf(node.leaf, held, sent)
@@ -180,15 +213,16 @@ interface Kept {
   readonly gone: ReadonlyArray<string>
 }
 
-const isGiven = ({ inside, values }: Sent) => values.length > 0 || [...inside.keys()].some((key) => key !== "secret")
-
 /** What may go back to the page. A secret is one for the schema, or one drawn in a password input. */
 const sendable = (node: Node | undefined, value: unknown, path: string, sent: Sent | undefined): Kept => {
   if (isEmpty(value)) return { value, gone: [] }
   const hasFile = isFile(value) || (Array.isArray(value) && value.some(isFile))
-  if (hasFile || (isLeaf(node) && (sent?.inside.has("secret") || hidesSecret(node.ast)))) {
-    return { value: undefined, gone: sent !== undefined && isGiven(sent) ? [path] : [] }
+  if (hasFile || (isLeaf(node) && (sent?.inside.has("secret") || hidesSecret(node)))) {
+    const isGiven = node !== undefined && sent !== undefined && isAnswered(node, sent)
+    return { value: undefined, gone: isGiven ? [path] : [] }
   }
+  // The page reads the draft with the types of the schema, and anyone can post `oops` for a date.
+  if (isLeaf(node) && !fits(node, value)) return { value: undefined, gone: [] }
   if (node?.type === "union" && !Predicate.isObject(value)) return sendable(node.leaf, value, path, sent)
   if (node === undefined || isLeaf(node) || !Predicate.isObjectOrArray(value)) return { value, gone: [] }
   const visit = (key: string, held: unknown) => {
@@ -206,7 +240,7 @@ const sendable = (node: Node | undefined, value: unknown, path: string, sent: Se
   return Object.entries(value).reduce((kept: Kept, [key, held]) => {
     const next = visit(key, held)
     if (Object.is(next.value, held)) return kept
-    return { value: write(node, kept.value, key, next.value), gone: [...kept.gone, ...next.gone] }
+    return { value: put(node, kept.value, key, next.value), gone: [...kept.gone, ...next.gone] }
   }, { value, gone: [] })
 }
 
@@ -216,27 +250,44 @@ const withoutText = (issue: ValidationIssue): ValidationIssue =>
     ? { ...issue, params: { ...issue.params, actualValue: "<redacted>" } }
     : issue
 
+/** The path of each issue and of everything around it. */
+const around = (issues: ReadonlyArray<ValidationIssue>): ReadonlySet<string> =>
+  new Set(issues.flatMap(({ path }) => {
+    const keys = segments(path)
+    return ["", ...keys.map((_, depth) => keys.slice(0, depth + 1).join("."))]
+  }))
+
+/** Whether a field always sends something once drawn. A list of rows without rows doesn't. */
+const isAlwaysSent = (node: Node) => node.type !== "array" || node.rest?.type === "select"
+
 const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
   const root = describe(schema)
   const validate = issuesFor(schema)
   return (entries: PostedEntries, initial: unknown): Read<unknown> => {
     const sent = sentIn(entries)
     const start = init(root, initial)
-    const state = change(root, start, "", readNode(root, start.draft, sent))
+    const state = replace(root, start, readNode(root, start.draft, sent))
     const { draft } = state
+    const isDrawn = (path: string) => {
+      const [node, found] = [lookup(root, path, draft), sentAt(path)]
+      return node !== undefined && found !== undefined && isAnswered(node, found)
+    }
     // Every built-in control sends its name, also when it is empty: without it nobody saw the field.
     const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
-    const unseen = unfilled(root, state, (_, node) => node.type === "string").filter((path) => sentAt(path) === undefined)
+    const unseen = unfilled(root, state, (_, node) => isAlwaysSent(node)).filter((path) => !isDrawn(path))
     const result = validate(draft)
+    const failed = Result.isFailure(result) ? result.failure : []
+    const failedAt = new Set(failed.map(({ path }) => path))
     const found: ReadonlyArray<ValidationIssue> = [
-      ...(Result.isFailure(result) ? result.failure : []),
-      ...unseen.map((path) => ({ path, key: "validation.empty" }) as const)
+      ...failed,
+      ...unseen.filter((path) => !failedAt.has(path)).map((path) => ({ path, key: "validation.empty" }) as const)
     ]
     const kept = sendable(root, draft, "", sent)
+    const wrong = around(found)
     const again = kept.gone
-      .filter((path) => !found.some((issue) => contains(path, issue.path)))
+      .filter((path) => !wrong.has(path))
       .map((path) => ({ path, key: "validation.again" }) as const)
-    const shown = [...Arr.dedupeWith(found, Equal.equals), ...again]
+    const shown = [...found, ...again]
       .map((issue) => sentAt(issue.path)?.inside.has("secret") ? withoutText(issue) : issue)
     const baseline = sendable(root, start.draft, "", sent).value
     const posted: Posted = {

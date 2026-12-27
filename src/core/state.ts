@@ -227,6 +227,10 @@ export const change = (root: Node, state: FormState, path: string, value: unknow
   return edit({ ...state, edited: kept }, draft, around, restarted)
 }
 
+/** Takes a whole draft as it is. `change` would give the emptied fields their defaults back. */
+export const replace = (root: Node, state: FormState, draft: unknown): FormState =>
+  edit(state, draft === undefined ? clear(root, state.draft, "") : draft, "")
+
 export const clearField = (root: Node, state: FormState, path: string): FormState =>
   edit(state, clear(root, state.draft, path), editedPath(root, state.draft, path))
 

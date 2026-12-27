@@ -1,9 +1,10 @@
-import { Effect, Exit, Scope } from "effect"
+import { Effect, Exit, Redacted, Scope } from "effect"
 import { HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
+import type { Initial } from "../../src/core/shape.ts"
 import { OmegaForm } from "../../src/index.ts"
-import { ContactForm, ContactPage } from "./contact.ts"
+import { type Contact, ContactForm, ContactPage } from "./contact.ts"
 
 const scopes: Array<Scope.Closeable> = []
 const containers: Array<Element> = []
@@ -14,7 +15,10 @@ afterEach(async () => {
 })
 
 /** The page as the server sends it, and a function that runs its code. */
-const served = async (props: { readonly from?: OmegaForm.Posted }) => {
+const served = async (props: {
+  readonly from?: OmegaForm.Posted
+  readonly initial?: Initial<typeof Contact.Encoded>
+}) => {
   const { html, state } = await Effect.runPromise(HtmlServer.renderToHtml(ContactPage, props))
   const container = document.body.appendChild(document.createElement("div"))
   container.innerHTML = html
@@ -81,4 +85,12 @@ it("goes on from a posted form", async () => {
   await userEvent.click(page.getByRole("button", { name: "Reset" }))
   await expect.element(field("Name")).toHaveValue("")
   await expect.element(field("Notes (optional)")).toHaveValue("")
+})
+
+it("keeps what people typed in a form with a secret in `initial`", async () => {
+  const { wake } = await served({ initial: { password: Redacted.make("hunter2hunter2") } })
+  await userEvent.fill(field("Name"), "Ada")
+  await wake()
+  await expect.element(field("Name")).toHaveValue("Ada")
+  await expect.element(page.getByLabelText("Password")).toHaveValue("hunter2hunter2")
 })

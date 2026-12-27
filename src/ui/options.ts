@@ -2,7 +2,6 @@ import { Schema } from "effect"
 import type { Html } from "effect/ui/html"
 import { emptyValue } from "../core/draft.ts"
 import { type Choice, isValue } from "../core/options.ts"
-import { isLocked } from "./field.ts"
 import type { Attrs, Field } from "./renderer.ts"
 
 export const OptionProps = Schema.Struct({
@@ -22,7 +21,7 @@ export const ChoiceTextsProps = Schema.Struct({
 /** The values of a control that the browser doesn't send by itself, or an empty one when there are none. */
 export const sentWith = <M>(h: Html.H<M>, attrs: Attrs, selected: ReadonlyArray<string>) =>
   ["", ...selected].map((value) =>
-    h.input.key(`sent-${value}`).attrs({ type: "hidden", name: attrs.name, value }).disabled(isLocked(attrs))
+    h.input.key(`sent-${value}`).attrs({ type: "hidden", name: attrs.name, value }).disabled(attrs.disabled !== undefined)
   )
 
 /** `undefined` when an option stands for empty text, where clearing would choose it again. */
