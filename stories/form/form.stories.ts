@@ -4,7 +4,6 @@ import "../../src/ui/omega-form.css"
 import "./form.css"
 import { press } from "../press.ts"
 import * as clear from "./clear.ts"
-import * as leaving from "./leaving.ts"
 import * as ready from "./ready.ts"
 import * as refused from "./refused.ts"
 import * as saved from "./saved.ts"
@@ -76,9 +75,4 @@ export const Saved = withCode(
 export const WriteFromOutside = withCode(
   caseStory(Case.make(writeFromOutside.AddressPage, { story: { layer: writeFromOutside.FindCity.layer } }).story),
   "./write-from-outside.ts"
-)
-
-export const Leaving = withCode(
-  caseStory(Case.make(leaving.ProfilePage, { story: { layer: leaving.SaveProfile.layer } }).story),
-  "./leaving.ts"
 )

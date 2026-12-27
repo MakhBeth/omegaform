@@ -1,14 +1,14 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks"
 import { Source } from "../../.storybook/source.ts"
-import * as FormStories from "./form.stories.ts"
+import * as QolStories from "./qol.stories.ts"
 
-<Meta title="OmegaForm/Form/Leaving" />
+<Meta title="OmegaForm/QOL/Leaving" />
 
 # Leaving
 
 Change the name to Grace and press **Close**: the page asks first. Change it back to Ada and it closes at once.
 
-<Canvas of={FormStories.Leaving} sourceState="none" />
+<Canvas of={QolStories.Leaving} sourceState="none" />
 
 ## Once, around the app
 
@@ -83,4 +83,4 @@ So a page that navigates on `Submitted` needs nothing more. In a form without `s
 
 ## Full code
 
-<Source of={FormStories.Leaving} />
+<Source of={QolStories.Leaving} />

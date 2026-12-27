@@ -88,6 +88,35 @@ const Props = Html.component({ name: "Props", model: Schema.Null, message: Schem
     })
 })
 
+const NoteForm = app.make("NoteForm", Fields)
+const Dialog = Html.component({
+  name: "Dialog",
+  model: Schema.Literals(["open", "closing"]),
+  message: UiSchema.TaggedEnum({ Switched: {}, AskedToClose: {} })
+}).make({
+  init: () => "open",
+  update: {
+    Switched: ($) => $.send(Settings, Switched.Switched()),
+    AskedToClose: () => "closing"
+  },
+  view: (h, dialog) =>
+    h.div(
+      h.button.on("click", { _tag: "Switched" }).children("IT"),
+      h.button.on("click", { _tag: "AskedToClose" }).children("Close"),
+      OmegaForm.Leaving(h, {
+        props: { closing: dialog === "closing" },
+        view: ({ asking, discard }) =>
+          h.div(
+            NoteForm.Form(h, {
+              props: { initial: { name: "Ada" } },
+              view: ({ root }) => root(h.form).children(NoteForm.Input(h, "name"))
+            }),
+            asking ? discard(h.button).children("Discard") : null
+          )
+      })
+    )
+})
+
 layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the language of the app", (it) => {
   it.effect("changes labels and visible errors, refused ones included, and keeps the draft", () =>
     Effect.gen(function*() {
@@ -103,6 +132,18 @@ layer(Layer.merge(TestHost.layer(), Refuse.layer), { buildPerTest: true })("the 
       yield* play.expect(textbox("Note (opzionale)")).toExist()
       // `Not created` has a key without a translation, so its message stays.
       yield* play.expect(summary).toHaveText(/Il modulo contiene errori.*Not created.*Nome.*Ada ha già un account/)
+    }))
+
+  it.effect("goes with a `Leaving`: a new language discards nothing, and a discard keeps the language", () =>
+    Effect.gen(function*() {
+      const Page = Component.provide(Dialog, [{ provider: Settings, props: () => ({ start: "en" as const }) }])
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.type(textbox("Name"), "Grace")
+      yield* play.click(button("IT"))
+      yield* play.expect(textbox("Nome")).toHaveValue("Grace")
+      yield* play.click(button("Close"))
+      yield* play.click(button("Discard"))
+      yield* play.expect(textbox("Nome")).toHaveValue("Ada")
     }))
 
   it.effect("goes under the props of the form, one message at a time, also in a later base", () =>

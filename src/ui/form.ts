@@ -514,14 +514,14 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     model: FormModel,
     message: FormMessage,
     events: Events,
-    // SAFETY: only `provided.trans` looks at what it reads. Without `provided`, `reads` isn't even there.
-    reads: (provided?.reads ?? {}) as ProviderTexts["reads"],
     shares: {
       value: ({ collected, model, props, reads }): Shared => share(model, collected, props, reads),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
     reads: {
+      // SAFETY: only `provided.trans` looks at `shared`. Without `provided`, it isn't even there.
+      ...(provided?.reads ?? {}) as ProviderTexts["reads"],
       leaving: {
         provider: LeavingKey,
         optional: true,
