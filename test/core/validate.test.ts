@@ -712,6 +712,13 @@ describe("a message the schema writes itself", () => {
     ])
   })
 
+  it("stays as it is with a `key` that isn't for errors", () => {
+    const Annotated = Schema.Struct({
+      name: Schema.String.check(Schema.isMinLength(3, { message: "Too short!", key: "name" }))
+    })
+    assert.deepStrictEqual(errorsOf(Annotated, { name: "A" }), [{ path: "name", message: "Too short!" }])
+  })
+
   it("stays as it is without a translation", () => {
     assert.deepStrictEqual(errorsOf(Fields, draft, () => undefined), inEnglish)
   })

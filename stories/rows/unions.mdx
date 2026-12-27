@@ -18,7 +18,7 @@ const Pet = Schema.Union([
   Schema.TaggedStruct("Dog", { breed: Schema.NonEmptyString })
 ])
 
-const OwnerForm = form.make("OwnerForm", Schema.Struct({ pet: Schema.NullOr(Pet) }))
+const OwnerForm = OmegaForm.make("OwnerForm", Schema.Struct({ pet: Schema.NullOr(Pet) }))
 ```
 
 ```ts
@@ -88,7 +88,7 @@ With `Schema.NullOr`, the radio buttons are optional and have a × that takes th
 When the whole form is a union, `tag` takes no path, and the paths start from the fields:
 
 ```ts
-const DeliveryForm = form.make("DeliveryForm", Delivery)
+const DeliveryForm = OmegaForm.make("DeliveryForm", Delivery)
 
 DeliveryForm.Input(h, "_tag", { label: "Delivery" })
 

@@ -30,7 +30,7 @@ For a label shared by several forms use `general.fields.<path>`. Without a trans
 
 ## Translate the messages of the schema
 
-A check can write its own message. Give it a `key` next to it, and the `params` the text needs:
+A check can write its own message. Next to it, add a `key` that contains `.errors.`, and the `params` the text needs:
 
 ```ts
 const Signup = Schema.Struct({

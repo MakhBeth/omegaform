@@ -15,12 +15,22 @@ A form that saves by itself. Fill in the email and press **Sign up**: the save t
 Pass `save` to `make`: a function from the decoded value to a command.
 
 ```ts
-const SignupForm = form.make("SignupForm", Signup, {
+const SignupForm = OmegaForm.make("SignupForm", Signup, {
   save: (signup) => SaveSignup.make({ signup })
 })
 ```
 
 `Submitted` arrives when the save succeeds, and its `value` is what the command returned. Without `save`, `Submitted` arrives right after validation, with the decoded value.
+
+## Before the code loads
+
+On a server-rendered page, people can submit the form before the code loads. The browser then sends a POST request to the form's `action` (or to the current page if none is set), without running validation or `save`. For a search form, use GET:
+
+```ts
+root(h.form.attr("method", "get"))
+```
+
+To read that POST on the server, see [Without JavaScript](?path=/docs/omegaform-form-without-javascript--docs).
 
 ## Optional fields
 

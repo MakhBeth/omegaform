@@ -14,9 +14,7 @@ const Profile = Schema.Struct({
   color: Schema.String
 })
 
-const form = OmegaForm.init()
-
-const ProfileForm = form.make("ProfileForm", Profile)
+const ProfileForm = OmegaForm.make("ProfileForm", Profile)
 
 const Message = UiSchema.TaggedEnum({ Saved: { postcode: Schema.String } })
 

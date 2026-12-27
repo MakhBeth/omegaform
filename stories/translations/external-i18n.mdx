@@ -12,7 +12,7 @@ Messages that come from an i18n library, such as i18next, Paraglide or FormatJS.
 
 ## Connect the library
 
-`trans` can also be a function: it receives the key and the parameters, and returns the text. Return `undefined` for a key you don't have, and the form uses the default English.
+`trans` can also be a function: it receives the key and the parameters, and returns the text. Return `undefined` for a key you don't have, and the form uses the text of its base, or the default English.
 
 ```ts
 const t: OmegaForm.Trans = (key, params) => {

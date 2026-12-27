@@ -5,7 +5,7 @@ import { Combobox } from "effect/ui/kit"
 import type { Choice, FieldOption } from "../../core/options.ts"
 import { marked } from "../classes.ts"
 import { isLocked } from "../field.ts"
-import { ChoiceTextsProps, OptionProps } from "../options.ts"
+import { ChoiceTextsProps, OptionProps, sentWith } from "../options.ts"
 import { type Attrs, type Field, renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({
@@ -145,6 +145,7 @@ const AutocompleteControl = Html.component({
             })
         ).attrs(attrs)
         return h.div(
+          multiple ? sentWith(h, attrs, selected) : null,
           multiple
             ? combobox.chips(h.div.attrs(marked(classes, "chips"))).children(
                 combobox.selectedItems.map(({ label, value }) =>

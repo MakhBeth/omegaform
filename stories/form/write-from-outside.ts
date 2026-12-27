@@ -21,9 +21,7 @@ export class FindCity extends Command.Service<FindCity>()("FindCity", {
   )
 }
 
-const form = OmegaForm.init()
-
-const AddressForm = form.make("AddressForm", Address)
+const AddressForm = OmegaForm.make("AddressForm", Address)
 
 const LookupMessage = UiSchema.TaggedEnum({
   ChangedPostcode: { postcode: Schema.String },

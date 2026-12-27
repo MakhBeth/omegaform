@@ -13,9 +13,7 @@ const Booking = Schema.Struct({
 
 const isFiniteNumber = Schema.is(Schema.Finite)
 
-const form = OmegaForm.init()
-
-const BookingForm = form.make("BookingForm", Booking)
+const BookingForm = OmegaForm.make("BookingForm", Booking)
 
 const Message = UiSchema.TaggedEnum({ Saved: { guests: Schema.Finite } })
 
