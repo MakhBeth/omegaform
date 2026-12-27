@@ -121,7 +121,7 @@ const readLeaf = (leaf: FieldMeta, held: unknown, sent: Sent): unknown => {
   if (Predicate.isString(value)) {
     // The key of an option may read like the value of another one.
     if (leaf.type !== "select" && Predicate.isString(held) && lines(held) === lines(value)) return held
-    if (!says(sent, "time")) return fromText(leaf, value)
+    if (leaf.type !== "string" || !says(sent, "time")) return fromText(leaf, value)
     return value.trim() === "" ? undefined : parseTime(value) ?? pendingTime(value)
   }
   if (leaf.type !== "unknown") return held
@@ -150,8 +150,10 @@ const isAnswered = (node: Node, held: unknown, sent: Sent): boolean => {
   if (values.length > 0 && ((node.type === "array" && isLeaf(node.rest)) || (node.type === "union" && isLeaf(node.leaf)))) {
     return true
   }
+  // A row further than the next one is nobody's.
+  const rows = node.type === "array" ? Math.max(Array.isArray(held) ? held.length : 0, node.elements.length) : Infinity
   return [...inside].some(([key, found]) => {
-    const field = lookup(node, key, held)
+    const field = node.type === "array" && Number(key) > rows ? undefined : lookup(node, key, held)
     return field !== undefined && isAnswered(field, get(held, key), found)
   })
 }
@@ -178,7 +180,8 @@ const readRows = (list: ArrayNode, held: unknown, sent: Sent): unknown => {
   const drawn = (index: number) => {
     const row = list.elements[index] ?? list.rest
     const found = sent.inside.get(String(index))
-    return row !== undefined && found !== undefined && isAnswered(row, before[index], found) ? { row, found } : undefined
+    if (row === undefined || found === undefined) return undefined
+    return isAnswered(row, before[index], found) ? { row, found } : undefined
   }
   // A row is new only right after the last one, so the number in a name never makes a list longer than the post.
   const next = Array.from({ length: sent.inside.size }, (_, step) => known + step)
@@ -207,13 +210,23 @@ const readField = (node: Node, value: unknown, key: string, found: Sent): unknow
   return put(node, value, key, after)
 }
 
+/** The branch the page had drawn, when people chose another one: the fields in the post are of that one. */
+const leftBranch = (tag: Sent | undefined): string | undefined => {
+  const drawn = textOf(tag?.inside.get("drawn"))
+  return drawn === "" || drawn === textOf(tag) ? undefined : drawn
+}
+
 const readFields = (node: Node, held: unknown, sent: Sent): unknown => {
   const tag = node.type === "union" ? sent.inside.get("_tag") : undefined
   // Which fields a union has depends on its tag.
-  const chosen = tag === undefined ? held : readField(node, Predicate.isObject(held) ? held : {}, "_tag", tag)
+  const left = leftBranch(tag)
+  const first = left === undefined ? tag : { values: [left], inside: new Map<string, Sent>() }
+  const chosen = first === undefined ? held : readField(node, Predicate.isObject(held) ? held : {}, "_tag", first)
   const isThere = Predicate.isObject(held) || get(chosen, "_tag") !== undefined
   const fields = [...sent.inside].filter(([, found]) => found !== tag)
   const readAll = (start: unknown) => fields.reduce((value, [key, found]) => readField(node, value, key, found), start)
+  // Changing branch last keeps only the fields that fit the new one, as on the page.
+  if (left !== undefined && tag !== undefined) return readField(node, readAll(chosen), "_tag", tag)
   if (isThere) return readAll(chosen)
   // Nothing was here, and a page that draws its fields still sends them blank: only an answer makes it.
   const isGiven = ([key, found]: readonly [string, Sent]) => {
@@ -300,6 +313,7 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
     const state = replace(root, start, readNode(root, start.draft, sent))
     const { draft } = state
     const isDrawn = (path: string) => {
+      if (around(path).some((outer) => leftBranch(sentAt(child(outer, "_tag"))) !== undefined)) return false
       const [node, found] = [lookup(root, path, draft), sentAt(path)]
       if (node !== undefined && found !== undefined && isAnswered(node, get(draft, path), found)) return true
       // A group of boxes sends its items under its own name.

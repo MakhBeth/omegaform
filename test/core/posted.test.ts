@@ -256,6 +256,30 @@ describe("what the page would have given", () => {
     assert.deepStrictEqual(valueOf(Delivery, [["a.address.street", "New"]], home("Old")), { a: home("New") })
   })
 
+  it("doesn't take the fields of the branch people left for those of the new one", () => {
+    const Answer = Schema.Union([
+      Schema.TaggedStruct("Consent", { answer: Schema.Boolean, name: Schema.String }),
+      Schema.TaggedStruct("Comment", { answer: Schema.NonEmptyString, name: Schema.String }),
+      Schema.TaggedStruct("Vote", { answer: Schema.Boolean })
+    ])
+    const sent = (drawn: string, tag: string, answer: string): Pairs => [
+      ["a._tag", ""],
+      ["a._tag", tag],
+      ["a._tag.drawn", drawn],
+      ["a.answer", answer],
+      ["a.name", "Ada"]
+    ]
+    const left = sent("Consent", "Comment", "on")
+    assert.deepStrictEqual(valueOf(Answer, left), ["a.answer validation.empty"])
+    assert.deepStrictEqual(draftOf(Answer, left), { a: { _tag: "Comment", answer: "", name: "Ada" } })
+    assert.deepStrictEqual(valueOf(Answer, sent("Comment", "Vote", "on")), ["a.answer validation.empty"])
+    // The page came back with the new branch, while `initial` is still on the old one.
+    const initial = { _tag: "Consent", answer: true, name: "" }
+    assert.deepStrictEqual(valueOf(Answer, sent("Comment", "Comment", "on"), initial), {
+      a: { _tag: "Comment", answer: "on", name: "Ada" }
+    })
+  })
+
   it("leaves no row where a file was taken out", () => {
     const Files = Schema.Struct({ files: Schema.Array(Schema.File), name: Schema.NonEmptyString })
     const { state } = read({ schema: Files }, post(["files.0", new File(["x"], "x.txt")], ["name", ""])).state.session
@@ -356,6 +380,8 @@ describe("a post nobody should trust", () => {
     assert.deepStrictEqual(valueOf(Schema.String, [[".a", "x"], ["a.", "x"], ["a.__proto__", "x"], ["a.b", "x"]]), ["a validation.empty"])
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.String), [["a.0.b", "x"]]), { a: [] })
     assert.deepStrictEqual(valueOf(Schema.String, [["a.box", "x"]]), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.Literals(["9", "09:00"]), [["a", "9"], ["a.time", ""]]), { a: "9" })
+    assert.deepStrictEqual(valueOf(Schema.Array(Schema.Literals(["x"])), [["a.99", "x"]]), ["a validation.empty"])
     assert.deepStrictEqual(valueOf(Schema.String, [["a.day.b", "x"]], "Ada"), { a: "Ada" })
     assert.deepStrictEqual(valueOf(Schema.Boolean, [["a.box.b", "x"]], true), { a: true })
   })

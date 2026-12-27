@@ -6,7 +6,7 @@ import { isPendingNumber, pendingNumber } from "../core/draft.ts"
 import { type FieldMeta, isLeaf } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
 import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
-import type { Path } from "../core/path.ts"
+import { type Path, segments } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import type { Classes } from "./classes.ts"
 import { controlAttrs, guides, isLocked, RowsToAdd, withAttrs } from "./field.ts"
@@ -171,18 +171,23 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
             labelBeside ? control : h.div.key("control").children(control)
           )
           // What the browser's own post doesn't say, and `read` has to know.
-          const marks = [
+          const marks: ReadonlyArray<readonly [mark: string, value: string]> = [
             // An unticked box sends nothing, as one that isn't on the page.
-            field.meta?.type === "boolean" && !isLocked(attrs) ? "box" : undefined,
+            ...(field.meta?.type === "boolean" && !isLocked(attrs) ? [["box", ""] as const] : []),
             // `9pm` is a time here, and any text elsewhere.
-            field.kind === "time" && !isLocked(attrs) ? "time" : undefined,
+            ...(field.kind === "time" && !isLocked(attrs) ? [["time", ""] as const] : []),
+            // The fields sent are those of the branch on the page, also when people chose another one.
+            ...(segments(path).at(-1) === "_tag" && !isLocked(attrs)
+              ? [["drawn", field.options.find(({ value }) => value === held)?.key ?? ""] as const]
+              : []),
             // The schema may say it is plain text. Also when it is disabled: its initial value doesn't go back either.
-            field.kind === "password" || attrs.type?.toLowerCase() === "password" ? "secret" : undefined
-          ].flatMap((mark) =>
-            mark === undefined ? [] : h.input.key(`mark-${mark}`).attrs({ type: "hidden", name: `${path}.${mark}`, value: "" })
+            ...(field.kind === "password" || attrs.type?.toLowerCase() === "password" ? [["secret", ""] as const] : [])
+          ]
+          const hidden = marks.map(([mark, value]) =>
+            h.input.key(`mark-${mark}`).attrs({ type: "hidden", name: `${path}.${mark}`, value })
           )
           if (marks.length === 0) return drawn
-          return View.isElementBuilder(drawn) ? View.withContent(drawn, marks) : h.div.children(drawn, marks)
+          return View.isElementBuilder(drawn) ? View.withContent(drawn, hidden) : h.div.children(drawn, hidden)
         }
       })
     }

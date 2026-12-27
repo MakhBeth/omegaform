@@ -146,6 +146,45 @@ it.effect("keeps the values of a readonly list", () =>
     }
   }))
 
+const Answer = Schema.Struct({
+  reply: Schema.Union([
+    Schema.TaggedStruct("Consent", { answer: Schema.Boolean }),
+    Schema.TaggedStruct("Comment", { answer: Schema.NonEmptyString })
+  ])
+})
+const AnswerForm = OmegaForm.init().make("AnswerForm", Answer)
+const AnswerPage = Html.component({
+  name: "AnswerPage",
+  props: Schema.Struct({ from: Schema.optional(Schema.declare((_): _ is OmegaForm.Posted => true)) }),
+  model: Schema.Null,
+  message: Schema.Never
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    AnswerForm.Form(h, {
+      props: { initial: { reply: { _tag: "Consent", answer: true } }, ...h.props },
+      view: ({ root }) => root(h.form).children(AnswerForm.AutoGen(h))
+    })
+})
+
+it.effect("asks for the fields of another branch, and then saves them", () =>
+  Effect.gen(function*() {
+    const first = yield* HtmlServer.renderToHtml(AnswerPage, {})
+    assert.include(first.html, "name=\"reply._tag.drawn\" value=\"Consent\"")
+    const left = OmegaForm.read(
+      AnswerForm,
+      new URLSearchParams("reply._tag=&reply._tag=Comment&reply._tag.drawn=Consent&reply.answer=on&reply.answer.box=")
+    )
+    assert.isFalse(left.ok)
+    const second = yield* HtmlServer.renderToHtml(AnswerPage, { from: left.state })
+    assert.include(second.html, "name=\"reply._tag.drawn\" value=\"Comment\"")
+    assert.notInclude(second.html, "value=\"on\"")
+    const sent = new URLSearchParams("reply._tag=&reply._tag=Comment&reply._tag.drawn=Comment&reply.answer=Hi")
+    const posted = OmegaForm.read(AnswerForm, sent)
+    assert.deepStrictEqual(posted.ok && posted.value, { reply: { _tag: "Comment", answer: "Hi" } })
+  }))
+
 it("says as JSON everything a draft holds, except a file", () => {
   const draft = { a: undefined, b: null, c: 12n, d: new Date(0), e: ["", undefined, 1.5], f: { g: false } }
   const json = Option.getOrThrow(toJson(draft))

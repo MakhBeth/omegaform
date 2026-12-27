@@ -15,6 +15,7 @@ OmegaForm reads a post and draws the form from it. The app owns the route, the t
 | It writes with the same `write` as an edit on the page, and checks with the same decoder | One set of rules for what empties a field and what is valid |
 | A field that isn't in the post keeps its `initial` value | As in the browser, where a field nobody draws is saved with its initial value |
 | Radios, checkbox groups and lists send an empty value too | Otherwise "nothing ticked" and "not on the page" look the same |
+| A hidden input says which branch of a union was on the page (`pet._tag.drawn`) | People choose another branch and submit: the fields in the post are of the old one. Two branches may use one name for different things |
 | A hidden input marks a checkbox (`news.box`), a time (`opens.time`) and a password (`pin.secret`) | The post alone doesn't say that a box was on the page, that `9pm` is a time, or that a plain string is a password. The controls keep their names |
 | `state` is a whole form session | The page draws it without any code of its own |
 | Posted passwords and files are removed from `state` | People enter them again, as on most sites. The field says "Enter it again" |
