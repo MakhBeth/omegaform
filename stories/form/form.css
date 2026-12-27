@@ -40,3 +40,36 @@ form .tip {
   margin: 0;
   font-weight: 600;
 }
+
+/* The buttons of the page: `omega-form.css` styles only what OmegaForm draws. */
+.primary,
+.secondary {
+  min-height: var(--omega-size-control);
+  padding: var(--omega-space-2) var(--omega-padding-inline);
+  border: var(--omega-border-width) solid var(--omega-border);
+  border-radius: var(--omega-radius);
+  background: var(--omega-surface);
+  color: var(--omega-text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.primary {
+  border-color: var(--omega-accent);
+  background: var(--omega-accent);
+  color: var(--omega-on-accent);
+}
+
+.secondary:hover {
+  border-color: var(--omega-border-hover);
+  background: var(--omega-surface-hover);
+}
+
+.primary:hover {
+  border-color: color-mix(in srgb, var(--omega-accent), var(--omega-text-muted));
+  background: color-mix(in srgb, var(--omega-accent), var(--omega-text-muted));
+}
+
+:is(.primary, .secondary):focus-visible {
+  outline: 2px solid var(--omega-accent);
+  outline-offset: 2px;
+}

@@ -2,8 +2,8 @@ import { Match, Predicate, Redacted, Result, Schema, SchemaAST as AST, type Sche
 import { dateProblem, isPendingDate, isPendingTime } from "./date.ts"
 import { candidate } from "./draft.ts"
 import { type ArrayNode, describe, filterMeta, holdsSecret, isDeclared, lookup, type Node } from "./meta.ts"
-import { child, contains, get } from "./path.ts"
-import { type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
+import { around, child, get } from "./path.ts"
+import { type ErrorKey, isErrorKey, type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
 
 export type { Trans } from "./trans.ts"
 
@@ -11,6 +11,12 @@ export type { Trans } from "./trans.ts"
 export interface FieldError {
   readonly path: string
   readonly message: string
+}
+
+/** An error of the server. With a `key`, `trans` can translate its message: `.errors.` keeps it apart from our own. */
+export interface ServerError extends FieldError {
+  readonly key?: ErrorKey
+  readonly params?: Readonly<Record<string, string | number>>
 }
 
 /** A language-independent validation issue, formatted on read so locale changes never stale errors or caches. */
@@ -22,7 +28,14 @@ export type ValidationIssue =
     /** What to say instead when the list is drawn as rows: the schema can't tell rows from checkboxes. */
     readonly rows?: RowsText
   }
-  | { readonly path: string; readonly message: string }
+  | ({ readonly path: string } & WrittenText)
+
+/** A message the schema writes itself. With a `key`, a translation takes its place. */
+interface WrittenText {
+  readonly message: string
+  readonly key?: ErrorKey
+  readonly params?: Params
+}
 
 interface RowsText {
   readonly key: "validation.rows.minLength" | "validation.rows.maxLength"
@@ -38,6 +51,7 @@ const listed = (names: ReadonlyArray<string>) =>
 
 const english = {
   "validation.empty": () => "Enter a value",
+  "validation.again": () => "Enter it again",
   "validation.not_a_valid": ({ type, message }) => {
     if ((type === "select" || type === "multiple") && Predicate.isString(message)) return `Choose from ${message}`
     if (type === "boolean") return "Choose yes or no"
@@ -76,11 +90,15 @@ const english = {
   "validation.email.invalid": () => "Enter an email address like name@example.com"
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
-type IssueText =
-  | { readonly key: ValidationKey; readonly params?: Params; readonly rows?: RowsText }
-  | { readonly message: string }
+interface KeyedText {
+  readonly key: ValidationKey
+  readonly params?: Params
+  readonly rows?: RowsText
+}
 
-const say = (key: ValidationKey, params?: Params): IssueText => params === undefined ? { key } : { key, params }
+type IssueText = KeyedText | WrittenText
+
+const say = (key: ValidationKey, params?: Params): KeyedText => params === undefined ? { key } : { key, params }
 
 const tooFewRows = (minLength: number, length: number): RowsText => ({
   key: "validation.rows.minLength",
@@ -88,7 +106,10 @@ const tooFewRows = (minLength: number, length: number): RowsText => ({
 })
 
 export const formatIssue = (issue: ValidationIssue, trans?: Trans, asRows = false): FieldError => {
-  if ("message" in issue) return issue
+  if ("message" in issue) {
+    const { key, message, params, path } = issue
+    return { path, message: (key === undefined ? undefined : trans?.(key, params)) ?? message }
+  }
   const { key, params } = asRows && issue.rows !== undefined ? issue.rows : issue
   return { path: issue.path, message: trans?.(key, params) ?? english[key](params ?? {}) }
 }
@@ -108,6 +129,8 @@ interface Context {
   readonly secret: boolean
   /** The secret path that holds `path`, if one does. */
   readonly secretAround: (path: string) => string | undefined
+  /** The `key` of the filter around, for the text it returns. */
+  readonly translation: Translation
 }
 
 const shown = (input: unknown, { secret }: Context): string => secret ? "<redacted>" : String(input)
@@ -121,8 +144,16 @@ const optionsOf = (ast: AST.AST | undefined): ReadonlyArray<AST.LiteralValue> | 
     ? ast.types.map((literal) => literal.literal)
     : undefined
 
+type Translation = Omit<WrittenText, "message">
+
+/** The `key` and `params` a schema annotates a message with. */
+const translationIn = ({ key, params }: Readonly<Record<string, unknown>> = {}): Translation => {
+  if (!Predicate.isString(key) || !isErrorKey(key)) return {}
+  return Predicate.isReadonlyObject(params) ? { key, params } : { key }
+}
+
 /** A message the schema writes on the part that failed, the way Effect's own formatter finds it. */
-const written = (issue: SchemaIssue.Issue): string | undefined => {
+const written = (issue: SchemaIssue.Issue, { translation }: Context): WrittenText | undefined => {
   const annotations: Readonly<Record<string, unknown>> | undefined = Match.value(issue).pipe(
     Match.tags({
       Pointer: () => undefined,
@@ -138,7 +169,10 @@ const written = (issue: SchemaIssue.Issue): string | undefined => {
     Match.orElse(() => "message")
   )
   const message = annotations?.[key]
-  return Predicate.isString(message) ? message : undefined
+  if (!Predicate.isString(message)) return undefined
+  const own = translationIn(annotations)
+  // The text a filter returns is on the issue inside, and its `key` on the filter.
+  return { message, ...(Predicate.isTagged(issue, "InvalidValue") && own.key === undefined ? translation : own) }
 }
 
 // People type a day, which is its midnight in UTC: with a limit at noon, that day is too early for a minimum and
@@ -169,7 +203,7 @@ const checkMessage = (issue: SchemaIssue.Filter, context: Context): IssueText | 
       : say(list ? "validation.array.minLength" : "validation.string.minLength", { minLength })
     return list ? { ...text, rows: tooFewRows(Number(minLength), input.length) } : text
   }
-  const maxLength = (maxLength: unknown): IssueText => {
+  const maxLength = (maxLength: unknown): KeyedText => {
     if (!Array.isArray(input)) return say("validation.string.maxLength", { maxLength })
     const extra = input.length - Number(maxLength)
     return {
@@ -321,18 +355,21 @@ const collect = (
   if (around !== undefined) {
     return collect(issue, path, override, { ...context, secret: true }).map((error) => ({ ...error, path: around }))
   }
-  const own = written(issue)
-  const text: IssueText | undefined = override ?? (own === undefined ? undefined : { message: own })
+  const text: IssueText | undefined = override ?? written(issue, context)
   return Match.value(issue).pipe(
     Match.tags({
       Pointer: (pointer) => collect(pointer.issue, [...path, ...pointer.path], text, context),
-      Encoding: (encoding) => collect(encoding.issue, path, text, context),
+      Encoding: (encoding) => collect(encoding.issue, path, text, { ...context, translation: {} }),
       Composite: (composite) => {
         const inside = insideSecret(composite)
         const issues = inside === undefined ? composite.issues : [inside]
         return issues.flatMap((inner) => collect(inner, path, text, context))
       },
-      Filter: (filter) => collect(filter.issue, path, text ?? checkMessage(filter, context), context),
+      Filter: (filter) =>
+        collect(filter.issue, path, text ?? checkMessage(filter, context), {
+          ...context,
+          translation: translationIn(filter.filter.annotations)
+        }),
       AnyOf: (anyOf): Array<ValidationIssue> => {
         // No errors inside: no branch applied, so what is wrong is the tag.
         const tag = anyOf.issues.length === 0 ? context.openTagAt(join(path)) : undefined
@@ -376,7 +413,7 @@ export const issuesFor = <T, E>(
     const result = decode(candidate(root, draft), parseOptions)
     if (Result.isSuccess(result)) return Result.succeed(result.success)
     const issue = result.failure.issue
-    const secrets = secretPaths(issue, [])
+    const secrets = new Set(secretPaths(issue, []))
     const context: Context = {
       nodeAt: (path) => lookup(root, path, draft),
       openTagAt: (path) => openTag(root, draft, path),
@@ -385,7 +422,8 @@ export const issuesFor = <T, E>(
         return Array.isArray(held) ? held.length : 0
       },
       secret: false,
-      secretAround: (path) => secrets.find((secret) => contains(secret, path))
+      secretAround: (path) => around(path).find((outer) => secrets.has(outer)),
+      translation: {}
     }
     return Result.fail(collect(issue, [], undefined, context))
   }

@@ -6,24 +6,24 @@ import * as FormStories from "./form.stories.ts"
 
 # With errors
 
-The form after pressing **Sign up** without an email.
+This is the form after someone presses **Sign up** without an email.
 
 <Canvas of={FormStories.WithErrors} sourceState="none" />
 
 ## When errors appear
 
-The form validates on submit, not while people type for the first time. After that, correcting a field updates its message and removes it as soon as the value is right.
+The form validates on submit, not while people type for the first time. After that, the message of a field updates as people correct it. It goes away as soon as the value is right.
 
 ## The summary
 
-`Errors` lists what is wrong and links each entry to its field. It takes the focus after a failed submit. Put it right before the buttons, where people have just pressed.
+`Errors` lists what is wrong and links each entry to its field. It receives the focus after a failed submit. Put it right before the buttons, close to the one that people have just pressed.
 
 ```ts
 SignupForm.Errors(h),
 submit(h.button).children("Sign up")
 ```
 
-Without `Errors` on the page, the focus goes to the first invalid field.
+If `Errors` isn't on the page, the focus goes to the first invalid field.
 
 ## Full code
 

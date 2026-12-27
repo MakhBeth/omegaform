@@ -29,10 +29,14 @@ export const namesUsed = (fn: InlineFunction, index: number): ReadonlySet<string
 export const parameterReads = (fn: InlineFunction, index: number): ReadonlyArray<Node> =>
   fn.params.slice(index, index + 1).flatMap(localNames).flatMap((local) => reads(fn, local))
 
-/** The `wrapper` written inline in `init`. */
+/**
+ * The `wrapper` written inline in `init` or `extend`. Other libraries have an `extend` too, so there only a function
+ * with the three parameters of a wrapper counts.
+ */
 export const wrapperIn = (call: ESTree.CallExpression): InlineFunction | undefined => {
-  const wrapper = calledName(call) === "init" ? property(call.arguments[0], "wrapper") : undefined
-  return isFunction(wrapper) ? wrapper : undefined
+  const name = calledName(call)
+  const wrapper = name === "init" || name === "extend" ? property(call.arguments[0], "wrapper") : undefined
+  return isFunction(wrapper) && (name === "init" || wrapper.params.length === 3) ? wrapper : undefined
 }
 
 export const inBackticks = (names: ReadonlyArray<string>): ReadonlyArray<string> => names.map((name) => `\`${name}\``)

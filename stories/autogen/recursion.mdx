@@ -5,7 +5,7 @@ import * as AutoGenStories from "./autogen.stories.ts"
 
 # Recursion
 
-`AutoGen` draws a struct that holds itself once, and stops there:
+If a struct contains itself, `AutoGen` draws only the first level:
 
 ```ts
 interface Comment {
@@ -20,7 +20,7 @@ const Comment = Schema.Struct({
 
 <Canvas of={AutoGenStories.Recursion} sourceState="none" />
 
-Only the text is there, and **Save** sends no replies:
+Only the text is on the page, and **Save** sends no replies:
 
 ```ts
 { text: "Nice lamp", replies: [] }
@@ -28,7 +28,7 @@ Only the text is there, and **Save** sends no replies:
 
 ## Draw the next level
 
-To ask for them, draw the list by hand with the [`array`](?path=/docs/omegaform-rows-and-branches-arrays--docs) part of the form:
+To ask for replies, draw the list by hand with the [`array`](?path=/docs/omegaform-rows-and-branches-arrays--docs) part of the form:
 
 ```ts
 view: ({ array, root, submit }) => {

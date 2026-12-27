@@ -1,0 +1,93 @@
+import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import css from "./leaving.css?raw"
+import * as QolStories from "./qol.stories.ts"
+
+<Meta title="OmegaForm/QOL/Leaving" />
+
+# Leaving
+
+Change the name to Grace and press **Close**. The page asks you to confirm first. Change the name back to Ada, and **Close** works immediately.
+
+<Canvas of={QolStories.Leaving} sourceState="none" />
+
+## Once, around the app
+
+Put one `Leaving` in the layout, around the pages. You write the question in one place and add nothing to the pages. `Leaving` protects every form in them, including forms that appear later.
+
+```ts
+OmegaForm.Leaving(h, {
+  view: ({ asking, discard, question, stay }) =>
+    h.div(
+      drawPage(h, route),
+      asking
+        ? question(h.div.attr("role", "alert")).children(
+          h.p("Your changes aren't saved."),
+          stay(h.button).children("Keep editing"),
+          discard(h.button).children("Discard changes")
+        )
+        : null
+    )
+})
+```
+
+Make each page a component. Effect UI then draws only the layout again, and only at the first change, not each time people press a key. You can also put `Leaving` around a single form.
+
+- `asking` is `true` when someone wants to leave and would lose changes. You decide how to word the question and where to put it.
+- `stay` changes nothing, and moves the focus back to the field that people were in. Inside `question`, Escape does the same.
+- `discard` resets the forms and takes people where they wanted to go.
+
+If people have nothing to lose in a form, such as a search, set `askBeforeLeaving` to `false`. `Leaving` then doesn't ask about that form, and `discard` doesn't reset it.
+
+```ts
+SearchForm.Form(h, { props: { askBeforeLeaving: false }, /* … */ })
+```
+
+## The three ways to leave
+
+<Markdown>{`
+| | What it needs | Who asks |
+|---|---|---|
+| Close or reload the tab | Nothing | The browser, with its own words. It may not ask, especially on a phone |
+| Follow a link | The router of Effect UI | You |
+| Close a dialog or a panel | \`closing\`, below | You |
+`}</Markdown>
+
+With `BrowserRouter`, the router tells the browser to ask before the tab closes. To turn that off, set `warnOnUnload: false`.
+
+**`Leaving` can't stop back and forward. It can only undo them.** The address changes, then changes back before the question appears. `discard` then takes people where they were going.
+
+## A dialog
+
+When people close a dialog, they don't leave the page, so the `Leaving` of the layout doesn't notice. If a dialog has a form, give it its own `Leaving`. Draw the question with one function, and use it in both.
+
+Don't close the dialog immediately. Set `closing` to say that people asked to close it, and wait for the answer.
+
+```ts
+OmegaForm.Leaving(h, {
+  props: { closing: panel === "closing" },
+  onEmit: { Closed: () => Message.Closed(), Stayed: () => Message.Stayed() },
+  // …
+})
+```
+
+If there is nothing to lose, `Leaving` emits `Closed` immediately. Always set `closing` back to `false` on `Stayed`. Otherwise, nothing happens the next time that people press Close.
+
+When people close the dialog, the page under it doesn't change. When they follow a link, they leave both. They see one question, and `discard` resets both, so choose words that fit both.
+
+## While it saves
+
+`Leaving` doesn't ask anything during a save. If people follow a link or press Close, it waits until the save ends:
+
+- **The save succeeds** and nothing else has changed: people go where they wanted, without a question.
+- **The save is refused**, or another form has changes: the question appears now.
+
+So if a page navigates on `Submitted`, you don't need to add anything. If a form has no `save`, `Leaving` can't know that its changes were saved, so save the form in `save`.
+
+## Full code
+
+<Source of={QolStories.Leaving} />
+
+`leaving.css`:
+
+<Source code={css} language="css" />

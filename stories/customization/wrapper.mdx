@@ -6,13 +6,13 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Wrapper
 
-Every field in a box. The wrapper draws what is around the control: the label, the hint, the error and the tip.
+In this example, every field is in a box. The wrapper draws everything around the control: the label, the hint, the error and the tip.
 
 <Canvas of={CustomizationStories.Wrapper} sourceState="none" />
 
 ## Replace the wrapper
 
-Pass `wrapper` to `init`: it applies to every field of every form made there.
+Pass `wrapper` to `init`. It applies to every field, in every form that you create from that base.
 
 ```ts
 const form = OmegaForm.init({
@@ -31,9 +31,9 @@ const form = OmegaForm.init({
 ## What to keep
 
 - Put each id on its element (`labelId`, `hintId`, `errorId`, `tipId`): the control refers to them.
-- Put the label after the control when `labelBeside` is `true`: it is a checkbox. Without this it works too, with the label above it.
-- Show the error in text. The box alone can't say what is wrong.
-- Keep the control under the same parent, with or without an error: moving it loses the focus.
+- When `labelBeside` is `true`, the control is a checkbox, so put the label after it. If you ignore `labelBeside`, the checkbox still works, with the label above it.
+- Show the error in text. The box alone doesn't tell people what is wrong.
+- Keep the control under the same parent, with or without an error. If you move it, people lose the focus.
 
 ## Full code
 

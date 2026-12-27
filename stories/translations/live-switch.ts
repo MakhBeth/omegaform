@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { UiSchema } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { OmegaForm } from "../../src/index.ts"
 
@@ -20,7 +20,23 @@ const italian: OmegaForm.Messages = {
   "validation.email.invalid": "Scrivi un indirizzo come ada@example.com"
 }
 
-const form = OmegaForm.init()
+const texts = { it: italian, en: undefined }
+
+const LanguageSchema = Schema.Literals(["it", "en"])
+const LanguageMessage = UiSchema.TaggedEnum({ Switched: {} })
+
+// What an app with several languages already has: one component that shares the language.
+const Language = Html.component({
+  name: "Language",
+  model: LanguageSchema,
+  message: LanguageMessage,
+  shares: { value: ({ model }) => model, schema: LanguageSchema, receives: ["Switched"] }
+}).make({
+  init: () => "it",
+  update: ($) => $.model === "it" ? "en" : "it"
+})
+
+const form = OmegaForm.init({ trans: { from: Language, texts: (language) => texts[language] } })
 
 const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
 
@@ -29,27 +45,28 @@ const Message = UiSchema.TaggedEnum({
   SwitchedLanguage: {}
 })
 
-const Model = Schema.Struct({
-  locale: Schema.Literals(["it", "en"]),
-  signedUp: Schema.String
-})
-
-// Switching `props.trans` updates labels and already-visible errors without losing the draft.
-export const SignupPage = Html.component({ name: "SignupPage", model: Model, message: Message }).make({
-  init: () => ({ locale: "it", signedUp: "" }),
+// Switching the language updates labels and already-visible errors without losing the draft.
+const Page = Html.component({
+  name: "SignupPage",
+  model: Schema.String,
+  message: Message,
+  reads: { language: Language }
+}).make({
+  init: () => "",
   update: {
-    SignedUp: ($, { name }) => $.evolve({ signedUp: name }),
-    SwitchedLanguage: ($) => $.evolve({ locale: $.model.locale === "it" ? "en" : "it" })
+    SignedUp: (_, { name }) => name,
+    SwitchedLanguage: ($) => $.send(Language, LanguageMessage.Switched())
   },
-  view: (h, { locale, signedUp }) =>
-    h.div(
+  view: (h, signedUp) => {
+    const { language } = h.reads
+    return h.div(
       h.button
         .attr("type", "button")
         .class("language-switch")
         .on("click", Message.SwitchedLanguage())
-        .children(locale === "it" ? "Switch to English" : "Passa all’italiano"),
+        .children(language === "it" ? "Switch to English" : "Passa all’italiano"),
       SignupForm.Form(h, {
-        props: { initial: { name: "A" }, trans: locale === "it" ? italian : undefined },
+        props: { initial: { name: "A" } },
         onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
         view: ({ root, submit }) =>
           root(h.form).children(
@@ -57,9 +74,12 @@ export const SignupPage = Html.component({ name: "SignupPage", model: Model, mes
             SignupForm.Input(h, "email"),
             SignupForm.Input(h, "nickname"),
             SignupForm.Errors(h),
-            submit(h.button).children(locale === "it" ? "Iscriviti" : "Sign up"),
-            signedUp === "" ? null : h.p(locale === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
+            submit(h.button).children(language === "it" ? "Iscriviti" : "Sign up"),
+            signedUp === "" ? null : h.p(language === "it" ? `Iscrizione di ${signedUp}` : `Signed up: ${signedUp}`)
           )
       })
     )
+  }
 })
+
+export const SignupPage = Component.provide(Page, [Language])

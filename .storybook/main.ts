@@ -20,6 +20,8 @@ export default defineMain({
         ["Text types", "Numbers", "Step buttons", "Choices", "Dates and times", "Hints and tips"],
         "Rows and branches",
         ["Arrays", "Unions"],
+        "QOL",
+        ["Leaving", "Persistence (WIP)"],
         "AutoGen",
         [
           "Basics",
@@ -32,7 +34,7 @@ export default defineMain({
           "Two columns"
         ],
         "Customization",
-        ["Custom UI", "Effect UI", "Wrapper", "Summary", "Custom kind", "Override kind"],
+        ["Shared setup", "Custom UI", "Effect UI", "Wrapper", "Summary", "Custom kind", "Override kind"],
         "Styling",
         ["Basics", "Custom theme", "Rules", "Parts", "Frameworks", "Classes", "Vite"],
         "Translations",

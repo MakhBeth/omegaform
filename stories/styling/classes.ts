@@ -49,7 +49,7 @@ export const ClassesPage = Html.component({ name: "ClassesPage", model: Schema.B
   view: (h, compact) =>
     h.div.attrs({ class: "classes-demo", "data-density": compact ? "compact" : undefined }).children(
       h.button
-        .attrs({ type: "button", "aria-pressed": compact ? "true" : "false" })
+        .attrs({ type: "button", class: "secondary", "aria-pressed": compact ? "true" : "false" })
         .on("click", Message.ClickedDensity())
         .children("Compact"),
       OrderForm.Form(h, {

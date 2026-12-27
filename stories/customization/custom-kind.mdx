@@ -8,13 +8,13 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 Register your custom kinds once in a shared module with `OmegaForm.init`, then import that `form` everywhere in your app.
 
-Here `switch` wraps Effect UI’s `Switch` while plain boolean fields keep OmegaForm’s default checkbox.
+Here `switch` wraps the `Switch` of Effect UI. Other boolean fields keep the default checkbox of OmegaForm.
 
 <Canvas of={CustomizationStories.CustomKind} sourceState="none" />
 
 ## Init once
 
-Create one module for your app that registers all shared custom kinds (alongside any shared `wrapper`, `errors`, `classes` or `trans`):
+Create one module that registers all the custom kinds that your app shares. If your forms also share `wrapper`, `errors`, `classes` or `trans`, set them in the same place:
 
 ```ts
 // form.ts
@@ -39,16 +39,18 @@ PreferencesForm.Input(h, "digest", { kind: "switch", label: "Weekly digest" })
 PreferencesForm.Input(h, "marketing", { label: "Product updates" })
 ```
 
-TypeScript merges your custom kinds on top of all built-ins and carries the resulting registry into every `form.make` call:
+`init` adds your custom kinds to the built-in ones, and TypeScript knows all of them in every form that you create with `form.make`:
 
 - Every built-in kind (`string`, `email`, `number`, `boolean`, `date`, …) stays available as usual.
-- `kind: "switch"` is accepted on `Schema.Boolean` fields and rejected on strings or numbers.
+- TypeScript accepts `kind: "switch"` on `Schema.Boolean` fields and rejects it on strings or numbers.
 - Passing an unregistered `kind` is a compile error.
-- Leaving `kind` out still draws the built-in checkbox.
+- If you leave `kind` out, OmegaForm still draws the built-in checkbox.
+
+If a group of forms needs more kinds, [extend the base](?path=/docs/omegaform-customization-shared-setup--docs).
 
 ## Override a built-in kind
 
-To replace a built-in input across the whole app instead of opting in with a custom name, pass the built-in key (such as `boolean: switchInput`) in `init` — see [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
+You can also replace a built-in input across the whole app, so that you don't have to ask for yours with `kind`. Pass the built-in key, such as `boolean: switchInput`, in `init`. See [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
 
 ## Full code
 

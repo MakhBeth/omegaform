@@ -1,0 +1,79 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Customization/Shared setup" />
+
+# Shared setup
+
+`make` creates a form. `init` defines settings that several forms share, without creating a form.
+
+<Markdown>{`
+| | You pass | You get |
+|---|---|---|
+| \`make\` | A name and a schema. If the form saves by itself, also \`save\` | A form to draw: \`SignupForm.Form\`, \`SignupForm.Input\`, … |
+| \`init\` | The settings that the forms share: \`trans\`, \`classes\`, \`inputs\`, \`wrapper\`, \`errors\` | A base that creates forms with \`make\` |
+`}</Markdown>
+
+## A form on its own
+
+If your form shares nothing with others, `make` is enough:
+
+```ts
+import { OmegaForm } from "@omega-effect/form"
+
+const SignupForm = OmegaForm.make("SignupForm", Signup)
+```
+
+It is the same as `OmegaForm.init().make("SignupForm", Signup)`.
+
+## Forms that share settings
+
+Call `init` once, in a module that every form imports:
+
+```ts
+// form.ts
+import { OmegaForm } from "@omega-effect/form"
+
+export const form = OmegaForm.init({
+  trans: italian,
+  classes: { label: "font-medium" }
+})
+```
+
+Then create each form with `make` on that base. Both forms are in Italian and use that class:
+
+```ts
+import { form } from "./form.ts"
+
+const LoginForm = form.make("LoginForm", Login)
+const ProfileForm = form.make("ProfileForm", Profile)
+```
+
+`OmegaForm.make` doesn't know about `form.ts`, so the forms that you create with it use the default settings.
+
+## A group of forms that needs more
+
+`extend` creates a new base from the first one, without changing it:
+
+```ts
+// admin/form.ts
+import { form } from "../form.ts"
+import { rating } from "./rating.ts"
+
+export const adminForm = form.extend({ inputs: { rating } })
+```
+
+Forms created with `adminForm` are still in Italian and can also use `kind: "rating"`.
+
+When both bases set the same option, the later one wins:
+
+- `trans`, `classes` and `inputs`: merged key by key. `form.extend({ classes: { hint: "text-sm" } })` keeps the class of `label`.
+- `wrapper` and `errors`: replaced as a whole.
+- `trans` with `from`: replaces the `from` of the first base. Its messages also win over the fixed messages of that base.
+
+## What goes where
+
+- `trans`: [Translated](?path=/docs/omegaform-translations-translated--docs). If the language can change while the page is open, `trans` can follow it: see [Live switch](?path=/docs/omegaform-translations-live-switch--docs).
+- `classes`: [Classes](?path=/docs/omegaform-styling-classes--docs)
+- `inputs`: [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs)
+- `wrapper`: [Wrapper](?path=/docs/omegaform-customization-wrapper--docs)
+- `errors`: [Summary](?path=/docs/omegaform-customization-summary--docs)

@@ -6,21 +6,21 @@ import * as InputsStories from "./inputs.stories.ts"
 
 # Choices
 
-A list of literals in the schema becomes radio buttons, an array of them a group of checkboxes, and a boolean a single checkbox.
+A list of literals in the schema becomes radio buttons. An array of literals becomes a group of checkboxes. A boolean becomes a single checkbox.
 
 <Canvas of={InputsStories.Choices} sourceState="none" />
 
 ## Which one to use
 
-- `radio`, the default, and `checkboxes`, the default for an array: every option is in view, and choosing takes one click. A long list on the page is fine
-- `kind: "autocomplete"` and `kind: "autocompletemultiple"`: too many options for the page, that people already know, such as countries. They type instead of looking
-- `kind: "select"` and `kind: "multiple"`: a list people know by heart, such as the days of the week, where space is short. They hide the options and are harder to use, so OmegaForm never picks them by itself
+- `radio` is the default, and `checkboxes` is the default for an array. People see every option and choose with one click. A long list on the page is fine
+- Use `kind: "autocomplete"` and `kind: "autocompletemultiple"` when there are too many options for the page and people already know them, such as countries. People type an option instead of looking for it
+- Use `kind: "select"` and `kind: "multiple"` when space is limited and people know the list by heart, such as the days of the week. These inputs hide the options and are harder to use, so OmegaForm never picks them by itself
 
-Radio buttons people can leave unanswered have a × that takes the choice back.
+If the question is optional, the radio buttons have a × that clears the choice.
 
 ## Labels
 
-Without `options`, each value is its own label. Pass them to say it better, or to give a field of any text a list to choose from:
+Without `options`, each value is its own label. Pass `options` to write clearer labels, or to offer a list of choices for a field that accepts any text:
 
 ```ts
 TripForm.Input(h, "country", {
@@ -29,11 +29,11 @@ TripForm.Input(h, "country", {
 })
 ```
 
-A value that isn't in the schema's list doesn't compile.
+If a value isn't in the list of the schema, the code doesn't compile.
 
 ## Yes or no
 
-A `Schema.Boolean` starts at `false`: right for a checkbox, but with `kind: "radio"` it would start on "No". When people have to answer, list the two values, and the question starts without an answer:
+A `Schema.Boolean` starts at `false`. This is right for a checkbox, but with `kind: "radio"` the question would start on "No". If people have to answer, list the two values. The question then starts without an answer:
 
 ```ts
 visa: Schema.Literals([true, false])
@@ -41,9 +41,9 @@ visa: Schema.Literals([true, false])
 
 ## Keys
 
-- Autocomplete: Enter picks the highlighted option. Once the list is closed, Enter submits the form. Escape closes the list, then empties the field. With several values it only closes the list
-- Leaving an autocomplete after typing a whole option picks it. Any other text goes, and the field shows the value it holds
-- Several values with autocomplete: Backspace in the empty input takes out the last one
+- In an autocomplete, Enter picks the highlighted option. Once the list is closed, Enter submits the form. Escape closes the list first, then empties the field. In an autocomplete with several values, Escape only closes the list
+- If people type a whole option and leave the autocomplete, the field picks that option. If they type any other text, the field discards it and shows its current value
+- In an autocomplete with several values, Backspace in the empty input removes the last value
 
 ## Full code
 
