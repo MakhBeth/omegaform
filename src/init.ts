@@ -24,10 +24,13 @@ export { Rejected } from "./ui/form.ts"
 export { Leaving, type LeavingParts } from "./ui/leaving.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
+  AnyRenderer,
   Attrs,
+  Builtins,
   ControlAttributes,
   Field,
   InputMessage,
+  Merge,
   Numeric,
   NumberOptions,
   Renderer,
