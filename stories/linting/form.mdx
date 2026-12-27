@@ -13,12 +13,12 @@ Error. `make` in a view creates a new form at every render, and what people wrot
 ```ts
 // Wrong
 view: (h) => {
-  const SignupForm = form.make("SignupForm", Signup)
+  const SignupForm = OmegaForm.make("SignupForm", Signup)
   return SignupForm.Form(h, { /* … */ })
 }
 
 // Right: at the top level of the module
-const SignupForm = form.make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 ```
 
 ## require-root-part
@@ -89,7 +89,7 @@ root(h.form).children(
 Error. Without `Status` screen readers don't hear that the form is saving. The rule needs the `make` in the same file.
 
 ```ts
-const SignupForm = form.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
+const SignupForm = OmegaForm.make("SignupForm", Signup, { save: (signup) => SaveSignup.make({ signup }) })
 
 // Wrong
 root(h.form).children(SignupForm.Input(h, "name"), submit(h.button).children("Sign up"))

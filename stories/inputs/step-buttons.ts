@@ -6,7 +6,7 @@ const Quantity = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 20 }))
 
 const Steps = Schema.Struct({ near: Quantity, split: Quantity, stacked: Quantity, none: Quantity })
 
-const StepsForm = OmegaForm.init().make("StepsForm", Steps)
+const StepsForm = OmegaForm.make("StepsForm", Steps)
 
 export const StepsPage = Html.component({ name: "StepsPage", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,

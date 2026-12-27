@@ -3,7 +3,7 @@ import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 
 const Signup = Schema.Struct({ name: Schema.NonEmptyString, plan: Schema.Literals(["Free", "Pro"]) })
-const SignupForm = OmegaForm.init().make("SignupForm", Signup)
+const SignupForm = OmegaForm.make("SignupForm", Signup)
 
 export const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
   init: () => null,

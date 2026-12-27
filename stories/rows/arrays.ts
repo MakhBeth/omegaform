@@ -16,7 +16,7 @@ const Profile = Schema.Struct({
   links: Schema.Array(Schema.NonEmptyString).check(Schema.isMinLength(1))
 })
 
-const TeamForm = OmegaForm.init().make("TeamForm", Team)
+const TeamForm = OmegaForm.make("TeamForm", Team)
 
 const ProfileForm = OmegaForm.init({
   trans: {

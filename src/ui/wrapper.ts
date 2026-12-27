@@ -9,11 +9,12 @@ export const wrapperWith = (classes: Classes): Wrapper => (
   const name = h.label
     .attrs({ ...marked(classes, "label"), id: labelId, for: id })
     .children(label, optional === undefined ? null : ` (${optional})`)
+  const message = h.p.attrs({ ...marked(classes, "error"), id: errorId })
   return h.div.attrs(marked(classes, "field")).children(
     labelBeside ? null : name,
     hint === undefined ? null : h.p.attrs({ ...marked(classes, "hint"), id: hintId }).children(hint),
     labelBeside ? h.div.key("control").attrs(marked(classes, "checkbox")).children(control, name) : control,
-    error === undefined ? null : h.p.attrs({ ...marked(classes, "error"), id: errorId }).children(error),
+    error === undefined ? message : message.children(error),
     tip === undefined ? null : h.p.attrs({ ...marked(classes, "tip"), id: tipId }).children(tip)
   )
 }

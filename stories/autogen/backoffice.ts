@@ -28,7 +28,7 @@ const Supplier = Schema.Struct({
   notes: Schema.String
 })
 
-const SupplierForm = OmegaForm.init().make("SupplierForm", Supplier)
+const SupplierForm = OmegaForm.make("SupplierForm", Supplier)
 
 const Message = UiSchema.TaggedEnum({ Saved: { value: Schema.Unknown } })
 
