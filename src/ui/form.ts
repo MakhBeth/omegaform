@@ -235,7 +235,8 @@ const Root = Html.ref("OmegaForm", "form")
 const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
   View.wrapPart(part, <B extends View.PartTarget<"form">>(element: B): ReturnType<B["attr"]> =>
     // SAFETY: a builder's `attr` returns the same builder.
-    part(View.isElementBuilder(element) && element.elementAttrs["method"] !== undefined
+    // HTML ignores the case of a name, so `METHOD` is a method too.
+    part(View.isElementBuilder(element) && Object.keys(element.elementAttrs).some((name) => name.toLowerCase() === "method")
       ? element
       : element.attr("method", "post") as B))
 

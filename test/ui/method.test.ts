@@ -38,4 +38,7 @@ it.effect("leaves alone a method the page chose", () =>
     const tag = yield* formTag({ method: "get" })
     assert.include(tag, "method=\"get\"")
     assert.notInclude(tag, "post")
+    const upper = yield* formTag({ METHOD: "get" })
+    assert.include(upper, "method=\"get\"")
+    assert.notInclude(upper, "post")
   }))
