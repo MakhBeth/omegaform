@@ -273,6 +273,9 @@ describe("what the page would have given", () => {
     assert.deepStrictEqual(valueOf(Answer, left), ["a.answer validation.empty"])
     assert.deepStrictEqual(draftOf(Answer, left), { a: { _tag: "Comment", answer: "", name: "Ada" } })
     assert.deepStrictEqual(valueOf(Answer, sent("Comment", "Vote", "on")), ["a.answer validation.empty"])
+    // `false` was the answer of another branch, not of this one.
+    const start = { _tag: "Consent", answer: false, name: "Ada" }
+    assert.deepStrictEqual(valueOf(Answer, sent("Comment", "Vote", "on"), start), ["a.answer validation.empty"])
     // The page came back with the new branch, while `initial` is still on the old one.
     const initial = { _tag: "Consent", answer: true, name: "" }
     assert.deepStrictEqual(valueOf(Answer, sent("Comment", "Comment", "on"), initial), {
@@ -333,6 +336,8 @@ describe("what the page would have given", () => {
     const transfer: Pairs = [["a._tag", ""], ["a._tag", "Transfer"], ["a.iban", ""]]
     assert.deepStrictEqual(valueOf(Pay, transfer), ["a.iban validation.empty"])
     assert.deepStrictEqual(draftOf(Pay, transfer), { a: { _tag: "Transfer", iban: "" } })
+    const left: Pairs = [["a._tag", "Transfer"], ["a._tag.drawn", "Card"], ["a.pin", "1234"], ["a.pin.secret", ""]]
+    assert.deepStrictEqual(draftOf(Pay, left), { a: { _tag: "Transfer", iban: "" } })
     assert.deepStrictEqual(draftOf(Pay, [["a._tag", "Card"], ["a.pin", "1234"]]), { a: { _tag: "Card", pin: "" } })
   })
 })
@@ -380,6 +385,9 @@ describe("a post nobody should trust", () => {
     assert.deepStrictEqual(valueOf(Schema.String, [[".a", "x"], ["a.", "x"], ["a.__proto__", "x"], ["a.b", "x"]]), ["a validation.empty"])
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.String), [["a.0.b", "x"]]), { a: [] })
     assert.deepStrictEqual(valueOf(Schema.String, [["a.box", "x"]]), ["a validation.empty"])
+    assert.deepStrictEqual(valueOf(Schema.String, [["a", ""], ["_tag.drawn", "x"]]), { a: "" })
+    const Notes = Schema.NullOr(Schema.Struct({ note: Schema.String, rows: Schema.Array(Schema.String) }))
+    assert.deepStrictEqual(valueOf(Notes, [["a.note", ""], ["a.rows.99", "x"]]), { a: null })
     assert.deepStrictEqual(valueOf(Schema.Literals(["9", "09:00"]), [["a", "9"], ["a.time", ""]]), { a: "9" })
     assert.deepStrictEqual(valueOf(Schema.Array(Schema.Literals(["x"])), [["a.99", "x"]]), ["a validation.empty"])
     assert.deepStrictEqual(valueOf(Schema.String, [["a.day.b", "x"]], "Ada"), { a: "Ada" })
@@ -413,6 +421,15 @@ describe("a post nobody should trust", () => {
     const posted = read({ schema: List }, rows)
     assert.isTrue(posted.ok)
     assert.isBelow(performance.now() - before, 3000)
+  })
+
+  it("reads a branch sent many times in a moment", () => {
+    const Team = Schema.Union([Schema.TaggedStruct("Team", { people: Schema.Array(Schema.Struct({ name: Schema.String })) })])
+    const files = Array.from({ length: 20_000 }, () => ["a._tag.drawn", new File([], "")] as const)
+    const people = Array.from({ length: 20_000 }, (_, index) => [`a.people.${index}.name`, ""] as const)
+    const before = performance.now()
+    valueOf(Team, [["a._tag", "Team"], ["a._tag.drawn", "Team"], ...files, ...people])
+    assert.isBelow(performance.now() - before, 1500)
   })
 
   it("reads many wrong rows in a moment", () => {

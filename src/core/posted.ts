@@ -17,7 +17,7 @@ import { optionsFor } from "./options.ts"
 import { around, child, get, segments, set } from "./path.ts"
 import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
-import { init, replace, submit, unfilled } from "./state.ts"
+import { indexPath, init, replace, submit, unfilled } from "./state.ts"
 import { parseTime } from "./time.ts"
 import { type FieldError, issuesFor, type ValidationIssue } from "./validate.ts"
 
@@ -75,8 +75,11 @@ const isNoFile = (file: File) => file.size === 0 && file.name === ""
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === "" || Equal.equals(value, [])
 
+// Memoized: every field of a branch asks for its tag, and a post may repeat it thousands of times.
+const lastText = memoize((sent: Sent) => ({ text: sent.values.findLast(Predicate.isString) }))
+
 /** With a name sent twice the last value counts: a group of radios says an empty one, then the one chosen. */
-const textOf = (sent: Sent | undefined): string | undefined => sent?.values.findLast(Predicate.isString)
+const textOf = (sent: Sent | undefined): string | undefined => sent && lastText(sent).text
 
 // The browser sends the lines of a textarea with `\r\n`, and gives them to the page with `\n`.
 const lines = (text: string) => text.replaceAll("\r\n", "\n")
@@ -141,6 +144,13 @@ const readItems = (item: FieldMeta, held: unknown, values: ReadonlyArray<string 
   return items.length === 0 ? undefined : [...chosen]
 }
 
+/** The field `key` of `node`, without the rows after the next one: nobody drew those. */
+const fieldAt = (node: Node, held: unknown, key: string): Node | undefined => {
+  const isFar = node.type === "array"
+    && Number(key) > Math.max(Array.isArray(held) ? held.length : 0, node.elements.length)
+  return isFar ? undefined : lookup(node, key, held)
+}
+
 /** Whether the page drew `node`, which holds `held`: the post has its name, also with nothing in it. */
 const isAnswered = (node: Node, held: unknown, sent: Sent): boolean => {
   const { inside, values } = sent
@@ -150,10 +160,8 @@ const isAnswered = (node: Node, held: unknown, sent: Sent): boolean => {
   if (values.length > 0 && ((node.type === "array" && isLeaf(node.rest)) || (node.type === "union" && isLeaf(node.leaf)))) {
     return true
   }
-  // A row further than the next one is nobody's.
-  const rows = node.type === "array" ? Math.max(Array.isArray(held) ? held.length : 0, node.elements.length) : Infinity
   return [...inside].some(([key, found]) => {
-    const field = node.type === "array" && Number(key) > rows ? undefined : lookup(node, key, held)
+    const field = fieldAt(node, held, key)
     return field !== undefined && isAnswered(field, get(held, key), found)
   })
 }
@@ -163,7 +171,7 @@ const hasContent = (node: Node, sent: Sent): boolean => {
   if (sent.values.some((value) => isFile(value) ? !isNoFile(value) : value !== "")) return true
   if (isLeaf(node)) return isDateSent(node, sent) && dateParts.some((part) => datePart(sent, part) !== "")
   return [...sent.inside].some(([key, found]) => {
-    const field = lookup(node, key)
+    const field = fieldAt(node, undefined, key)
     return field !== undefined && hasContent(field, found)
   })
 }
@@ -277,6 +285,8 @@ const sendable = (node: Node | undefined, value: unknown, path: string, sent: Se
   if (node === undefined || isLeaf(node) || !Predicate.isObjectOrArray(value)) return { value, gone: [] }
   const visit = (key: string, held: unknown) => {
     const field = lookup(node, key, value)
+    // Sent from a branch people left: nothing here says whether it is a secret.
+    if (field === undefined && sent?.inside.has(key)) return { field, value: undefined, gone: [] }
     return { field, ...sendable(field, held, child(path, key), sent?.inside.get(key)) }
   }
   if (Array.isArray(value)) {
@@ -309,11 +319,20 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
   const validate = issuesFor(schema)
   return (entries: PostedEntries, initial: unknown): Read<unknown> => {
     const sent = sentIn(entries)
+    const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
     const start = init(root, initial)
-    const state = replace(root, start, readNode(root, start.draft, sent))
-    const { draft } = state
+    const read = replace(root, start, readNode(root, start.draft, sent))
+    const { draft } = read
+    /** Whether `path` is in a union that was on another branch when the page was drawn. */
+    const isNew = (path: string) =>
+      around(path).some((outer) =>
+        leftBranch(sentAt(child(outer, "_tag"))) !== undefined && lookup(root, outer, draft)?.type === "union"
+      )
+    // A blank `initial` holds on purpose says nothing about the same name in another branch.
+    const blanks = read.blanks.filter((path) => !isNew(indexPath(read.rowKeys, path) ?? path))
+    const state = { ...read, blanks }
     const isDrawn = (path: string) => {
-      if (around(path).some((outer) => leftBranch(sentAt(child(outer, "_tag"))) !== undefined)) return false
+      if (isNew(path)) return false
       const [node, found] = [lookup(root, path, draft), sentAt(path)]
       if (node !== undefined && found !== undefined && isAnswered(node, get(draft, path), found)) return true
       // A group of boxes sends its items under its own name.
@@ -321,7 +340,6 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
       return lookup(root, list, draft)?.type === "array" && (sentAt(list)?.values.length ?? 0) > 0
     }
     // Every built-in control sends its name, also when it is empty: without it nobody saw the field.
-    const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
     const unseen = unfilled(root, state, (_, node) => isAlwaysSent(node)).filter((path) => !isDrawn(path))
     const result = validate(draft)
     const failed = Result.isFailure(result) ? result.failure : []
