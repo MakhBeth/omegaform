@@ -534,7 +534,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           saving: askBeforeLeaving && saving,
           refused: askBeforeLeaving && refused
         }),
-        onChange: ({ what }) => what === "discarded" ? FormMessage.DiscardedChanges() : undefined
+        onChange: () => FormMessage.DiscardedChanges()
       }
     },
     restore: false

@@ -45,10 +45,11 @@ Vue asks with `confirm()`, one text and its translation. Here the words are the 
 - A report changes when a form becomes dirty or clean, not on each key. Only then is the `view` of `Leaving` drawn again, and the pages in it, being components, are not.
 - The form reports `dirty`, `saving` and `refused`, with its id, to an optional shared key. `refused` is the outcome of the last save, not its errors, which can be an empty list. The id tells a new refusal from one already seen. Without a `Leaving` above, nothing is computed and `Leaving` isn't in the bundle.
 - One hold for all the forms: `router.block`, which `BrowserRouter` turns into the browser's warning too. Without a router, a `beforeunload` listener.
+- The router tells a new link only to the last hold. That one tells the others on the same router, and they forget the link they were waiting for: a dialog, the page under it or a panel beside it.
 - The router is looked up when the hold starts, so its lack isn't an error of the compiler: an app without one still keeps the tab and the dialog.
 - The hold is a `Subscription.direct`. A Stream drops what waits in its queue when it stops, and a page that navigates right after its save stayed where it was.
 
-A form with one field, minified and with gzip, on 2026-12-27: 137,221 bytes without `Leaving`, 140,363 with it.
+A form with one field, minified and with gzip, on 2026-12-27: 137,157 bytes without `Leaving`, 140,320 with it.
 
 ## Approaches
 

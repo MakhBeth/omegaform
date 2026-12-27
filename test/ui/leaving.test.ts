@@ -170,6 +170,53 @@ const NestedPage = Html.component({
     )
 })
 
+/** Two panels side by side, under the `Leaving` of the layout. */
+const SiblingsPage = Html.component({
+  name: "SiblingsPage",
+  model: Schema.Null,
+  message: UiSchema.TaggedEnum({ FollowedLink: {} })
+}).make({
+  init: () => null,
+  update: ($) => $.run(Router.push(AppRoute, AppRoute.List()).pipe(Command.asNoop)),
+  view: (h) =>
+    OmegaForm.Leaving(h, {
+      view: () =>
+        h.div(
+          h.button.on("click", { _tag: "FollowedLink" }).children("List"),
+          OmegaForm.Leaving(h, {
+            key: "profile",
+            view: ({ asking, discard }) =>
+              h.div(
+                PageForm.Form(h, {
+                  props: { initial: { name: "Ada" } },
+                  view: ({ root, submit }) =>
+                    root(h.form).children(PageForm.Input(h, "name"), submit(h.button).children("Save"))
+                }),
+                asking
+                  ? h.div.attr("data-testid", "page question").children(discard(h.button).children("Discard"))
+                  : null
+              )
+          }),
+          OmegaForm.Leaving(h, {
+            key: "address",
+            view: ({ asking, discard, stay }) =>
+              h.div(
+                AddressForm.Form(h, {
+                  props: { initial: { city: "London" } },
+                  view: ({ root }) => root(h.form).children(AddressForm.Input(h, "city"))
+                }),
+                asking
+                  ? h.div.attr("data-testid", "question").children(
+                      stay(h.button).children("Stay"),
+                      discard(h.button).children("Discard")
+                    )
+                  : null
+              )
+          })
+        )
+    })
+})
+
 const layers = Layer.mergeAll(
   TestHost.layer(),
   SaveProfile.layer,
@@ -485,6 +532,29 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
         expect(at()).toBe("/")
       }))
   }
+
+  it.effect("forgets the link one panel waits for when the one beside it asks about another", () =>
+    Effect.gen(function*() {
+      answer = Deferred.makeUnsafe()
+      yield* Router.Router.use((router) => router.push(AppRoute.Edit()))
+      const play = yield* HtmlPlay.make(SiblingsPage, {})
+      yield* play.type(name, "Grace")
+      yield* play.click(button("Save"))
+      yield* play.click(button("List"))
+      yield* play.type(city, "Rome")
+      history.go(-1)
+      yield* play.expect(question).toHaveCount(1)
+      yield* play.click(stay)
+      yield* Deferred.succeed(answer, undefined)
+      yield* play.expect(button("Save")).toHaveAttribute("data-loading", false)
+      yield* play.expect(question).toHaveCount(0)
+      yield* play.expect(pageQuestion).toHaveCount(0)
+      expect(at()).toBe("/edit")
+      history.go(-1)
+      yield* play.click(discard)
+      yield* play.expect(city).toHaveValue("London")
+      expect(at()).toBe("/")
+    }))
 
   it.effect("closes a dialog without touching the page under it", () =>
     Effect.gen(function*() {
