@@ -736,6 +736,23 @@ describe("a message the schema writes itself", () => {
     ])
   })
 
+  it("doesn't take the key of a check around it", () => {
+    const Zip = Schema.String.check(
+      Schema.makeFilter((zip) => zip.length === 5 || "Enter 5 digits")
+    )
+    const Address = Schema.Struct({ country: Schema.String, zip: Schema.String }).check(
+      Schema.makeFilter(({ country, zip }) => {
+        if (country !== "US") return "Country not supported"
+        const result = Schema.decodeUnknownResult(Zip)(zip)
+        return Result.isSuccess(result) || { path: ["zip"], issue: result.failure.issue }
+      }, { key: "address.errors.country" })
+    )
+    assert.deepStrictEqual(errorsOf(Address, { country: "US", zip: "12" }), [{ path: "zip", message: "Enter 5 digits" }])
+    assert.deepStrictEqual(errorsOf(Address, { country: "FR", zip: "12" }), [
+      { path: "", message: "address.errors.country" }
+    ])
+  })
+
   it("is translated on the field a check of the whole form points to", () => {
     const Pair = Schema.Struct({ a: Schema.String, b: Schema.String }).check(
       Schema.makeFilter(({ a, b }) => a !== b || { path: ["b"], issue: "Not the same as A" }, {
