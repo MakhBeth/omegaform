@@ -6,13 +6,13 @@ import * as FormStories from "./form.stories.ts"
 
 # Refused
 
-The server refused the values. The save takes a second, then its errors appear.
+Here the server refuses the values. The form takes a second to save, then the errors from the server appear.
 
 <Canvas of={FormStories.Refused} sourceState="none" />
 
 ## Errors from the server
 
-The command fails with `OmegaForm.Rejected`. Each error has the path of its field. An empty path is about the whole form, and shows only in the summary.
+The command fails with `OmegaForm.Rejected`. Each error has the path of its field. If the path is empty, the error is about the whole form and appears only in the summary.
 
 ```ts
 new OmegaForm.Rejected({
@@ -23,11 +23,11 @@ new OmegaForm.Rejected({
 })
 ```
 
-They show like the errors of the schema. The one on a field goes away when its value changes.
+These errors look like the errors of the schema. An error on a field goes away when people change its value.
 
 ## In several languages
 
-The server doesn't know the page's language. Add a `key` that contains `.errors.`, and the `params` the message needs:
+The server doesn't know the language of the page. Add a `key` that contains `.errors.`, and the `params` that the message needs:
 
 ```ts
 {
@@ -38,7 +38,7 @@ The server doesn't know the page's language. Add a `key` that contains `.errors.
 }
 ```
 
-The text comes from `trans`, and changes if the language changes while the error is on the page. If that key has no translation, people read `message`.
+The text comes from `trans`. If the language changes while the error is on the page, the text changes too. If that key has no translation, people read `message`.
 
 ```ts
 const italian: OmegaForm.Messages = {

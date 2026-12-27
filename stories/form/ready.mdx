@@ -6,13 +6,13 @@ import * as FormStories from "./form.stories.ts"
 
 # Ready
 
-A form that saves by itself. Fill in the email and press **Sign up**: the save takes a second, then the page shows the result.
+This form saves by itself. Fill in the email and press **Sign up**. The form takes a second to save, then the page shows the result.
 
 <Canvas of={FormStories.Ready} sourceState="none" />
 
 ## Saving
 
-Pass `save` to `make`: a function from the decoded value to a command.
+Pass `save` to `make`. It is a function that receives the decoded value and returns a command.
 
 ```ts
 const SignupForm = OmegaForm.make("SignupForm", Signup, {
@@ -20,11 +20,11 @@ const SignupForm = OmegaForm.make("SignupForm", Signup, {
 })
 ```
 
-`Submitted` arrives when the save succeeds, and its `value` is what the command returned. Without `save`, `Submitted` arrives right after validation, with the decoded value.
+When the save succeeds, the form emits `Submitted`, and its `value` is what the command returned. Without `save`, the form emits `Submitted` right after validation, with the decoded value.
 
 ## Before the code loads
 
-On a server-rendered page, people can submit the form before the code loads. The browser then sends a POST request to the form's `action` (or to the current page if none is set), without running validation or `save`. For a search form, use GET:
+If your server renders the page, people can submit the form before the code loads. The browser then sends a POST request to the `action` of the form, or to the current page if you didn't set one. Validation and `save` don't run. For a search form, use GET:
 
 ```ts
 root(h.form.attr("method", "get"))

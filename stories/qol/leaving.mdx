@@ -7,13 +7,13 @@ import * as QolStories from "./qol.stories.ts"
 
 # Leaving
 
-Change the name to Grace and press **Close**: the page asks first. Change it back to Ada and it closes at once.
+Change the name to Grace and press **Close**. The page asks you to confirm first. Change the name back to Ada, and **Close** works immediately.
 
 <Canvas of={QolStories.Leaving} sourceState="none" />
 
 ## Once, around the app
 
-Put one `Leaving` in the layout, around the pages. The question is in one place, and the pages have nothing to add: every form in them is looked after, also one that appears later.
+Put one `Leaving` in the layout, around the pages. You write the question in one place and add nothing to the pages. `Leaving` protects every form in them, including forms that appear later.
 
 ```ts
 OmegaForm.Leaving(h, {
@@ -31,13 +31,13 @@ OmegaForm.Leaving(h, {
 })
 ```
 
-Make each page a component: then only the layout is drawn again, at the first change and not on each key. `Leaving` can also go around a single form.
+Make each page a component. Effect UI then draws only the layout again, and only at the first change, not each time people press a key. You can also put `Leaving` around a single form.
 
-- `asking` is `true` when someone wants to leave and would lose changes. The question, its words and its place are yours.
-- `stay` changes nothing, and the focus goes back to the field people were in. Escape does the same inside `question`.
-- `discard` resets the forms and goes on to where people wanted.
+- `asking` is `true` when someone wants to leave and would lose changes. You decide how to word the question and where to put it.
+- `stay` changes nothing, and moves the focus back to the field that people were in. Inside `question`, Escape does the same.
+- `discard` resets the forms and takes people where they wanted to go.
 
-A form with nothing to lose, such as a search, says so: nobody is asked for it, and `discard` leaves it alone.
+If people have nothing to lose in a form, such as a search, set `askBeforeLeaving` to `false`. `Leaving` then doesn't ask about that form, and `discard` doesn't reset it.
 
 ```ts
 SearchForm.Form(h, { props: { askBeforeLeaving: false }, /* … */ })
@@ -48,20 +48,20 @@ SearchForm.Form(h, { props: { askBeforeLeaving: false }, /* … */ })
 <Markdown>{`
 | | What it needs | Who asks |
 |---|---|---|
-| Close or reload the tab | Nothing | The browser, with its own words. It may not ask, above all on a phone |
+| Close or reload the tab | Nothing | The browser, with its own words. It may not ask, especially on a phone |
 | Follow a link | The router of Effect UI | You |
 | Close a dialog or a panel | \`closing\`, below | You |
 `}</Markdown>
 
-With `BrowserRouter`, the router asks the browser about the tab: `warnOnUnload: false` turns that off.
+With `BrowserRouter`, the router tells the browser to ask before the tab closes. To turn that off, set `warnOnUnload: false`.
 
-**Back and forward can't be stopped, only undone.** The address changes and comes back before the question. `discard` then goes where people were going.
+**`Leaving` can't stop back and forward. It can only undo them.** The address changes, then changes back before the question appears. `discard` then takes people where they were going.
 
 ## A dialog
 
-Closing a dialog isn't leaving the page, so the `Leaving` of the layout doesn't hear it. A dialog with a form takes its own. Draw the question with one function, and both use it.
+When people close a dialog, they don't leave the page, so the `Leaving` of the layout doesn't notice. If a dialog has a form, give it its own `Leaving`. Draw the question with one function, and use it in both.
 
-Don't close the dialog: say that people asked to, and wait for the answer.
+Don't close the dialog immediately. Set `closing` to say that people asked to close it, and wait for the answer.
 
 ```ts
 OmegaForm.Leaving(h, {
@@ -71,18 +71,18 @@ OmegaForm.Leaving(h, {
 })
 ```
 
-`Closed` comes at once when there is nothing to lose. Always put `closing` back to `false` on `Stayed`, or the next press of Close does nothing.
+If there is nothing to lose, `Leaving` emits `Closed` immediately. Always set `closing` back to `false` on `Stayed`. Otherwise, nothing happens the next time that people press Close.
 
-Closing the dialog leaves the page under it alone. A link leaves both, so there is one question and `discard` resets both: write words that fit both.
+When people close the dialog, the page under it doesn't change. When they follow a link, they leave both. They see one question, and `discard` resets both, so choose words that fit both.
 
 ## While it saves
 
-Nobody is asked during a save. A link or a Close waits, then:
+`Leaving` doesn't ask anything during a save. If people follow a link or press Close, it waits until the save ends:
 
-- **The save succeeds** and nothing else changed: it goes on by itself.
-- **The save is refused**, or another form has changes: the question comes now.
+- **The save succeeds** and nothing else has changed: people go where they wanted, without a question.
+- **The save is refused**, or another form has changes: the question appears now.
 
-So a page that navigates on `Submitted` needs nothing more. In a form without `save`, the changes stay unsaved for `Leaving` too: put saving in `save`.
+So if a page navigates on `Submitted`, you don't need to add anything. If a form has no `save`, `Leaving` can't know that its changes were saved, so save the form in `save`.
 
 ## Full code
 

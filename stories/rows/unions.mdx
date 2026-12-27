@@ -6,7 +6,7 @@ import * as RowsStories from "./rows.stories.ts"
 
 # Unions
 
-A union asks a question first, and the answer decides the fields that follow. The question is an `Input` on `_tag`, the fields a `Match` on `tag(path)`. To have both drawn for you, use [AutoGen](?path=/docs/omegaform-autogen-basics--docs): `OwnerForm.AutoGen(h)`.
+With a union, people answer a question first, and the fields that follow depend on their answer. You draw the question with an `Input` on `_tag`, and the fields with a `Match` on `tag(path)`. If you want OmegaForm to draw both for you, use [AutoGen](?path=/docs/omegaform-autogen-basics--docs): `OwnerForm.AutoGen(h)`.
 
 <Canvas of={RowsStories.Pet} sourceState="none" />
 
@@ -39,44 +39,44 @@ OwnerForm.Form(h, {
 })
 ```
 
-Forget a branch, or `null`, and `Match.exhaustive` doesn't compile. Don't use `Match.tagsExhaustive`: it compiles without `null`, and then throws on a form nobody has filled in.
+If you forget a branch or `null`, `Match.exhaustive` doesn't compile. Don't use `Match.tagsExhaustive`. It compiles without `null`, and then throws when nobody has filled in the form yet.
 
 In a list, a row can be a union too: `tag(row.path)`.
 
 ## What `tag` returns
 
 <Markdown>{`
-| Moment | \`tag("pet")\` |
+| When | \`tag("pet")\` |
 |---|---|
-| Just opened | \`null\` |
-| Cat chosen | \`{ _tag: "Cat" }\` |
-| Dog chosen | \`{ _tag: "Dog" }\` |
-| After the × | \`null\` |
+| The form has just opened | \`null\` |
+| People chose Cat | \`{ _tag: "Cat" }\` |
+| People chose Dog | \`{ _tag: "Dog" }\` |
+| People pressed × | \`null\` |
 `}</Markdown>
 
-A union of `TaggedStruct` that can't be `null` opens on its first branch instead, because the schema fills in that `_tag`:
+If a union of `TaggedStruct` can't be `null`, it opens on its first branch instead, because the schema fills in that `_tag`:
 
 ```ts
 Schema.Struct({ pet: Pet })
 // Just opened: tag("pet") is { _tag: "Cat" }
 ```
 
-To make people choose, write the tag as a literal. Then it opens on `null`:
+If you want people to choose, write the tag as a literal. The union then opens on `null`:
 
 ```ts
 Schema.Struct({ _tag: Schema.Literal("Cat"), lives: Schema.Int })
 ```
 
-The example at the top shows it under the fields. Only `_tag` is in there. The other values are in `values`:
+The example at the top shows what `tag` returns under the fields. It contains only `_tag`. The other values are in `values`:
 
 ```ts
 tag("pet")        // { _tag: "Cat" }
 values.pet        // { _tag: "Cat", lives: 9 }
 ```
 
-## A union people can skip
+## A union that people can skip
 
-With `Schema.NullOr`, the radio buttons are optional and have a × that takes the answer back. The whole union becomes `null` again:
+With `Schema.NullOr`, the radio buttons are optional and have a × that clears the answer. When people press it, the whole union becomes `null` again:
 
 ```ts
 // Dog, then ×, then Save
@@ -97,11 +97,11 @@ Match.value(tag()).pipe(/* one Match.tag for each branch */)
 
 <Canvas of={RowsStories.Delivery} sourceState="none" />
 
-## What stays on a switch
+## What stays when people switch branch
 
-A value that the new branch can hold stays. Any other starts again.
+If the new branch can hold a value, the value stays. Any other value goes back to its initial value.
 
-The example above opens on *Pickup*. Write an email and a shop, then choose *Home*:
+The example above opens on *Pickup*. Type an email and a shop, then choose *Home*:
 
 ```ts
 // Pickup
@@ -111,7 +111,7 @@ The example above opens on *Pickup*. Write an email and a shop, then choose *Hom
 { _tag: "Home", email: "ada@example.com", address: { street: "", city: "" } }
 ```
 
-A field that only the old branch has isn't sent. A choice that isn't in the new list starts again too.
+If only the old branch has a field, the form doesn't send it. If a choice isn't in the new list, it also goes back to its initial value.
 
 ## A field with two types
 
@@ -125,11 +125,11 @@ Match.tag("Home", () => [
 ])
 ```
 
-Both paths compile anywhere in the form, because each is right in one branch. Outside `Match`, `Input(h, "address")` would show an empty text in *Home*.
+Both paths compile anywhere in the form, because each one is valid in one branch. Outside `Match`, `Input(h, "address")` would show an empty text in *Home*.
 
-## Told apart by another field
+## A union without `_tag`
 
-A union without `_tag` has no `tag`. Read the field from `values`:
+Some unions use another field to tell their branches apart. `tag` doesn't work on these, so read that field from `values`:
 
 ```ts
 const Payment = Schema.Union([
@@ -146,7 +146,7 @@ values.method === "transfer" ? PaymentForm.Input(h, "iban") : null
 
 <Canvas of={RowsStories.Payment} sourceState="none" />
 
-Here every value stays on a switch, also one whose type changes. When two branches give a field different types, use `_tag`.
+In this kind of union, every value stays when people switch branch, even if its type changes. If a field has different types in two branches, use `_tag`.
 
 ## Full code
 

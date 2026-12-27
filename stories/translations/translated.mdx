@@ -6,13 +6,13 @@ import * as TranslationsStories from "./translations.stories.ts"
 
 # Translated
 
-The whole form in Italian: labels, errors and "(optional)".
+This form is entirely in Italian, including the labels, the errors and "(optional)".
 
 <Canvas of={TranslationsStories.Translated} sourceState="none" />
 
 ## Translate the labels
 
-Give the form an `i18nNamespace`. The label of a field is then the message `<namespace>.fields.<path>`.
+Give the form an `i18nNamespace`. The label of each field then comes from the message `<namespace>.fields.<path>`.
 
 ```ts
 const italian: OmegaForm.Messages = {
@@ -26,11 +26,11 @@ const form = OmegaForm.init({ trans: italian })
 const SignupForm = form.make("SignupForm", Signup, { i18nNamespace: "signup" })
 ```
 
-For a label shared by several forms use `general.fields.<path>`. Without a translation, the label comes from the schema's `title`, or from the name of the field.
+If several forms share a label, use `general.fields.<path>`. Without a translation, the label comes from the schema's `title`, or from the name of the field.
 
 ## Translate schema messages
 
-A check can set its own message. Next to it, add a `key` that contains `.errors.`, and any `params` the message needs:
+A check can set its own message. Next to the message, add a `key` that contains `.errors.`, and any `params` that the message needs:
 
 ```ts
 const Signup = Schema.Struct({
@@ -50,7 +50,7 @@ const italian: OmegaForm.Messages = {
 }
 ```
 
-These are plain annotations, so a schema shared with a server needs nothing from OmegaForm. If there is no `key`, or no translation for it, people see the schema's message.
+These are plain annotations. If you share a schema with your server, the schema needs nothing from OmegaForm. If there is no `key`, or no translation for it, people see the message from the schema.
 
 ## Full code
 

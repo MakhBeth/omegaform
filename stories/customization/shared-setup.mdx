@@ -9,13 +9,13 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 <Markdown>{`
 | | You pass | You get |
 |---|---|---|
-| \`make\` | A name, a schema and, if the form saves by itself, \`save\` | A form to draw: \`SignupForm.Form\`, \`SignupForm.Input\`, … |
-| \`init\` | What the forms share: \`trans\`, \`classes\`, \`inputs\`, \`wrapper\`, \`errors\` | A base for creating forms with \`make\` |
+| \`make\` | A name and a schema. If the form saves by itself, also \`save\` | A form to draw: \`SignupForm.Form\`, \`SignupForm.Input\`, … |
+| \`init\` | The settings that the forms share: \`trans\`, \`classes\`, \`inputs\`, \`wrapper\`, \`errors\` | A base that creates forms with \`make\` |
 `}</Markdown>
 
 ## A form on its own
 
-With nothing to share, `make` is enough:
+If your form shares nothing with others, `make` is enough:
 
 ```ts
 import { OmegaForm } from "@omega-effect/form"
@@ -48,7 +48,7 @@ const LoginForm = form.make("LoginForm", Login)
 const ProfileForm = form.make("ProfileForm", Profile)
 ```
 
-`OmegaForm.make` doesn't know about `form.ts`, so a form created with it uses the default settings.
+`OmegaForm.make` doesn't know about `form.ts`, so the forms that you create with it use the default settings.
 
 ## A group of forms that needs more
 
@@ -68,11 +68,11 @@ When both bases set the same option, the later one wins:
 
 - `trans`, `classes` and `inputs`: merged key by key. `form.extend({ classes: { hint: "text-sm" } })` keeps the class of `label`.
 - `wrapper` and `errors`: replaced as a whole.
-- `trans` with `from`: replaces the first base's `from`, and goes over its fixed messages.
+- `trans` with `from`: replaces the `from` of the first base. Its messages also win over the fixed messages of that base.
 
 ## What goes where
 
-- `trans`: [Translated](?path=/docs/omegaform-translations-translated--docs). For a language that changes while the page is open, `trans` can follow it: see [Live switch](?path=/docs/omegaform-translations-live-switch--docs).
+- `trans`: [Translated](?path=/docs/omegaform-translations-translated--docs). If the language can change while the page is open, `trans` can follow it: see [Live switch](?path=/docs/omegaform-translations-live-switch--docs).
 - `classes`: [Classes](?path=/docs/omegaform-styling-classes--docs)
 - `inputs`: [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs)
 - `wrapper`: [Wrapper](?path=/docs/omegaform-customization-wrapper--docs)

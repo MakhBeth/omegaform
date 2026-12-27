@@ -6,17 +6,17 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Summary
 
-A summary that counts the fields to fix and numbers them.
+This summary counts the fields that people have to fix, and numbers them.
 
 <Canvas of={CustomizationStories.Summary} sourceState="none" />
 
 ## Replace the summary
 
-Pass `errors` to `init`: it draws what `Errors` shows in every form made there.
+Pass `errors` to `init`. This function draws what `Errors` shows, in every form that you create from that base.
 
 - `entries`: one for each field with an error, with its `label`, its `message` and the `id` of its control
-- `general`: the messages about the whole form
-- `title`: the translated title, not used here
+- `general`: the messages that are about the whole form
+- `title`: the translated title, which this example doesn't use
 - `focus(id)`: the message that moves the focus to a control
 
 ```ts
@@ -26,9 +26,9 @@ h.a
   .children(label)
 ```
 
-An entry has no `id` when its field isn't on the page: show the label without a link.
+If a field isn't on the page, its entry has no `id`. Show its label without a link.
 
-OmegaForm keeps the element around it, which announces the errors and takes the focus.
+OmegaForm still draws the element around your summary. That element announces the errors and receives the focus.
 
 ## Full code
 

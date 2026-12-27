@@ -4,11 +4,11 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Wrappers and renderers
 
-The rules on what you draw in place of OmegaForm. They check that each piece is used, not that it ends up on the right element.
+These rules check what you draw in place of OmegaForm. They check that you use each piece, but not that you put it on the right element.
 
 ## wrapper-complete
 
-Error. A piece that the wrapper doesn't use is a part of the field that people miss: here, the hint, the error and the tip.
+Error. If the wrapper doesn't use a piece, people don't see that part of the field. Here they would miss the hint, the error and the tip.
 
 ```ts
 // Wrong
@@ -32,7 +32,7 @@ OmegaForm.init({
 
 ## no-control-in-paragraph
 
-Error. OmegaForm hands over the control in a `div`, except with `labelBeside`, and a `div` can't be in a paragraph. On pages rendered by the server, the browser closes the paragraph early.
+Error. OmegaForm gives you the control in a `div`, except with `labelBeside`, and a `div` can't be in a paragraph. If your server renders the page, the browser closes the paragraph too early.
 
 ```ts
 // Wrong
@@ -44,7 +44,7 @@ h.div.class("control").children(control)
 
 ## renderer-complete
 
-Error. Without `f.control` or `f.attrs` the control has no name, no error and no disabled state.
+Error. Without `f.control` or `f.attrs`, the control has no name, no error and no disabled state.
 
 ```ts
 // Wrong
@@ -60,4 +60,4 @@ When the control is inside a component, pass it `f.attrs`:
 OmegaForm.renderer<number>((h, f) => f.wrap(Stars(h, { props: { attrs: f.attrs } })))
 ```
 
-A renderer without `f.wrap` has to use `f.label`, `f.id`, `f.hintId`, `f.errorId` and `f.tipId`: nobody else draws the label, the hint, the error and the tip.
+If a renderer doesn't use `f.wrap`, it has to use `f.label`, `f.id`, `f.hintId`, `f.errorId` and `f.tipId`. In this case, OmegaForm doesn't draw the label, the hint, the error and the tip for you.

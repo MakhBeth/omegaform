@@ -4,13 +4,13 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Frameworks
 
-The same three steps with any of them:
+Follow the same three steps with any framework:
 
-1. Put its reset in a layer before `omega-form`, and its utility classes after.
-2. Point the tokens at its variables, so that forms follow its theme.
-3. Say `color-scheme` where its dark theme starts.
+1. Put its reset in a layer before `omega-form`, and its utility classes in a layer after it.
+2. Set the tokens to its variables, so that your forms follow its theme.
+3. Set `color-scheme` where its dark theme starts.
 
-The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of the app. If you build with Vite, see also [Vite](?path=/docs/omegaform-styling-vite--docs).
+Put the examples for Tailwind, shadcn/ui and Bootstrap in the main CSS file of the app. If you build with Vite, see also [Vite](?path=/docs/omegaform-styling-vite--docs).
 
 ## Tailwind 4
 
@@ -35,12 +35,12 @@ The examples for Tailwind, shadcn/ui and Bootstrap go in the main CSS file of th
 }
 ```
 
-The first line matters. Without it, the imports decide the order:
+The first line matters. Without it, the order depends on the imports:
 
-- `omega-form.css` after Tailwind: `omega-form` ends up after `utilities`, and a utility class can't change a control
-- `omega-form.css` before Tailwind: `omega-form` ends up before `base`, and Tailwind's reset takes away borders and padding
+- `omega-form.css` after Tailwind: `omega-form` comes after `utilities`, and a utility class can't change a control
+- `omega-form.css` before Tailwind: `omega-form` comes before `base`, and the reset of Tailwind removes borders and padding
 
-Utilities work on the form, on one field and on the button:
+You can use utilities on the form, on one field and on the button:
 
 ```ts
 SignupForm.Form(h, {
@@ -55,7 +55,7 @@ SignupForm.Form(h, {
 
 To give the same utilities to every form of the app, see [Classes](?path=/docs/omegaform-styling-classes--docs).
 
-With a `dark` class on `<html>` instead of the system's theme, add the variant and set `color-scheme` with it:
+If you use a `dark` class on `<html>` instead of the theme of the system, add the variant and set `color-scheme` with it:
 
 ```css
 @custom-variant dark (&:where(.dark, .dark *));
@@ -71,7 +71,7 @@ With a `dark` class on `<html>` instead of the system's theme, add the variant a
 
 ## shadcn/ui
 
-Its theme is a set of variables that change with `.dark`. Point the tokens at them, after the import of Tailwind and your theme:
+The theme of shadcn/ui is a set of variables that change with `.dark`. Set the tokens to these variables, after you import Tailwind and your theme:
 
 ```css
 @layer theme, base, omega-form, components, utilities;
@@ -103,13 +103,13 @@ Its theme is a set of variables that change with `.dark`. Point the tokens at th
 }
 ```
 
-- `./shadcn-theme.css` is the file with your `--primary`, `--background` and the others. If they are in this same file, drop that import.
-- `.dark` is in the first selector because a token reads a variable where it is written: see [Rules](?path=/docs/omegaform-styling-rules--docs).
-- shadcn's `--input` is a very light gray, under 3:1 on white. The border here takes `--muted-foreground`.
+- `./shadcn-theme.css` is the file with your `--primary`, `--background` and the others. If these variables are in the same file as this code, remove that import.
+- `.dark` is in the first selector because a token takes the value that a variable has where you write the token: see [Rules](?path=/docs/omegaform-styling-rules--docs).
+- In shadcn/ui, `--input` is a very light gray, with a contrast under 3:1 on white. This is why the border here uses `--muted-foreground`.
 
 ## Bootstrap 5
 
-Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win over ours. Import it in one:
+Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win over ours. Import it into a layer:
 
 ```css
 @layer bootstrap, omega-form;
@@ -135,17 +135,17 @@ Bootstrap isn't in a layer, so its rules on `p`, `label` and `input` would win o
 }
 ```
 
-Its utilities are `!important`, so they win from an earlier layer too:
+The utilities of Bootstrap are `!important`, so they win even from an earlier layer:
 
 ```ts
 SignupForm.Input(h, "email", { attrs: { class: "rounded-pill" } })
 ```
 
-Its component classes, such as `form-control` or `btn`, don't: `omega-form` comes later. A form gets its look from the tokens, and doesn't need them.
+Its component classes, such as `form-control` or `btn`, don't win, because `omega-form` comes later. You don't need them, because a form gets its look from the tokens.
 
 ## CSS Modules
 
-A class from a module on the form, with the tokens and the parts inside it:
+Put a class from a module on the form, and set the tokens and the parts inside that class:
 
 ```css
 /* signup.module.css */

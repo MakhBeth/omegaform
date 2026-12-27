@@ -4,11 +4,11 @@ import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 # Without JavaScript
 
-On a page drawn on the server, people can fill in a form and submit it before its code has loaded, or without JavaScript at all. The browser then posts the form to the server by itself. `OmegaForm.read` reads that post with the same schema.
+If your server renders the page, people can fill in a form and submit it before its code has loaded. They can also do it without JavaScript at all. The browser then posts the form to the server by itself. `OmegaForm.read` reads that post with the same schema.
 
 ## Say where to post
 
-`action` and hidden fields are plain HTML. The form posts by default.
+Use plain HTML for `action` and for hidden fields. The form uses POST by default.
 
 ```ts
 ContactForm.Form(h, {
@@ -22,7 +22,7 @@ ContactForm.Form(h, {
 })
 ```
 
-A form with a file needs `enctype="multipart/form-data"` too.
+If the form has a file, it also needs `enctype="multipart/form-data"`.
 
 ## Read the post
 
@@ -35,44 +35,44 @@ if (posted.ok) {
 ContactForm.Form(h, { props: { from: posted.state }, view })
 ```
 
-The page comes back as after a submit in the browser: what people typed, the errors at the fields, and the summary, which gets the focus. Once the code runs, the form goes on from there.
+People see the same page that they would see after a submit in the browser. It shows what they typed, the errors next to the fields, and the summary, which receives the focus. Once the code runs, the form continues from there.
 
-When your service refuses the values, add its errors:
+If your service refuses the values, add its errors:
 
 ```ts
 { from: { ...posted.state, rejected: error.errors } }
 ```
 
-`read` takes a `FormData` or a `URLSearchParams`. The route, the token, the redirect and the protection against forged posts are the app's. So is a limit on the size of the request and on the number of its fields: a post with thousands of rows makes a page with thousands of rows.
+`read` accepts a `FormData` or a `URLSearchParams`. Your app is responsible for the route, the token, the redirect and the protection against forged posts. It must also limit the size of the request and the number of its fields, because a post with thousands of rows produces a page with thousands of rows.
 
-It is a function of `OmegaForm` and not of the form, so that a page that only draws the form doesn't load it.
+`read` is a function of `OmegaForm`, not of the form. In this way, a page that only draws the form doesn't load the code of `read`.
 
-## Wake the page up
+## Hydrate the page
 
-Effect UI's `HtmlHydrate.hydrate` picks up from the page as it is, keeping what people typed before the code ran. The exception is a form with values that JSON can't represent, such as a file or an object with a `~` key in `initial`: the browser draws it again from `initial`, and what people typed is lost.
+`HtmlHydrate.hydrate` from Effect UI continues from the page as it is, and keeps what people typed before the code ran. There is one exception: a form whose `initial` contains values that JSON can't represent, such as a file or an object with a `~` key. The browser draws that form again from `initial`, and people lose what they typed.
 
-## Fields the page doesn't draw
+## Fields that the page doesn't draw
 
-Pass the `initial` the page was drawn with. A field that isn't in the post keeps its value from there.
+Pass the same `initial` that you used to draw the page. If a field isn't in the post, it keeps its value from `initial`.
 
 ```ts
 OmegaForm.read(UserForm, data, { initial: user })
 ```
 
-- Without it, a text field, a checkbox or a group of choices missing from the post gives the error "Enter a value". A list of rows missing from the post is treated as empty: with no rows, there is nothing to send.
-- Anyone can post any field of the schema, also one the page doesn't draw. Leave out of the schema what people may not change.
-- Rows go by position. If the list may have changed since the page was drawn, draw the id of each row in a hidden field and check it.
+- Without `initial`, people see the error "Enter a value" if a text field, a checkbox or a group of choices is missing from the post. If a list of rows is missing, `read` treats it as empty, because a list without rows sends nothing.
+- Anyone can post any field of the schema, even one that the page doesn't draw. If people may not change a field, leave it out of the schema.
+- `read` matches rows by position. If the list may have changed since you drew the page, put the id of each row in a hidden field and check it.
 
 ## Passwords and files
 
-After a post with errors, passwords and files come back empty. A field without another error says "Enter it again". This applies to:
+After a post with errors, passwords and files come back empty. If such a field has no other error, it says "Enter it again". This applies to:
 
-- a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however it is drawn
+- a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however you draw it
 - a field that `Input` draws as a password, with `kind: "password"` or `type: "password"`
 
-A password with `Schema.String` in an input you draw yourself comes back like any other text. Use `Schema.Redacted` instead.
+If you use `Schema.String` for a password and draw the input yourself, the password comes back like any other text. Use `Schema.Redacted` instead.
 
-This only applies to the post. A secret in `initial` goes to the page like any other value: don't pass anything people shouldn't see.
+This applies only to the post. A secret in `initial` goes to the page like any other value, so don't pass anything that people shouldn't see.
 
 ## What each input does
 
@@ -81,20 +81,20 @@ This only applies to the post. A secret in `initial` goes to the page like any o
 | --- | --- |
 | Text, email, password, textarea, tel, url, search | Works |
 | \`number\` | Works, with \`.\` or \`,\`. The − and + buttons do nothing |
-| \`range\` | Works, but the number next to it doesn't move. One without a value sends the middle |
-| \`color\` | Works. One without a value sends black |
-| \`boolean\`, \`checkboxes\`, \`radio\`, \`select\` | Work. × does nothing: a radio can't be taken back |
+| \`range\` | Works, but the number next to it doesn't change. If it has no value, it sends the middle of the range |
+| \`color\` | Works. If it has no value, it sends black |
+| \`boolean\`, \`checkboxes\`, \`radio\`, \`select\` | Work. × does nothing, so people can't undo a choice of radio button |
 | \`date\` | Works, in three parts: \`born.day\`, \`born.month\`, \`born.year\` |
-| \`time\` | Works, with the same texts, such as \`9pm\` |
-| \`autocomplete\` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use \`select\` |
-| \`autocompletemultiple\` | Keeps the values it was drawn with, and takes one more, typed exactly. Use \`checkboxes\` |
-| \`multiple\` | Keeps the values it was drawn with. Use \`checkboxes\` |
-| Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
-| A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
+| \`time\` | Works, and accepts the same formats, such as \`9pm\` |
+| \`autocomplete\` | Becomes a text input without suggestions. People must type the exact value of an option. If the label differs from the value, use \`select\` |
+| \`autocompletemultiple\` | Keeps its starting values. People can add one more if they type it exactly. Use \`checkboxes\` instead |
+| \`multiple\` | Keeps its starting values. Use \`checkboxes\` instead |
+| Rows and sections | \`read\` reads the rows and sections on the page. The buttons that add and remove them do nothing |
+| A union | If people choose another branch and submit, the page shows the fields of that branch, with their errors |
 `}</Markdown>
 
-Radio buttons use their field's name, such as `plan`. Previously, they used a generated name, `<id>-choice`: update any test or script that looks for it.
+Radio buttons use the name of their field, such as `plan`. They previously used a generated name, `<id>-choice`. If a test or script looks for the old name, update it.
 
-A renderer of your own works when it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input where the post alone wouldn't say enough, such as for an unticked box.
+Your own renderer works if it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input when the post alone doesn't contain enough information, as with an unticked box.
 
-A control built with `<button>`, like Effect UI's `Switch`, submits nothing on its own. Pass `name: field.attrs.name` to `Switch` so it adds a hidden input with its value. It needs JavaScript to toggle: keep the built-in checkbox if the field must be editable without JavaScript.
+A control that is built with `<button>`, like the `Switch` of Effect UI, submits nothing on its own. Pass `name: field.attrs.name` to `Switch`, so that it adds a hidden input with its value. People need JavaScript to change a `Switch`. If they must be able to edit the field without JavaScript, keep the built-in checkbox.
