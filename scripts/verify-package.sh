@@ -27,3 +27,8 @@ grep -q "omega-form(require-root-part)" lint.txt
 node render.ts
 ./node_modules/.bin/vite build
 grep -q "omega-form" dist/assets/*.css
+# An app that imports only `Rejected` doesn't get the form: see scripts/mark-pure.js.
+./node_modules/.bin/vite build -c rejected.config.js
+node dist-rejected/rejected.js
+grep -q "OmegaForm.focusErrors" dist/assets/*.js
+if grep -q "OmegaForm.focusErrors" dist-rejected/rejected.js; then echo "Rejected brings the form in the bundle"; exit 1; fi
