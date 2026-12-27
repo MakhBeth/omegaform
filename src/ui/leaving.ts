@@ -72,7 +72,7 @@ const remember = (last: LastFocus, target: EventTarget | null | undefined) => {
 }
 
 interface Holder {
-  readonly router: Context.Service.Shape<typeof Router.Router>
+  readonly router: Router.Router
   readonly forget: () => void
 }
 
