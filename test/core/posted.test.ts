@@ -423,4 +423,13 @@ describe("a post nobody should trust", () => {
     const blanks = Array.from({ length: 100 }, (_, index) => [`a.${index}`, ""] as const)
     assert.deepStrictEqual(valueOf(Pins, blanks), blanks.map(([path]) => `${path} validation.empty`))
   })
+
+  it("doesn't stall on 10,000 wrong rows", () => {
+    const Pins = Schema.Array(Schema.Redacted(Schema.NonEmptyString))
+    const blanks = Array.from({ length: 10_000 }, (_, index) => [`a.${index}`, ""] as const)
+    const before = performance.now()
+    assert.strictEqual((valueOf(Pins, blanks) as ReadonlyArray<string>).length, 10_000)
+    // It takes about 0.1 s. Comparing every error with every other one takes many times this limit.
+    assert.isBelow(performance.now() - before, 3000)
+  })
 })
