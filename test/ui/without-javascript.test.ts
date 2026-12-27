@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { HtmlServer } from "effect/ui/html"
 import { once } from "node:events"
+import { readFileSync } from "node:fs"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { text } from "node:stream/consumers"
@@ -9,7 +10,8 @@ import { expect, it } from "vitest"
 import { OmegaForm } from "../../src/index.ts"
 import { ContactForm, ContactPage } from "./contact.ts"
 
-const template = "<!doctype html><html><head></head><body><div id=\"app\"><!--app-html--></div></body></html>"
+const css = readFileSync(new URL("../../src/ui/omega-form.css", import.meta.url), "utf8")
+const template = `<!doctype html><html><head><style>${css}</style></head><body><div id="app"><!--app-html--></div></body></html>`
 
 /** An app with one page and one route. */
 const listen = async (saved: Array<string>) => {
@@ -40,13 +42,13 @@ it("shows the errors and then saves, without JavaScript", async () => {
   const executablePath = process.env["CHROMIUM"]
   const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath })
   try {
-    const page = await browser.newPage({ javaScriptEnabled: false })
+    const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 500, height: 600 } })
     page.setDefaultTimeout(5000)
     await page.goto(url)
     await page.getByLabel("Pro").check()
     await page.getByLabel("Size", { exact: true }).selectOption("M")
     await page.getByLabel("Bugs").check()
-    await page.getByLabel("News").check()
+    await page.getByText("News", { exact: true }).click()
     await page.getByRole("textbox", { name: "Guests" }).fill("1,5")
     await page.getByLabel("Day").fill("31")
     await page.getByLabel("Month").fill("2")
@@ -60,6 +62,11 @@ it("shows the errors and then saves, without JavaScript", async () => {
     expect(page.url()).toBe(url)
     expect(await summary.innerText()).toContain("Enter a day from 1 to 29")
     expect(await page.locator("[role=alert]:focus").count()).toBe(1)
+    // Where it is once nothing moves.
+    await page.waitForTimeout(500)
+    const box = await summary.boundingBox()
+    expect(box?.y).toBeGreaterThanOrEqual(0)
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(600)
     expect(saved).toEqual([])
     expect(await page.getByLabel("Pro").isChecked()).toBe(true)
     expect(await page.getByLabel("Size", { exact: true }).inputValue()).toBe("M")
@@ -71,7 +78,7 @@ it("shows the errors and then saves, without JavaScript", async () => {
 
     await page.getByLabel("Name").fill("Ada")
     await page.getByLabel("Day").fill("29")
-    await page.getByLabel("News").uncheck()
+    await page.getByText("News", { exact: true }).click()
     await page.getByLabel("Password").fill("hunter2hunter2")
     await page.getByRole("button", { name: "Send" }).click()
     await page.getByText("Thank you").waitFor()

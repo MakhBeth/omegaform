@@ -704,6 +704,14 @@
     }
   }
 
+  /* Drawn again by the server after a post: the browser scrolls to the summary at once, so everything is open already. */
+  :where(
+    [data-omega-form="summary"][autofocus],
+    form:has([data-omega-form="summary"][autofocus]) [data-omega-form="error"]
+  ) {
+    animation: none;
+  }
+
   @keyframes omega-form-ring {
     from {
       outline-color: transparent;

@@ -187,6 +187,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 
 const FormModel = Schema.Struct({
   session: sessionSchema<ValidationIssue>(),
+  /** Kept here, since the browser goes on from the state of the server without its `from`. */
+  isPosted: Schema.Boolean,
   saving: Schema.Boolean,
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
@@ -397,9 +399,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   ) => missing.length === 0 ? missing : Arr.intersection(missingIn(state, collected), missing)
 
   const share = (
-    { missing, rejected, removed, saving, session }: typeof FormModel.Type,
+    { isPosted, missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
-    { from, trans: override }: FormProps<E>
+    { trans: override }: FormProps<E>
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
     const fields = fieldsIn(session.state, collected)
@@ -437,7 +439,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       messages: messagesByPath(errors),
       isValid: reported.length > 0 || (session.isValid === true && unfilledNow.length > 0) ? false : session.isValid,
       saving,
-      isPosted: from !== undefined,
+      isPosted,
       removed,
       trans,
       fields,
@@ -474,6 +476,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   }).make({
     init: ($) => ({
       session: $.props.from?.session ?? startSession<ValidationIssue>(root, $.props.initial),
+      isPosted: $.props.from !== undefined,
       saving: false,
       sent: undefined,
       rejected: $.props.from?.rejected ?? [],

@@ -74,6 +74,8 @@ it("goes on from a posted form", async () => {
   await wake()
   const told = () => page.getByRole("alert").element().textContent
   await expect.poll(told).toContain("Enter a day from 1 to 29")
+  // Without it the errors would open again, under the eyes of who is reading them.
+  expect(page.getByRole("alert").element().hasAttribute("autofocus")).toBe(true)
   await expect.element(field("Day")).toHaveValue("31")
   await userEvent.fill(field("Day"), "29")
   await expect.poll(told).not.toContain("Enter a day")
