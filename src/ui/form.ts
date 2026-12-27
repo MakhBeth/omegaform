@@ -159,6 +159,11 @@ export type FormParts<T, E> = {
   /** Whether a submission was attempted, even if unsuccessful. */
   readonly submitted: boolean
   readonly saving: boolean
+  /**
+   * Whether an error of the last `save` is still on show: until people change what it is about, save again or reset.
+   * `submitted` can't tell, because it stays `true` after a save.
+   */
+  readonly isRefused: boolean
 }
 
 export const FormMessage = UiSchema.TaggedEnum({
@@ -588,7 +593,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         isDirty: isDirty(session.state),
         isValid: form.isValid,
         submitted: session.state.submitted,
-        saving
+        saving,
+        isRefused: rejections(session.state, model.rejected).length > 0
       }
     }
   })
