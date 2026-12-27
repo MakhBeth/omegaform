@@ -6,9 +6,9 @@ import * as CustomizationStories from "./customization.stories.ts"
 
 # Override kind
 
-`OmegaForm.init({ inputs })` merges your renderers on top of the built-ins — it never drops the built-ins you didn’t list.
+`OmegaForm.init({ inputs })` adds your renderers to the built-in ones. It never removes the built-in renderers that you didn’t list.
 
-Registering a renderer under a built-in name such as `boolean` replaces that built-in everywhere in every form made from that `form`, while all other built-ins (`email`, `string`, `number`, `date`, …) stay untouched.
+If you register a renderer under a built-in name, such as `boolean`, it replaces that input in every form that you create from that `form`. All the other built-in inputs (`email`, `string`, `number`, `date`, …) stay the same.
 
 <Canvas of={CustomizationStories.OverrideKind} sourceState="none" />
 
@@ -28,7 +28,7 @@ export const form = OmegaForm.init({
 
 ## Use without `kind`
 
-Every `Schema.Boolean` field automatically uses the switch without passing `kind`, and `email` keeps using the built-in email input:
+Every `Schema.Boolean` field now uses the switch, and you don't have to pass `kind`. The `email` field still uses the built-in email input:
 
 ```ts
 import { form } from "./override-form.ts"
@@ -42,15 +42,15 @@ NotificationsForm.Input(h, "alerts", { label: "Security alerts" })
 
 ## Type safety
 
-An override must accept the same value type as the built-in it replaces:
+Your renderer must accept the same type of value as the built-in input that it replaces:
 
 - `boolean` requires `OmegaForm.renderer<boolean>`
 - `email`, `string`, `textarea`, `date`, `time` require `OmegaForm.renderer<string>`
 - `number`, `range` require `OmegaForm.renderer<number>`
 
-Passing a renderer with a different value type (for example a `number` renderer for `boolean` or `email`) is a compile error.
+If you pass a renderer for a different type, such as a `number` renderer for `boolean` or `email`, the code doesn't compile.
 
-OmegaForm recommends checkboxes by default in forms — if only some screens should use a switch, register a [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs) instead.
+We recommend checkboxes in forms. If you need a switch only on some screens, register a [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs) instead.
 
 ## Full code
 

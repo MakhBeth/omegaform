@@ -6,13 +6,13 @@ import * as TranslationsStories from "./translations.stories.ts"
 
 # Live switch
 
-Change the language while the form is open. Type something, then press **Switch to English**: the labels and errors change, and what you typed stays.
+People can change the language while the form is open. Type something, then press **Switch to English**. The labels and errors change, and what you typed stays.
 
 <Canvas of={TranslationsStories.LiveSwitch} sourceState="none" />
 
 ## Say where the language comes from
 
-An app in several languages already has a component that shares the language with every view. Tell the forms once which component that is, and how to turn what it shares into messages:
+If your app is in several languages, it already has a component that shares the language with every view. Tell the forms once which component that is, and how to turn what it shares into messages:
 
 ```ts
 // form.ts
@@ -21,11 +21,11 @@ export const form = OmegaForm.init({
 })
 ```
 
-`texts` gets exactly what `Language` shares. If it returns `undefined` for a language, the forms use the messages of their base, or the default English if there are none. Keep the dictionaries in constants: `texts` runs on every render.
+`texts` receives exactly what `Language` shares. If it returns `undefined` for a language, the forms use the messages of their base. If the base has none, they use the default English text. Keep the dictionaries in constants, because `texts` runs on every render.
 
-Pages stay as they are. If nothing above a form shares the language, mounting the page doesn't compile: `Type 'Shared<"Language">' is not assignable to type 'never'`.
+You don't have to change your pages. If no component above a form shares the language, the code that mounts the page doesn't compile: `Type 'Shared<"Language">' is not assignable to type 'never'`.
 
-For a single form, pass `trans` in the props of its `Form`. It goes on top, one message at a time.
+To change a single form, pass `trans` in the props of its `Form`. Its messages replace the shared ones, one message at a time.
 
 ## Full code
 

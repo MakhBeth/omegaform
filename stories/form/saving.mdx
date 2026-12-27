@@ -6,15 +6,15 @@ import * as FormStories from "./form.stories.ts"
 
 # Saving
 
-The form while it saves. This save never ends, so the state stays on the page.
+This is how the form looks while it saves. Here the save never ends, so that you can see this state.
 
 <Canvas of={FormStories.Saving} sourceState="none" />
 
 ## What happens
 
 - The fields are disabled.
-- The submit button has `aria-disabled` and `data-loading`, not `disabled`: it keeps the focus, and further presses do nothing.
-- `Status` says "Saving…", also to screen readers. Its place in the form is yours to choose.
+- The submit button has `aria-disabled` and `data-loading`, not `disabled`. It keeps the focus, and further presses do nothing.
+- `Status` says "Saving…", and screen readers announce it. You choose where to put it in the form.
 
 ```ts
 submit(h.button).children("Sign up"),
@@ -23,7 +23,7 @@ SignupForm.Status(h)
 
 ## Style the button
 
-OmegaForm sets the attribute, your CSS draws the spinner.
+OmegaForm sets the attribute, and your CSS draws the spinner.
 
 ```css
 button[data-loading]::after {
@@ -32,7 +32,7 @@ button[data-loading]::after {
 }
 ```
 
-The save has to end, in a success or a `Rejected`, also after a timeout: until then the form is busy.
+Your save must always end, either with a success or with `Rejected`, even after a timeout. Until it ends, people can't use the form.
 
 ## Full code
 
