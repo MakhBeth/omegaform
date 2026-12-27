@@ -5,6 +5,7 @@ import { FormFocusInvalid } from "effect/ui/kit"
 import { tagAt, withoutPending } from "../core/draft.ts"
 import { describe, lookup, type Node as MetaNode } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
+import type { Posted } from "../core/posted.ts"
 import { type At, contains, nameOf, type Path, segments } from "../core/path.ts"
 import {
   addRowTo,
@@ -62,6 +63,11 @@ export type FormProps<E> = {
    * record, change the `key` of `Form`.
    */
   readonly initial?: Initial<E> | undefined
+  /**
+   * The form as the browser posted it, from `OmegaForm.read`: it draws what people typed, with the errors. It takes the
+   * place of `initial`.
+   */
+  readonly from?: Posted | undefined
   /** Same as in `init`, for changing the language while the page is open. It overrides `init`. */
   readonly trans?: TransInput | undefined
 }
@@ -181,6 +187,8 @@ export const FormMessage = UiSchema.TaggedEnum({
 
 const FormModel = Schema.Struct({
   session: sessionSchema<ValidationIssue>(),
+  /** Kept here, since the browser goes on from the state of the server without its `from`. */
+  isPosted: Schema.Boolean,
   saving: Schema.Boolean,
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
@@ -391,9 +399,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   ) => missing.length === 0 ? missing : Arr.intersection(missingIn(state, collected), missing)
 
   const share = (
-    { missing, rejected, removed, saving, session }: typeof FormModel.Type,
+    { isPosted, missing, rejected, removed, saving, session }: typeof FormModel.Type,
     collected: ReadonlyArray<Report>,
-    override?: TransInput
+    { trans: override }: FormProps<E>
   ): Shared => {
     const trans = mergeTrans(resolveTrans(override), baseTrans)
     const fields = fieldsIn(session.state, collected)
@@ -431,6 +439,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       messages: messagesByPath(errors),
       isValid: reported.length > 0 || (session.isValid === true && unfilledNow.length > 0) ? false : session.isValid,
       saving,
+      isPosted,
       removed,
       trans,
       fields,
@@ -448,6 +457,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
+    from: Schema.optional(Schema.declare((_): _ is Posted => true)),
     trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
   })
 
@@ -458,17 +468,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     message: FormMessage,
     events: Events,
     shares: {
-      value: ({ collected, model, props }): Shared => share(model, collected, props.trans),
+      value: ({ collected, model, props }): Shared => share(model, collected, props),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
     },
     restore: false
   }).make({
     init: ($) => ({
-      session: startSession<ValidationIssue>(root, $.props.initial),
+      session: $.props.from?.session ?? startSession<ValidationIssue>(root, $.props.initial),
+      isPosted: $.props.from !== undefined,
       saving: false,
       sent: undefined,
-      rejected: [],
+      rejected: $.props.from?.rejected ?? [],
       missing: [],
       removed: undefined
     }),
@@ -576,7 +587,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     },
     parts: (p, model): FormParts<T, E> => {
       const { saving, session } = model
-      const form = share(model, p.collected, p.props.trans)
+      const form = share(model, p.collected, p.props)
       const { rowKeys } = session.state
       const { class: shared, ...mark } = marked(classes, "submit")
       const submit = p.part("button", (b) =>

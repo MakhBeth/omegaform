@@ -61,7 +61,11 @@ interface Playing {
 }
 const names = ({ root }: Playing) => {
   const drawn = root.query(Locator.attr("id", "drawn"))
-  return drawn === undefined ? [] : Locator.elements(drawn).flatMap(({ attrs }) => attrs?.["name"] ?? [])
+  const controls = drawn === undefined
+    ? []
+    : Locator.elements(drawn).filter(({ attrs }) => attrs?.["type"] !== "hidden")
+  const found = controls.flatMap(({ attrs }) => attrs?.["name"] ?? [])
+  return [...new Set(found)]
 }
 
 const Flat = Schema.Struct({ string: Schema.String, number: Schema.Finite })

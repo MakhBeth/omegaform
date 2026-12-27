@@ -14,6 +14,7 @@ import { statusFor } from "./ui/status.ts"
 import { wrapperWith } from "./ui/wrapper.ts"
 
 export type { DateParts } from "./core/date.ts"
+export { type Posted, type PostedEntries, read, type Read } from "./core/posted.ts"
 export type { Choice, ChoiceOption, ChoiceTexts, FieldOption } from "./core/options.ts"
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
 export type { Classes } from "./ui/classes.ts"
@@ -49,6 +50,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
   return {
+    /** The schema given to `make`, for `OmegaForm.read`. */
+    schema,
     /**
      * The form. Its `view` receives the parts to attach to your markup. `Input`, `AutoGen`, `Errors` and `Status` work
      * only inside it.
