@@ -35,7 +35,7 @@ describe("rows nobody filled in", () => {
       people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, kind: Schema.Literals(["guest", "member"]) }))
     })
     const left = { name: undefined, kind: "guest" }
-    const member = { name: "Ada", kind: "member" }
+    const member = { name: "Ada", kind: "member" } as const
     const byRule = withoutUnfilled(validatorFor(Guests), ({ name }) => name === undefined)
     assert.deepStrictEqual(byRule({ people: [left, member] }), Result.succeed({ people: [member] }))
     const byNothing = withoutUnfilled(validatorFor(Guests), "leaveOut")

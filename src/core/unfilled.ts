@@ -25,13 +25,17 @@ const isUnfilled = (row: unknown, rows: UnfilledRows): boolean =>
  * Validates a draft without the rows nobody filled in. An error keeps the number its row has on the page, and what is
  * wrong with the list as a whole is found although a row is blank.
  */
-export const withoutUnfilled =
-  <T, E extends { readonly path: string }>(validate: Validate<T, E>, unfilledRows: UnfilledRows): Validate<T, E> =>
+export const withoutUnfilled = <T, E extends { readonly path: string }>(
+  validate: Validate<T, E>,
+  unfilledRows: UnfilledRows
+): Validate<T, E> =>
   (draft) => {
     const kept = new Map<string, ReadonlyArray<number>>()
     const compact = (value: unknown, path: string): unknown => {
       if (Array.isArray(value)) {
-        const filled = value.map((row: unknown, index) => ({ row, index })).filter(({ row }) => !isUnfilled(row, unfilledRows))
+        const filled = value
+          .map((row: unknown, index) => ({ row, index }))
+          .filter(({ row }) => !isUnfilled(row, unfilledRows))
         if (filled.length < value.length) kept.set(path, filled.map(({ index }) => index))
         return filled.map(({ row }, index) => compact(row, child(path, String(index))))
       }
