@@ -52,7 +52,7 @@ ProfileForm.Form(h, { props: { initial: profile }, /* … */ })
 - **Something is unsaved, or being saved:** everything stays, also the fields the page doesn't draw, such as a revision. The server can then refuse the save as out of date, and people keep what they wrote.
 - **After a save:** the form is clean, so it takes the values the server sends back.
 - **After `reset`:** it starts from the newest `initial`.
-- **People undo their edits by hand:** the form doesn't change under their fingers. It takes the newest `initial` when they leave the field.
+- **People are still in a field, and its value is the one it started with:** they undid an edit, or wrote `1.50` for `1.5`. The form doesn't change under their fingers. It takes the newest `initial` when they leave the field, not when they only look at another window.
 
 ### What the server made of the values
 

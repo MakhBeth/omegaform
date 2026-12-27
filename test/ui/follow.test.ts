@@ -30,6 +30,11 @@ const Loaded = UiSchema.TaggedEnum({ Loaded: { name: Schema.String, revision: Sc
 /** A page that reads its record again: each button is an answer of the server. */
 const pageOf = (followInitial: boolean) => {
   const form = OmegaForm.init().make("SettingsForm", Settings, { followInitial, save })
+  const Write = Html.component({ name: "Write", model: Schema.Null, message: UiSchema.TaggedEnum({ Clicked: {} }) }).make({
+    init: () => null,
+    update: ($) => $.send(form.Form, form.write("name", "one")),
+    view: (h) => h.button.attr("type", "button").on("click", { _tag: "Clicked" }).children("Write one")
+  })
   return Html.component({ name: "Page", model: Settings, message: Loaded }).make({
     init: () => ({ name: "one", revision: 1 }),
     update: (_, { name, revision }) => ({ name, revision }),
@@ -45,6 +50,7 @@ const pageOf = (followInitial: boolean) => {
               form.Input(h, "name"),
               form.Errors(h),
               h.output(`${JSON.stringify(values.revision)} ${isDirty}`),
+              Write(h, {}),
               reset(h.button).children("Reset"),
               clear(h.button).children("Clear"),
               submit(h.button).children("Save")
@@ -120,7 +126,16 @@ layer(Layer.mergeAll(TestHost.layer(), SaveSettings.layer), { buildPerTest: true
       yield* play.type(name, "one")
       yield* play.expect(output).toHaveText("1 false")
       yield* play.click(button("Load three"))
-      yield* play.expect(name).toHaveValue("three")
+      yield* play.expect(name).toHaveValue("one")
+      yield* play.expect(output).toHaveText("1 false")
+    }))
+
+  it.effect("waits for people in a control, not for a value the page writes", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.click(button("Write one"))
+      yield* play.click(button("Load two"))
+      yield* play.expect(name).toHaveValue("two")
     }))
 
   it.effect("is taken after a save", () =>

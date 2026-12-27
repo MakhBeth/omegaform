@@ -1,5 +1,5 @@
 import { Deferred, Effect, Exit, Schema, Scope } from "effect"
-import { Command } from "effect/ui"
+import { Command, UiSchema } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
@@ -95,7 +95,7 @@ const Stock = Schema.Struct({ count: Schema.NonEmptyString, weight: Schema.Finit
 type Stock = typeof Stock.Type
 
 let sent: Array<number> = []
-let answer = Deferred.makeUnsafe<Stock>()
+let answer = Deferred.makeUnsafe<Stock, OmegaForm.Rejected>()
 
 class SaveStock extends Command.Service<SaveStock>()("SaveStock", {
   args: { stock: Stock },
@@ -110,29 +110,65 @@ class SaveStock extends Command.Service<SaveStock>()("SaveStock", {
   )
 }
 
+/** Keeps the text as it was typed while it says the same number, as the input of an app may do. */
+const Spelled = Html.component({
+  name: "Spelled",
+  props: Schema.Struct({
+    value: Schema.String,
+    start: Schema.Finite,
+    attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String))
+  }),
+  model: Schema.Struct({ text: Schema.UndefinedOr(Schema.String) }),
+  message: UiSchema.TaggedEnum({ Typed: { text: Schema.String }, Restarted: {} }),
+  events: UiSchema.TaggedEnum({ Changed: { value: Schema.String } })
+}).make({
+  onPropsChange: ({ start }, previous) => start === previous.start ? undefined : { _tag: "Restarted" },
+  init: () => ({ text: undefined }),
+  update: {
+    Typed: ($, { text }) => $.evolve({ text }).emit({ _tag: "Changed", value: String(Number(text)) }),
+    Restarted: ($) => $.evolve({ text: undefined })
+  },
+  view: (h, { text }) =>
+    h.input.attrs({ ...h.props.attrs, "data-start": String(h.props.start) })
+      .value(text ?? h.props.value)
+      .on("input", ({ value }) => ({ _tag: "Typed", text: value }))
+})
+const spelled = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(
+    Spelled(h, {
+      props: { value: f.value ?? "", start: f.start, attrs: f.attrs },
+      onEmit: { Changed: ({ value }) => f.change(value) }
+    })
+  )
+)
+
 const starting = OmegaForm.renderer<string>((h, f) =>
   f.wrap(f.control(h.input.attr("data-start", String(f.start))).value(f.value ?? "")
     .on("input", ({ value }) => f.change(value)))
 )
-const StockForm = OmegaForm.init({ inputs: { starting } }).make("StockForm", Stock, {
+const StockForm = OmegaForm.init({ inputs: { spelled, starting } }).make("StockForm", Stock, {
   save: (stock) => SaveStock.make({ stock }),
   followInitial: (stock) => stock
 })
-const StockPage = Html.component({ name: "StockPage", props: Stock, model: Schema.Null, message: Schema.Never }).make({
-  init: () => null,
-  update: ($) => $.model,
-  view: (h) =>
-    StockForm.Form(h, {
-      props: { initial: h.props },
-      view: ({ reset, root, submit }) =>
-        root(h.form).children(
-          StockForm.Input(h, "count", { kind: "starting" }),
-          StockForm.Input(h, "weight"),
-          reset(h.button).children("Reset"),
-          submit(h.button).children("Save")
-        )
-    })
-})
+const pageOf = (kind: "spelled" | "starting") => {
+  const view = { kind }
+  return Html.component({ name: "StockPage", props: Stock, model: Schema.Null, message: Schema.Never }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) =>
+      StockForm.Form(h, {
+        props: { initial: h.props },
+        view: ({ reset, root, submit }) =>
+          root(h.form).children(
+            StockForm.Input(h, "count", view),
+            StockForm.Errors(h),
+            StockForm.Input(h, "weight"),
+            reset(h.button).children("Reset"),
+            submit(h.button).children("Save")
+          )
+      })
+  })
+}
 
 const stock = (count: string, revision: number, weight = 1.5): Stock => ({ count, revision, weight })
 const count = page.getByRole("textbox", { name: "Count" })
@@ -144,13 +180,22 @@ const respond = (value: Stock) => {
   Effect.runSync(Deferred.succeed(pending, value))
 }
 
-const withStock = async (use: (setProps: (props: Stock) => void, container: HTMLElement) => Promise<void>) => {
+const refuseStock = () => {
+  const pending = answer
+  answer = Deferred.makeUnsafe()
+  Effect.runSync(Deferred.fail(pending, new OmegaForm.Rejected({ errors: [{ path: "", message: "Out of date" }] })))
+}
+
+const withStock = async (
+  use: (setProps: (props: Stock) => void, container: HTMLElement) => Promise<void>,
+  kind: "spelled" | "starting" = "starting"
+) => {
   sent = []
   answer = Deferred.makeUnsafe()
   const container = document.createElement("div")
   document.body.append(container)
   const scope = Scope.makeUnsafe()
-  const mount = BrowserHost.mountEffect(StockPage, stock("1", 3), container)
+  const mount = BrowserHost.mountEffect(pageOf(kind), stock("1", 3), container)
   const root = Effect.runSync(Scope.provide(Effect.provide(mount, SaveStock.layer), scope))
   await use((props) => root.setProps(props), container)
   await Effect.runPromise(Scope.close(scope, Exit.void))
@@ -214,3 +259,60 @@ it("takes a waiting initial once people undo their edit and leave the field", ()
     await saveStock.click()
     await expect.poll(() => sent).toEqual([4])
   }))
+
+const isUntouched = async (text: string) => {
+  await expect.element(count).toHaveValue(text)
+  await expect.element(count).toHaveAttribute("data-start", "0")
+}
+
+it("a new initial waits while somebody writes the same value in another way", () =>
+  withStock(async (setProps) => {
+    await count.fill("1.0")
+    setProps(stock("7", 4))
+    await isUntouched("1.0")
+    await userEvent.keyboard("0")
+    await isUntouched("1.00")
+    await userEvent.keyboard("{Tab}")
+    await expect.element(count).toHaveValue("7")
+    await expect.element(count).toHaveAttribute("data-start", "1")
+    await expect.element(weight).toHaveFocus()
+    await saveStock.click()
+    await expect.poll(() => sent).toEqual([4])
+  }, "spelled"))
+
+it("a new initial waits while people look at another window, and until they leave the control", () =>
+  withStock(async (setProps, container) => {
+    await count.fill("1.0")
+    const input = container.querySelector<HTMLInputElement>("[data-start]")!
+    // What the browser sends when people go to another window or tab.
+    const lookAway = () => {
+      input.dispatchEvent(new FocusEvent("blur"))
+      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      expect(document.activeElement).toBe(input)
+    }
+    lookAway()
+    setProps(stock("7", 4))
+    await isUntouched("1.0")
+    lookAway()
+    setProps(stock("8", 5))
+    await isUntouched("1.0")
+    input.blur()
+    await expect.element(count).toHaveValue("8")
+  }, "spelled"))
+
+it("a refused save leaves another way to write the value alone, and the reason stays", () =>
+  withStock(async (setProps, container) => {
+    await count.fill("1.0")
+    await userEvent.keyboard("{Enter}")
+    await expect.poll(() => sent).toEqual([3])
+    setProps(stock("7", 4))
+    refuseStock()
+    await expect.element(count).toBeEnabled()
+    await isUntouched("1.0")
+    const summary = container.querySelector<HTMLElement>("[data-omega-form=summary]")!
+    await expect.element(summary).toHaveTextContent("The form includes errorsOut of date")
+    await count.click()
+    await userEvent.keyboard("{Tab}")
+    await expect.element(count).toHaveValue("7")
+    await expect.element(summary).toHaveTextContent("The form includes errorsOut of date")
+  }, "spelled"))

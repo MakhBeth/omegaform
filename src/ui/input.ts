@@ -118,8 +118,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   }).make({
     init: () => null,
     update: {
-      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value })),
-      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value: undefined })),
+      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value, typed: true })),
+      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value: undefined, typed: true })),
       Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.target })) : $.model
     },
     view: (h) => {

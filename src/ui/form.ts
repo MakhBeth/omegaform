@@ -177,7 +177,8 @@ export type FormParts<T, E> = {
 }
 
 export const FormMessage = UiSchema.TaggedEnum({
-  ChangedField: { path: Schema.String, value: Schema.Unknown },
+  /** `typed` when people did it in a control, not the page with `write`. */
+  ChangedField: { path: Schema.String, value: Schema.Unknown, typed: Schema.optional(Schema.Boolean) },
   LeftField: { path: Schema.String },
   AddedRow: { path: Schema.String },
   RemovedRow: { path: Schema.String },
@@ -185,7 +186,9 @@ export const FormMessage = UiSchema.TaggedEnum({
   RemovedStruct: { path: Schema.String },
   SubmittedForm: {},
   ChangedInitial: {},
-  LeftControl: {},
+  LostFocus: {},
+  LeftControl: { isGone: Schema.Boolean },
+  MovedFocus: {},
   ClickedReset: {},
   ClickedClear: {},
   ShownSaving: { value: Schema.Unknown },
@@ -204,6 +207,10 @@ const FormModel = Schema.Struct({
   removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite })),
   /** With `followInitial`, when an `initial` came that the form hasn't taken yet. */
   newer: Schema.UndefinedOr(Schema.Literals(["before the save", "while saving"])),
+  /** People wrote in a control and are still in it. The same value may be another text, which the form can't see. */
+  typing: Schema.Boolean,
+  /** The form moves the focus itself, to what a save was refused for. */
+  movingFocus: Schema.Boolean,
   /** How often the form started again. The fields in `kept` were being edited then, and stay at an earlier count. */
   starts: Schema.Struct({
     now: Schema.Finite,
@@ -316,6 +323,21 @@ const LogMissing = Command.make(
         + "Put it in `initial`, or give it a default in the schema"
       ), { discard: true }).pipe(Effect.as(Component.noop))
 )
+
+// Another window or tab sends `focusout` too, and leaves the focus of the page where it was.
+const IsGone = Command.make("OmegaForm.isGone", {}, () =>
+  Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
+    Effect.map(Option.match({
+      onNone: () => true,
+      onSome: (form) => {
+        // No DOM in a test host.
+        if (!("getRootNode" in form)) return true
+        // SAFETY: the form is on the page, so its root is the document or a shadow root.
+        const { activeElement } = form.getRootNode() as Document | ShadowRoot
+        return activeElement === null || !Node.prototype.contains.call(form, activeElement)
+      }
+    }))
+  ))
 
 // The browser drops the focus of a field it disables.
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
@@ -439,26 +461,32 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
-  type Start = Pick<typeof FormModel.Type, "session" | "newer" | "starts">
+  type Start = Pick<typeof FormModel.Type, "session" | "newer" | "starts" | "typing">
 
-  /** Takes the newest `initial` when nothing is unsaved. */
-  const settled = ({ newer, session, starts }: Start, { initial }: FormProps<E>): Start =>
-    newer === undefined || isDirty(session.state)
-      ? { session, newer: newer && "before the save", starts }
-      : { session: followSession(root, session, initial), newer: undefined, starts: startedAgain(starts) }
+  const startFrom = (session: Session<ValidationIssue>, starts: Starts, initial: Initial<E> | undefined): Start => ({
+    session: followSession(root, session, initial),
+    newer: undefined,
+    starts: startedAgain(starts),
+    typing: false
+  })
+
+  /** Takes the newest `initial` when nothing is unsaved and nobody is writing. */
+  const settled = ({ newer, session, starts, typing }: Start, { initial }: FormProps<E>): Start =>
+    newer === undefined || typing || isDirty(session.state)
+      ? { session, newer: newer && "before the save", starts, typing }
+      : startFrom(session, starts, initial)
 
   /**
    * Starts from what `save` answered: the page may give the same `initial` again, so only the answer says what the
    * server made of the values. Only what people wrote since the submit stays.
    */
   const answered = ({ newer, session, starts }: Start, answer: Initial<E>, { initial }: FormProps<E>): Start => {
-    if (!isDirty(session.state)) {
-      return { session: followSession(root, session, answer), newer: undefined, starts: startedAgain(starts) }
-    }
+    if (!isDirty(session.state)) return startFrom(session, starts, answer)
     const { kept, state } = adopt(root, session.state, answer)
     return {
       session: { ...session, state, isValid: undefined },
       newer: newer === undefined || isStart(root, state, initial) ? undefined : "before the save",
+      typing: false,
       starts: { now: starts.now + 1, kept: kept.map((path) => ({ path, start: startAt(starts, path) })) }
     }
   }
@@ -493,15 +521,18 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       missing: [],
       removed: undefined,
       newer: undefined,
+      typing: false,
+      movingFocus: false,
       starts: { now: 0, kept: [] }
     }),
     update: {
-      ChangedField: ($, { path, value }) => {
+      ChangedField: ($, { path, typed = false, value }) => {
         const index = indexIn($.model, path)
         if (index === undefined) return $.model
         const isControl = fieldsIn($.model.session.state, $.collected).some((field) => field.path === index)
         const session = changeField(root, decoder, $.model.session, index, value, isControl)
-        return $.evolve({ session, missing: stillMissing($.model, session, $.collected), removed: undefined })
+        const typing = $.model.typing || (typed && followInitial !== false)
+        return $.evolve({ session, typing, missing: stillMissing($.model, session, $.collected), removed: undefined })
       },
       LeftField: ($, { path }) => {
         const index = indexIn($.model, path)
@@ -580,13 +611,22 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           ? $.evolve({ ...next, rejected: [], missing: [], removed: undefined })
           : $.evolve(next)
       },
-      // People undid their edits by hand. The form waits until now, so no text changes under their fingers.
-      LeftControl: ($) => {
-        const { newer, saving, session } = $.model
-        return newer === undefined || saving || isDirty(session.state)
-          ? $.model
-          : $.evolve({ ...settled($.model, $.props), rejected: [], missing: [], removed: undefined })
+      // In another window or tab, people are still in the control: they come back to it.
+      LostFocus: ($) =>
+        $.model.typing || $.model.newer !== undefined
+          ? $.run(IsGone.make().pipe(Command.map((isGone) => FormMessage.LeftControl({ isGone }))))
+          : $.model,
+      // The form waits until now for people who undid their edits by hand, or wrote the same value in another way, so
+      // no text changes under their fingers. A save, and its refusal, take the focus away without them.
+      LeftControl: ($, { isGone }) => {
+        const { movingFocus, newer, rejected, saving, session } = $.model
+        if (!isGone || saving || movingFocus) return $.model
+        if (newer === undefined || isDirty(session.state)) return $.evolve({ typing: false })
+        const next = settled({ ...$.model, typing: false }, $.props)
+        // What the last save was refused for stays, as when the form takes the values at once.
+        return $.evolve({ ...next, rejected: rejections(session.state, rejected), missing: [], removed: undefined })
       },
+      MovedFocus: ($) => $.evolve({ movingFocus: false }),
       ClickedReset: ($) =>
         $.evolve({
           session: $.model.newer === undefined
@@ -594,6 +634,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             : clearSession(root, $.model.session, $.props.initial),
           newer: undefined,
           starts: startedAgain($.model.starts),
+          typing: false,
           sent: undefined,
           rejected: [],
           missing: [],
@@ -604,6 +645,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           session: clearSession(root, $.model.session),
           newer: undefined,
           starts: startedAgain($.model.starts),
+          typing: false,
           sent: undefined,
           rejected: [],
           missing: [],
@@ -615,7 +657,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           ? $.model.session
           : { ...$.model.session, state: saved($.model.session.state, sent) }
         // One from before the save lacks what people saved.
-        const next: Start = { session, newer: newer === "while saving" ? newer : undefined, starts }
+        const next: Start = { session, newer: newer === "while saving" ? newer : undefined, starts, typing: false }
         // An `initial` that came meanwhile may be newer than the answer.
         // SAFETY: `ShownSaving` puts in `answer` what `followInitial` returned.
         const start = answer === undefined || (next.newer !== undefined && !isDirty(session.state))
@@ -627,7 +669,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         const rejected = $.model.sent === undefined ? [] : errors
         const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
         const next = settled($.model, $.props)
-        return $.evolve({ saving: false, sent: undefined, rejected, ...next }).run(FocusRejected.make({ summary }))
+        return $.evolve({ saving: false, sent: undefined, rejected, ...next, movingFocus: true })
+          .run(FocusRejected.make({ summary }).pipe(Command.map(() => FormMessage.MovedFocus())))
       }
     },
     parts: (p, model): FormParts<T, E> => {
@@ -649,7 +692,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       return {
         root: p.part("form", (b) => {
           const form = b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())
-          return followInitial === false ? form : form.on("focusout", FormMessage.LeftControl())
+          if (followInitial === false) return form
+          return form.on("focusout", ({ within }) =>
+            within ? FormMessage.LeftControl({ isGone: true }) : FormMessage.LostFocus())
         }),
         submit: replaceable(submit, shared),
         reset: p.part("button", (b) => b.attr("type", "button").on("click", FormMessage.ClickedReset())),
@@ -672,7 +717,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
                 .attr("type", "text")
                 .disabled(saving)
                 .value(value)
-                .on("input", ({ value }) => FormMessage.ChangedField({ path, value }))
+                .on("input", ({ value }) => FormMessage.ChangedField({ path, value, typed: true }))
               return guides(path, validateOnBlur) ? control.on("blur", FormMessage.LeftField({ path })) : control
             })
           }
