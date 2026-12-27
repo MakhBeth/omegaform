@@ -9,6 +9,7 @@ import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
 import { formFor, FormMessage, type FormOptions, type ProviderTexts, type SaveWith } from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { builtins } from "./ui/inputs/index.ts"
+import { type TextInputs, textInputs } from "./ui/inputs/text.ts"
 import { type AnyTransFrom, isFrom, textsFrom, type TransFrom } from "./ui/trans-from.ts"
 import type { AnyRenderer, Builtins, Inputs, Merge, Overrides, Wrapper } from "./ui/renderer.ts"
 import { statusFor } from "./ui/status.ts"
@@ -50,9 +51,11 @@ interface Setup<Reg> {
   readonly errors: SummaryView | undefined
   readonly trans?: TransInput | undefined
   readonly provided?: ProviderTexts | undefined
+  /** Left out in `bare`: what isn't here isn't in the bundle either. */
+  readonly autoGen?: typeof autoGenFor | undefined
 }
 
-const componentsFor = <const Name extends string, T, E, A, R, Reg>(
+const partsFor = <const Name extends string, T, E, A, R, Reg>(
   name: Name,
   schema: Schema.Codec<T, E>,
   registry: Reg & Inputs,
@@ -61,7 +64,7 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
 ) => {
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
-  return {
+  const components = {
     /** The schema given to `make`, for `OmegaForm.read`. */
     schema,
     /**
@@ -118,23 +121,6 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
      */
     Input,
     /**
-     * Every field of the schema, with sections, rows and unions. It doesn't include `Errors`, `Status` or the submit
-     * button. A field it can't render, such as a record, is omitted with a console warning.
-     *
-     * A field excluded by `omit` or `pick` is still saved. If it is required and has no value in `initial`, no schema
-     * default and no `Input` elsewhere, it blocks submission.
-     *
-     * @example
-     * ```ts
-     * SupplierForm.AutoGen(h, {
-     *   omit: ["id"],
-     *   labelMap: { "people.name": "Full name" },
-     *   draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
-     * })
-     * ```
-     */
-    AutoGen: autoGenFor(name, made, draw, parts.classes),
-    /**
      * The error summary, with a link to each field rendered by `Input` or `AutoGen`. It receives focus after a failed
      * submission, unless focus moved elsewhere while the form was saving. Always render it right before the buttons,
      * even when there are no errors.
@@ -158,17 +144,48 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
      */
     Status: statusFor(name, made, parts.classes)
   }
+  return { components, made, draw }
 }
 
-type Components<Name extends string, T, E, A, R, Reg> = ReturnType<typeof componentsFor<Name, T, E, A, R, Reg>>
+type BareComponents<Name extends string, T, E, A, R, Reg> = ReturnType<
+  typeof partsFor<Name, T, E, A, R, Reg>
+>["components"]
+
+// Not an interface: a file that exports a form couldn't name it.
+type Generated<Name extends string, T, E, A, R> = {
+  /**
+   * Every field of the schema, with sections, rows and unions. It doesn't include `Errors`, `Status` or the submit
+   * button. A field it can't render, such as a record, is omitted with a console warning.
+   *
+   * A field excluded by `omit` or `pick` is still saved. If it is required and has no value in `initial`, no schema
+   * default and no `Input` elsewhere, it blocks submission.
+   *
+   * @example
+   * ```ts
+   * SupplierForm.AutoGen(h, {
+   *   omit: ["id"],
+   *   labelMap: { "people.name": "Full name" },
+   *   draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
+   * })
+   * ```
+   */
+  readonly AutoGen: ReturnType<typeof autoGenFor<Name, T, E, A, R>>
+}
+
+type Components<Name extends string, T, E, A, R, Reg, Full> =
+  & BareComponents<Name, T, E, A, R, Reg>
+  & (Full extends true ? Generated<Name, T, E, A, R> : unknown)
 
 type MakeOptions = {
   /** Where `trans` looks for labels first: with `"signup"`, the label for `name` is `signup.fields.name`. */
   readonly i18nNamespace?: string
 }
 
-/** `Needs` is what every form requires above it: the provider its texts come from, or nothing. */
-export interface Make<Reg, Needs = never> {
+/**
+ * `Needs` is what every form requires above it: the provider its texts come from, or nothing. `Full` is `false` in
+ * `bare`, whose forms have no `AutoGen`.
+ */
+export interface Make<Reg, Needs = never, Full = true> {
   /**
    * Creates the components for a form that saves on its own. Call it once, outside any `view`.
    *
@@ -189,7 +206,7 @@ export interface Make<Reg, Needs = never> {
        */
       readonly save: SaveWith<T, A, R>
     }
-  ): Components<Name, T, E, A, R | Needs, Reg>
+  ): Components<Name, T, E, A, R | Needs, Reg, Full>
   /**
    * Creates the components for a form that only validates: `Submitted` receives the decoded value. Call it once,
    * outside any `view`. To save, pass `save`.
@@ -203,7 +220,7 @@ export interface Make<Reg, Needs = never> {
     name: Name,
     schema: Schema.Codec<T, E>,
     options?: MakeOptions & { readonly save?: undefined }
-  ): Components<Name, T, E, T, Needs, Reg>
+  ): Components<Name, T, E, T, Needs, Reg, Full>
 }
 
 type LookOptions = {
@@ -250,17 +267,17 @@ type InputsOption<I> = {
 type NoInputs = { readonly inputs?: never }
 
 /** The settings that forms share. It never changes: `extend` returns a new one. */
-export interface Base<Reg, Needs = never> {
-  readonly make: Make<Reg, Needs>
-  readonly extend: Extend<Reg, Needs>
+export interface Base<Reg, Needs = never, Full = true> {
+  readonly make: Make<Reg, Needs, Full>
+  readonly extend: Extend<Reg, Needs, Full>
 }
 
 // Overloads, so the registry the compiler sees is the one passed. The ones with a provider only add it to `Needs`.
-export interface Extend<Reg, Needs = never> {
+export interface Extend<Reg, Needs = never, Full = true> {
   <const I extends Readonly<Record<string, AnyRenderer>>, P extends Component.Shared.Provider>(
     options: FromOptions<P> & InputsOption<I>
-  ): Base<Merge<Reg, I>, Component.Shared.Of<P>>
-  <P extends Component.Shared.Provider>(options: FromOptions<P> & NoInputs): Base<Reg, Component.Shared.Of<P>>
+  ): Base<Merge<Reg, I>, Component.Shared.Of<P>, Full>
+  <P extends Component.Shared.Provider>(options: FromOptions<P> & NoInputs): Base<Reg, Component.Shared.Of<P>, Full>
   /**
    * Creates another base from this one, for a group of forms that needs more. What is given later wins: key by key for
    * `trans`, `classes` and `inputs`, whole for `wrapper` and `errors`.
@@ -271,7 +288,7 @@ export interface Extend<Reg, Needs = never> {
    * export const adminForm = form.extend({ classes: { label: "font-medium" } }) // still in Italian
    * ```
    */
-  (options: BaseOptions & NoInputs): Base<Reg, Needs>
+  (options: BaseOptions & NoInputs): Base<Reg, Needs, Full>
   /**
    * Creates another base from this one, with more custom inputs. What is given later wins: key by key for `trans`,
    * `classes` and `inputs`, whole for `wrapper` and `errors`.
@@ -284,7 +301,7 @@ export interface Extend<Reg, Needs = never> {
    */
   <const I extends Readonly<Record<string, AnyRenderer>>>(
     options: BaseOptions & InputsOption<I>
-  ): Base<Merge<Reg, I>, Needs>
+  ): Base<Merge<Reg, I>, Needs, Full>
 }
 
 export interface Init {
@@ -323,25 +340,30 @@ export interface Init {
   ): Base<Merge<Builtins, I>>
 }
 
-const makeWith = <Reg>({
+const makeWith = <Reg, Full = true>({
+  autoGen,
   classes,
   errors = summaryWith(classes),
   provided,
   registry,
   trans,
   wrapper = wrapperWith(classes)
-}: Setup<Reg>): Make<Reg> =>
+}: Setup<Reg>): Make<Reg, never, Full> =>
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
     options?: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> | undefined }
-  ) =>
-    componentsFor(name, schema, registry, { wrapper, errors, classes }, {
+  ) => {
+    const { components, draw, made } = partsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
       provided,
       i18nNamespace: options?.i18nNamespace,
       save: options?.save
     })
+    const all = autoGen === undefined ? components : { ...components, AutoGen: autoGen(name, made, draw, classes) }
+    // SAFETY: `autoGen` is missing only in `bare`, where `Full` is `false`.
+    return all as Components<Name, T, E, A, R, Reg, Full>
+  }
 
 type AnyOptions = LookOptions & {
   readonly inputs?: Readonly<Record<string, AnyRenderer>>
@@ -360,20 +382,42 @@ const over = <Reg>(
   { classes, errors = setup.errors, inputs, trans, wrapper = setup.wrapper }: AnyOptions
 ) => ({
   ...textsOver(setup, trans),
+  autoGen: setup.autoGen,
   wrapper,
   errors,
   registry: { ...setup.registry, ...inputs },
   classes: { ...setup.classes, ...classes }
 })
 
-const baseWith = <Reg>(setup: Setup<Reg>): Base<Reg> => ({
-  make: makeWith(setup),
-  extend: (options: AnyOptions) => baseWith(over(setup, options))
+const baseWith = <Reg, Full = true>(setup: Setup<Reg>): Base<Reg, never, Full> => ({
+  make: makeWith<Reg, Full>(setup),
+  extend: (options: AnyOptions) => baseWith<Reg, Full>(over(setup, options))
 })
 
-const defaults: Setup<Builtins> = { registry: builtins, classes: {}, wrapper: undefined, errors: undefined }
+const nothing = { classes: {}, wrapper: undefined, errors: undefined }
 
-// Marked, so a bundler drops it from an app that only uses `init`.
+const defaults: Setup<Builtins> = { ...nothing, registry: builtins, autoGen: autoGenFor }
+
+// Marked, so a bundler drops the ones an app doesn't use.
 export const make: Make<Builtins> = /* @__PURE__ */ makeWith(defaults)
+
+/**
+ * A smaller base than the one of `init`: only the text inputs, and no `AutoGen`. The other inputs, with the parts of
+ * Effect UI they need, stay out of the bundle. Give it the ones your forms need: a field without an input for it
+ * doesn't compile. A date kept as text is drawn as text.
+ *
+ * @example
+ * ```ts
+ * // form.ts
+ * export const form = OmegaForm.bare.extend({ inputs: { number: amount } })
+ *
+ * // order.ts
+ * const OrderForm = form.make("OrderForm", Order)
+ * ```
+ */
+export const bare: Base<TextInputs, never, false> = /* @__PURE__ */ baseWith<TextInputs, false>({
+  ...nothing,
+  registry: textInputs
+})
 
 export const init: Init = (options: AnyOptions = {}) => baseWith(over(defaults, options))

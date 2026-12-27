@@ -48,6 +48,16 @@ PreferencesForm.Input(h, "marketing", { label: "Product updates" })
 
 If a group of forms needs more kinds, [extend the base](?path=/docs/omegaform-customization-shared-setup--docs).
 
+## Start with fewer inputs
+
+An app that draws only a few kinds of fields can start from `OmegaForm.bare` instead of `init`. It has the text inputs and no `AutoGen`, so the other inputs stay out of your bundle, with the parts of Effect UI they need. Add the inputs your forms use:
+
+```ts
+export const form = OmegaForm.bare.extend({ inputs: { number: amount, boolean: switchInput } })
+```
+
+A field without an input for it is a compile error. The built-in names are `number`, `boolean`, `radio` for one choice and `checkboxes` for several. TypeScript can't tell a date kept as text from any other text: without a `date` input, OmegaForm draws it as text and warns in the console.
+
 ## Override a built-in kind
 
 You can also replace a built-in input across the whole app, so that you don't have to ask for yours with `kind`. Pass the built-in key, such as `boolean: switchInput`, in `init`. See [Override kind](?path=/docs/omegaform-customization-override-kind--docs).

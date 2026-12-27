@@ -33,7 +33,9 @@ const textarea = renderer<string>((h, field) =>
 
 export type TextKind = "string" | "email" | "password" | "textarea" | "tel" | "url" | "search" | "color" | "unknown"
 
-export const textInputs: Pick<Builtins, TextKind> = {
+export type TextInputs = Pick<Builtins, TextKind>
+
+export const textInputs: TextInputs = {
   string: stringInput,
   email: inputOf("email", { ...typing, autocomplete: "email" }),
   password: inputOf("password", typing),
