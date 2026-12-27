@@ -9,7 +9,7 @@ const People = Schema.Struct({
     Schema.makeFilter((people) => new Set(people.map(({ name }) => name)).size === people.length || "a name twice")
   )
 })
-const validate = withoutUnfilled(validatorFor(People))
+const validate = withoutUnfilled(validatorFor(People), "leaveOut")
 const blank = { name: undefined, news: false }
 const ada = { name: "Ada", news: true }
 
@@ -28,5 +28,17 @@ describe("rows nobody filled in", () => {
       validate({ people: [ada, blank, ada] }),
       Result.fail([{ path: "people", message: "a name twice" }])
     )
+  })
+
+  it("are also the ones a rule names", () => {
+    const Guests = Schema.Struct({
+      people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, kind: Schema.Literals(["guest", "member"]) }))
+    })
+    const left = { name: undefined, kind: "guest" }
+    const member = { name: "Ada", kind: "member" }
+    const byRule = withoutUnfilled(validatorFor(Guests), ({ name }) => name === undefined)
+    assert.deepStrictEqual(byRule({ people: [left, member] }), Result.succeed({ people: [member] }))
+    const byNothing = withoutUnfilled(validatorFor(Guests), "leaveOut")
+    assert.isTrue(Result.isFailure(byNothing({ people: [left, member] })))
   })
 })

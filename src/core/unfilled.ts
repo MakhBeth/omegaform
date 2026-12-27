@@ -12,19 +12,26 @@ const isNothing = (value: unknown): boolean =>
   || (Array.isArray(value) && value.length === 0)
   || (isStruct(value) && Object.values(value).every(isNothing))
 
+type Row = Readonly<Record<string, unknown>>
+
+/** What `make` takes: every row with nothing in it, or also the ones a rule names. */
+export type UnfilledRows = "leaveOut" | ((row: Row) => boolean)
+
 /** Whether a row of fields has nothing in it. A box nobody ticked counts as nothing. */
-const isUnfilled = (row: unknown): boolean => isStruct(row) && isNothing(row)
+const isUnfilled = (row: unknown, rows: UnfilledRows): boolean =>
+  isStruct(row) && (isNothing(row) || (rows !== "leaveOut" && rows(row)))
 
 /**
  * Validates a draft without the rows nobody filled in. An error keeps the number its row has on the page, and what is
  * wrong with the list as a whole is found although a row is blank.
  */
-export const withoutUnfilled = <T, E extends { readonly path: string }>(validate: Validate<T, E>): Validate<T, E> =>
+export const withoutUnfilled =
+  <T, E extends { readonly path: string }>(validate: Validate<T, E>, unfilledRows: UnfilledRows): Validate<T, E> =>
   (draft) => {
     const kept = new Map<string, ReadonlyArray<number>>()
     const compact = (value: unknown, path: string): unknown => {
       if (Array.isArray(value)) {
-        const filled = value.map((row: unknown, index) => ({ row, index })).filter(({ row }) => !isUnfilled(row))
+        const filled = value.map((row: unknown, index) => ({ row, index })).filter(({ row }) => !isUnfilled(row, unfilledRows))
         if (filled.length < value.length) kept.set(path, filled.map(({ index }) => index))
         return filled.map(({ row }, index) => compact(row, child(path, String(index))))
       }
@@ -51,13 +58,17 @@ export const withoutUnfilled = <T, E extends { readonly path: string }>(validate
 /**
  * Takes the rows nobody filled in off the page. The last ones first, so that taking one out moves none of the others.
  */
-export const removeUnfilled = <E extends { readonly path: string }>(root: Node, session: Session<E>): Session<E> => {
+export const removeUnfilled = <E extends { readonly path: string }>(
+  root: Node,
+  session: Session<E>,
+  unfilledRows: UnfilledRows
+): Session<E> => {
   const { state } = session
   const unfilled = Object.keys(state.rowKeys)
     .flatMap((list) => indexPath(state.rowKeys, list) ?? [])
     .flatMap((list) =>
       rows(state, list)
-        .filter(({ path }) => isUnfilled(get(state.draft, path)))
+        .filter(({ path }) => isUnfilled(get(state.draft, path), unfilledRows))
         .map(({ index }) => ({ list, index }))
     )
     .reverse()
