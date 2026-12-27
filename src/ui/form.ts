@@ -273,6 +273,38 @@ const withFocus = (act: (focus: Focus) => Effect.Effect<unknown, never, Renderer
     Effect.as(Component.noop)
   )
 
+const opening = (root: Element) =>
+  "getAnimations" in root && "CSSAnimation" in globalThis
+    ? root.getAnimations({ subtree: true }).flatMap((animation) =>
+        animation instanceof CSSAnimation
+        && animation.animationName === "omega-form-open"
+        && animation.playState !== "finished"
+          ? [animation.finished]
+          : []
+      )
+    : []
+
+const focusSummary = (form: HTMLFormElement, id: string): Effect.Effect<void> => {
+  // No DOM in a test host.
+  if (!("getRootNode" in form)) return Effect.void
+  // SAFETY: the form is on the page, so its root is the document or a shadow root.
+  const page = form.getRootNode() as Document | ShadowRoot
+  const target = page.getElementById(id)
+  if (target === null) return Effect.void
+  const animations = Node.prototype.contains.call(form, target)
+    ? opening(form)
+    : [...opening(form), ...opening(target)]
+  if (animations.length === 0) return Effect.sync(() => target.focus())
+  const before = page.activeElement
+  return Effect.promise(() => Promise.allSettled(animations)).pipe(
+    Effect.andThen(Effect.sync(() => {
+      if (!target.isConnected || target.childElementCount === 0) return
+      const { activeElement, body } = form.ownerDocument
+      if (page.activeElement === before || activeElement === null || activeElement === body) target.focus()
+    }))
+  )
+}
+
 // With a summary on the page people land on it, and its entries take them to each field.
 const FocusErrors = Command.make(
   "OmegaForm.focusErrors",
@@ -284,12 +316,9 @@ const FocusErrors = Command.make(
           Effect.andThen(FormFocusInvalid.make({ ref: Root }).effect)
         )
       : Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
-          Effect.map(Option.map((form) => {
-            // No DOM in a test host.
-            if (!("getRootNode" in form)) return
-            // SAFETY: the form is on the page, so its root is the document or a shadow root.
-            const page = form.getRootNode() as Document | ShadowRoot
-            page.getElementById(summary)?.focus()
+          Effect.flatMap(Option.match({
+            onNone: () => Effect.void,
+            onSome: (form) => focusSummary(form, summary)
           })),
           Effect.as(Component.noop)
         )

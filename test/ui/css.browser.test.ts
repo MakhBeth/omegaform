@@ -575,7 +575,9 @@ it("a custom summary", async () => {
 
 it("the ring of the summary", async () => {
   styles()
-  expectRing(mark(await failed(), "summary"))
+  const first = mark(await failed(), "summary")
+  await expect.poll(() => document.activeElement).toBe(first)
+  expectRing(first)
   await cleanups.pop()?.()
   const form = await mount([text])
   find(form, "input").focus()
@@ -754,23 +756,32 @@ it("an error and the summary fade in once", async () => {
   expect(started).toEqual(["error", "errors"])
 })
 
-it("an error opens from no height", async () => {
+it("an error and the summary open from no height, and the summary does not reopen on blur", async () => {
   styles()
   const form = await mount([text])
-  const opened = new Map<string, number>()
+  const opened: Array<[string, number]> = []
   form.addEventListener("animationstart", ({ animationName, target }) => {
     if (animationName !== "omega-form-open" || !(target instanceof HTMLElement)) return
     for (const animation of target.getAnimations()) {
       animation.pause()
       animation.currentTime = 0
     }
-    opened.set(target.dataset.omegaForm ?? "", target.getBoundingClientRect().height)
+    opened.push([target.dataset.omegaForm ?? "", target.getBoundingClientRect().height])
     expect.soft(look(target).overflowY).toBe("clip")
     for (const animation of target.getAnimations()) animation.finish()
   })
   await save.click()
-  await expect.poll(() => Object.fromEntries(opened)).toEqual({ error: 0 })
+  const summary = mark(form, "summary")
+  await expect.poll(() => document.activeElement).toBe(summary)
+  expect(opened).toHaveLength(2)
+  expect(Object.fromEntries(opened)).toEqual({ error: 0, summary: 0 })
   expect(mark(form, "error").getBoundingClientRect().height).toBeGreaterThan(10)
+  expect(summary.getBoundingClientRect().height).toBeGreaterThan(50)
+  await userEvent.click(find(summary, "a"))
+  await expect.poll(() => document.activeElement).toBe(find(form, "input"))
+  await frame()
+  await frame()
+  expect(opened).toHaveLength(2)
 })
 
 it("the summary is all on the screen once open", async () => {
