@@ -10,6 +10,7 @@ What TypeScript and oxlint do not check. For the rest, follow the types and run 
 - **What forms share:** Set `trans`, `classes`, `inputs`, `wrapper` and `errors` once in a single module with `OmegaForm.init`, then create forms with `make` on the base it returns. If a group of forms needs more settings, call `extend` on that base, not a second `init`. Use `OmegaForm.make` for a form that shares nothing: it ignores the settings of `init`.
 - **Saving:** Put saving in `save`, not in the page. Always finish with success or `Rejected`. Set a timeout on every request.
 - **Success message:** Keep a `role="status"` element on the page even when empty. Clear it on each submit. If you replace the form, move focus to the confirmation.
+- **Unsaved changes:** Put one `OmegaForm.Leaving` in the app's layout, around the pages, and nothing in the pages. Pass `askBeforeLeaving: false` to forms with nothing to lose, such as a search. A dialog with a form needs its own `Leaving`. Set `closing` back to `false` on `Stayed`. Write buttons that say what happens ("Keep editing", "Discard changes"), not "OK" and "Cancel".
 - **Another record or version:** Change `key` on `Form`. A new `initial` alone does nothing.
 - **When people cannot edit:** Show values as text, not a disabled form.
 - **Reset or clear button:** Do not add one. People rarely need it and may lose their work by mistake. Add one only for a strong reason, such as "Start a new ticket" on a form copied from another ticket.

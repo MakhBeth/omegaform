@@ -20,6 +20,8 @@ export default defineMain({
         ["Text types", "Numbers", "Step buttons", "Choices", "Dates and times", "Hints and tips"],
         "Rows and branches",
         ["Arrays", "Unions"],
+        "QOL",
+        ["Leaving", "Persistence (WIP)"],
         "AutoGen",
         [
           "Basics",

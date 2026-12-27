@@ -28,6 +28,7 @@ import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.t
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
+import { LeavingKey } from "./unsaved.ts"
 
 // `Schema.TemplateLiteral` says the same, and adds 1.2 kB gzipped to every app.
 const isErrorKey = (key: string): key is `${string}.errors.${string}` => key.includes(".errors.")
@@ -81,6 +82,11 @@ export type FormProps<E> = {
   readonly from?: Posted | undefined
   /** The messages of this form. They go over the `trans` of `init` and `extend`, one message at a time. */
   readonly trans?: TransInput | undefined
+  /**
+   * `false` for a form with nothing to lose, such as a search: a `Leaving` above it doesn't ask for its changes, and
+   * discarding leaves it alone.
+   */
+  readonly askBeforeLeaving?: boolean | undefined
 }
 
 export type FieldPart = {
@@ -191,6 +197,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   SubmittedForm: {},
   ClickedReset: {},
   ClickedClear: {},
+  DiscardedChanges: {},
   ShownSaving: { value: Schema.Unknown },
   Saved: { result: Schema.Unknown },
   Refused: { errors: Errors }
@@ -204,6 +211,8 @@ const FormModel = Schema.Struct({
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
   rejected: Errors,
+  /** The last save was refused, even without errors to show. */
+  refused: Schema.Boolean,
   /** The paths, with row keys, left out without a value when the last submit stopped. */
   missing: Schema.Array(Schema.String),
   removed: Schema.UndefinedOr(Schema.Struct({ path: Schema.String, row: Schema.Finite, left: Schema.Finite }))
@@ -486,7 +495,17 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
 
+  const restarted = (session: Session<ValidationIssue>) => ({
+    session,
+    sent: undefined,
+    rejected: [],
+    refused: false,
+    missing: [],
+    removed: undefined
+  })
+
   const props: Schema.Codec<FormProps<E>> = Schema.Struct({
+    askBeforeLeaving: Schema.optional(Schema.Boolean),
     initial: Schema.optional(Schema.declare((_): _ is Initial<E> => true)),
     from: Schema.optional(Schema.declare((_): _ is Posted => true)),
     trans: Schema.optional(Schema.declare((_): _ is TransInput => true))
@@ -498,12 +517,25 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     model: FormModel,
     message: FormMessage,
     events: Events,
-    // SAFETY: only `provided.trans` looks at what it reads. Without `provided`, `reads` isn't even there.
-    reads: (provided?.reads ?? {}) as ProviderTexts["reads"],
     shares: {
       value: ({ collected, model, props, reads }): Shared => share(model, collected, props, reads),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
+    },
+    reads: {
+      // SAFETY: only `provided.trans` looks at `shared`. Without `provided`, it isn't even there.
+      ...(provided?.reads ?? {}) as ProviderTexts["reads"],
+      leaving: {
+        provider: LeavingKey,
+        optional: true,
+        report: ({ refused, saving, session }, { askBeforeLeaving = true }, id) => ({
+          form: id("form"),
+          dirty: askBeforeLeaving && isDirty(session.state),
+          saving: askBeforeLeaving && saving,
+          refused: askBeforeLeaving && refused
+        }),
+        onChange: () => FormMessage.DiscardedChanges()
+      }
     },
     restore: false
   }).make({
@@ -513,6 +545,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       saving: false,
       sent: undefined,
       rejected: $.props.from?.rejected ?? [],
+      refused: false,
       missing: [],
       removed: undefined
     }),
@@ -578,7 +611,15 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           )
         }
         if (save === undefined) return next.emit(submitted({ result: value.value }))
-        return $.evolve({ session, saving: true, sent: session.state, rejected: [], missing, removed: undefined })
+        return $.evolve({
+          session,
+          saving: true,
+          sent: session.state,
+          rejected: [],
+          refused: false,
+          missing,
+          removed: undefined
+        })
           .run(FocusSubmit.make().pipe(Command.map(() => FormMessage.ShownSaving({ value: value.value }))))
       },
       // Saves only now, so even an immediate refusal finds the focus on the button.
@@ -588,22 +629,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           onSuccess: (result) => FormMessage.Saved({ result }),
           onFailure: ({ errors }) => FormMessage.Refused({ errors })
         })),
-      ClickedReset: ($) =>
-        $.evolve({
-          session: resetSession($.model.session),
-          sent: undefined,
-          rejected: [],
-          missing: [],
-          removed: undefined
-        }),
-      ClickedClear: ($) =>
-        $.evolve({
-          session: clearSession(root, $.model.session),
-          sent: undefined,
-          rejected: [],
-          missing: [],
-          removed: undefined
-        }),
+      ClickedReset: ($) => $.evolve(restarted(resetSession($.model.session))),
+      DiscardedChanges: ($) =>
+        $.props.askBeforeLeaving === false ? $.model : $.evolve(restarted(resetSession($.model.session))),
+      ClickedClear: ($) => $.evolve(restarted(clearSession(root, $.model.session))),
       Saved: ($, { result }) => {
         const { sent, session } = $.model
         return $.evolve({
@@ -613,9 +642,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         }).emit(submitted({ result }))
       },
       Refused: ($, { errors }) => {
-        const rejected = $.model.sent === undefined ? [] : errors
+        const refused = $.model.sent !== undefined
+        const rejected = refused ? errors : []
         const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
-        return $.evolve({ saving: false, sent: undefined, rejected }).run(FocusRejected.make({ summary }))
+        return $.evolve({ saving: false, sent: undefined, rejected, refused }).run(FocusRejected.make({ summary }))
       }
     },
     parts: (p, model): FormParts<T, E> => {
