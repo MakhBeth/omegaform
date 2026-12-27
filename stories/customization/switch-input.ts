@@ -7,6 +7,8 @@ export const switchInput = OmegaForm.renderer<boolean>((h, f) =>
     Switch(h, {
       props: {
         checked: f.value === true,
+        // Adds the hidden input that a post without JavaScript sends.
+        name: f.attrs.name,
         disabled: f.attrs.disabled !== undefined,
         readOnly: f.attrs.readonly !== undefined
       },

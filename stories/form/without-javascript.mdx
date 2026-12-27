@@ -1,4 +1,4 @@
-import { Meta } from "@storybook/addon-docs/blocks"
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
 
 <Meta title="OmegaForm/Form/Without JavaScript" />
 
@@ -76,21 +76,25 @@ This only applies to the post. A secret in `initial` goes to the page like any o
 
 ## What each input does
 
+<Markdown>{`
 | Input | Without JavaScript |
 | --- | --- |
 | Text, email, password, textarea, tel, url, search | Works |
-| `number` | Works, with `.` or `,`. The − and + buttons do nothing |
-| `range` | Works, but the number next to it doesn't move. One without a value sends the middle |
-| `color` | Works. One without a value sends black |
-| `boolean`, `checkboxes`, `radio`, `select` | Work. × does nothing: a radio can't be taken back |
-| `date` | Works, in three parts: `born.day`, `born.month`, `born.year` |
-| `time` | Works, with the same texts, such as `9pm` |
-| `autocomplete` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use `select` |
-| `autocompletemultiple` | Keeps the values it was drawn with, and takes one more, typed exactly. Use `checkboxes` |
-| `multiple` | Keeps the values it was drawn with. Use `checkboxes` |
+| \`number\` | Works, with \`.\` or \`,\`. The − and + buttons do nothing |
+| \`range\` | Works, but the number next to it doesn't move. One without a value sends the middle |
+| \`color\` | Works. One without a value sends black |
+| \`boolean\`, \`checkboxes\`, \`radio\`, \`select\` | Work. × does nothing: a radio can't be taken back |
+| \`date\` | Works, in three parts: \`born.day\`, \`born.month\`, \`born.year\` |
+| \`time\` | Works, with the same texts, such as \`9pm\` |
+| \`autocomplete\` | A text input without suggestions, which takes the exact value of an option. Where the label is another text, use \`select\` |
+| \`autocompletemultiple\` | Keeps the values it was drawn with, and takes one more, typed exactly. Use \`checkboxes\` |
+| \`multiple\` | Keeps the values it was drawn with. Use \`checkboxes\` |
 | Rows and sections | What is drawn is read. The buttons that add and remove do nothing |
 | A union | Choosing another branch and submitting draws the fields of that branch, with their errors |
+`}</Markdown>
 
 Radio buttons use their field's name, such as `plan`. Previously, they used a generated name, `<id>-choice`: update any test or script that looks for it.
 
 A renderer of your own works when it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input where the post alone wouldn't say enough, such as for an unticked box.
+
+A control built with `<button>`, like Effect UI's `Switch`, submits nothing on its own. Pass `name: field.attrs.name` to `Switch` so it adds a hidden input with its value. It needs JavaScript to toggle: keep the built-in checkbox if the field must be editable without JavaScript.
