@@ -95,6 +95,8 @@ You might expect the `view` to receive `isRefused`, `hasError`, or a similar pro
 - **CSS already knows.** Every error must be on screen where people can read it, and `:has()` sees everything on screen.
 - **A prop hides a problem.** Suppose the server refuses with an empty path and the form has no `Errors`. The CSS rule above matches nothing, and people see nothing either: they press the button and don't know the save failed. A prop would hide "Saved" and make the code look right, yet people still wouldn't know why. To fix this, add `Errors`, even in a small form.
 
+We did warn you: we're biased and customer-centric :P
+
 ## Full code
 
 <Source of={FormStories.Refused} />
