@@ -1,0 +1,68 @@
+import { Canvas, Markdown, Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import * as RowsStories from "./rows.stories.ts"
+
+<Meta title="OmegaForm/Rows and branches/Empty rows" />
+
+# Empty rows
+
+People add a row, change their mind and save. If the row has a required field, the form shows an error. They have to remove the row. With `omitUnfilledRows: "all"`, the form saves without it:
+
+```ts
+const TeamForm = OmegaForm.make("TeamForm", Team, { omitUnfilledRows: "all" })
+```
+
+Here is the same form without the option, then with it. Both start with Ada and two empty rows. Press **Save** in each one. The first shows errors on the empty rows. The second saves only Ada.
+
+<Canvas of={RowsStories.Unfilled} sourceState="none" />
+
+## What counts as empty
+
+A row is empty when nothing is entered or chosen in it:
+
+<Markdown>{`
+| Row | Empty? |
+|---|---|
+| \`{ name: "", email: "" }\` | Yes |
+| \`{ name: "Grace", email: "" }\` | No, so the form asks for the email |
+| An empty required name and an unticked checkbox | Yes |
+| Only an unticked checkbox | No, because the row is already valid |
+| The "No" option in a choice | No, because it is an answer |
+| An empty required name and \`kind: "guest"\` from a schema default | Yes, until people choose another kind |
+| An empty required name and \`kind: "guest"\` from \`initial\` | No, so the form asks for the name |
+`}</Markdown>
+
+A default that is different each time, such as a generated id, counts as entered.
+
+## Choose the lists
+
+`"all"` applies to every list of structs in the form, including lists inside a row. To choose the lists, write their names:
+
+```ts
+const Phone = Schema.Struct({ number: Schema.NonEmptyString })
+const Person = Schema.Struct({ name: Schema.NonEmptyString, phones: Schema.Array(Phone) })
+const Team = Schema.Struct({ people: Schema.Array(Person) })
+
+const TeamForm = OmegaForm.make("TeamForm", Team, { omitUnfilledRows: ["people.phones"] })
+```
+
+Now the form leaves out an empty phone, but still asks for the name of an empty person. A list name that doesn't point to a list of structs won't compile. A person with only empty phones is empty too. With `["people"]`, the form leaves out the whole person.
+
+## When empty rows are removed
+
+- If something else is wrong, the empty rows stay on the page. The errors still match the row numbers people see
+- If everything else is valid, the empty rows are removed from the page. The form saves the other rows
+
+[`OmegaForm.read`](?path=/docs/omegaform-form-without-javascript--docs) uses the same option. A form without JavaScript saves the same rows, except when the browser sends a value nobody chose:
+
+- An unticked checkbox counts as "No" if its schema accepts `null` or a missing value
+- A `range` without a value sends the middle of the range, such as `50`
+- A `color` without a value sends black, `#000000`
+
+A row with one of these values isn't empty, so it stays. If something required is missing in that row, people see an error. [Without JavaScript](?path=/docs/omegaform-form-without-javascript--docs) lists what each input sends.
+
+If your service rejects the rows, the returned page keeps the empty rows. It shows each error on the right row.
+
+## Full code
+
+<Source of={RowsStories.Unfilled} />

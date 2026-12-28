@@ -13,5 +13,9 @@ const theme = (base: "light" | "dark") =>
 addons.setConfig({ selectedPanel: "storybook/docs/panel" })
 
 addons.register("omegaform/theme", (api) => {
-  onScheme(addons.getChannel(), (scheme) => api.setOptions({ theme: theme(scheme) }))
+  onScheme(addons.getChannel(), (scheme) => {
+    // The logo is an image: it reads its scheme from here, not from the theme.
+    document.documentElement.style.colorScheme = scheme
+    api.setOptions({ theme: theme(scheme) })
+  })
 })

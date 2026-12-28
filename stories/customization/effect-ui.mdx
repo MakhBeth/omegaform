@@ -29,6 +29,18 @@ Appointment.Input(h, "visit", { kind: "calendar", label: "Date of visit" })
 - `focusout` calls `f.blur()` only when focus leaves the calendar (`!within`)
 - `f.wrap` adds the label, hint, error and tip around it
 
+## Load the calendar only when a form needs it
+
+`Calendar` adds 14 kB to your page, even for people who never see it. Put the calendar component in its own file and load it with `Component.lazy`, so it loads only the first time a form renders it:
+
+```ts
+const Month = Component.lazy("Month", () => import("./calendar-month.ts").then((module) => module.Month))
+```
+
+Pass a `fallback` to `Month`: people see it while the calendar loads, or if it fails to load. Here, it is a plain date input, so they can still answer.
+
+The [lazy-kit-in-renderer](?path=/docs/omegaform-linting-wrappers-and-renderers--docs) rule tells you which primitives are worth lazy-loading.
+
 ## Full code
 
 <Source of={CustomizationStories.EffectUi} />

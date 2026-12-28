@@ -3,6 +3,7 @@ import { Case } from "effect/ui/testing"
 import "../../src/ui/omega-form.css"
 import "../form/form.css"
 import * as arrays from "./arrays.ts"
+import * as unfilled from "./unfilled.ts"
 import * as unions from "./unions.ts"
 
 // The sidebar lists the MDX pages: a story opens from its own link.
@@ -24,6 +25,8 @@ const withCode = (story: StoryObj, file: string): StoryObj => ({
 export const Team = withCode(caseStory(Case.make(arrays.TeamPage, { story: {} }).story), "./arrays.ts")
 
 export const Links = withCode(caseStory(Case.make(arrays.ProfilePage, { story: {} }).story), "./arrays.ts")
+
+export const Unfilled = withCode(caseStory(Case.make(unfilled.UnfilledPage, { story: {} }).story), "./unfilled.ts")
 
 export const Pet = withCode(caseStory(Case.make(unions.OwnerPage, { story: {} }).story), "./unions.ts")
 

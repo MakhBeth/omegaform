@@ -46,6 +46,57 @@ const italian: OmegaForm.Messages = {
 }
 ```
 
+## Hide "Saved" after a refusal
+
+People save, and the page shows "Saved". They save again without changing anything, and the server refuses. "Saved" must go away. CSS handles this because `Errors` is empty when there is nothing to fix:
+
+```css
+form:has([data-omega-form="summary"]:not(:empty)) .saved {
+  display: none;
+}
+```
+
+```ts
+view: ({ isDirty, root, saving, submit }) =>
+  root(h.form).children(
+    // …
+    SignupForm.Errors(h),
+    submit(h.button).children("Sign up"),
+    SignupForm.Status(h),
+    h.div.attr("role", "status").children(
+      hasSaved && !isDirty && !saving ? h.p.attr("class", "saved").children("Saved") : null
+    )
+  )
+```
+
+Keep `hasSaved` in your page model and set it to `true` on `Submitted`. The rule hides "Saved" for schema errors too. If "Saved" is outside the form, put `:has()` on an element that contains both.
+
+### With Tailwind
+
+You don't need the CSS rule. Add `group` to the form and `group-has-[…]:hidden` to the "Saved" message:
+
+```ts
+root(h.form.attr("class", "group")).children(
+  // …
+  h.div.attr("role", "status").children(
+    hasSaved && !isDirty && !saving
+      ? h.p.attr("class", "group-has-[[data-omega-form=summary]:not(:empty)]:hidden").children("Saved")
+      : null
+  )
+)
+```
+
+If the "Saved" message is outside the form, add `group` to an element that contains both.
+
+## Why not a prop like `isRefused` or `hasError`?
+
+You might expect the `view` to receive `isRefused`, `hasError`, or a similar prop. We leave it out on purpose:
+
+- **CSS already knows.** Every error must be on screen where people can read it, and `:has()` sees everything on screen.
+- **A prop hides a problem.** Suppose the server refuses with an empty path and the form has no `Errors`. The CSS rule above matches nothing, and people see nothing either: they press the button and don't know the save failed. A prop would hide "Saved" and make the code look right, yet people still wouldn't know why. To fix this, add `Errors`, even in a small form.
+
+We did warn you: we're biased and customer-centric :P
+
 ## Full code
 
 <Source of={FormStories.Refused} />

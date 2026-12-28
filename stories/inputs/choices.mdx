@@ -39,6 +39,14 @@ A `Schema.Boolean` starts at `false`. This is right for a checkbox, but with `ki
 visa: Schema.Literals([true, false])
 ```
 
+## Loading
+
+`autocomplete`, `autocompletemultiple` and `multiple` need more code than the others. That code isn't part of your page: it loads the first time a form renders one of them, as long as your bundler splits dynamic imports into separate files, as Vite does.
+
+- While it loads, people see a locked select with the current value. If they submit the form, the value goes with it
+- If it fails to load (for example, because the connection drops), people can still answer: they get a `select`, or `checkboxes` for multiple values
+- On a server-rendered page, there is nothing to set up: the HTML already includes the full control
+
 ## Keys
 
 - In an autocomplete, Enter picks the highlighted option. Once the list is closed, Enter submits the form. Escape closes the list first, then empties the field. In an autocomplete with several values, Escape only closes the list

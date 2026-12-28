@@ -1,4 +1,4 @@
-import { Array as Arr, Console, Effect, Equal, Option, pipe, Predicate, Schema } from "effect"
+import { Array as Arr, Console, Effect, Equal, Option, pipe, Predicate, Result, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
@@ -36,6 +36,15 @@ import {
   unfilled
 } from "../core/state.ts"
 import { isErrorKey, mergeTrans, resolveTrans, type Trans, type TransInput } from "../core/trans.ts"
+import {
+  errorsOnPage,
+  type Filled,
+  isKept,
+  keepOnly,
+  onPage,
+  type UnfilledRows,
+  withoutUnfilled
+} from "../core/unfilled.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { type Classes, marked, replaceable } from "./classes.ts"
 import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
@@ -443,6 +452,7 @@ export type FormOptions<T, E, A, R> = Texts & {
   readonly save?: SaveWith<T, A, R> | undefined
   readonly followInitial?: FollowInitial<T, E, A> | undefined
   readonly provided?: ProviderTexts | undefined
+  readonly omitUnfilledRows?: UnfilledRows | undefined
 }
 
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
@@ -454,7 +464,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   const { followInitial = false, provided, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
-  const decoder = decoderFor(issuesFor(schema))
+  const { omitUnfilledRows: lists } = options
+  const validate = issuesFor(schema)
+  // Kept by draft, so the page loses the same rows as the value.
+  const omission = decoderFor<Filled, never>((draft) => Result.succeed(withoutUnfilled(root, draft, lists)))
+  const decoder = decoderFor((draft) =>
+    Result.flatMap(omission.check(draft), ({ draft: filled, kept }) => errorsOnPage(validate(filled), kept))
+  )
   const readField = fieldReaderFor(root, options)
   const Events = UiSchema.TaggedEnum({ Submitted: { value: Schema.declare((_): _ is A => true) } })
 
@@ -463,8 +479,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     // Otherwise every edit of a valid form would walk the whole draft for nothing.
     if (!mayLeaveOut(collected)) return []
     const fields = fieldsIn(state, collected)
+    const { kept } = Result.getOrThrow(omission.check(state.draft))
     return unfilled(root, state, isOutIn(collected))
-      .filter((path) => !fields.some((field) => contains(field.path, path)))
+      .filter((path) => isKept(kept, path) && !fields.some((field) => contains(field.path, path)))
       .map((path) => rowPath(state.rowKeys, path))
   }
 
@@ -536,6 +553,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   // SAFETY: `result` is what `save` succeeded with. Without `save`, `A` is `T`.
   const submitted = ({ result }: { readonly result: unknown }) => Events.Submitted({ value: result as A })
+
+  const rejectedIn = ({ kept, rejected = [] }: Partial<Posted> = {}) =>
+    kept === undefined ? rejected : rejected.map((error) => ({ ...error, path: onPage(kept, error.path) }))
 
   type Start = Pick<typeof FormModel.Type, "session" | "newer" | "starts" | "typing">
 
@@ -620,7 +640,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       isPosted: $.props.from !== undefined,
       saving: false,
       sent: undefined,
-      rejected: $.props.from?.rejected ?? [],
+      rejected: rejectedIn($.props.from),
       refused: false,
       missing: [],
       removed: undefined,
@@ -684,8 +704,19 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       },
       SubmittedForm: ($) => {
         if ($.model.saving) return $.model
+        if (lists) {
+          // A default may have changed since this draft was last checked, even by another form.
+          omission.forget($.model.session.state.draft)
+          decoder.forget($.model.session.state.draft)
+        }
         const missing = missingIn($.model.session.state, $.collected)
-        const { session, value } = trySubmit(decoder, $.model.session, missing.length > 0)
+        const tried = trySubmit(decoder, $.model.session, missing.length > 0)
+        // Only a valid draft loses its blank rows on the page: the errors of `save` name the rows it got.
+        const { state } = tried.session
+        const session = Option.isSome(tried.value)
+          ? { ...tried.session, state: keepOnly(state, Result.getOrThrow(omission.check(state.draft))) }
+          : tried.session
+        const { value } = tried
         const next = $.evolve({ session, missing, removed: undefined })
         if (Option.isNone(value)) {
           return next.run(
@@ -693,7 +724,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
             LogMissing.make({ form: name, names: Arr.dedupe(missing.map(nameOf)) })
           )
         }
-        if (save === undefined) return next.emit(submitted({ result: value.value }))
+        if (save === undefined) {
+          // Enter in a row left out takes the focus away with it.
+          const result = submitted({ result: value.value })
+          return lists
+            ? $.evolve({ session, missing, rejected: [], removed: undefined }).run(FocusSubmit.make()).emit(result)
+            : next.emit(result)
+        }
         return $.evolve({
           session,
           saving: true,

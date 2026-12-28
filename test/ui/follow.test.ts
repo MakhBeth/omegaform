@@ -232,3 +232,45 @@ layer(Layer.mergeAll(TestHost.layer(), SaveSettings.layer), { buildPerTest: true
       yield* play.expect(summary).toHaveText(/Out of date/)
     }))
 })
+
+const Crew = Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString })) })
+
+class SaveCrew extends Command.Service<SaveCrew>()("SaveCrew", { success: Crew, error: OmegaForm.Rejected }) {
+  static readonly layer = this.toLayer(() => Effect.succeed({ people: [{ name: "ADA" }] }))
+}
+
+const CrewForm = OmegaForm.init().make("CrewForm", Crew, {
+  omitUnfilledRows: "all",
+  save: () => SaveCrew.make(),
+  followInitial: (crew) => crew
+})
+
+const CrewPage = Html.component({ name: "CrewPage", model: Schema.Null, message: Schema.Never }).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    CrewForm.Form(h, {
+      props: { initial: { people: [{ name: "ada" }] } },
+      view: ({ array, isDirty, root, submit }) => {
+        const people = array("people")
+        return root(h.form).children(
+          people.rows.map((row) => row.root(h.div).children(CrewForm.Input(h, `${row.path}.name`))),
+          people.add(h.button).children("Add"),
+          h.output(`${people.rows.length} ${isDirty}`),
+          submit(h.button).children("Save")
+        )
+      }
+    })
+})
+
+layer(Layer.mergeAll(TestHost.layer(), SaveCrew.layer), { buildPerTest: true })("with omitUnfilledRows", (it) => {
+  it.effect("the answer is taken once the empty row is gone", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(CrewPage, {})
+      yield* play.click(button("Add"))
+      yield* play.expect(output).toHaveText("2 true")
+      yield* play.click(button("Save"))
+      yield* play.expect(name).toHaveValue("ADA")
+      yield* play.expect(output).toHaveText("1 false")
+    }))
+})
