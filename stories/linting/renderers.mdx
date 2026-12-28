@@ -61,3 +61,23 @@ OmegaForm.renderer<number>((h, f) => f.wrap(Stars(h, { props: { attrs: f.attrs }
 ```
 
 If a renderer doesn't use `f.wrap`, it has to use `f.label`, `f.id`, `f.hintId`, `f.errorId` and `f.tipId`. In this case, OmegaForm doesn't draw the label, the hint, the error and the tip for you.
+
+## lazy-kit-in-renderer
+
+Warning. The larger primitives in `effect/ui/kit`, such as `Combobox`, `Select` and `Calendar`, add 10 to 30 kB to your page. If a renderer file imports one, everyone downloads it, even people who never see that field.
+
+```ts
+// Wrong
+import { Calendar } from "effect/ui/kit"
+
+const calendar = OmegaForm.renderer<string>((h, f) => f.wrap(Calendar(h, { /* … */ })))
+
+// Right: `Month` draws the calendar, in its own file
+const Month = Component.lazy("Month", () => import("./calendar-month.ts").then((module) => module.Month))
+
+const calendar = OmegaForm.renderer<string>((h, f) =>
+  f.wrap(Month(h, { props: { attrs: f.attrs }, fallback: () => f.control(h.input) }))
+)
+```
+
+The rule skips small primitives, such as `Switch`. For a full example, see [Effect UI](?path=/docs/omegaform-customization-effect-ui--docs).
