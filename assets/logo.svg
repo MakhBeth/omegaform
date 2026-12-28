@@ -8,6 +8,11 @@
     :root:target { --cursor-repeat: 0; }
     .cursor { animation: blink 1.06s step-end var(--cursor-repeat); }
     @keyframes blink { 50% { opacity: 0; } }
+    @media (prefers-color-scheme: dark) {
+      [fill="#000000"] { fill: #ffffff; }
+      [fill="#ffffff"] { fill: #000000; }
+      [stroke="#000000"] { stroke: #ffffff; }
+    }
   </style>
   <g>
     <rect x="3.5" y="3.749" width="630.61" height="210.034" rx="56.5" fill="#ffffff" stroke="#000000" stroke-width="7"/>
