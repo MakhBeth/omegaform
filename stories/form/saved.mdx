@@ -69,6 +69,8 @@ The function gets what `save` succeeded with, then the value that was sent, and 
 
 An edit can slip in right after submitting, before the fields are disabled. It stays, and the form ignores the response from that submit, so the server may reject the next save as out of date.
 
+Keep values that change on their own, like a live price, out of the form and show them next to it. A form is for user input, and a `write` during a save can cause the next one to be rejected.
+
 A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.
 
 With `followInitial: true`, people can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Finish `save` only after the page has read them, or give the function.
