@@ -24,10 +24,13 @@ export { Rejected } from "./ui/form.ts"
 export { Leaving, type LeavingParts } from "./ui/leaving.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
+  AnyRenderer,
   Attrs,
+  Builtins,
   ControlAttributes,
   Field,
   InputMessage,
+  Merge,
   Numeric,
   NumberOptions,
   Renderer,
@@ -160,7 +163,10 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   }
 }
 
-type Components<Name extends string, T, E, A, R, Reg> = ReturnType<typeof componentsFor<Name, T, E, A, R, Reg>>
+// An interface, so that the declarations of an app name it instead of the internal types inside it.
+/** What `make` returns. */
+export interface Components<Name extends string, T, E, A, R, Reg>
+  extends ReturnType<typeof componentsFor<Name, T, E, A, R, Reg>> {}
 
 type MakeOptions = {
   /** Where `trans` looks for labels first: with `"signup"`, the label for `name` is `signup.fields.name`. */
