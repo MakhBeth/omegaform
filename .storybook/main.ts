@@ -19,7 +19,7 @@ export default defineMain({
         "Inputs",
         ["Text types", "Numbers", "Step buttons", "Choices", "Dates and times", "Hints and tips"],
         "Rows and branches",
-        ["Arrays", "Unions"],
+        ["Arrays", "Empty rows", "Unions"],
         "QOL",
         ["Leaving", "Persistence (WIP)"],
         "AutoGen",

@@ -76,7 +76,7 @@ export const leavesOut = ({ omit = [], pick }: Selection) => (name: string, node
   ))
 
 /** Whether the first rows of a list differ from the others, as in a tuple with a rest. */
-const isMixed = (node: Node): boolean =>
+export const isMixed = (node: Node): boolean =>
   node.type === "array" && node.elements.some(({ ast }) => ast !== node.rest?.ast)
 
 const hasOwnTags = ({ branches }: UnionNode): boolean => {

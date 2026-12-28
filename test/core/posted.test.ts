@@ -440,3 +440,60 @@ describe("a post nobody should trust", () => {
     assert.isBelow(performance.now() - before, 3000)
   })
 })
+
+describe("rows nobody filled in", () => {
+  const schema = Schema.Struct({
+    people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, age: Schema.Finite }))
+  })
+  const row = (index: number, name: string, age: string): Pairs => [
+    [`people.${index}.name`, name],
+    [`people.${index}.age`, age]
+  ]
+
+  it("are errors, unless the form leaves them out", () => {
+    const data = post(...row(0, "", ""), ...row(1, "Ada", "36"))
+    assert.deepStrictEqual(issuesIn(read({ schema }, data)).map(({ path }) => path), ["people.0.name", "people.0.age"])
+    const posted = read({ schema, omitUnfilledRows: "all" }, data)
+    assert.deepStrictEqual(posted.ok ? posted.value : issuesIn(posted), { people: [{ name: "Ada", age: 36 }] })
+    // The next post counts the rows from the same start.
+    assert.deepStrictEqual(draftIn(posted), { people: [{ name: "" }, { name: "Ada", age: 36 }] })
+  })
+
+  const leaveOut = (people: Schema.Codec<unknown, unknown>, ...pairs: Pairs) => {
+    const posted = read({ schema: Schema.Struct({ people }), omitUnfilledRows: "all" }, pairs)
+    return { value: posted.ok ? posted.value : issuesIn(posted) }
+  }
+
+  it("empty a list that can be missing, as taking them out by hand does", () => {
+    const Named = Schema.Struct({ name: Schema.NonEmptyString })
+    for (const list of [Schema.Array(Named), Schema.NonEmptyArray(Named)]) {
+      assert.deepStrictEqual(leaveOut(Schema.NullOr(list), ["people.0.name", ""]).value, { people: null })
+    }
+  })
+
+  it("don't ask again for a secret in them", () => {
+    const Member = Schema.Struct({ name: Schema.NonEmptyString, news: Schema.Redacted(Schema.Boolean) })
+    const posted = read({ schema: Schema.Struct({ people: Schema.Array(Member) }), omitUnfilledRows: "all" }, [
+      ["people.0.name", ""],
+      ["people.0.news.box", ""]
+    ])
+    assert.isTrue(posted.ok)
+    assert.deepStrictEqual(issuesIn(posted), [])
+  })
+
+  it("don't stop the form for a field the page doesn't draw", () => {
+    const Member = Schema.Struct({ name: Schema.NonEmptyString, news: Schema.Boolean })
+    assert.deepStrictEqual(leaveOut(Schema.Array(Member), ["people.0.name", ""]).value, { people: [] })
+    assert.deepStrictEqual(leaveOut(Schema.Array(Member), ["people.0.name", "Ada"]).value, [
+      { path: "people.0.news", key: "validation.empty" }
+    ])
+  })
+
+  it("stay on the page while another row is wrong", () => {
+    const posted = read({ schema, omitUnfilledRows: "all" }, post(...row(0, "", ""), ...row(1, "", "36")))
+    assert.deepStrictEqual(issuesIn(posted).map(({ path }) => path), ["people.1.name"])
+    assert.deepStrictEqual(draftIn(posted), {
+      people: [{ name: "" }, { name: "", age: 36 }]
+    })
+  })
+})

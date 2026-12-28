@@ -1,7 +1,7 @@
 import type { Schema } from "effect"
 import type { Component } from "effect/ui"
 import type { At, Path } from "./core/path.ts"
-import type { Initial } from "./core/shape.ts"
+import type { Initial, RowsIn } from "./core/shape.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
 import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
@@ -67,6 +67,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   return {
     /** The schema given to `make`, for `OmegaForm.read`. */
     schema,
+    /** As given to `make`, for `OmegaForm.read`. */
+    omitUnfilledRows: options.omitUnfilledRows,
     /**
      * The form. Its `view` receives the parts to attach to your markup. `Input`, `AutoGen`, `Errors` and `Status` work
      * only inside it.
@@ -168,9 +170,15 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
 export interface Components<Name extends string, T, E, A, R, Reg>
   extends ReturnType<typeof componentsFor<Name, T, E, A, R, Reg>> {}
 
-type MakeOptions = {
+type MakeOptions<E> = {
   /** Where `trans` looks for labels first: with `"signup"`, the label for `name` is `signup.fields.name`. */
   readonly i18nNamespace?: string
+  /**
+   * The lists saved without the rows nobody filled in: `"all"`, or their names, such as `["people.phones"]`. The
+   * schema checks the empty rows of the others as any other row. While something else is wrong, the rows stay on the
+   * page.
+   */
+  readonly omitUnfilledRows?: "all" | ReadonlyArray<RowsIn<E>>
 }
 
 /** `Needs` is what every form requires above it: the provider its texts come from, or nothing. */
@@ -188,7 +196,7 @@ export interface Make<Reg, Needs = never> {
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options: MakeOptions & {
+    options: MakeOptions<E> & {
       /**
        * Maps the decoded value to the command that saves it. The form stays busy until the command finishes, so always
        * finish it, even after a timeout, with either a value for `Submitted` or a `Rejected`.
@@ -208,7 +216,7 @@ export interface Make<Reg, Needs = never> {
   <const Name extends string, T, E>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options?: MakeOptions & { readonly save?: undefined }
+    options?: MakeOptions<E> & { readonly save?: undefined }
   ): Components<Name, T, E, T, Needs, Reg>
 }
 
@@ -340,13 +348,14 @@ const makeWith = <Reg>({
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options?: { readonly i18nNamespace?: string; readonly save?: SaveWith<T, A, R> | undefined }
+    options?: MakeOptions<E> & { readonly save?: SaveWith<T, A, R> | undefined }
   ) =>
     componentsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
       provided,
       i18nNamespace: options?.i18nNamespace,
-      save: options?.save
+      save: options?.save,
+      omitUnfilledRows: options?.omitUnfilledRows
     })
 
 type AnyOptions = LookOptions & {
