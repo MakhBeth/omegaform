@@ -71,6 +71,23 @@ view: ({ isDirty, root, saving, submit }) =>
 
 Keep `hasSaved` in your page model and set it to `true` on `Submitted`. The rule hides "Saved" for schema errors too. If "Saved" is outside the form, put `:has()` on an element that contains both.
 
+### With Tailwind
+
+You don't need the CSS rule. Add `group` to the form and `group-has-[…]:hidden` to the "Saved" message:
+
+```ts
+root(h.form.attr("class", "group")).children(
+  // …
+  h.div.attr("role", "status").children(
+    hasSaved && !isDirty && !saving
+      ? h.p.attr("class", "group-has-[[data-omega-form=summary]:not(:empty)]:hidden").children("Saved")
+      : null
+  )
+)
+```
+
+If the "Saved" message is outside the form, add `group` to an element that contains both.
+
 ## Why there is no `isRefused`
 
 The `view` omits `isRefused` on purpose. A refusal must appear on screen where people can read it, and CSS sees everything on screen. If the server refuses with an empty path and the form has no `Errors`, the rule above matches nothing, and people see nothing either. They press the button and don't know the save failed. A flag would hide that problem. Add `Errors` instead, even in a small form.
