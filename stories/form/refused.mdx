@@ -88,9 +88,12 @@ root(h.form.attr("class", "group")).children(
 
 If the "Saved" message is outside the form, add `group` to an element that contains both.
 
-## Why there is no `isRefused`
+## Why not a prop like `isRefused` or `hasError`?
 
-The `view` omits `isRefused` on purpose. A refusal must appear on screen where people can read it, and CSS sees everything on screen. If the server refuses with an empty path and the form has no `Errors`, the rule above matches nothing, and people see nothing either. They press the button and don't know the save failed. A flag would hide that problem. Add `Errors` instead, even in a small form.
+You might expect the `view` to receive `isRefused`, `hasError`, or a similar prop. We leave it out on purpose:
+
+- **CSS already knows.** Every error must be on screen where people can read it, and `:has()` sees everything on screen.
+- **A prop hides a problem.** Suppose the server refuses with an empty path and the form has no `Errors`. The CSS rule above matches nothing, and people see nothing either: they press the button and don't know the save failed. A prop would hide "Saved" and make the code look right, yet people still wouldn't know why. To fix this, add `Errors`, even in a small form.
 
 ## Full code
 
