@@ -332,8 +332,8 @@ const change = (root: Node, draft: unknown, path: string, value: unknown): unkno
 }
 
 // Memoized: an outline asks at every edit, and finding the default decodes.
-const comesBack = Function.memoize((struct: StructNode): boolean => {
-  const value = decodedMissing(struct)?.value
+const comesBack = Function.memoize((node: Node): boolean => {
+  const value = decodedMissing(node)?.value
   // `OptionFromOptionalKey` decodes a missing key as `None`: nothing came back.
   return value !== undefined && value !== null && !(Option.isOption(value) && Option.isNone(value))
 })
@@ -341,9 +341,14 @@ const comesBack = Function.memoize((struct: StructNode): boolean => {
 const needsNull = (node: Node | undefined): node is StructNode =>
   node?.type === "struct" && node.nullable === "undefined" && acceptsNullish(node.ast, null) && comesBack(node)
 
+// Without its key, a list with a decoding default would be saved as that default.
+const needsList = (node: Node | undefined): boolean =>
+  node?.type === "array" && node.rest !== undefined && node.nullable !== "null" && comesBack(node)
+
 // Clearing an optional nullable key explicitly writes null. A fresh draft omits it.
 export const emptyValue = Match.type<Node | undefined>().pipe(
   Match.when(needsNull, () => null),
+  Match.when(needsList, () => []),
   Match.when({ nullable: "null" }, () => null),
   Match.when({ optionalKey: true }, () => absent),
   Match.when({ nullable: "undefined" }, () => undefined),
