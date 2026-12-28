@@ -55,7 +55,7 @@ export const CustomUi = withCode(
 export const EffectUi = withCode(
   caseStory(Case.make(effectUi.AppointmentPage, { story: {} }).story),
   "./effect-ui.ts",
-  { imported: ["./calendar-input.ts"] }
+  { imported: ["./calendar-input.ts", "./calendar-month.ts"] }
 )
 
 export const Wrapper = withCode(

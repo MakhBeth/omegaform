@@ -199,6 +199,7 @@ it("the published config turns on every rule, at the level of the spec", () => {
     "omega-form/annotate-after-check": "error",
     "omega-form/branch-input-in-match": "error",
     "omega-form/errors-before-buttons": "warn",
+    "omega-form/lazy-kit-in-renderer": "warn",
     "omega-form/no-blur-validation-everywhere": "warn",
     "omega-form/no-control-in-paragraph": "error",
     "omega-form/no-disabled-submit": "error",

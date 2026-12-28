@@ -100,6 +100,7 @@ const mount = async (draw: Draw, initial: unknown = valid) => {
     close = () => Promise.resolve()
   }
   await Effect.runPromise(BrowserHost.mountEffect(formOf(draw, initial), {}, container).pipe(Scope.provide(scope)))
+  await expect.poll(() => container.querySelector("select[aria-busy]")).toBeNull()
 }
 
 const without = (key: keyof Trip) => Object.fromEntries(Object.entries(valid).filter(([name]) => name !== key))

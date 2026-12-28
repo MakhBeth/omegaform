@@ -1,3 +1,4 @@
+import { lazyKitInRenderer } from "../../src/oxlint/rules/lazy-kit-in-renderer.ts"
 import { noControlInParagraph } from "../../src/oxlint/rules/no-control-in-paragraph.ts"
 import { rendererComplete } from "../../src/oxlint/rules/renderer-complete.ts"
 import { wrapperComplete } from "../../src/oxlint/rules/wrapper-complete.ts"
@@ -99,6 +100,34 @@ tester.run("renderer-complete", rendererComplete, {
     {
       code: renderer("(h, f) => h.div(f.control(h.input))"),
       errors: [{ messageId: "incomplete", data: { missing: "`label`, `id`, `hintId`, `errorId`, `tipId`" } }]
+    }
+  ]
+})
+
+const control = "OmegaForm.renderer((h, f) => f.wrap(f.control(h.input)))"
+
+tester.run("lazy-kit-in-renderer", lazyKitInRenderer, {
+  valid: [
+    `import { Combobox } from "effect/ui/kit"\nCombobox(h, {})`,
+    `import { Switch } from "effect/ui/kit"\n${control}`,
+    `import type { Combobox } from "effect/ui/kit"\n${control}`,
+    `import { type Combobox, Switch } from "effect/ui/kit"\n${control}`,
+    `import * as Kit from "effect/ui/kit"\nKit.Switch(h, {})\n${control}`,
+    `import { Select } from "./kit.ts"\n${control}`,
+    `const Picker = Component.lazy("Picker", () => import("./picker.ts").then((m) => m.Picker))\n${control}`
+  ],
+  invalid: [
+    {
+      code: `import { Combobox, Popover, Switch } from "effect/ui/kit"\n${control}`,
+      errors: [{ messageId: "eager", data: { names: "`Combobox`, `Popover`" } }]
+    },
+    {
+      code: `import { Calendar as Month } from "effect/ui/kit"\n${control}`,
+      errors: [{ messageId: "eager", data: { names: "`Calendar`" } }]
+    },
+    {
+      code: `import * as Kit from "effect/ui/kit"\nKit.Select(h, {})\n${control}`,
+      errors: [{ messageId: "eager", data: { names: "`Select`" } }]
     }
   ]
 })
