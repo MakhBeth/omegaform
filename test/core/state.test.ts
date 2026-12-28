@@ -96,6 +96,33 @@ describe("rows", () => {
     assert.deepStrictEqual(removeRow(lists, start, "needed", 0).draft, { links: null, needed: [] })
   })
 
+  it("leave a list with a decoding default empty, or it would be saved as that default", () => {
+    const People = Schema.Array(Schema.Struct({ name: Schema.String }))
+    const given = Effect.succeed([{ name: "Ada" }])
+    const omitted = { encodingStrategy: "omit" } as const
+    for (const people of [
+      People.pipe(Schema.withDecodingDefaultKey(given)),
+      People.pipe(Schema.withDecodingDefault(given)),
+      People.pipe(Schema.withDecodingDefaultKey(given, omitted)),
+      People.pipe(Schema.withDecodingDefaultType(given))
+    ]) {
+      const schema = Schema.Struct({ people })
+      const team = describeSchema(schema)
+      const start = init(team, { people: [{ name: "Bob" }] })
+      for (const { draft } of [removeRow(team, start, "people", 0), clearField(team, start, "people")]) {
+        assert.deepStrictEqual(draft, { people: [] })
+        assert.deepStrictEqual(Schema.decodeUnknownSync(schema)(draft), { people: [] })
+      }
+    }
+  })
+
+  it("leave a list that needs a row empty, also when it has a decoding default", () => {
+    const given = Effect.succeed(["Ada"] as const)
+    const people = Schema.NonEmptyArray(Schema.String).pipe(Schema.withDecodingDefaultKey(given))
+    const team = describeSchema(Schema.Struct({ people }))
+    assert.deepStrictEqual(removeRow(team, init(team), "people", 0).draft, { people: [] })
+  })
+
   it("keep their keys under a key named __proto__", () => {
     const state = init(root, JSON.parse('{"name": "Ada", "__proto__": [1, 2]}'))
     assert.strictEqual(Object.getPrototypeOf(state.rowKeys), Object.prototype)
