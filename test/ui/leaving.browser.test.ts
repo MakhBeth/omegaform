@@ -116,7 +116,7 @@ it("holds a link and the tab with the browser's router", async () => {
   expect(warnsOnUnload()).toBe(false)
 })
 
-let startedOn = "the server"
+let startedOn = ""
 
 const Start = Html.component({ name: "Start", model: Schema.String, message: Schema.Never }).make({
   init: () => startedOn,
@@ -131,6 +131,7 @@ const ServedPage = Html.component({ name: "ServedPage", model: Schema.Null, mess
 })
 
 it("lets the browser take over the page of the server under it", async () => {
+  startedOn = "the server"
   const { html, state } = await Effect.runPromise(HtmlServer.renderToHtml(ServedPage, {}))
   const container = document.body.appendChild(document.createElement("div"))
   container.innerHTML = html
