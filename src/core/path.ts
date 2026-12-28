@@ -64,7 +64,7 @@ export type Each<T, P extends string> = [NonNullable<T>] extends [{ readonly _ta
 type EachIn<T, P extends string> = P extends `${infer Head}.${infer Rest}` ? Each<Member<T, Head>, Rest>
   : [Member<T, P>]
 
-type NoRows<P extends string> = P extends `${infer Head}.${infer Rest}`
+export type NoRows<P extends string> = P extends `${infer Head}.${infer Rest}`
   ? Head extends `${number}` ? NoRows<Rest> : NoRows<Rest> extends "" ? Head : `${Head}.${NoRows<Rest>}`
   : P extends `${number}` ? "" : P
 

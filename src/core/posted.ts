@@ -18,8 +18,8 @@ import { around, child, get, segments, set } from "./path.ts"
 import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
 import { indexPath, init, replace, submit, unfilled } from "./state.ts"
-import { removeUnfilled, type UnfilledRows, withoutUnfilled } from "./unfilled.ts"
 import { parseTime } from "./time.ts"
+import { errorsOnPage, isKept, type KeptRows, type UnfilledRows, withoutUnfilled } from "./unfilled.ts"
 import { issuesFor, type ServerError, type ValidationIssue } from "./validate.ts"
 
 /**
@@ -33,6 +33,8 @@ export interface Posted {
    * `{ ...posted.state, rejected: error.errors }`.
    */
   readonly rejected?: ReadonlyArray<ServerError> | undefined
+  /** The rows in the value, by list, when some were left out: `rejected` counts only those. The page has them all. */
+  readonly kept?: KeptRows | undefined
 }
 
 export type Read<T> =
@@ -317,9 +319,8 @@ const isAlwaysSent = (node: Node) =>
 
 const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
   const root = describe(schema)
-  const strict = issuesFor(schema)
-  return (entries: PostedEntries, initial: unknown, unfilledRows: UnfilledRows | undefined): Read<unknown> => {
-    const validate = unfilledRows === undefined ? strict : withoutUnfilled(strict, unfilledRows)
+  const validate = issuesFor(schema)
+  return (entries: PostedEntries, initial: unknown, lists: UnfilledRows | undefined): Read<unknown> => {
     const sent = sentIn(entries)
     const sentAt = (path: string) => segments(path).reduce((at: Sent | undefined, key) => at?.inside.get(key), sent)
     const start = init(root, initial)
@@ -342,8 +343,10 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
       return lookup(root, list, draft)?.type === "array" && (sentAt(list)?.values.length ?? 0) > 0
     }
     // Every built-in control sends its name, also when it is empty: without it nobody saw the field.
-    const unseen = unfilled(root, state, (_, node) => isAlwaysSent(node)).filter((path) => !isDrawn(path))
-    const result = validate(draft)
+    const { draft: filled, kept: rows } = withoutUnfilled(root, draft, lists)
+    const unseen = unfilled(root, state, (_, node) => isAlwaysSent(node))
+      .filter((path) => isKept(rows, path) && !isDrawn(path))
+    const result = errorsOnPage(validate(filled), rows)
     const failed = Result.isFailure(result) ? result.failure : []
     const failedAt = new Set(failed.map(({ path }) => path))
     const found: ReadonlyArray<ValidationIssue> = [
@@ -353,7 +356,7 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
     const kept = sendable(root, draft, "", sent)
     const wrong = new Set(found.flatMap(({ path }) => around(path)))
     const again = kept.gone
-      .filter((path) => !wrong.has(path))
+      .filter((path) => !wrong.has(path) && isKept(rows, path))
       .map((path) => ({ path, key: "validation.again" }) as const)
     const shown = [...found, ...again]
       .map((issue) => {
@@ -365,14 +368,7 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
       session: { state: submit({ ...replace(root, state, kept.value), baseline }), shown, isValid: shown.length === 0 }
     }
     return Result.isSuccess(result) && unseen.length === 0
-      ? {
-          ok: true,
-          value: result.success,
-          // The errors of a refused save name the rows it got.
-          state: unfilledRows === undefined
-            ? posted
-            : { ...posted, session: removeUnfilled(root, posted.session, unfilledRows) }
-        }
+      ? { ok: true, value: result.success, state: rows.size === 0 ? posted : { ...posted, kept: rows } }
       : { ok: false, state: posted }
   }
 })
@@ -398,7 +394,7 @@ const readerFor = memoize((schema: Schema.Codec<unknown, unknown>) => {
  * ```
  */
 export const read = <T, E>(
-  form: { readonly schema: Schema.Codec<T, E>; readonly unfilledRows?: UnfilledRows | undefined },
+  form: { readonly schema: Schema.Codec<T, E>; readonly omitUnfilledRows?: UnfilledRows | undefined },
   data: PostedEntries,
   options?: {
     /**
@@ -408,4 +404,4 @@ export const read = <T, E>(
   }
 ): Read<T> =>
   // SAFETY: the reader of a schema decodes with that schema.
-  readerFor(form.schema)(data, options?.initial, form.unfilledRows) as Read<T>
+  readerFor(form.schema)(data, options?.initial, form.omitUnfilledRows) as Read<T>

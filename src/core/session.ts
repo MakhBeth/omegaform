@@ -49,6 +49,7 @@ export interface Decoder<T, E extends { readonly path: string } = FieldError> {
   readonly check: Validate<T, E>
   /** Forgets the value it hands out: whoever gets it may change its dates or wipe its secrets. */
   readonly take: Validate<T, E>
+  readonly forget: (draft: unknown) => void
 }
 
 export const decoderFor = <T, E extends { readonly path: string } = FieldError>(
@@ -63,13 +64,17 @@ export const decoderFor = <T, E extends { readonly path: string } = FieldError>(
     known.set(draft, result)
     return result
   }
+  const forget: Decoder<T, E>["forget"] = (draft) => {
+    if (Predicate.isObjectOrArray(draft)) known.delete(draft)
+  }
   return {
     check,
     take: (draft) => {
       const result = check(draft)
-      if (Result.isSuccess(result) && Predicate.isObjectOrArray(draft)) known.delete(draft)
+      if (Result.isSuccess(result)) forget(draft)
       return result
-    }
+    },
+    forget
   }
 }
 

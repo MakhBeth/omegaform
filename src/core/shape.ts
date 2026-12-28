@@ -1,6 +1,6 @@
 import type { Redacted, SchemaAST as AST } from "effect"
 import type { PendingNumber } from "./draft.ts"
-import type { At, Each, Path } from "./path.ts"
+import type { At, Each, NoRows, Path } from "./path.ts"
 
 export type Initial<E> = E extends Redacted.Redacted<unknown> ? E
   : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Initial<E[K]> }
@@ -57,3 +57,20 @@ type ListInBranch<B> = B extends [infer V] ? IsList<NonNullable<V>> : never
 
 /** The paths of `P` that hold a list people can add to and take from, so no tuple, in at least one branch. */
 export type Listed<E, P extends string> = P extends unknown ? true extends ListInBranch<Each<E, P>> ? P : never : never
+
+type LacksFields<V> = V extends ReadonlyArray<unknown> ? true
+  : V extends unknown ? [Path<V, 1>] extends [never] ? true : never
+  : never
+
+type RowsInBranch<B> = B extends [infer V]
+  ? true extends IsList<NonNullable<V>>
+    ? NonNullable<V> extends ReadonlyArray<infer Row>
+      ? [NonNullable<Row>] extends [never] ? never : true extends LacksFields<NonNullable<Row>> ? never : true
+    : never
+  : never
+  : never
+
+/** The lists of structs in `E`, without row numbers: `people` and `people.phones`. */
+export type RowsIn<E> = Path<E> extends infer P
+  ? P extends string ? true extends RowsInBranch<Each<E, P>> ? Exclude<NoRows<P>, ""> : never : never
+  : never
