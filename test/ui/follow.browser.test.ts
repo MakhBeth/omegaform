@@ -180,10 +180,10 @@ const respond = (value: Stock) => {
   Effect.runSync(Deferred.succeed(pending, value))
 }
 
-const refuseStock = () => {
+const refuseStock = (path = "") => {
   const pending = answer
   answer = Deferred.makeUnsafe()
-  Effect.runSync(Deferred.fail(pending, new OmegaForm.Rejected({ errors: [{ path: "", message: "Out of date" }] })))
+  Effect.runSync(Deferred.fail(pending, new OmegaForm.Rejected({ errors: [{ path, message: "Out of date" }] })))
 }
 
 const withStock = async (
@@ -202,7 +202,7 @@ const withStock = async (
   container.remove()
 }
 
-it("an edit in the same instant as the submit goes out with the new revision", () =>
+it("an edit in the same instant as the submit stays", () =>
   withStock(async (_, container) => {
     await count.fill("2")
     const input = container.querySelector<HTMLInputElement>("[data-start]")!
@@ -213,12 +213,11 @@ it("an edit in the same instant as the submit goes out with the new revision", (
     respond(stock("2", 4))
     await expect.element(count).toBeEnabled()
     await expect.element(count).toHaveValue("3")
-    // What people wrote meanwhile didn't start again.
     await expect.element(count).toHaveAttribute("data-start", "0")
     await saveStock.click()
-    await expect.poll(() => sent).toEqual([3, 4])
+    await expect.poll(() => sent).toEqual([3, 3])
     respond(stock("3", 5))
-    await expect.element(count).toHaveAttribute("data-start", "2")
+    await expect.element(count).toHaveAttribute("data-start", "1")
   }))
 
 it("a control knows when its field starts again, also from the same value", () =>
@@ -316,3 +315,16 @@ it("a refused save leaves another way to write the value alone, and the reason s
     await expect.element(count).toHaveValue("7")
     await expect.element(summary).toHaveTextContent("The form includes errorsOut of date")
   }, "spelled"))
+
+it("a field refused by the server keeps its value and its error until people move on", () =>
+  withStock(async (setProps) => {
+    await saveStock.click()
+    await expect.poll(() => sent).toEqual([3])
+    setProps(stock("7", 4))
+    refuseStock("count")
+    await expect.element(count).toHaveAttribute("aria-invalid", "true")
+    await expect.element(count).toHaveValue("1")
+    await userEvent.keyboard("{Tab}")
+    await expect.element(count).toHaveValue("7")
+    await expect.element(count).not.toHaveAttribute("aria-invalid", "true")
+  }))

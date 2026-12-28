@@ -67,11 +67,17 @@ const PriceForm = form.make("PriceForm", Price, {
 
 The function gets what `save` succeeded with, then the value that was sent, and returns the new `initial`, encoded. Return `undefined` when the answer doesn't have it. The form takes it at once, before the page has read anything, so the next save already has the new revision.
 
-An edit can slip in right after the submit, before the fields are disabled. It stays, and everything else comes from the answer. A list with such an edit stays whole.
+An edit can slip in right after submitting, before the fields are disabled. It stays, and the form ignores the response from that submit, so the server may reject the next save as out of date.
 
 A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.
 
 With `followInitial: true`, people can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Finish `save` only after the page has read them, or give the function.
+
+A page can also get its values late. Somebody saves 20, then 21, and only then does the page receive the 20 it requested after the first save:
+
+- **It arrives while 21 is being saved:** the form ignores it because 20 is what it started from. A different value, such as a colleague's 22, is applied when the save ends.
+- **It arrives after 21 is saved:** the form shows 20 until the page reads again. Cancel older reads when a save starts.
+- **With `followInitial: true`, when the server adds something to the values, such as a revision:** the form can't tell this 20 is its own, so it shows 20 when the save ends. If your page reads again after each save, pass the function instead.
 
 ## Full code
 

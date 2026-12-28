@@ -50,13 +50,14 @@ const pageOf = (made: typeof Reading) => {
         h.button.on("click", Message.Loaded({ amount: "20", revision: 2 })).children("Load"),
         made.Form(h, {
           props: { initial: { ...initial } },
-          view: ({ isDirty, reset, root, saving, submit, values }) =>
+          view: ({ clear, isDirty, reset, root, saving, submit, values }) =>
             root(h.form).children(
               made.Input(h, "amount"),
               made.Errors(h),
               h.output([JSON.stringify(values.revision), isDirty && "dirty", saving && "saving"].filter(Boolean).join(" ")),
               Write(h, {}),
               reset(h.button).children("Reset"),
+              clear(h.button).children("Clear"),
               submit(h.button).children("Save")
             )
         })
@@ -139,41 +140,56 @@ layer(Layer.mergeAll(TestHost.layer(), SavePrice.layer), { buildPerTest: true })
       yield* play.expect(output).toHaveText("1 dirty")
     }))
 
-  it.effect("gives the revision to an edit made while it saves, for the next save", () =>
+  it.effect("isn't read when something was written while it saves", () =>
     Effect.gen(function*() {
       const play = yield* open()
       yield* play.type(amount, "20.00")
       yield* play.click(button("Save"))
       yield* play.click(button("Write"))
       yield* accept(german("20", 2))
-      yield* play.expect(amount).toHaveValue("written")
-      yield* play.expect(output).toHaveText("2 dirty")
-      yield* play.click(button("Save"))
-      assert.deepStrictEqual(sent, [german("20.00", 1), german("written", 2)])
-    }))
-
-  it.effect("is where a reset goes after such an edit", () =>
-    Effect.gen(function*() {
-      const play = yield* open()
-      yield* play.type(amount, "20.00")
-      yield* play.click(button("Save"))
-      yield* play.click(button("Write"))
-      yield* accept(german("20", 2))
-      yield* play.click(button("Reset"))
-      yield* play.expect(amount).toHaveValue("20")
-      yield* play.expect(output).toHaveText("2")
-    }))
-
-  it.effect("stays the start when somebody else saves before the edit does", () =>
-    Effect.gen(function*() {
-      const play = yield* open()
-      yield* play.type(amount, "19.950")
-      yield* play.click(button("Save"))
-      yield* play.click(button("Write"))
-      yield* accept(german("19.95", 1))
-      yield* play.click(button("Load"))
       yield* play.expect(amount).toHaveValue("written")
       yield* play.expect(output).toHaveText("1 dirty")
+      yield* play.click(button("Reset"))
+      yield* play.expect(amount).toHaveValue("20.00")
+    }))
+
+  it.effect("stays when the page reads late what an earlier save made", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(amount, "20")
+      yield* play.click(button("Save"))
+      yield* accept(german("20", 2))
+      pending = Deferred.makeUnsafe()
+      yield* play.type(amount, "21")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Load"))
+      yield* accept(german("21", 3))
+      yield* play.expect(amount).toHaveValue("21")
+      yield* play.expect(output).toHaveText("3")
+    }))
+
+  it.effect("isn't read after a reset or a clear while it saves", () =>
+    Effect.gen(function*() {
+      const leaves = [["Reset", "19.95"], ["Clear", ""]] as const
+      for (const [leave, start] of leaves) {
+        const play = yield* open()
+        yield* play.type(amount, "21")
+        yield* play.click(button("Save"))
+        yield* play.click(button(leave))
+        yield* accept(german("21", 3))
+        yield* play.expect(amount).toHaveValue(start)
+      }
+    }))
+
+  it.effect("gives way to what somebody else saved meanwhile", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.type(amount, "21")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Load"))
+      yield* accept(german("21", 1))
+      yield* play.expect(amount).toHaveValue("20")
+      yield* play.expect(output).toHaveText("2")
     }))
 
   it.effect("takes the place of an initial from before the save", () =>

@@ -28,20 +28,26 @@ const save = (settings: typeof Settings.Type) => SaveSettings.make({ settings })
 const Loaded = UiSchema.TaggedEnum({ Loaded: { name: Schema.String, revision: Schema.Finite } })
 
 /** A page that reads its record again: each button is an answer of the server. */
-const pageOf = (followInitial: boolean) => {
+const pageOf = (followInitial: boolean, start = "one") => {
   const form = OmegaForm.init().make("SettingsForm", Settings, { followInitial, save })
-  const Write = Html.component({ name: "Write", model: Schema.Null, message: UiSchema.TaggedEnum({ Clicked: {} }) }).make({
+  const Write = Html.component({
+    name: "Write",
+    props: Schema.Struct({ name: Schema.String }),
+    model: Schema.Null,
+    message: UiSchema.TaggedEnum({ Clicked: {} })
+  }).make({
     init: () => null,
-    update: ($) => $.send(form.Form, form.write("name", "one")),
-    view: (h) => h.button.attr("type", "button").on("click", { _tag: "Clicked" }).children("Write one")
+    update: ($) => $.send(form.Form, form.write("name", $.props.name)),
+    view: (h) => h.button.attr("type", "button").on("click", { _tag: "Clicked" }).children(`Write ${h.props.name}`)
   })
   return Html.component({ name: "Page", model: Settings, message: Loaded }).make({
-    init: () => ({ name: "one", revision: 1 }),
+    init: () => ({ name: start, revision: 1 }),
     update: (_, { name, revision }) => ({ name, revision }),
     view: (h, record) =>
       h.div(
         h.button.on("click", Loaded.Loaded({ name: "one", revision: 1 })).children("Load one"),
         h.button.on("click", Loaded.Loaded({ name: "two", revision: 2 })).children("Load two"),
+        h.button.on("click", Loaded.Loaded({ name: "two", revision: 1 })).children("Load two, same revision"),
         h.button.on("click", Loaded.Loaded({ name: "three", revision: 3 })).children("Load three"),
         form.Form(h, {
           props: { initial: { ...record } },
@@ -50,7 +56,8 @@ const pageOf = (followInitial: boolean) => {
               form.Input(h, "name"),
               form.Errors(h),
               h.output(`${JSON.stringify(values.revision)} ${isDirty}`),
-              Write(h, {}),
+              Write(h, { key: "one", props: { name: "one" } }),
+              Write(h, { key: "mine", props: { name: "mine" } }),
               reset(h.button).children("Reset"),
               clear(h.button).children("Clear"),
               submit(h.button).children("Save")
@@ -65,11 +72,11 @@ const button = (label: string) => HtmlLocator.role("button", { name: label })
 const output = Locator.tag("output")
 const summary = Locator.attr("data-omega-form", "summary")
 
-const open = (followInitial = true) =>
+const open = (followInitial = true, start?: string) =>
   Effect.suspend(() => {
     sent = []
     answer = Deferred.makeUnsafe()
-    return HtmlPlay.make(pageOf(followInitial), {})
+    return HtmlPlay.make(pageOf(followInitial, start), {})
   })
 
 const accept = Effect.suspend(() => Deferred.succeed(answer, undefined))
@@ -138,6 +145,17 @@ layer(Layer.mergeAll(TestHost.layer(), SaveSettings.layer), { buildPerTest: true
       yield* play.expect(name).toHaveValue("two")
     }))
 
+  it.effect("is taken when the page writes the starting value back", () =>
+    Effect.gen(function*() {
+      const play = yield* open()
+      yield* play.click(button("Write mine"))
+      yield* play.click(button("Load two"))
+      yield* play.expect(output).toHaveText("1 true")
+      yield* play.click(button("Write one"))
+      yield* play.expect(name).toHaveValue("two")
+      yield* play.expect(output).toHaveText("2 false")
+    }))
+
   it.effect("is taken after a save", () =>
     Effect.gen(function*() {
       const play = yield* open()
@@ -159,6 +177,22 @@ layer(Layer.mergeAll(TestHost.layer(), SaveSettings.layer), { buildPerTest: true
       yield* accept
       yield* play.expect(output).toHaveText("2 false")
       assert.deepStrictEqual(sent, [{ name: "two", revision: 1 }])
+    }))
+
+  it.effect("that says what an earlier save sent doesn't take the place of the next one", () =>
+    Effect.gen(function*() {
+      for (const start of ["one", ""]) {
+        const play = yield* open(true, start)
+        yield* play.type(name, "two")
+        yield* play.click(button("Save"))
+        yield* accept
+        answer = Deferred.makeUnsafe()
+        yield* play.type(name, "three")
+        yield* play.click(button("Save"))
+        yield* play.click(button("Load two, same revision"))
+        yield* accept
+        yield* play.expect(name).toHaveValue("three")
+      }
     }))
 
   it.effect("from before a save doesn't take the place of what was saved", () =>

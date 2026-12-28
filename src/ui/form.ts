@@ -24,9 +24,9 @@ import {
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
 import {
-  adopt,
   type FormState,
   indexPath,
+  isBaseline,
   isDirty,
   isStart,
   rejections,
@@ -239,11 +239,8 @@ const FormModel = Schema.Struct({
   typing: Schema.Boolean,
   /** The form moves the focus itself, to what a save was refused for. */
   movingFocus: Schema.Boolean,
-  /** How often the form started again. The fields in `kept` were being edited then, and stay at an earlier count. */
-  starts: Schema.Struct({
-    now: Schema.Finite,
-    kept: Schema.Array(Schema.Struct({ path: Schema.String, start: Schema.Finite }))
-  })
+  /** How often the form started again. */
+  starts: Schema.Finite
 })
 
 export const Report = UiSchema.TaggedEnum({
@@ -448,13 +445,6 @@ export type FormOptions<T, E, A, R> = Texts & {
   readonly provided?: ProviderTexts | undefined
 }
 
-type Starts = typeof FormModel.Type["starts"]
-
-const startAt = ({ kept, now }: Starts, path: string) =>
-  kept.find((field) => contains(field.path, path))?.start ?? now
-
-const startedAgain = ({ now }: Starts): Starts => ({ now: now + 1, kept: [] })
-
 export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
@@ -535,7 +525,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       trans,
       fields,
       summary: summaryOf(collected),
-      startAt: (path) => startAt(starts, path),
+      start: starts,
       labels: Object.fromEntries(generatedIn(collected).flatMap(({ labels }) => Object.entries(labels))),
       isOut: isOutIn(collected)
     }
@@ -549,10 +539,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   type Start = Pick<typeof FormModel.Type, "session" | "newer" | "starts" | "typing">
 
-  const startFrom = (session: Session<ValidationIssue>, starts: Starts, initial: Initial<E> | undefined): Start => ({
+  const startFrom = (session: Session<ValidationIssue>, starts: number, initial: Initial<E> | undefined): Start => ({
     session: followSession(root, session, initial),
     newer: undefined,
-    starts: startedAgain(starts),
+    starts: starts + 1,
     typing: false
   })
 
@@ -562,20 +552,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ? { session, newer: newer && "before the save", starts, typing }
       : startFrom(session, starts, initial)
 
-  /**
-   * Starts from what `save` answered: the page may give the same `initial` again, so only the answer says what the
-   * server made of the values. Only what people wrote since the submit stays.
-   */
-  const answered = ({ newer, session, starts }: Start, answer: Initial<E>, { initial }: FormProps<E>): Start => {
-    if (!isDirty(session.state)) return startFrom(session, starts, answer)
-    const { kept, state } = adopt(root, session.state, answer)
-    return {
-      session: { ...session, state, isValid: undefined },
-      newer: newer === undefined || isStart(root, state, initial) ? undefined : "before the save",
-      typing: false,
-      starts: { now: starts.now + 1, kept: kept.map((path) => ({ path, start: startAt(starts, path) })) }
-    }
-  }
+  /** The reason of a refusal stays, but not on fields that now hold other values. */
+  const taken = (start: Start, { rejected }: typeof FormModel.Type) => ({
+    ...start,
+    rejected: rejected.filter(({ path }) => path === ""),
+    missing: [],
+    removed: undefined
+  })
 
   /** From the newest `initial` when one is waiting, else from where the form started or last saved. */
   const startAgain = ({ newer, session }: typeof FormModel.Type, { initial }: FormProps<E>) =>
@@ -583,7 +566,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
 
   const restarted = (session: Session<ValidationIssue>, { starts }: typeof FormModel.Type) => ({
     session,
-    starts: startedAgain(starts),
+    starts: starts + 1,
     newer: undefined,
     typing: false,
     sent: undefined,
@@ -644,7 +627,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       newer: undefined,
       typing: false,
       movingFocus: false,
-      starts: { now: 0, kept: [] }
+      starts: 0
     }),
     update: {
       ChangedField: ($, { path, typed = false, value }) => {
@@ -653,6 +636,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         const isControl = fieldsIn($.model.session.state, $.collected).some((field) => field.path === index)
         const session = changeField(root, decoder, $.model.session, index, value, isControl)
         const typing = $.model.typing || (typed && followInitial !== false)
+        const next = settled({ ...$.model, session, typing }, $.props)
+        if (!$.model.saving && next.session !== session) return $.evolve(taken(next, $.model))
         return $.evolve({ session, typing, missing: stillMissing($.model, session, $.collected), removed: undefined })
       },
       LeftField: ($, { path }) => {
@@ -733,7 +718,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         })),
       ChangedInitial: ($) => {
         const { saving, session } = $.model
-        if (saving) return $.evolve({ newer: "while saving" })
+        // A page that read the values before the save says nothing new.
+        if (saving) {
+          return $.evolve({ newer: isBaseline(root, session.state, $.props.initial) ? undefined : "while saving" })
+        }
         if (isStart(root, session.state, $.props.initial)) return $.evolve({ newer: undefined })
         const next = settled({ ...$.model, newer: "before the save" }, $.props)
         return next.newer === undefined
@@ -748,12 +736,10 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       // The form waits until now for people who undid their edits by hand, or wrote the same value in another way, so
       // no text changes under their fingers. A save, and its refusal, take the focus away without them.
       LeftControl: ($, { isGone }) => {
-        const { movingFocus, newer, rejected, saving, session } = $.model
+        const { movingFocus, newer, saving, session } = $.model
         if (!isGone || saving || movingFocus) return $.model
         if (newer === undefined || isDirty(session.state)) return $.evolve({ typing: false })
-        const next = settled({ ...$.model, typing: false }, $.props)
-        // What the last save was refused for stays, as when the form takes the values at once.
-        return $.evolve({ ...next, rejected: rejections(session.state, rejected), missing: [], removed: undefined })
+        return $.evolve(taken(settled({ ...$.model, typing: false }, $.props), $.model))
       },
       MovedFocus: ($) => $.evolve({ movingFocus: false }),
       ClickedReset: ($) => $.evolve(restarted(startAgain($.model, $.props), $.model)),
@@ -767,18 +753,20 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           : { ...$.model.session, state: saved($.model.session.state, sent) }
         // One from before the save lacks what people saved.
         const next: Start = { session, newer: newer === "while saving" ? newer : undefined, starts, typing: false }
-        // An `initial` that came meanwhile may be newer than the answer.
+        // An `initial` that came meanwhile may be newer than the answer, and an edit made meanwhile stays.
         // SAFETY: `ShownSaving` puts in `answer` what `followInitial` returned.
-        const start = answer === undefined || (next.newer !== undefined && !isDirty(session.state))
+        const start = sent === undefined || answer === undefined || next.newer !== undefined || isDirty(session.state)
           ? settled(next, $.props)
-          : answered(next, answer as Initial<E>, $.props)
+          : startFrom(session, starts, answer as Initial<E>)
         return $.evolve({ saving: false, sent: undefined, ...start }).emit(submitted({ result }))
       },
       Refused: ($, { errors }) => {
         const refused = $.model.sent !== undefined
         const rejected = refused ? errors : []
         const summary = rejected.length > 0 ? summaryOf($.collected) : undefined
-        const next = settled($.model, $.props)
+        // The error of a field is about the value people sent, so that value waits until they leave.
+        const typing = $.model.typing || rejected.some(({ path }) => path !== "")
+        const next = settled({ ...$.model, typing }, $.props)
         return $.evolve({ saving: false, sent: undefined, rejected, refused, ...next, movingFocus: true })
           .run(FocusRejected.make({ summary }).pipe(Command.map(() => FormMessage.MovedFocus())))
       }

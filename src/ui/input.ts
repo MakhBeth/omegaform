@@ -260,7 +260,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           hintId: h.id("hint"),
           tipId: h.id("tip"),
           value: field.value,
-          start: form.startAt(path),
+          start: form.start,
           label,
           required: field.required,
           optional: field.required ? undefined : form.trans?.("form.optional") ?? "optional",
