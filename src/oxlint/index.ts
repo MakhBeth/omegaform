@@ -1,6 +1,7 @@
 import { annotateAfterCheck } from "./rules/annotate-after-check.ts"
 import { branchInputInMatch } from "./rules/branch-input-in-match.ts"
 import { errorsBeforeButtons } from "./rules/errors-before-buttons.ts"
+import { lazyKitInRenderer } from "./rules/lazy-kit-in-renderer.ts"
 import { noBlurValidationEverywhere } from "./rules/no-blur-validation-everywhere.ts"
 import { noControlInParagraph } from "./rules/no-control-in-paragraph.ts"
 import { noDisabledSubmit } from "./rules/no-disabled-submit.ts"
@@ -31,6 +32,7 @@ const plugin: PublishedPlugin = {
     "annotate-after-check": annotateAfterCheck,
     "branch-input-in-match": branchInputInMatch,
     "errors-before-buttons": errorsBeforeButtons,
+    "lazy-kit-in-renderer": lazyKitInRenderer,
     "no-blur-validation-everywhere": noBlurValidationEverywhere,
     "no-control-in-paragraph": noControlInParagraph,
     "no-disabled-submit": noDisabledSubmit,

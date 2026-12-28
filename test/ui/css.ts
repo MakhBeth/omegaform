@@ -1,6 +1,7 @@
 import { Effect, Exit, Schema, Scope } from "effect"
 import { Command, type View as Drawn } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
+import { expect } from "vitest"
 import { cdp } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 import css from "../../src/ui/omega-form.css?inline"
@@ -44,6 +45,7 @@ export const mountForm = async (view: View, { style = "" }: { readonly style?: s
   await Effect.runPromise(
     BrowserHost.mountEffect(Page, {}, element).pipe(Effect.provide(SaveForever.layer), Scope.provide(scope))
   )
+  await expect.poll(() => element.querySelector("select[aria-busy]")).toBeNull()
   return {
     element,
     close: async () => {
