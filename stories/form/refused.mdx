@@ -46,6 +46,35 @@ const italian: OmegaForm.Messages = {
 }
 ```
 
+## Hide "Saved" after a refusal
+
+People save, and the page shows "Saved". They save again without changing anything, and the server refuses. "Saved" must go away. CSS handles this because `Errors` is empty when there is nothing to fix:
+
+```css
+form:has([data-omega-form="summary"]:not(:empty)) .saved {
+  display: none;
+}
+```
+
+```ts
+view: ({ isDirty, root, saving, submit }) =>
+  root(h.form).children(
+    // …
+    SignupForm.Errors(h),
+    submit(h.button).children("Sign up"),
+    SignupForm.Status(h),
+    h.div.attr("role", "status").children(
+      hasSaved && !isDirty && !saving ? h.p.attr("class", "saved").children("Saved") : null
+    )
+  )
+```
+
+Keep `hasSaved` in your page model and set it to `true` on `Submitted`. The rule hides "Saved" for schema errors too. If "Saved" is outside the form, put `:has()` on an element that contains both.
+
+## Why there is no `isRefused`
+
+The `view` omits `isRefused` on purpose. A refusal must appear on screen where people can read it, and CSS sees everything on screen. If the server refuses with an empty path and the form has no `Errors`, the rule above matches nothing, and people see nothing either. They press the button and don't know the save failed. A flag would hide that problem. Add `Errors` instead, even in a small form.
+
 ## Full code
 
 <Source of={FormStories.Refused} />
