@@ -205,6 +205,7 @@ it("the published config turns on every rule, at the level of the spec", () => {
     "omega-form/no-disabled-submit": "error",
     "omega-form/no-make-in-view": "error",
     "omega-form/no-placeholder": "warn",
+    "omega-form/no-write-from-subscription": "warn",
     "omega-form/owned-attrs": "warn",
     "omega-form/renderer-complete": "error",
     "omega-form/require-add-with-rows": "warn",

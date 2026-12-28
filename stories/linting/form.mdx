@@ -101,3 +101,19 @@ root(h.form).children(
   SignupForm.Status(h)
 )
 ```
+
+## no-write-from-subscription
+
+Warning. A value that changes on its own, like a live price, doesn't belong in the form. Show it next to the form: a `write` during a save can cause the next save to be rejected.
+
+```ts
+subscriptions: () => [Subscription.make("price", prices.pipe(Stream.map((amount) => Message.Ticked({ amount }))))],
+
+// Wrong
+update: { Ticked: ($, { amount }) => $.send(OrderForm.Form, OrderForm.write("amount", amount)) }
+
+// Right: the component keeps the price and draws it next to the form
+update: { Ticked: ($, { amount }) => $.set(amount) }
+```
+
+A `write` after a click or after looking up what people typed is fine. If your subscription listens for user actions, like a keyboard shortcut, disable the rule on that line.

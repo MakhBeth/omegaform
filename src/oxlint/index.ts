@@ -7,6 +7,7 @@ import { noControlInParagraph } from "./rules/no-control-in-paragraph.ts"
 import { noDisabledSubmit } from "./rules/no-disabled-submit.ts"
 import { noMakeInView } from "./rules/no-make-in-view.ts"
 import { noPlaceholder } from "./rules/no-placeholder.ts"
+import { noWriteFromSubscription } from "./rules/no-write-from-subscription.ts"
 import { ownedAttrs } from "./rules/owned-attrs.ts"
 import { rendererComplete } from "./rules/renderer-complete.ts"
 import { requireAddWithRows } from "./rules/require-add-with-rows.ts"
@@ -38,6 +39,7 @@ const plugin: PublishedPlugin = {
     "no-disabled-submit": noDisabledSubmit,
     "no-make-in-view": noMakeInView,
     "no-placeholder": noPlaceholder,
+    "no-write-from-subscription": noWriteFromSubscription,
     "owned-attrs": ownedAttrs,
     "renderer-complete": rendererComplete,
     "require-add-with-rows": requireAddWithRows,
