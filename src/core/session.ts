@@ -2,7 +2,18 @@ import { Effect, Option, Predicate, Result, Schema, SchemaIssue, SchemaTransform
 import { fromJson, toJson } from "./json.ts"
 import type { Node } from "./meta.ts"
 import { contains, segments } from "./path.ts"
-import { addRow, change, followRows, type FormState, init, rejections, removeRow, reset, submit } from "./state.ts"
+import {
+  addRow,
+  change,
+  follow,
+  followRows,
+  type FormState,
+  init,
+  rejections,
+  removeRow,
+  reset,
+  submit
+} from "./state.ts"
 import type { FieldError } from "./validate.ts"
 
 export interface Session<E extends { readonly path: string } = FieldError> {
@@ -201,8 +212,18 @@ export const resetSession = <E extends { readonly path: string }>(session: Sessi
   isValid: undefined
 })
 
-export const clearSession = <E extends { readonly path: string }>(root: Node, session: Session<E>): Session<E> =>
-  resetSession({ ...session, state: { ...init(root), nextKey: session.state.nextKey } })
+/** Starts again from the defaults of the schema, or from another `initial`. */
+export const clearSession = <E extends { readonly path: string }>(
+  root: Node,
+  session: Session<E>,
+  initial?: unknown
+): Session<E> => resetSession({ ...session, state: { ...init(root, initial), nextKey: session.state.nextKey } })
+
+export const followSession = <E extends { readonly path: string }>(
+  root: Node,
+  session: Session<E>,
+  initial: unknown
+): Session<E> => ({ state: follow(root, session.state, initial), shown: [], isValid: undefined })
 
 export const visibleErrors = (session: Session, rejected: ReadonlyArray<FieldError>): ReadonlyArray<FieldError> => [
   ...session.shown,

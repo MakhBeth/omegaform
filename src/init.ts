@@ -6,7 +6,14 @@ import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
 import { autoGenFor } from "./ui/autogen.ts"
 import type { Classes } from "./ui/classes.ts"
 import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
-import { formFor, FormMessage, type FormOptions, type ProviderTexts, type SaveWith } from "./ui/form.ts"
+import {
+  type FollowInitial,
+  formFor,
+  FormMessage,
+  type FormOptions,
+  type ProviderTexts,
+  type SaveWith
+} from "./ui/form.ts"
 import { inputFor } from "./ui/input.ts"
 import { builtins } from "./ui/inputs/index.ts"
 import { type AnyTransFrom, isFrom, textsFrom, type TransFrom } from "./ui/trans-from.ts"
@@ -60,7 +67,7 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   schema: Schema.Codec<T, E>,
   registry: Reg & Inputs,
   parts: Parts,
-  options: FormOptions<T, A, R>
+  options: FormOptions<T, E, A, R>
 ) => {
   const made = formFor(name, schema, options, parts.classes)
   const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
@@ -202,6 +209,21 @@ export interface Make<Reg, Needs = never> {
        * finish it, even after a timeout, with either a value for `Submitted` or a `Rejected`.
        */
       readonly save: SaveWith<T, A, R>
+      /**
+       * With `true`, a form with nothing unsaved starts again when `initial` changes, for example when somebody else
+       * has saved the same record. While something is unsaved or being saved, it keeps what people wrote, and takes the
+       * newest `initial` after a reset. The same values in a new object change nothing.
+       *
+       * A server may write a value its own way, such as `19.95` for `19.9500`, and `initial` stays as it was. To show
+       * that too, give a function: it gets what `save` succeeded with and the value sent, and returns the new
+       * `initial`. Write it after `save`, or TypeScript doesn't know the type of the result yet.
+       *
+       * @example
+       * ```ts
+       * { save, followInitial: (profile) => profile }
+       * ```
+       */
+      readonly followInitial?: FollowInitial<NoInfer<T>, NoInfer<E>, NoInfer<A>>
     }
   ): Components<Name, T, E, A, R | Needs, Reg>
   /**
@@ -216,7 +238,11 @@ export interface Make<Reg, Needs = never> {
   <const Name extends string, T, E>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options?: MakeOptions<E> & { readonly save?: undefined }
+    options?: MakeOptions<E> & {
+      readonly save?: undefined
+      /** With `true`, a form with nothing unsaved starts again when `initial` changes. */
+      readonly followInitial?: boolean
+    }
   ): Components<Name, T, E, T, Needs, Reg>
 }
 
@@ -348,13 +374,17 @@ const makeWith = <Reg>({
   <const Name extends string, T, E, A, R>(
     name: Name,
     schema: Schema.Codec<T, E>,
-    options?: MakeOptions<E> & { readonly save?: SaveWith<T, A, R> | undefined }
+    options?: MakeOptions<E> & {
+      readonly save?: SaveWith<T, A, R> | undefined
+      readonly followInitial?: FollowInitial<T, E, A>
+    }
   ) =>
     componentsFor(name, schema, registry, { wrapper, errors, classes }, {
       trans,
       provided,
       i18nNamespace: options?.i18nNamespace,
       save: options?.save,
+      followInitial: options?.followInitial,
       omitUnfilledRows: options?.omitUnfilledRows
     })
 

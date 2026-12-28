@@ -8,6 +8,7 @@ import { renderer } from "../renderer.ts"
 import { typing } from "./text.ts"
 
 const Edit = UiSchema.TaggedEnum({
+  Restarted: {},
   Typed: { text: Schema.String },
   Blurred: {},
   Stepped: { by: Schema.Finite },
@@ -58,6 +59,7 @@ const NumberText = Html.component({
   name: "OmegaFormNumber",
   props: Schema.Struct({
     value: Schema.Unknown,
+    start: Schema.Finite,
     pendingText: Schema.UndefinedOr(Schema.String),
     attrs: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
     classes: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
@@ -67,6 +69,7 @@ const NumberText = Html.component({
   message: Edit,
   events: Emitted
 }).make({
+  onPropsChange: ({ start }, previous) => start === previous.start ? undefined : Edit.Restarted(),
   init: () => ({ text: "", announced: "" }),
   update: {
     Typed: ($, { text }) => {
@@ -78,6 +81,7 @@ const NumberText = Html.component({
           : Emitted.Changed({ value })
       return $.evolve({ text, announced: "" }).emit(event)
     },
+    Restarted: ($) => $.evolve({ text: "", announced: "" }),
     Blurred: ($) => $.emit(Emitted.Left()),
     // Computed from the props here: a handler that captured the value would lose the second of two quick clicks.
     Stepped: ($, { by }) => {
@@ -166,7 +170,7 @@ export const numberInput = renderer<number>((h, field) => {
   const { attrs, blur, change, classes, clear, numeric, pendingNumber } = field
   return field.wrap(
     NumberText(h, {
-      props: { value: field.value, pendingText: field.pendingText, attrs, classes, numeric },
+      props: { value: field.value, start: field.start, pendingText: field.pendingText, attrs, classes, numeric },
       onEmit: {
         Cleared: () => clear(),
         Changed: ({ value }) => change(value),

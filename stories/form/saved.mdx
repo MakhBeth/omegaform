@@ -39,6 +39,46 @@ The form keeps what people wrote. If they save "grace" and the server stores "Gr
 ProfileForm.Form(h, { key: profile.version, props: { initial: profile }, /* … */ })
 ```
 
+## When the record changes elsewhere
+
+A page that reads its values again, for example when people come back to the tab, may get what somebody else saved meanwhile. With `followInitial`, the form takes a new `initial` as long as nothing is unsaved:
+
+```ts
+const ProfileForm = form.make("ProfileForm", Profile, { followInitial: true, save })
+
+ProfileForm.Form(h, { props: { initial: profile }, /* … */ })
+```
+
+- **Something is unsaved, or being saved:** everything stays, also the fields the page doesn't draw, such as a revision. The server can then refuse the save as out of date, and people keep what they wrote.
+- **After a save:** the form is clean, so it takes the values the server sends back.
+- **After `reset`:** it starts from the newest `initial`.
+- **People are still in a field, and its value is the one it started with:** they undid an edit, or wrote `1.50` for `1.5`. The form doesn't change under their fingers. It takes the newest `initial` when they leave the field, not when they only look at another window.
+
+### What the server made of the values
+
+Somebody types `19.9500`, and the server stores `19.95`, as before. The page gives the same `initial` again, so the form can't know. Let it read the answer of `save`:
+
+```ts
+const PriceForm = form.make("PriceForm", Price, {
+  save: (price) => SavePrice.make({ price }),
+  followInitial: (saved) => saved
+})
+```
+
+The function gets what `save` succeeded with, then the value that was sent, and returns the new `initial`, encoded. Return `undefined` when the answer doesn't have it. The form takes it at once, before the page has read anything, so the next save already has the new revision.
+
+An edit can slip in right after submitting, before the fields are disabled. It stays, and the form ignores the response from that submit, so the server may reject the next save as out of date.
+
+A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.
+
+With `followInitial: true`, people can edit again before the values of their own save arrive. The form then keeps its old revision, and the server refuses the next save. Finish `save` only after the page has read them, or give the function.
+
+A page can also get its values late. Somebody saves 20, then 21, and only then does the page receive the 20 it requested after the first save:
+
+- **It arrives while 21 is being saved:** the form ignores it because 20 is what it started from. A different value, such as a colleague's 22, is applied when the save ends.
+- **It arrives after 21 is saved:** the form shows 20 until the page reads again. Cancel older reads when a save starts.
+- **With `followInitial: true`, when the server adds something to the values, such as a revision:** the form can't tell this 20 is its own, so it shows 20 when the save ends. If your page reads again after each save, pass the function instead.
+
 ## Full code
 
 <Source of={FormStories.Saved} />

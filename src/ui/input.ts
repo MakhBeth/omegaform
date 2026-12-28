@@ -94,6 +94,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
       hintId: Schema.String,
       tipId: Schema.String,
       value: Schema.Unknown,
+      start: Schema.Finite,
       label: Schema.String,
       required: Schema.Boolean,
       optional: Schema.UndefinedOr(Schema.String),
@@ -114,8 +115,8 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
   }).make({
     init: () => null,
     update: {
-      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value })),
-      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value: undefined })),
+      Changed: ($, { value }) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value, typed: true })),
+      Cleared: ($) => $.send(Form, FormMessage.ChangedField({ path: $.props.target, value: undefined, typed: true })),
       Left: ($) => $.props.guides ? $.send(Form, FormMessage.LeftField({ path: $.props.target })) : $.model
     },
     view: (h) => {
@@ -259,6 +260,7 @@ export const inputFor = <const Name extends string, T, E, A, R, Reg>(
           hintId: h.id("hint"),
           tipId: h.id("tip"),
           value: field.value,
+          start: form.start,
           label,
           required: field.required,
           optional: field.required ? undefined : form.trans?.("form.optional") ?? "optional",
