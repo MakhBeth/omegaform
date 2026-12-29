@@ -28,7 +28,7 @@ export const cases = () => {
   // @ts-expect-error the encoded amount is a string
   form.make("Price", Price, { save, mergeEdits: ({ current }) => ({ ...current, amount: 1 }) })
   // @ts-expect-error without a save there is no edit while saving
-  form.make("Price", Price, { mergeEdits: ({ current }) => current })
+  form.make("Price", Price, { mergeEdits: () => ({}) })
   // @ts-expect-error the encoded amount is a string
   form.make("Price", Price, { save, followInitial: (_, { market }) => ({ market, amount: 1 }) })
   // @ts-expect-error one field, not what the form holds
