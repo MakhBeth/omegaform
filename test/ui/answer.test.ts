@@ -1,5 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { Deferred, Effect, Layer, Schema } from "effect"
+import { Deferred, Effect, Layer, Schema, Struct } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -32,10 +32,7 @@ const Reading = form.make("PriceForm", Price, { save, followInitial: (prices, { 
 const Merging = form.make("PriceForm", Price, {
   save,
   followInitial: (prices, { market }) => prices[market],
-  mergeEdits: ({ current, initial, sent }) => ({
-    ...initial,
-    amount: current.amount === sent.amount ? initial.amount : current.amount
-  })
+  mergeEdits: ({ current, initial }) => ({ ...initial, ...Struct.pick(current, ["amount"]) })
 })
 const Following = form.make("PriceForm", Price, { save, followInitial: true })
 

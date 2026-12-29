@@ -75,7 +75,7 @@ If the next save has to work, say what the form holds then with `mergeEdits`. It
 const PriceForm = form.make("PriceForm", Price, {
   save: (price) => SavePrice.make({ price }),
   followInitial: (saved) => saved,
-  mergeEdits: ({ current, initial }) => ({ ...current, revision: initial.revision })
+  mergeEdits: ({ current, initial }) => ({ ...current, ...Struct.pick(initial, ["revision"]) })
 })
 ```
 

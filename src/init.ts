@@ -235,7 +235,7 @@ export interface Make<Reg, Needs = never> {
        * {
        *   save,
        *   followInitial: (profile) => profile,
-       *   mergeEdits: ({ current, initial }) => ({ ...current, revision: initial.revision })
+       *   mergeEdits: ({ current, initial }) => ({ ...current, ...Struct.pick(initial, ["revision"]) })
        * }
        * ```
        */
