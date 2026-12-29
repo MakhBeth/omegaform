@@ -29,18 +29,34 @@ class SavePrice extends Command.Service<SavePrice>()("SavePrice", {
 const save = (price: Price) => SavePrice.make({ price })
 const form = OmegaForm.init()
 const Reading = form.make("PriceForm", Price, { save, followInitial: (prices, { market }) => prices[market] })
+const Merging = form.make("PriceForm", Price, {
+  save,
+  followInitial: (prices, { market }) => prices[market],
+  mergeEdits: ({ current, initial, sent }) => ({
+    ...initial,
+    amount: current.amount === sent.amount ? initial.amount : current.amount
+  })
+})
 const Following = form.make("PriceForm", Price, { save, followInitial: true })
 
 const german = (amount: string, revision: number): Price => ({ market: "de", amount, revision })
 
 const Message = UiSchema.TaggedEnum({ Loaded: { amount: Schema.String, revision: Schema.Finite } })
 
-/** `Load` gives the page a new `initial`. `Write` writes in the form also while it saves. */
+/** `Load` gives the page a new `initial`. `Write` and `Undo` write in the form also while it saves. */
 const pageOf = (made: typeof Reading) => {
-  const Write = Html.component({ name: "Write", model: Schema.Null, message: UiSchema.TaggedEnum({ Clicked: {} }) }).make({
+  const Write = Html.component({
+    name: "Write",
+    model: Schema.Null,
+    message: UiSchema.TaggedEnum({ Clicked: { text: Schema.String } })
+  }).make({
     init: () => null,
-    update: ($) => $.send(made.Form, made.write("amount", "written")),
-    view: (h) => h.button.on("click", { _tag: "Clicked" }).children("Write")
+    update: ($, { text }) => $.send(made.Form, made.write("amount", text)),
+    view: (h) =>
+      h.div(
+        h.button.on("click", { _tag: "Clicked", text: "written" }).children("Write"),
+        h.button.on("click", { _tag: "Clicked", text: "20.00" }).children("Undo")
+      )
   })
   return Html.component({ name: "Page", model: Price, message: Message }).make({
     init: () => german("19.95", 1),
@@ -151,6 +167,62 @@ layer(Layer.mergeAll(TestHost.layer(), SavePrice.layer), { buildPerTest: true })
       yield* play.expect(output).toHaveText("1 dirty")
       yield* play.click(button("Reset"))
       yield* play.expect(amount).toHaveValue("20.00")
+    }))
+
+  it.effect("is the new start with mergeEdits, under what was written while it saves", () =>
+    Effect.gen(function*() {
+      const play = yield* open(Merging)
+      yield* play.type(amount, "20.00")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* accept(german("20", 2))
+      yield* play.expect(amount).toHaveValue("written")
+      yield* play.expect(output).toHaveText("2 dirty")
+
+      pending = Deferred.makeUnsafe()
+      yield* play.click(button("Save"))
+      yield* accept(german("written", 3))
+      yield* play.expect(output).toHaveText("3")
+      assert.deepStrictEqual(sent, [german("20.00", 1), german("written", 2)])
+    }))
+
+  it.effect("is what a reset goes back to with mergeEdits", () =>
+    Effect.gen(function*() {
+      const play = yield* open(Merging)
+      yield* play.type(amount, "20.00")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* accept(german("20", 2))
+      yield* play.type(amount, "20")
+      yield* play.expect(output).toHaveText("2")
+      yield* play.type(amount, "21")
+      yield* play.click(button("Reset"))
+      yield* play.expect(amount).toHaveValue("20")
+      yield* play.expect(output).toHaveText("2")
+    }))
+
+  it.effect("is shown with mergeEdits when nothing was written, or it was undone while it saves", () =>
+    Effect.gen(function*() {
+      for (const written of [[], ["Write", "Undo"]]) {
+        const play = yield* open(Merging)
+        yield* play.type(amount, "20.00")
+        yield* play.click(button("Save"))
+        for (const name of written) yield* play.click(button(name))
+        yield* accept(german("20", 2))
+        yield* play.expect(amount).toHaveValue("20")
+        yield* play.expect(output).toHaveText("2")
+      }
+    }))
+
+  it.effect("has no part in a refused save, with mergeEdits too", () =>
+    Effect.gen(function*() {
+      const play = yield* open(Merging)
+      yield* play.type(amount, "20.00")
+      yield* play.click(button("Save"))
+      yield* play.click(button("Write"))
+      yield* Deferred.fail(pending, new OmegaForm.Rejected({ errors: [{ path: "", message: "No" }] }))
+      yield* play.expect(amount).toHaveValue("written")
+      yield* play.expect(output).toHaveText("1 dirty")
     }))
 
   it.effect("stays when the page reads late what an earlier save made", () =>

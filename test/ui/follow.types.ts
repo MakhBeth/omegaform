@@ -20,6 +20,15 @@ export const cases = () => {
   form.make("Price", Price, { save, followInitial: (prices, sent) => prices[sent.market] })
   form.make("Price", Price, { save: (price) => SavePrice.make({ price }), followInitial: (prices) => prices["de"] })
   form.make("Price", Price, { save, followInitial: () => undefined })
+  form.make("Price", Price, {
+    save,
+    followInitial: (prices) => prices["de"],
+    mergeEdits: ({ current, initial, sent }) => (current.market === sent.market ? initial : current)
+  })
+  // @ts-expect-error the encoded amount is a string
+  form.make("Price", Price, { save, mergeEdits: ({ current }) => ({ ...current, amount: 1 }) })
+  // @ts-expect-error without a save there is no edit while saving
+  form.make("Price", Price, { mergeEdits: ({ current }) => current })
   // @ts-expect-error the encoded amount is a string
   form.make("Price", Price, { save, followInitial: (_, { market }) => ({ market, amount: 1 }) })
   // @ts-expect-error one field, not what the form holds

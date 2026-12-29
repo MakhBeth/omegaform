@@ -69,6 +69,18 @@ The function gets what `save` succeeded with, then the value that was sent, and 
 
 An edit can slip in right after submitting, before the fields are disabled. It stays, and the form ignores the response from that submit, so the server may reject the next save as out of date.
 
+If the next save has to work, say what the form holds then with `mergeEdits`. It gets the values that were `sent`, the `current` ones and the new `initial`:
+
+```ts
+const PriceForm = form.make("PriceForm", Price, {
+  save: (price) => SavePrice.make({ price }),
+  followInitial: (saved) => saved,
+  mergeEdits: ({ current, initial }) => ({ ...current, revision: initial.revision })
+})
+```
+
+The form starts from the new `initial`: `reset` goes back to it, and `isDirty` compares with it. The function runs only when a value differs from the one that was sent.
+
 Keep values that change on their own, like a live price, out of the form and show them next to it. A form is for user input, and a `write` during a save can cause the next one to be rejected.
 
 A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.

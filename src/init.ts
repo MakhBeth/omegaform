@@ -11,6 +11,7 @@ import {
   formFor,
   FormMessage,
   type FormOptions,
+  type MergeEdits,
   type ProviderTexts,
   type SaveWith
 } from "./ui/form.ts"
@@ -224,6 +225,21 @@ export interface Make<Reg, Needs = never> {
        * ```
        */
       readonly followInitial?: FollowInitial<NoInfer<T>, NoInfer<E>, NoInfer<A>>
+      /**
+       * People can still change a field right after submitting. With a function in `followInitial`, this says what the
+       * form holds then: it gets the values that were `sent`, the `current` ones and the new `initial`. Without it, the
+       * form ignores the answer of that save.
+       *
+       * @example
+       * ```ts
+       * {
+       *   save,
+       *   followInitial: (profile) => profile,
+       *   mergeEdits: ({ current, initial }) => ({ ...current, revision: initial.revision })
+       * }
+       * ```
+       */
+      readonly mergeEdits?: MergeEdits<NoInfer<T>, NoInfer<E>>
     }
   ): Components<Name, T, E, A, R | Needs, Reg>
   /**
@@ -377,6 +393,7 @@ const makeWith = <Reg>({
     options?: MakeOptions<E> & {
       readonly save?: SaveWith<T, A, R> | undefined
       readonly followInitial?: FollowInitial<T, E, A>
+      readonly mergeEdits?: MergeEdits<T, E> | undefined
     }
   ) =>
     componentsFor(name, schema, registry, { wrapper, errors, classes }, {
@@ -385,6 +402,7 @@ const makeWith = <Reg>({
       i18nNamespace: options?.i18nNamespace,
       save: options?.save,
       followInitial: options?.followInitial,
+      mergeEdits: options?.mergeEdits,
       omitUnfilledRows: options?.omitUnfilledRows
     })
 

@@ -265,6 +265,32 @@ export const saved = (state: FormState, sent: FormState): FormState => ({
   startBlanks: sent.blanks.flatMap((path) => indexPath(sent.rowKeys, path) ?? [])
 })
 
+/** The values around an edit made while a save was running. */
+export interface EditWhileSaving<Values> {
+  readonly sent: Values
+  readonly current: Values
+  readonly initial: Values
+}
+
+/** Like `follow`, but holds what `merge` makes of an edit made since the baseline. */
+export const followEdited = <Values>(
+  root: Node,
+  state: FormState,
+  initial: unknown,
+  merge: (edit: EditWhileSaving<Values>) => Values
+): FormState => {
+  const { draft: baseline, startBlanks } = init(root, initial)
+  // SAFETY: a draft holds what `initial` and the controls put in it.
+  const edit = { sent: state.baseline, current: state.draft, initial: baseline } as EditWhileSaving<Values>
+  const draft = merge(edit)
+  const keys = reconcile(draft, state.rowKeys, state.nextKey)
+  const blanks = [...state.blanks, ...startBlanks.map((path) => rowPath(keys.rowKeys, path))].filter((blank) => {
+    const path = indexPath(keys.rowKeys, blank)
+    return path !== undefined && has(draft, path)
+  })
+  return { ...state, draft, baseline, ...keys, blanks: Arr.dedupe(blanks), startBlanks }
+}
+
 /** Adds a row at the end of the array at `path`: `value` completed with initial values, or a fresh row. */
 export const addRow = (root: Node, state: FormState, path: string, value?: unknown): FormState => {
   const current = get(state.draft, path)

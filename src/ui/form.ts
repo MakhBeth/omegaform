@@ -24,6 +24,8 @@ import {
 } from "../core/session.ts"
 import type { Holds, Initial, Listed, RootDraft, Tagged, TagOf } from "../core/shape.ts"
 import {
+  type EditWhileSaving,
+  followEdited,
   type FormState,
   indexPath,
   isBaseline,
@@ -109,6 +111,9 @@ export type FormProps<E> = {
 
 /** `true`, or also what `save` answered, as the new `initial`. `undefined` when the answer doesn't have it. */
 export type FollowInitial<T, E, A> = boolean | ((result: A, sent: T) => Initial<E> | undefined)
+
+/** What the form holds after an edit made while it was saving, once `followInitial` has read the answer. */
+export type MergeEdits<T, E> = (edit: EditWhileSaving<RootDraft<T, E>>) => RootDraft<T, E>
 
 export type FieldPart = {
   readonly value: string
@@ -451,6 +456,7 @@ export interface ProviderTexts {
 export type FormOptions<T, E, A, R> = Texts & {
   readonly save?: SaveWith<T, A, R> | undefined
   readonly followInitial?: FollowInitial<T, E, A> | undefined
+  readonly mergeEdits?: MergeEdits<T, E> | undefined
   readonly provided?: ProviderTexts | undefined
   readonly omitUnfilledRows?: UnfilledRows | undefined
 }
@@ -461,7 +467,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   options: FormOptions<T, E, A, R>,
   classes: Classes
 ) => {
-  const { followInitial = false, provided, save } = options
+  const { followInitial = false, mergeEdits, provided, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
   const { omitUnfilledRows: lists } = options
@@ -785,9 +791,12 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       ClickedClear: ($) => $.evolve(restarted(clearSession(root, $.model.session), $.model)),
       Saved: ($, { answer, result }) => {
         const { newer, sent, starts } = $.model
-        const session = sent === undefined
+        const kept = sent === undefined
           ? $.model.session
           : { ...$.model.session, state: saved($.model.session.state, sent) }
+        const session = mergeEdits === undefined || sent === undefined || answer === undefined || !isDirty(kept.state)
+          ? kept
+          : { ...kept, state: followEdited(root, kept.state, answer, mergeEdits), isValid: undefined }
         // One from before the save lacks what people saved.
         const next: Start = { session, newer: newer === "while saving" ? newer : undefined, starts, typing: false }
         // An `initial` that came meanwhile may be newer than the answer, and an edit made meanwhile stays.
