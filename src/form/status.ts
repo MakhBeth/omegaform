@@ -20,7 +20,7 @@ const statusOf = /* @__PURE__ */ perForm((key) =>
     view: (h) => {
       const { form, model } = h.reads.form
       const container = h.p.attrs({ ...marked(form.classes ?? {}, "status"), role: "status" })
-      if (model.busy) return container.children(form.texts?.("form.saving") ?? "Saving…")
+      if (model.busy === true) return container.children(form.texts?.("form.saving") ?? "Saving…")
       const removed = justRemoved(model)
       if (removed === undefined) return container
       const { count, left, row } = removed

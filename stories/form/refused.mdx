@@ -46,6 +46,23 @@ const italian: OmegaForm.Messages = {
 }
 ```
 
+## Lock the form after a refusal
+
+Sometimes people can't save again yet, for example after too many tries. Give `Rejected` an effect in `lockedUntil`, and the form stays locked until that effect is done:
+
+```ts
+new OmegaForm.Rejected({
+  errors: [{ path: "", message: "Too many tries. Wait a minute" }],
+  lockedUntil: Effect.sleep("1 minute")
+})
+```
+
+- The fields and the buttons for rows are disabled. The submit button gets `aria-disabled` and ignores presses, so it can keep the focus. What people wrote stays, and so do the errors.
+- The view gets `locked`, and so does a renderer of your own, as `f.locked`. `saving` is `false`.
+- `reset` and `clear` still work. They end the lock and stop the effect. Taking the form off the page also stops it.
+- Say in the error why people have to wait: nothing else on the page does.
+- An effect can't come from a server. The server sends how long to wait, and your save command makes the effect.
+
 ## Hide "Saved" after a refusal
 
 People save, and the page shows "Saved". They save again without changing anything, and the server refuses. "Saved" must go away. CSS handles this because `Errors` is empty when there is nothing to fix:
@@ -99,7 +116,7 @@ We did warn you: we're biased and customer-centric :P
 
 ## With the modules
 
-Fail with `Form.Rejected`. It is the same error as `OmegaForm.Rejected`, without the rest of `OmegaForm`, so your server can use it too. Without `Feedback.errors(form)`, nobody sees an error with an empty path.
+Fail with `Form.Rejected`. It is the same error as `OmegaForm.Rejected`, without the rest of `OmegaForm`, so your server can use it too. It also takes `lockedUntil`, and `Form.isLocked(form)` says in the view whether the form is locked. Without `Feedback.errors(form)`, nobody sees an error with an empty path.
 
 To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
 

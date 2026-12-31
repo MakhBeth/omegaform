@@ -69,6 +69,12 @@ The function gets what `save` succeeded with, then the value that was sent, and 
 
 An edit can slip in right after submitting, before the fields are disabled. It stays, and the form ignores the response from that submit, so the server may reject the next save as out of date.
 
+If the answer matters more than such an edit, add `answerWins: true`. The form then always takes what `followInitial` makes of the answer, and the edit is gone. The focus stays. If the function returns `undefined`, the edit stays after all. If a new `initial` came while the form saved, the form takes that one, as it does without an edit.
+
+```ts
+{ save, followInitial: (saved) => saved, answerWins: true }
+```
+
 Keep values that change on their own, like a live price, out of the form and show them next to it. A form is for user input, and a `write` during a save can cause the next one to be rejected.
 
 A renderer that keeps the text as it was typed, such as `1.50` for `1.5`, can drop it when `f.start` changes: the field started again, even if the value is the same.
@@ -91,7 +97,7 @@ const PriceForm = Form.make("PriceForm", Price).pipe(
 )
 ```
 
-Without a function, `Form.withFollowInitial` only takes a changed `initial`. With one, put it after `Form.withSave`: the type of `saved` comes from there.
+Without a function, `Form.withFollowInitial` only takes a changed `initial`. With one, put it after `Form.withSave`: the type of `saved` comes from there. `answerWins` comes after the function: `Form.withFollowInitial((saved) => saved, { answerWins: true })`.
 
 To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
 

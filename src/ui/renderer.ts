@@ -112,6 +112,8 @@ export interface Field<V> {
   readonly errors: ReadonlyArray<string>
   readonly meta: FieldMeta | undefined
   readonly saving: boolean
+  /** The server refused a save, and the form waits for its `lockedUntil`. */
+  readonly locked: boolean
   /** As the draft holds it: data from outside the form may not match `V`. */
   readonly value: V | null | undefined
   /**

@@ -19,6 +19,7 @@ import type { InputOptions } from "./form/input-types.ts"
 import { make as messagesOf, type Messages as Texts, nested, orElse } from "./form/dictionary.ts"
 import { fromProps, fromShared, type Readable } from "./form/language.ts"
 import { withMessages } from "./form/messages.ts"
+import { isLocked } from "./form/lock.ts"
 import { withClasses, withWrapper } from "./form/look.ts"
 import { type PostedEntries, type Read, read as readPosted, withPosts } from "./form/posted.ts"
 import { leavingFirst } from "./form/press.ts"
@@ -279,6 +280,11 @@ export interface Make<Reg, Needs = never> {
        * ```
        */
       readonly followInitial?: FollowInitial<NoInfer<T>, NoInfer<E>, NoInfer<A>>
+      /**
+       * With a function in `followInitial`, its values also take the place of what people changed while the form was
+       * saving. Without `answerWins`, such a change stays, and the form leaves the answer.
+       */
+      readonly answerWins?: boolean
     }
   ): Components<Name, T, E, A, R | Needs, Reg>
   /**
@@ -421,6 +427,7 @@ export interface Init {
 interface Options<T, E, A, R> extends MakeOptions<E> {
   readonly save?: SaveWith<T, A, R> | undefined
   readonly followInitial?: FollowInitial<T, E, A>
+  readonly answerWins?: boolean | undefined
 }
 
 /** The view gets what a page of the modules names by itself. */
@@ -436,6 +443,7 @@ const withParts = (form: Form.Form): Form.Form =>
           ...inside as {},
           reset: reset(inside),
           clear: clear(inside),
+          locked: isLocked(inside),
           // Asked only by a page that reads it: it checks the values.
           get isValid() {
             return isValid(inside)
@@ -456,7 +464,7 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
   const make = <T, E, A, R>(
     name: string,
     schema: Schema.Codec<T, E>,
-    { followInitial = false, i18nNamespace, omitUnfilledRows, save }: Options<T, E, A, R> = {}
+    { answerWins, followInitial = false, i18nNamespace, omitUnfilledRows, save }: Options<T, E, A, R> = {}
   ) => {
     // SAFETY: the types of `make` say what the form needs above it.
     let form: Form.Form = withMessages(
@@ -470,7 +478,7 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
     form = withPosts(form)
     if (followInitial !== false) {
       // SAFETY: the types of `make` say what it takes.
-      form = withFollowInitial(form, followInitial === true ? undefined : followInitial as never)
+      form = withFollowInitial(form, followInitial === true ? undefined : followInitial as never, { answerWins })
     }
     form = withClasses(form, classes)
     if (wrapper !== undefined) form = withWrapper(form, wrapper)

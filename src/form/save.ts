@@ -6,8 +6,14 @@ import type { Said } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Found } from "../core/form/check.ts"
 import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
+import { endLock, Unlock } from "./lock.ts"
 import { leavingFirst } from "./press.ts"
 import type { Saved, SaveWith, ValueOf } from "./types.ts"
+
+interface Refusal {
+  readonly errors: ReadonlyArray<Rejection>
+  readonly lockedUntil?: Effect.Effect<void> | undefined
+}
 
 interface Rejection {
   readonly path: string
@@ -25,7 +31,7 @@ const refusals = (model: Model): ReadonlyArray<Found> =>
   )
 
 /** What the state keeps while it saves: `sent`, and after a refusal: `refused`. A reset forgets both. */
-const keeping = (model: Model, busy: boolean, kept: Model["at"]): Model => {
+const keeping = (model: Model, busy: Model["busy"], kept: Model["at"]): Model => {
   const { refused: _, saving: __, ...at } = model.at
   return { ...model, busy, at: { ...at, ...kept } }
 }
@@ -73,12 +79,16 @@ export const answered: Step<unknown> = (model, result) => ({
   submitted: { value: result }
 })
 
-const failed: Step<ReadonlyArray<Rejection>> = (model, errors) => {
+const failed: Step<Refusal> = (model, { errors, lockedUntil }) => {
+  const run = [FocusRefused.make()]
+  if (!isSent(model)) return { model: keeping(model, false, {}), run }
   const refused = Object.fromEntries(Map.groupBy(errors, ({ path }) => path))
-  return { model: keeping(model, false, isSent(model) ? { refused } : {}), run: [FocusRefused.make()] }
+  return lockedUntil === undefined
+    ? { model: keeping(model, false, { refused }), run }
+    : { model: keeping(model, "locked", { refused }), run: [...run, Unlock(lockedUntil).make()] }
 }
 
-type Save = (value: never) => Command.Unmatched<unknown, { readonly errors: ReadonlyArray<Rejection> }, never, "Effect">
+type Save = (value: never) => Command.Unmatched<unknown, Refusal, never, "Effect">
 
 /** Saves the values once they are right. `Submitted` then has what the command answered. */
 export const withSave: {
@@ -91,13 +101,14 @@ export const withSave: {
       // SAFETY: the types of `withSave` say that it takes what the form's schema makes.
       Command.match(save(value as never), {
         onSuccess: (result) => ask(answered, result),
-        onFailure: ({ errors }) => ask(failed, errors)
+        onFailure: (refusal) => ask(failed, refusal)
       })
     ]
   })
   // SAFETY: only what a submit does changes.
   return fromSpec(leavingFirst({
     ...form,
+    onStart: [endLock],
     submit: (model, _, spec) => {
       if (model.busy) return { model }
       const { submitted, ...rest } = form.submit(model, undefined, spec)

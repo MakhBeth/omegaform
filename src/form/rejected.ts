@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { isErrorKey } from "../core/trans.ts"
 
 export const Errors = Schema.Array(Schema.Struct({
@@ -10,6 +10,8 @@ export const Errors = Schema.Array(Schema.Struct({
   /** The values the translation puts in its text. */
   params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])))
 }))
+
+const Until = Schema.declare((value): value is Effect.Effect<void> => Effect.isEffect(value))
 
 /**
  * The error `save` fails with when the server rejects the values. An error with a field path is shown on that field
@@ -25,7 +27,12 @@ export const Errors = Schema.Array(Schema.Struct({
  *   ]
  * })
  * ```
+ *
+ * `lockedUntil` locks the form until that effect is done, for example while people have to wait before they try again:
+ * the fields, the buttons of the rows and the submit button. What people wrote stays. A reset ends the lock, and so
+ * does taking the form off the page. No server can send an effect: add it in the command that saves.
  */
 export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()("OmegaForm.Rejected", {
-  errors: Errors
+  errors: Errors,
+  lockedUntil: Schema.optionalKey(Until)
 }) {}

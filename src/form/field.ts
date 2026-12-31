@@ -36,7 +36,7 @@ const partsOf = ({ form, found, model, page }: Inside, given: string, { validate
         "aria-invalid": isWrong ? "true" : undefined,
         "aria-describedby": isWrong ? errorId : undefined
       })
-        .disabled(model.busy)
+        .disabled(model.busy !== false)
         .value(value)
         .on("input", ({ value }) => ask(change, { path: given, value }))
         .on("blur", () => validateOnBlur === true ? ask(leave, { path: given }) : undefined))

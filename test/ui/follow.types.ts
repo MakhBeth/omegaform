@@ -17,6 +17,9 @@ const form = OmegaForm.init()
 
 export const cases = () => {
   form.make("Price", Price, { save, followInitial: true })
+  form.make("Price", Price, { save, followInitial: (prices, sent) => prices[sent.market], answerWins: true })
+  // @ts-expect-error: without a save nothing answers.
+  form.make("Price", Price, { followInitial: true, answerWins: true })
   form.make("Price", Price, { save, followInitial: (prices, sent) => prices[sent.market] })
   form.make("Price", Price, { save: (price) => SavePrice.make({ price }), followInitial: (prices) => prices["de"] })
   form.make("Price", Price, { save, followInitial: () => undefined })

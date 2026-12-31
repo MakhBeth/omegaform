@@ -71,7 +71,7 @@ export const buttonsFor = (inside: Inside) => (
 ) =>
   dressOf(inside)(inside.page.part("button", (b) =>
     b.attrs({ "data-omega-form": mark, type: "button", ...attrs })
-      .disabled(inside.model.busy)
+      .disabled(inside.model.busy !== false)
       // Leaving a field may draw its error, and move the button away before the click ends.
       .on("mousedown", () => undefined, { preventDefault: "always" })
       .on("click", message)), mark)

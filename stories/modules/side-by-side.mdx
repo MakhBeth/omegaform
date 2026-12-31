@@ -28,7 +28,7 @@ What each part of `OmegaForm` is called in the modules. Use this page to move a 
 | \`array("people")\` | \`Rows.make(form, "people")\` |
 | \`field("name")\` | \`Field.make(form, "name")\` |
 | \`tag("pet")\` | \`Field.tag(form, "pet")\` |
-| \`isValid\` | \`Form.isValid(form)\` |
+| \`isValid\`, \`locked\` | \`Form.isValid(form)\`, \`Form.isLocked(form)\` |
 | \`reset\`, \`clear\` | \`Form.reset(form)\`, \`Form.clear(form)\` |
 | Only in \`AutoGen\` | \`Rows.optional(form, "address")\` |
 `}</Markdown>
@@ -39,7 +39,7 @@ What each part of `OmegaForm` is called in the modules. Use this page to move a 
 | \`OmegaForm\` | Modules |
 |---|---|
 | \`save\` | \`Form.withSave\` |
-| \`followInitial\` | \`Form.withFollowInitial\` |
+| \`followInitial\`, \`answerWins\` | \`Form.withFollowInitial\` |
 | \`omitUnfilledRows\` | \`Form.withoutUnfilledRows\` |
 | \`i18nNamespace\` | \`Messages.nested\` |
 | \`trans\` | \`Form.withMessages\`, with \`Messages.make\` |

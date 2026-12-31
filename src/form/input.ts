@@ -30,7 +30,7 @@ interface About {
   readonly value: unknown
   readonly kept: ReadonlyArray<unknown> | undefined
   readonly more: ReadonlyArray<unknown> | undefined
-  readonly busy: boolean
+  readonly busy: Model["busy"]
   /** Of the control. Its label has the same with `-label`, and what it `says` with the name of each. */
   readonly id: string
   readonly label: string

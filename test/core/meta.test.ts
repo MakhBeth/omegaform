@@ -182,6 +182,20 @@ describe("fields", () => {
     assert.deepStrictEqual(start(ast), { name: "" })
   })
 
+  it("reads the title of the schema when the one of its key, or of a check, isn't text", () => {
+    // Annotations from code without types can hold anything.
+    const odd = { title: 5, format: 5 } as {}
+    const text = Schema.String.annotate({ title: "Mail", format: "email" })
+    const schema = Schema.Struct({
+      key: text.annotateKey(odd),
+      check: text.check(Schema.isMinLength(2)).annotate(odd),
+      none: Schema.String.annotate(odd)
+    })
+    expectAt(schema, "key", { title: "Mail", format: "email" })
+    expectAt(schema, "check", { title: "Mail", format: "email" })
+    assert.isUndefined(at(schema, "none")?.["title"])
+  })
+
   it("reads format and title annotations", () => {
     const schema = Schema.Struct({
       email: Schema.String.check(Schema.isPattern(/@/)).annotate({ format: "email", title: "Mail" }),

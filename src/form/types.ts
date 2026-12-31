@@ -203,6 +203,8 @@ export type FormParts<T, E> = {
   /** Whether a submission was attempted, even if unsuccessful. */
   readonly submitted: boolean
   readonly saving: boolean
+  /** The server refused a save with `lockedUntil`, and the form waits for that. */
+  readonly locked: boolean
 }
 
 /** What the components in a form read it by. The types keep the forms apart by their names. */

@@ -197,11 +197,13 @@ const above = {
   "form/choice-inputs": ["form/choice", "form/press"],
   "form/press": ["form/form"],
   "form/save": [
+    "form/lock",
     "form/press",
     "core/form/model",
     "form/form"
   ],
   "form/blank": ["core/form/blank", "form/form", "form/save"],
+  "form/lock": ["form/form"],
   "form/rejected": [],
   "form/write": ["core/form/row-edits", "form/form"],
   "core/form/posted": [
