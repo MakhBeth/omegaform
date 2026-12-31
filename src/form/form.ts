@@ -311,8 +311,6 @@ export const fromSpec = (form: Spec) => Object.assign(component(form), { form })
 
 export type Form = ReturnType<typeof fromSpec>
 
-type Drawable<Name extends string, T, E> = Public.Form<Name, T, E> & { readonly form: Spec }
-
 /** A form that can't say yet what is wrong. No page draws it: its errors would have no words. */
 export interface Untold<out F> extends Pipeable.Pipeable {
   (h: "This form has no texts. Give it some with Form.withMessages(form, Messages.english)"): never
@@ -327,7 +325,7 @@ export type Told<F> = F extends Untold<infer Form> ? Form : F
 export const make = <const Name extends string, T, E>(
   name: Name,
   schema: Schema.Codec<T, E>
-): Untold<Drawable<Name, T, E>> => madeOf(name, schema) as never
+): Untold<Public.Form<Name, T, E>> => madeOf(name, schema) as never
 
 const madeOf = <T, E>(name: string, schema: Schema.Codec<T, E>): Form =>
   fromSpec({

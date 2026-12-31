@@ -6,6 +6,7 @@ import type { Model } from "../core/form/model.ts"
 import { again, type Origin, startsIn } from "../core/form/starts.ts"
 import { ask, fromSpec, type Message, type Next, type Page, Root, type Spec, type Step } from "./form.ts"
 import { toEmpty } from "./reset.ts"
+import type { AnswerOf, InitialOf, ValueOf } from "./types.ts"
 
 interface Waiting {
   /** An `initial` the form hasn't taken yet. */
@@ -17,6 +18,8 @@ interface Waiting {
 }
 
 type Follow = (result: never, sent: never) => {} | undefined
+
+type FollowOf<F> = (result: AnswerOf<F>, sent: ValueOf<F>) => InitialOf<F> | undefined
 
 type Props = Page["props"]
 
@@ -166,8 +169,9 @@ const following = (follow: true | Follow): Spec["through"] & {} => (step) =>
  * `initial`, or `undefined` when the answer doesn't have it.
  */
 export const withFollowInitial: {
-  (follow?: Follow): <F extends { readonly form: Spec }>(form: F) => F
-  <F extends { readonly form: Spec }>(form: F, follow?: Follow): F
+  <F extends { readonly form: Spec }>(form: F, follow?: FollowOf<F>): F
+  (): <F extends { readonly form: Spec }>(form: F) => F
+  <F extends { readonly form: Spec }>(follow: FollowOf<F>): (form: F) => F
 } = dual(
   (args) => Predicate.hasProperty(args[0], "form"),
   // SAFETY: the form takes and gives the same values.

@@ -5,7 +5,7 @@ import { keysOf, type Removed, removedIn } from "../core/form/rows.ts"
 import { child, parentOf, type Path, segments } from "../core/path.ts"
 import type { Listed } from "../core/shape.ts"
 import { type Dress, marked } from "./classes.ts"
-import type { Fields, ListParts, RowPart } from "./types.ts"
+import type { InView, ListParts, RowPart } from "./types.ts"
 import { ask, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
 import { addRow, removeRow } from "../core/form/row-edits.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
@@ -60,11 +60,6 @@ const takeOut: Step<string, Renderer.Refs> = (model, given, form) => {
       ? FocusRow.make({ path: list, mark: "row-add", inside: false })
       : FocusRow.make({ path: child(list, String(Math.min(index, left - 1))), mark: "row", inside: false })]
   }
-}
-
-/** The form in its view, which `Rows` needs: only there are its rows. */
-export interface InView<Name extends string, E, T> extends Fields<Name, E, T> {
-  readonly root: unknown
 }
 
 export const dressOf = ({ form }: Inside): Dress => form.dress ?? ((part) => part)

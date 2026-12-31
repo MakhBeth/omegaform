@@ -15,7 +15,7 @@
  * })
  * ```
  */
-export type { Event, Fields, FieldPart, Form, ListParts, RowPart, View } from "./form/types.ts"
+export type { Event, Fields, FieldPart, Form, InView, ListParts, RowPart, View } from "./form/types.ts"
 
 export { withoutUnfilledRows } from "./form/blank.ts"
 export { withFollowInitial } from "./form/follow.ts"

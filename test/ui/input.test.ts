@@ -68,6 +68,25 @@ layer(TestHost.layer(), { buildPerTest: true })("Input", (it) => {
       yield* play.expect(textbox("Name")).toHaveAttribute("required", false)
     }))
 
+  it.effect("takes the label it is given over a translation, and that over the name", () =>
+    Effect.gen(function*() {
+      const Labelled = OmegaForm.init({
+        trans: (key) => key.startsWith("general.fields.") ? `Translated ${key.split(".").at(-1)}` : undefined
+      }).make("LabelledForm", Schema.Struct({ given: Text, translated: Text }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          Labelled.Form(h, {
+            view: ({ root }) =>
+              root(h.form).children(Labelled.Input(h, "given", { label: "Given" }), Labelled.Input(h, "translated"))
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(textbox("Given")).toHaveCount(1)
+      yield* play.expect(textbox("Translated translated")).toHaveCount(1)
+    }))
+
   it.effect("translates the optional suffix", () =>
     Effect.gen(function*() {
       const Italian = OmegaForm.init({

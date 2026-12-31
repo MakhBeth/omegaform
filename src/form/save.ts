@@ -1,5 +1,6 @@
 /** Saving. The form is busy until the command answers, and what the server refuses shows on its field. */
 import { Effect, Option } from "effect"
+import { dual } from "effect/Function"
 import { Command, Component, Renderer } from "effect/ui"
 import { isEdited } from "../core/form/model.ts"
 import type { Said } from "../core/form/words.ts"
@@ -7,6 +8,7 @@ import type { Params } from "../core/trans.ts"
 import type { Found } from "../core/form/check.ts"
 import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
 import { leavingFirst } from "./press.ts"
+import type { Saved, SaveWith, ValueOf } from "./types.ts"
 
 interface Rejection {
   readonly path: string
@@ -79,8 +81,11 @@ const failed: Step<ReadonlyArray<Rejection>> = (model, errors) => {
 
 type Save = (value: never) => Command.Unmatched<unknown, { readonly errors: ReadonlyArray<Rejection> }, never, "Effect">
 
-/** Saves the values once they are right. */
-export const withSave = <F extends { readonly form: Spec }>({ form }: F, save: Save): F => {
+/** Saves the values once they are right. `Submitted` then has what the command answered. */
+export const withSave: {
+  <F extends { readonly form: Spec }, A, R = never>(save: SaveWith<ValueOf<F>, A, R>): (form: F) => Saved<F, A, R>
+  <F extends { readonly form: Spec }, A, R = never>(form: F, save: SaveWith<ValueOf<F>, A, R>): Saved<F, A, R>
+} = dual(2, ({ form }: { readonly form: Spec }, save: Save) => {
   const send: Step<unknown> = (model, value) => ({
     model,
     run: [
@@ -105,4 +110,4 @@ export const withSave = <F extends { readonly form: Spec }>({ form }: F, save: S
     },
     found: (model, spec) => [...form.found(model, spec), ...refusals(model)]
   })) as never
-}
+})

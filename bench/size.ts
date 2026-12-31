@@ -228,7 +228,7 @@ export const entries = {
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
-    limit: [39300, 50010],
+    limit: [39340, 50030],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

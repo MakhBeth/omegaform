@@ -49,7 +49,7 @@ If your service refuses the values, add its errors:
 
 ## Hydrate the page
 
-`HtmlHydrate.hydrate` from Effect UI continues from the page as it is, and keeps what people typed before the code ran. There is one exception: a form whose `initial` contains values that JSON can't represent, such as a file or an object with a `~` key. The browser draws that form again from `initial`, and people lose what they typed.
+`HtmlHydrate.hydrate` from Effect UI continues from the page as it is, and keeps what people typed before the code ran. There is one exception: a form whose `initial` contains values that JSON can't represent, such as a file or an object with a `~` key. The page still works: the browser draws that form again from `initial`, and people lose what they typed. The server logs a warning that names the form and the value, such as `draft.files.0`.
 
 ## Fields that the page doesn't draw
 
@@ -65,7 +65,7 @@ OmegaForm.read(UserForm, data, { initial: user })
 
 ## Passwords and files
 
-After a post with errors, passwords and files come back empty. If such a field has no other error, it says "Enter it again". This applies to:
+`read` gives files with the other values. After a post with errors, passwords and files come back empty. If such a field has no other error, it says "Enter it again". This applies to:
 
 - a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however you draw it
 - a field that `Input` draws as a password, with `kind: "password"` or `type: "password"`

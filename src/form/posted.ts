@@ -99,7 +99,9 @@ const draw: Spec["draw"] = (kit, h, field) => {
 }
 
 /** For a form that works before the page's code has loaded, or without it. `Posted.read` reads what it sends. */
-export const withPosts = <F extends { readonly form: Spec }>({ form }: F): F =>
+export const withPosts = <F extends { readonly form: Spec }>(
+  { form }: F
+): Public.WithProps<F, Pick<Public.FormProps<never>, "from">> =>
   // SAFETY: the form takes and gives the same values.
   fromSpec({
     ...form,
@@ -156,12 +158,11 @@ interface Options<E> {
  * ```
  */
 export const read = <Name extends string, T, E>(
-  form: Public.Form<Name, T, E>,
+  form: Public.Fields<Name, E, T> & { readonly form: Spec },
   data: PostedEntries,
   options?: Options<E>
 ): Read<T> => {
-  // SAFETY: every form of this library has it.
-  const { form: spec } = form as typeof form & { readonly form: Spec }
+  const { form: spec } = form
   if (spec.takesPosts !== true) stop(spec, "it needs Form.withPosts")
   // SAFETY: the form checks with its schema.
   return readPost(spec, data, options?.initial) as Read<T>

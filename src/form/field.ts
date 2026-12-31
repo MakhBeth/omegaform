@@ -3,10 +3,9 @@ import { Predicate } from "effect"
 import { isRequired, kindAt, kindOf, placesAt, tagsOf } from "../core/form/read.ts"
 import { type At, child, get, type Path } from "../core/path.ts"
 import type { Holds, Tagged, TagOf } from "../core/shape.ts"
-import type { FieldPart } from "./types.ts"
+import type { FieldPart, InView } from "./types.ts"
 import { ask, change, type Inside, leave, pathIn } from "./form.ts"
 import { labelOf } from "./input.ts"
-import type { InView } from "./rows.ts"
 
 interface Options {
   readonly validateOnBlur?: boolean | undefined
