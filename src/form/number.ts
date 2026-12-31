@@ -7,7 +7,7 @@ import { HalfNumber } from "../core/form/half.ts"
 import { isHalfNumber, numberWords } from "../core/form/number-words.ts"
 import { finiteIn, formatNumber, type Limits, parseNumber, stepNumber } from "../core/number.ts"
 import { get } from "../core/path.ts"
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { isLocked, typing } from "./attrs.ts"
 import { marked } from "./classes.ts"
 import { type Next, within } from "./form.ts"
@@ -108,4 +108,4 @@ const drawNumber: Draw = (h, field) => {
 export const numberKit: Kit = { draw: drawNumber, words: numberWords }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const number: typeof Public.number = (...args: ReadonlyArray<unknown>) => callWith(numberKit, args)
+export const number: Public.NumberInput = (...args: ReadonlyArray<unknown>) => callWith(numberKit, args)

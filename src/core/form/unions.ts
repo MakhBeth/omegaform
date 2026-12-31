@@ -38,8 +38,8 @@ export const settle: Rules["settle"] & {} = (ast, { at }, next, path) => {
 }
 
 /** Where no branch of a union with a `_tag` applied, what is wrong is the tag. */
-export const tagging = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft) =>
-  Result.mapError(check(draft), (all) =>
+export const tagging = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft, isTaken) =>
+  Result.mapError(check(draft, isTaken), (all) =>
     all.map((found): Found => {
       const kind = Predicate.isTagged(found.issues.at(-1), "AnyOf") ? kindAt(ast, found.path, draft) : undefined
       const isTag = kind?.isUnion === true && kind.leaves.length === 0

@@ -134,7 +134,7 @@ export const emptied = (ast: AST.AST, draft: unknown, path: string, isChoice: bo
 export type Choose = (ast: AST.AST, drafts: ReadonlyArray<unknown>, path: string) => unknown
 
 const stop: Choose = (_, __, path) => {
-  throw new Error(`OmegaForm: branches of a union empty "${path}" in different ways. Add Form.withUnions`)
+  throw new Error(`OmegaForm: "${path}" needs Form.withUnions`)
 }
 
 /** Empties a field the way the schema says it. */

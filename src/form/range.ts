@@ -1,5 +1,5 @@
 /** A slider. It can't go past its limits, which come from the schema unless they are given. */
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { numberWords } from "../core/form/number-words.ts"
 import { rangeInput } from "../ui/inputs/range.ts"
 import { drawnBy } from "./choice.ts"
@@ -13,4 +13,4 @@ const drawRange: Draw = (h, field) => draw(h, { ...field, numeric: numericOf(fie
 export const rangeKit: Kit = { draw: drawRange, words: numberWords }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const range: typeof Public.number = (...args: ReadonlyArray<unknown>) => callWith(rangeKit, args)
+export const range: Public.NumberInput = (...args: ReadonlyArray<unknown>) => callWith(rangeKit, args)

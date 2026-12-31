@@ -11,6 +11,34 @@ import { type Brings, FormKey, pathIn, type Report, Root, type Shared } from "./
 import { labelOf } from "./input.ts"
 import { Container, FocusControl, SummaryMessage, type SummaryView, summaryWith } from "./summary.ts"
 
+/** The summary opens with an animation, and moves meanwhile. */
+const opening = (root: Element) =>
+  root.getAnimations({ subtree: true }).flatMap((animation) =>
+    animation instanceof CSSAnimation
+    && animation.animationName === "omega-form-open"
+    && animation.playState !== "finished"
+      ? [animation.finished]
+      : []
+  )
+
+/** Moves the focus once the summary stands still, unless people moved it meanwhile. */
+const landOn = (page: Document | ShadowRoot, form: HTMLFormElement, id: string): Effect.Effect<void> => {
+  const target = page.getElementById(id)
+  if (target === null) return Effect.void
+  const animations = Node.prototype.contains.call(form, target)
+    ? opening(form)
+    : [...opening(form), ...opening(target)]
+  if (animations.length === 0) return Effect.sync(() => target.focus())
+  const before = page.activeElement
+  return Effect.promise(() => Promise.allSettled(animations)).pipe(
+    Effect.andThen(Effect.sync(() => {
+      if (!target.isConnected || target.childElementCount === 0) return
+      const { activeElement, body } = form.ownerDocument
+      if (page.activeElement === before || activeElement === null || activeElement === body) target.focus()
+    }))
+  )
+}
+
 // SAFETY: every host has the refs.
 const FocusSummary = Command.make("OmegaForm.focusSummary", { args: { id: Schema.String } }, ({ id }) =>
   Renderer.Refs.use((refs) => refs.lookup(Root)).pipe(
@@ -18,12 +46,8 @@ const FocusSummary = Command.make("OmegaForm.focusSummary", { args: { id: Schema
       const form = Option.getOrUndefined(found)
       // No DOM in a test host.
       if (form === undefined || !("getRootNode" in form)) return Effect.succeed(Component.noop)
-      return Effect.sync(() => {
-        // SAFETY: the form is on the page, so its root is the document or a shadow root.
-        const page = form.getRootNode() as Document | ShadowRoot
-        page.getElementById(id)?.focus()
-        return Component.noop
-      })
+      // SAFETY: the form is on the page, so its root is the document or a shadow root.
+      return landOn(form.getRootNode() as Document | ShadowRoot, form, id).pipe(Effect.as(Component.noop))
     })
   ))
 

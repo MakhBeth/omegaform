@@ -1,7 +1,7 @@
 /** What a schema offers to choose from. */
 import { Result, SchemaAST as AST } from "effect"
-import { parentOf } from "../path.ts"
-import type { Check } from "./check.ts"
+import { around, get } from "../path.ts"
+import type { Check, Found } from "./check.ts"
 import { endOf, type Kind, kindAt, kindOf, valuesOf } from "./read.ts"
 
 /** What people can choose, in the field itself or in the rows of its list. */
@@ -14,11 +14,11 @@ export const listedIn = (kind: Kind | undefined): ReadonlyArray<unknown> | undef
   return kind.leaves.some((leaf) => AST.isBoolean(endOf(leaf))) ? [true, false] : undefined
 }
 
-/** What is wrong with one item of such a list is wrong with the field, which shows all of them. */
-export const onTheList = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft) =>
-  Result.mapError(check(draft), (all) =>
-    all.map((found) => {
-      const path = parentOf(found.path)
-      const around = kindAt(ast, path, draft)
-      return around?.list !== undefined && listedIn(around) !== undefined ? { ...found, path } : found
-    }))
+/** What is wrong inside a list that one control draws is wrong with the list. */
+export const onTheList = <T>(ast: AST.AST, check: Check<T>, isOne: (path: string) => boolean): Check<T> => {
+  const moved = (draft: unknown) => (found: Found): Found => {
+    const path = around(found.path).findLast((path) => isOne(path) && kindAt(ast, path, draft)?.list !== undefined)
+    return path === undefined ? found : { held: get(draft, found.path), ...found, path }
+  }
+  return (draft, isTaken) => Result.mapError(check(draft, isTaken), (all) => all.map(moved(draft)))
+}

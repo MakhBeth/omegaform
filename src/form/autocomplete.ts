@@ -1,14 +1,22 @@
 /** One or any of a long list, found by typing. The popup loads when it is drawn. */
-import type { Choice } from "../core/options.ts"
-import type * as Public from "../Input.ts"
+import { memoize } from "effect/Function"
+import type * as Public from "./input-types.ts"
 import { autocompleteInput, autocompleteMultipleInput } from "../ui/inputs/autocomplete.ts"
-import { choiceWith } from "./choice.ts"
+import type { AnyRenderer } from "../ui/renderer.ts"
+import { choiceKit, choiceWith, items } from "./choice.ts"
+import type { Kit } from "./input.ts"
+import { leavingFirst } from "./press.ts"
+
+const kitFor = /* @__PURE__ */ memoize((renderer: AnyRenderer): Kit => ({
+  ...choiceKit(renderer),
+  brings: (form, from, page) => leavingFirst(items(form, from, page))
+}))
 
 /* @__NO_SIDE_EFFECTS__ */
-export const autocomplete: typeof Public.select = (...args: ReadonlyArray<unknown>) =>
-  choiceWith(autocompleteInput, args)
+export const autocomplete: Public.ChoiceInput = (...args: ReadonlyArray<unknown>) =>
+  choiceWith(autocompleteInput, args, kitFor)
 
 /* @__NO_SIDE_EFFECTS__ */
-export const autocompleteMultiple: Public.ChoiceInput<Public.Options, ReadonlyArray<Choice>> = (
+export const autocompleteMultiple: Public.ManyInput = (
   ...args: ReadonlyArray<unknown>
-) => choiceWith(autocompleteMultipleInput, args)
+) => choiceWith(autocompleteMultipleInput, args, kitFor)

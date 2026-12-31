@@ -1,9 +1,8 @@
 /** What the browser posts when it submits a form by itself, read with the schema and the check of that form. */
 import { Array as Arr, Equal, Match, Predicate, Result, Schema, type SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
-import type { ValidationIssue } from "../check.ts"
 import { type DateParts, readDate, writeDate } from "../date.ts"
-import type { ServerError } from "../messages.ts"
+import type { ServerError, ValidationIssue } from "../issue.ts"
 import type { FieldMeta } from "../meta.ts"
 import { parseNumber } from "../number.ts"
 import { optionsFor } from "../options.ts"

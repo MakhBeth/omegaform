@@ -55,15 +55,14 @@ export const wrongIn = ({ check }: Rules, draft: unknown, paths: ReadonlyArray<s
         onFailure: (all) => all.filter(({ path }) => paths.includes(path))
       })
 
-const withOne = (paths: ReadonlyArray<string>, path: string) => [...new Set([...paths, path])]
-
 /** After an edit. What was wrong and is right now stops showing; new errors wait for the next submit. */
 export const changed = (rules: Rules, model: Model, next: unknown, path: string): Model => {
   if (next === model.draft) return model
   const settled = { ...model, draft: next, ...rules.settle?.(rules.ast, model, next, path) }
   return {
     ...settled,
-    edited: withOne(model.edited, path),
+    // Nobody has written in a field that started again with what is around it.
+    edited: [...model.edited.filter((one) => !contains(path, one)), path],
     shown: pathsOf(wrongIn(rules, settled.draft, model.shown))
   }
 }

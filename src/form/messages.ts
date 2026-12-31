@@ -1,14 +1,16 @@
 /** What a form says about what is wrong. An input brings the words that only its values need. */
 import { dual } from "effect/Function"
 import { type Params, resolveTrans, type Trans } from "../core/trans.ts"
-import { make, type Messages } from "../Messages.ts"
+import { make, type Messages } from "./dictionary.ts"
 import { fromSpec, type Spec, type Told } from "./form.ts"
 import { issueOf } from "../core/form/issue.ts"
 import type { Words } from "../core/form/words.ts"
 
-export { make, orElse, type Texts } from "../Messages.ts"
-
-/** What a text says in English. Every other input brings its own. */
+/**
+ * What a form of texts says in English. Every other input brings its own.
+ *
+ * @category languages
+ */
 export const english: Messages = /* @__PURE__ */ make({
   "validation.empty": "Enter a value",
   // An input that offers something else than text says what.

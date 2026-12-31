@@ -13,13 +13,20 @@
  * Draft.check(edited) // the decoded value, or every issue with its path
  * ```
  */
-import { Predicate, type Result, type Schema, type Types } from "effect"
+import { Equal, Predicate, Result, type Schema, type Types } from "effect"
 import { dual } from "effect/Function"
 import * as Pipeable from "effect/Pipeable"
-import { issuesFor, type ValidationIssue } from "./core/check.ts"
+import { issuesFor } from "./core/form/all.ts"
+import { writeBranch } from "./core/form/branch.ts"
+import { wholeDays } from "./core/form/days.ts"
+import * as Values from "./core/form/draft.ts"
+import { begin, changed, type Model, type Rules } from "./core/form/model.ts"
+import * as Rows from "./core/form/row-edits.ts"
+import { opened, unwrapped } from "./core/form/secrets.ts"
+import { choose, settle } from "./core/form/unions.ts"
+import type { ValidationIssue } from "./core/issue.ts"
 import * as Path from "./core/path.ts"
 import type { Draft as Edited, Initial, Listed, RootDraft } from "./core/shape.ts"
-import * as State from "./core/state.ts"
 
 const TypeId = "~OmegaForm/Draft"
 
@@ -29,7 +36,7 @@ export interface Draft<out T, in out E> extends Pipeable.Pipeable {
     readonly _E: Types.Invariant<E>
   }
   readonly schema: Schema.Codec<T, E>
-  readonly state: State.FormState
+  readonly state: Model
 }
 
 /** What is wrong at a path, in no language: `Messages.format` says it. The path `""` is the whole form. */
@@ -54,9 +61,32 @@ type Listing<E, P extends string> = P extends Path.Path<E>
 
 const variance = { _E: (e: never) => e }
 
-const withState = <T, E>(schema: Schema.Codec<T, E>, state: State.FormState): Draft<T, E> =>
+const withState = <T, E>(schema: Schema.Codec<T, E>, state: Model): Draft<T, E> =>
   // SAFETY: the variance is there only for the types.
   Object.assign(Object.create(Pipeable.Prototype), { [TypeId]: variance, schema, state }) as never
+
+// Nobody sees an error of a draft before `check`, so an edit has nothing to look at.
+const rulesOf = <T, E>({ ast }: Schema.Codec<T, E>): Rules => ({
+  ast: opened(ast),
+  check: Result.succeed,
+  choose,
+  settle
+})
+
+const startOf = <T, E>(schema: Schema.Codec<T, E>, initial?: Initial<E>): Model => {
+  const { ast } = rulesOf(schema)
+  return begin(wholeDays(ast, Values.start(ast, unwrapped(initial))))
+}
+
+const written = <V>(rules: Rules, model: Model, path: string, value: V): Model => {
+  const { ast } = rules
+  if (Rows.isNowhere(ast, model.draft, path)) return model
+  const isTag = Path.segments(path).at(-1) === "_tag"
+  const draft = isTag
+    ? writeBranch(ast, model.draft, path, value)
+    : Values.write(ast, model.draft, path, value, choose)
+  return changed(rules, model, wholeDays(ast, draft), path)
+}
 
 /**
  * The values a form starts from: `initial`, and what the schema gives the fields it leaves out.
@@ -64,7 +94,7 @@ const withState = <T, E>(schema: Schema.Codec<T, E>, state: State.FormState): Dr
  * @category constructors
  */
 export const make = <T, E>(schema: Schema.Codec<T, E>, initial?: Initial<E>): Draft<T, E> =>
-  withState(schema, State.init(schema, initial))
+  withState(schema, startOf(schema, initial))
 
 /**
  * Every value, encoded and not checked. Any field may be missing.
@@ -107,7 +137,7 @@ export const set: {
     value: V
   ): Draft<T, E>
 } = dual(3, <T, E, V>(self: Draft<T, E>, path: string, value: V) =>
-  withState(self.schema, State.change(self.schema, self.state, path, value)))
+  withState(self.schema, written(rulesOf(self.schema), self.state, path, value)))
 
 /**
  * Adds a row at the end of a list: the one given, or an empty one.
@@ -122,7 +152,7 @@ export const addRow: {
     row?: Row<NoInfer<E>, P>
   ): Draft<T, E>
 } = dual((args) => Predicate.hasProperty(args[0], TypeId), <T, E, V>(self: Draft<T, E>, path: string, row?: V) =>
-  withState(self.schema, State.addRow(self.schema, self.state, path, row)))
+  withState(self.schema, Rows.addRow(rulesOf(self.schema), self.state, path, row)))
 
 /**
  * Takes out a row, counted from 0. The ones after it move up.
@@ -137,21 +167,23 @@ export const removeRow: {
     index: number
   ): Draft<T, E>
 } = dual(3, <T, E>(self: Draft<T, E>, path: string, index: number) =>
-  withState(self.schema, State.removeRow(self.schema, self.state, path, index)))
+  withState(self.schema, Rows.removeRow(rulesOf(self.schema), self.state, path, index)))
 
 /**
  * Whether anything differs from the start.
  *
  * @category getters
  */
-export const isDirty = <T, E>(self: Draft<T, E>): boolean => State.isDirty(self.state)
+export const isDirty = <T, E>(self: Draft<T, E>): boolean =>
+  !Equal.equals(self.state.draft, self.state.baseline)
 
 /**
  * Back to the values it was made with.
  *
  * @category combinators
  */
-export const reset = <T, E>(self: Draft<T, E>): Draft<T, E> => withState(self.schema, State.reset(self.state))
+export const reset = <T, E>(self: Draft<T, E>): Draft<T, E> =>
+  withState(self.schema, begin(self.state.baseline))
 
 /**
  * Starts again from what the schema gives, without `initial`. To empty one field, `set` it to `undefined`.

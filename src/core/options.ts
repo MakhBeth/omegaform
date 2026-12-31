@@ -1,5 +1,4 @@
 import { Predicate } from "effect"
-import type { Node } from "./meta.ts"
 import type { Trans } from "./trans.ts"
 
 declare const choice: unique symbol
@@ -35,13 +34,6 @@ export interface ChoiceTexts {
 
 export const isValue = (value: unknown): value is ChoiceValue & Choice =>
   Predicate.isString(value) || Predicate.isNumber(value) || Predicate.isBoolean(value) || Predicate.isBigInt(value)
-
-/** What a node lists, itself or in its rows. */
-export const listed = (node: Node | undefined): ReadonlyArray<unknown> | undefined => {
-  if (node?.type === "select") return node.options
-  if (node?.type === "boolean") return [true, false]
-  return node?.type === "array" && node.rest !== undefined ? listed(node.rest) : undefined
-}
 
 // Two values may read the same, such as 1 and "1".
 const freeKey = (taken: ReadonlySet<string>, key: string): string =>

@@ -1,6 +1,6 @@
 /** The words of every input at once, and with them the check of a draft without a form. */
 import { Result, Schema, type SchemaAST as AST } from "effect"
-import type { ValidationIssue } from "../check.ts"
+import type { ValidationIssue } from "../issue.ts"
 import { checkFor, type Found } from "./check.ts"
 import { choiceWords } from "./choice-words.ts"
 import { dateWords, readDay } from "./date-words.ts"

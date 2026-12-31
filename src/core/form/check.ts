@@ -38,17 +38,21 @@ const find = (
   return [{ path: isRow ? parentOf(path) : path, issues }]
 }
 
-export type Check<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<Found>>
+/** With `isTaken` the value goes out of the form, which then must not give the same one again. */
+export type Check<T> = (draft: unknown, isTaken?: boolean) => Result.Result<T, ReadonlyArray<Found>>
 
 export const checkFor = <T, E>(schema: Schema.Codec<T, E>): Check<T> => {
   const decode = Schema.decodeUnknownResult(schema)
   let last: readonly [draft: unknown, answer: ReturnType<Check<T>>] | undefined
+  let isOut = false
   // Every part of a page that shows what is wrong asks about the same draft.
-  return (draft) => {
-    if (last?.[0] !== draft || last === undefined) {
+  return (draft, isTaken) => {
+    if (last?.[0] !== draft || last === undefined || (isTaken && isOut)) {
+      isOut = false
       const answer = decode(draft, { errors: "all", reportInput: true })
       last = [draft, Result.mapError(answer, ({ issue }) => find(schema.ast, draft, issue, ""))]
     }
+    isOut ||= isTaken === true && Result.isSuccess(last[1])
     return last[1]
   }
 }

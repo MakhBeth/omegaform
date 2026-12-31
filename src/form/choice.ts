@@ -44,7 +44,10 @@ export const choosing = (renderer: AnyRenderer): Draw => {
   return (h, field) => draw(h, { ...field, ...choicesOf(field) })
 }
 
-export const items: Brings = (form) => ({ ...form, check: onTheList(form.ast, form.check) })
+export const items: Brings = (form, _, { parts }) => ({
+  ...form,
+  check: onTheList(form.ast, form.check, (list) => list !== "" && parts.some(({ path }) => path === list))
+})
 
 /** What an empty field would hold, and then what there is to choose from. */
 export type Offered = readonly [empty: unknown, ...values: ReadonlyArray<unknown>]
@@ -64,5 +67,5 @@ export const choiceKit = memoize((renderer: AnyRenderer): Kit => ({
   more: offered
 }))
 
-export const choiceWith = <V>(renderer: Renderer<V>, args: ReadonlyArray<unknown>): never =>
-  callWith(choiceKit(renderer), args)
+export const choiceWith = <V>(renderer: Renderer<V>, args: ReadonlyArray<unknown>, kitFor = choiceKit): never =>
+  callWith(kitFor(renderer), args)

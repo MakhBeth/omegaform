@@ -4,7 +4,7 @@ import { type DatePart, dateProblem, DateParts, hasTime, readDate, writeDate } f
 import { hiddenIn, isDate } from "./draft.ts"
 import { HalfDate } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"
-import type { Kind } from "./read.ts"
+import { isOwn, type Kind } from "./read.ts"
 import { say, type Words } from "./words.ts"
 
 export const dateParts: ReadonlyArray<DatePart> = ["day", "month", "year"]
@@ -33,7 +33,7 @@ export const isIso = (leaf: ReadonlyArray<AST.AST>): boolean => {
     return hidden.length > 0 && hidden.every((member) => isIso([member]))
   }
   return leaf.some((step) => startOf(step) >= 0 || isHidden(step))
-    && leaf.every((step) => (step.encoding ?? []).slice(startOf(step) + 1).every(passesTextOn))
+    && leaf.every((step) => isOwn(step, "Redacted") || (step.encoding ?? []).slice(startOf(step) + 1).every(passesTextOn))
 }
 
 /** Text on a date as the text `Date` reads the same everywhere, or as half a date when the day doesn't exist. */

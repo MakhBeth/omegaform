@@ -4,12 +4,12 @@ import { Command, Component, type Renderer, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { isKept } from "../core/form/blank.ts"
 import { write } from "../core/form/draft.ts"
-import { isGiven, madeUpIn } from "../core/form/missing.ts"
+import { isGiven, madeUpIn, remembering } from "../core/form/missing.ts"
 import { pathsOf } from "../core/form/model.ts"
 import { type Block, leavesOut, outline, type Selection } from "../core/form/outline.ts"
-import { kindAt, noteOf } from "../core/form/read.ts"
-import { contains, isRowKey, type NamedPath, nameOf, parentOf, type PathAt, segments } from "../core/path.ts"
-import type * as Public from "../Form.ts"
+import { type Kind, kindAt, noteOf } from "../core/form/read.ts"
+import { contains, get, isRowKey, type NamedPath, nameOf, parentOf, type PathAt, segments } from "../core/path.ts"
+import type * as Public from "./types.ts"
 import type { AnyRenderer } from "../ui/renderer.ts"
 import { isDrawable, kitsFor } from "./any.ts"
 import { marked } from "./classes.ts"
@@ -83,12 +83,12 @@ const missingWith = (parts: ReadonlyArray<Report>, props: { readonly initial?: u
   const isOut = (name: string, ast: AST.AST) => outs.every((leaves) => leaves(name, ast))
   // Otherwise every edit of a valid form would walk the whole draft for nothing.
   if (!all.every(({ omit = none, pick }) => pick !== undefined || omit.length > 0)) return () => none
-  return ({ ast, filled }: Spec, model: Model): ReadonlyArray<string> => {
+  return ({ ast, filled, open }: Spec, model: Model): ReadonlyArray<string> => {
     const kept = filled?.(model.draft).kept ?? new Map()
     const drawn = parts.flatMap(({ path }) => path === "" ? [] : pathIn(model, path) ?? [])
     return madeUpIn(ast, model.draft, isOut).filter((path) =>
       !drawn.some((one) => contains(one, path)) && isKept(kept, path)
-      && !isGiven(ast, model, props.initial, path)
+      && !isGiven(model, open?.(props.initial) ?? props.initial, path)
     )
   }
 }
@@ -103,18 +103,20 @@ const brings: Brings = (form, _, { parts, props }) => {
     const known = model.at["missing"]
     return known === undefined ? none : missingIn(form, model).filter((path) => path in known)
   }
-  const submit: Spec["submit"] = (model, value, now, given) => {
+  const submit: Spec["submit"] = (model, value, now, props) => {
     if (model.busy) return { model }
     const missing = missingIn(form, model)
-    const { missing: _, ...at } = model.at
+    const { gone, missing: _, ...at } = model.at
     if (missing.length === 0) {
       // Whatever goes out now was given: it can come back from the server as it is.
-      const kept = madeUpIn(form.ast, model.draft, () => true)
-      return form.submit({ ...model, at: { ...at, given: marksOf(kept) } }, value, now, given)
+      const given = Object.fromEntries(
+        madeUpIn(form.ast, model.draft, () => true).map((path) => [path, get(model.draft, path)])
+      )
+      return form.submit({ ...model, at: { ...at, given } }, value, now, props)
     }
     const shown = Result.match(form.check(model.draft), { onSuccess: () => none, onFailure: pathsOf })
     const next: Next = {
-      model: { ...model, submitted: true, shown, at: { ...at, missing: marksOf(missing) } },
+      model: { ...model, submitted: true, shown, at: { ...at, ...(gone && { gone }), missing: marksOf(missing) } },
       run: [
         ...toWrong(now),
         LogMissing.make({ form: form.name, names: Arr.dedupe(missing.map(nameOf)) })
@@ -122,12 +124,13 @@ const brings: Brings = (form, _, { parts, props }) => {
     }
     return next
   }
+  const settle = remembering(form.settle)
   return {
     ...form,
     submit,
     // One that comes back later waits for the next submit.
     settle: (ast, model, next, path) => {
-      const settled = form.settle?.(ast, model, next, path) ?? { at: model.at, draft: next }
+      const settled = settle(ast, model, next, path)
       if (model.at["missing"] === undefined) return settled
       const still = reported({ ...model, ...settled, edited: [...model.edited, path] })
       return { ...settled, at: { ...settled.at, missing: marksOf(still) } }
@@ -157,14 +160,17 @@ const removeSection: Step<{ readonly path: string }, Renderer.Refs> = within((mo
       Object.fromEntries(Object.entries(held).filter(([one]) => one === "" || stays(one)))
     ])
   )
-  const without = { ...model, at, edited: model.edited.filter(stays) }
   return {
-    model: changed(form, without, write(form.ast, model.draft, path, undefined, form.choose), path),
+    model: changed(form, { ...model, at }, write(form.ast, model.draft, path, undefined, form.choose), path),
     run: [FocusRow.make({ path, mark: "section-add", inside: false })]
   }
 })
 
 /** The parts of a section that can be missing. `add` is for one that is, the others for one that is there. */
+/** The label of the choice of a union at the root or in a row, where nothing else names it. */
+export const branchLabelOf = ({ texts }: Spec, path: string, union: Kind | undefined): string =>
+  texts?.(`general.fields.${nameOf(path)}`) ?? noteOf(union?.steps ?? [], "title") ?? "Type"
+
 const sectionOf = (inside: Inside, given: string) => {
   const { model, page } = inside
   const [button, dress] = [buttonsFor(inside), dressOf(inside)]
@@ -261,7 +267,7 @@ const drawingOf = (h: Html.H<Message>, { inside, summary, titleId }: {
     if (given !== undefined) return given
     // At the root and in a row, nothing else names it.
     return union === "" || isRowKey(segments(union).at(-1) ?? "")
-      ? form.texts?.(`general.fields.${nameOf(path)}`) ?? titleOf(union) ?? "Type"
+      ? branchLabelOf(form, path, kindOfField(union))
       : labelAt(union)
   }
 

@@ -4,7 +4,7 @@ import { wholeDays } from "../core/form/days.ts"
 import { HalfDate, withoutHalf } from "../core/form/half.ts"
 import { type DatePart, dateProblem, writeDate } from "../core/date.ts"
 import { get } from "../core/path.ts"
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { marked } from "./classes.ts"
 import { type Brings, type Next, within } from "./form.ts"
 import { callWith, type Draw, type Kit } from "./input.ts"
@@ -83,7 +83,7 @@ const drawDate: Draw = (h, { ask, attrs, blur, classes, id: controlId, kept, pat
 
 export const days: Brings = (form) => ({
   ...form,
-  check: (draft) => form.check(wholeDays(form.ast, draft)),
+  check: (draft, isTaken) => form.check(wholeDays(form.ast, draft), isTaken),
   values: withoutHalf
 })
 

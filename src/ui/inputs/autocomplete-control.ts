@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { Combobox } from "effect/ui/kit"
 import type { Choice, FieldOption } from "../../core/options.ts"
 import { marked } from "../../form/classes.ts"
-import { isLocked } from "../field.ts"
+import { isLocked } from "../../form/attrs.ts"
 import { ChoiceTextsProps, OptionProps, sentWith } from "../options.ts"
 import type { Attrs } from "../renderer.ts"
 

@@ -1,5 +1,5 @@
 /** Text of a kind the browser knows something about: another keyboard, a suggestion, a box with more lines. */
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { typing } from "./attrs.ts"
 import { marked } from "./classes.ts"
 import { callWith, type Draw, drawText, type Kit, typed } from "./input.ts"
@@ -27,20 +27,20 @@ export const textareaKit: Kit = { draw: drawTextarea }
 
 /** A telephone number. */
 /* @__NO_SIDE_EFFECTS__ */
-export const tel: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(telKit, args)
+export const tel: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(telKit, args)
 
 /** An address on the web. */
 /* @__NO_SIDE_EFFECTS__ */
-export const url: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(urlKit, args)
+export const url: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(urlKit, args)
 
 /** What to look for. */
 /* @__NO_SIDE_EFFECTS__ */
-export const search: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(searchKit, args)
+export const search: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(searchKit, args)
 
 /** A color, as `#rrggbb`. */
 /* @__NO_SIDE_EFFECTS__ */
-export const color: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(colorKit, args)
+export const color: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(colorKit, args)
 
 /** Text of several lines. */
 /* @__NO_SIDE_EFFECTS__ */
-export const textarea: typeof Public.textarea = (...args: ReadonlyArray<unknown>) => callWith(textareaKit, args)
+export const textarea: Public.TextareaInput = (...args: ReadonlyArray<unknown>) => callWith(textareaKit, args)

@@ -1,6 +1,6 @@
 /** Yes or no. */
 import { choiceWords } from "../core/form/choice-words.ts"
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { checkbox as renderer } from "../ui/inputs/checkbox.ts"
 import { drawnBy } from "./choice.ts"
 import { callWith, type Kit } from "./input.ts"

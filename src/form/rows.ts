@@ -1,16 +1,13 @@
 /** Lists people add rows to and take rows from. */
 import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
-import { keep, keysOf, type Removed, removedIn, without } from "../core/form/rows.ts"
-import { child, parentOf, remove, segments, set } from "../core/path.ts"
-import type { Path } from "../core/path.ts"
+import { keysOf, type Removed, removedIn } from "../core/form/rows.ts"
+import { child, parentOf, type Path, segments } from "../core/path.ts"
 import type { Listed } from "../core/shape.ts"
-import type { Fields } from "../Form.ts"
 import { type Dress, marked } from "./classes.ts"
-import type { ListParts, RowPart } from "../ui/rows.ts"
-import { fresh, write } from "../core/form/draft.ts"
-import { ask, changed, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
-import { kindAt, rowIn } from "../core/form/read.ts"
+import type { Fields, ListParts, RowPart } from "./types.ts"
+import { ask, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
+import { addRow, removeRow } from "../core/form/row-edits.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 
 const controls = ["input:not([type='hidden'])", "select", "textarea", "button", "[tabindex]"]
@@ -39,17 +36,8 @@ export const FocusRow = Command.make(
 const add: Step<string, Renderer.Refs> = (model, given, form) => {
   const list = pathIn(model, given)
   if (list === undefined) return { model }
-  const { keys, next } = keysOf(model, list)
-  const kind = kindAt(form.ast, list, model.draft)
-  const type = kind?.list && rowIn(kind.list, keys.length)
-  const made = type && fresh(type)
-  const row = child(list, String(keys.length))
-  // A row without a value yet, such as a number, still has its place.
-  const draft = set(model.draft, row, Predicate.isSymbol(made) ? undefined : made)
-  return {
-    model: keep(changed(form, model, draft, list), list, { keys: [...keys, next], next: next + 1 }),
-    run: [FocusRow.make({ path: row, mark: "row", inside: true })]
-  }
+  const row = child(list, String(keysOf(model, list).keys.length))
+  return { model: addRow(form, model, list), run: [FocusRow.make({ path: row, mark: "row", inside: true })] }
 }
 
 /** The number of the row tells two in a row apart. */
@@ -64,14 +52,9 @@ const takeOut: Step<string, Renderer.Refs> = (model, given, form) => {
   // The second of two quick clicks.
   if (path === undefined) return { model }
   const [list, index] = [parentOf(path), Number(segments(path).at(-1))]
-  const kind = kindAt(form.ast, list, model.draft)
-  const moved = without(model, list, index)
   const left = keysOf(model, list).keys.length - 1
-  // An optional list left without rows is emptied.
-  const isEmptied = left === 0 && (kind?.optional === true || (kind?.nothing.length ?? 0) > 0)
-  const draft = isEmptied ? write(form.ast, model.draft, list, undefined, form.choose) : remove(model.draft, path)
   return {
-    model: announced(changed(form, moved, draft, list), { row: index + 1, left }),
+    model: announced(removeRow(form, model, list, index), { row: index + 1, left }),
     // The row that takes its place, or the one before, or the button that adds one.
     run: [left === 0
       ? FocusRow.make({ path: list, mark: "row-add", inside: false })

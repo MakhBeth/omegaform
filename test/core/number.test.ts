@@ -1,12 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { describe as describeSchema, type NumberMeta } from "../../src/core/meta.ts"
+import { numbersOf } from "../../src/core/form/limits.ts"
+import { kindOf } from "../../src/core/form/read.ts"
 import { formatNumber, limitsOf, parseNumber, stepNumber } from "../../src/core/number.ts"
 
-const metaOf = (schema: Schema.Top): NumberMeta => {
-  const node = describeSchema(schema)
-  return node.type === "number" ? node : assert.fail("expected a number")
-}
+const metaOf = ({ ast }: Schema.Top) => numbersOf(kindOf(ast))
 
 const anyNumber = metaOf(Schema.Finite)
 

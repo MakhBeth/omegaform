@@ -16,9 +16,9 @@ const leavingOut = (form: Spec, lists: BlankRows): Spec => {
     if (last === undefined || last[0] !== draft) last = [draft, withoutBlank(form.ast, draft, lists)]
     return last[1]
   }
-  const check: Spec["check"] = (draft) => {
+  const check: Spec["check"] = (draft, isTaken) => {
     const left = filled(draft)
-    return Result.mapError(form.check(left.draft), (all) => all.map((found) => onPage(left, found)))
+    return Result.mapError(form.check(left.draft, isTaken), (all) => all.map((found) => onPage(left, found)))
   }
   return {
     ...form,

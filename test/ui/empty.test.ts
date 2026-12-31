@@ -4,14 +4,15 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import * as Form from "../../src/Form.ts"
 import * as Input from "../../src/Input.ts"
+import { withUnions } from "../../src/Form.ts"
+import { make } from "../modules/forms.ts"
 
 const Size = Schema.Enum({ Unknown: "", Small: "small" })
-const ParcelForm = Form.make("ParcelForm", Schema.Union([
+const ParcelForm = withUnions(make("ParcelForm", Schema.Union([
   Schema.Struct({ kind: Schema.Literal("letter"), note: Schema.NullOr(Schema.String) }),
   Schema.Struct({ kind: Schema.Literal("box"), note: Schema.optionalKey(Size) })
-]))
+])))
 
 const Sent = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
 
@@ -28,7 +29,7 @@ const Page = Html.component({
     ParcelForm(h, {
       props: { initial: { kind: h.props.kind, note: "small" } },
       onEmit: { Submitted: ({ value }) => Sent.Sent({ value }) },
-      view: (form) => form.root(h.form).children(Input.text(form, "note"), form.submit(h.button).children("Save"))
+      view: ({ root, submit }) => root(h.form).children(Input.text(ParcelForm, "note"), submit(h.button).children("Save"))
     })
 })
 

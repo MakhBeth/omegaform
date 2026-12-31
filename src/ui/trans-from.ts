@@ -1,7 +1,17 @@
 import { Predicate } from "effect"
 import type { Component } from "effect/ui"
 import { mergeTrans, resolveTrans, type Trans, type TransInput } from "../core/trans.ts"
-import type { TextsProvider, ProviderTexts } from "./form.ts"
+
+/** To the form, the provider of any app. */
+export type TextsProvider = Component.SharedKey<"OmegaForm.texts", unknown>
+
+/** The texts that come from a provider of the app: see `textsFrom`. The `trans` of the form goes over them. */
+export interface ProviderTexts {
+  /** The fixed messages under those of the provider. */
+  readonly under: Trans | undefined
+  readonly reads: { readonly shared: { readonly provider: TextsProvider; readonly optional: true } }
+  readonly trans: (reads: { readonly shared: unknown }) => Trans | undefined
+}
 
 // Effect UI checks the same on a `reads` written by hand.
 type IsReadable<P> = P extends Component.SharedKey.Selecting<infer _> ? false

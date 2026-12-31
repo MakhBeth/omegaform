@@ -13,6 +13,7 @@ import * as Form from "../../src/form/form.ts"
 import * as Input from "../../src/form/input.ts"
 import { withHydration } from "../../src/form/hydration.ts"
 import { Leaving } from "../../src/form/leaving.ts"
+import { make as textsOf } from "../../src/form/dictionary.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { number } from "../../src/form/number.ts"
 import * as Save from "../../src/form/save.ts"
@@ -135,7 +136,7 @@ describe("a part of the schema the page has no module for", () => {
   it.effect("stops a text input on a date, which would take 31 February for 2 March", () =>
     Effect.gen(function*() {
       const said = yield* drawn(Day, { day: "2024-02-29" }, "day")
-      assert.include(said, `"day" isn't plain text`)
+      assert.include(said, `"day" needs its own input`)
     }))
 
   it.effect("knows a date behind a default too, and a day that doesn't exist", () =>
@@ -143,7 +144,7 @@ describe("a part of the schema the page has no module for", () => {
       const first = Effect.succeed("2024-01-01")
       const day = Schema.NullOr(Schema.DateFromString).pipe(Schema.withDecodingDefaultKey(first))
       const Maybe = Schema.Struct({ day })
-      assert.include(yield* drawn(Maybe, {}, "day"), `"day" isn't plain text`)
+      assert.include(yield* drawn(Maybe, {}, "day"), `"day" needs its own input`)
       // The input for a date brings this to its form.
       const whole = (day: string) => wholeDays(Maybe.ast, start(Maybe.ast, { day }))
       // Half a date, which the schema refuses.
@@ -161,7 +162,7 @@ describe("a part of the schema the page has no module for", () => {
         view: (h) => Untold(h, { view: ({ root }) => root(h.form) })
       })
       const { failures } = yield* HtmlServer.renderToHtml(Page, {})
-      assert.include(inspect(failures, { depth: 9 }), "Untold: it has no texts. Add Form.withMessages")
+      assert.include(inspect(failures, { depth: 9 }), "Untold: it needs Form.withMessages")
     }))
 
   it.effect("stops a form in a Leaving that would lose what people changed without a question", () =>
@@ -172,7 +173,7 @@ describe("a part of the schema the page has no module for", () => {
         view: (h) => Leaving(h, { view: () => h.div(ContactForm(h, { view: ({ root }) => root(h.form) })) })
       })
       const { failures } = yield* HtmlServer.renderToHtml(Page, {})
-      assert.include(inspect(failures, { depth: 9 }), "ContactForm: it is in a Leaving. Add Leaving.withQuestion")
+      assert.include(inspect(failures, { depth: 9 }), "ContactForm: it needs Leaving.withQuestion")
     }))
 
   it.effect("stops an input on a secret, of either kind", () =>
@@ -180,8 +181,8 @@ describe("a part of the schema the page has no module for", () => {
       const password = Schema.RedactedFromValue(Schema.String)
       const Account = Schema.Struct({ account: Schema.Struct({ password }), pin: Schema.Redacted(Schema.String) })
       const initial = { account: { password: "a" }, pin: Redacted.make("b") }
-      assert.include(yield* drawn(Account, initial, "account.password"), `"account.password" is a secret`)
-      assert.include(yield* drawn(Account, initial, "pin"), `"pin" is a secret`)
+      assert.include(yield* drawn(Account, initial, "account.password"), `"account.password" needs Form.withSecrets`)
+      assert.include(yield* drawn(Account, initial, "pin"), `"pin" needs Form.withSecrets`)
     }))
 
   it.effect("leaves what nobody draws to the schema", () =>
@@ -196,7 +197,7 @@ const Login = Schema.Struct({
 })
 const LoginForm = withSecrets(Messages.withMessages(
   Form.make("LoginForm", Login),
-  Messages.make({
+  textsOf({
     "validation.string.minLength": ({ minLength }) => `At least ${minLength}`,
     "validation.integer.expected": ({ actualValue }) => `Not whole: ${actualValue}`
   })
@@ -268,7 +269,7 @@ describe("a form that the server draws", () => {
   it.effect("says which module sends a value that JSON doesn't have", () =>
     Effect.gen(function*() {
       const { said, state } = yield* sent(undefined, false)
-      assert.include(said, "Add Form.withHydration")
+      assert.include(said, "needs Form.withHydration")
       assert.notInclude(state, "Ada")
       const whole = yield* sent(undefined, true)
       assert.strictEqual(whole.said, "[]")
@@ -328,6 +329,6 @@ describe("what an input brings to its form", () => {
     }))
 
   it("and without that choice an emptied field names what to add", () => {
-    assert.throws(() => write(Told.ast, { by: { note: "hi" } }, "by.note", undefined), /"by.note".*Add Form.withUnions/)
+    assert.throws(() => write(Told.ast, { by: { note: "hi" } }, "by.note", undefined), /"by.note" needs Form.withUnions/)
   })
 })

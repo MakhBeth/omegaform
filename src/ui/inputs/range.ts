@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { formatNumber } from "../../core/number.ts"
 import { marked } from "../../form/classes.ts"
-import { isLocked } from "../field.ts"
+import { isLocked } from "../../form/attrs.ts"
 import { renderer } from "../renderer.ts"
 
 const isFiniteNumber = Schema.is(Schema.Finite)

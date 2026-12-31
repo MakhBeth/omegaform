@@ -1,7 +1,7 @@
 /** What every input shares: its field, the label, hint, error and tip around its control, and the three calls. */
 import { Pipeable, Predicate, Schema, SchemaAST as AST } from "effect"
 import type { View as UiView } from "effect/ui"
-import type * as Public from "../Input.ts"
+import type * as Public from "./input-types.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
 import { ask, type Brings, change, FormKey, leave, type Message, type Model, pathIn, type Report, type Spec, stop } from "./form.ts"
@@ -195,7 +195,7 @@ const Input = Html.component({
     const [place] = placesAt(form.ast, path, model.draft)
     const kind = place && kindOf(place)
     if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
-      stop(form, `"${path}" is a secret. Add Form.withSecrets`)
+      stop(form, `"${path}" needs Form.withSecrets`)
     }
     const issue = found.find((one) => one.path === path)
     return Control(h, {
@@ -263,7 +263,7 @@ const isText = (kind: Kind | undefined) =>
 
 /** What every text control does with its text. */
 export const typed = ({ change, form, kind, path, value }: Field) => {
-  if (!isText(kind)) stop(form, `"${path}" isn't plain text. Use the input for its type, such as Input.date`)
+  if (!isText(kind)) stop(form, `"${path}" needs its own input`)
   return {
     text: Predicate.isString(value) ? value : "",
     // An emptied text says nothing, also where a branch of a union has `""` as a choice.
@@ -284,12 +284,12 @@ export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
 export const textKit: Kit = { draw: /* @__PURE__ */ drawText("text", typing) }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const text: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(textKit, args)
+export const text: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(textKit, args)
 
 export const passwordKit: Kit = { draw: /* @__PURE__ */ drawText("password", typing), mark: "secret" }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const password: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(passwordKit, args)
+export const password: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(passwordKit, args)
 
 const extended = (self: Runs, defaults: Options) =>
   Object.assign((...args: ReadonlyArray<unknown>) => {
@@ -299,9 +299,21 @@ const extended = (self: Runs, defaults: Options) =>
     return self(...args.slice(0, at), over(defaults, args[at] as Options))
   }, Pipeable.Prototype)
 
-/** The same input with other defaults, for any form or for one. */
+/**
+ * The same input with other defaults, for any form or for one. The given input stays as it is. What comes later wins:
+ * the call, then the last defaults, then the ones before. `attrs` merge one by one.
+ *
+ * **Example** (More from one input)
+ *
+ * ```ts
+ * const text = Input.text(SupplierForm, { validateOnBlur: true })
+ * const requiredText = Input.withDefaults(text, { required: true })
+ * ```
+ *
+ * @category combinators
+ */
 /* @__NO_SIDE_EFFECTS__ */
-export const withDefaults: typeof Public.withDefaults = (...args: ReadonlyArray<unknown>): never => {
+export const withDefaults: Public.WithDefaults = (...args: ReadonlyArray<unknown>): never => {
   // SAFETY: the types say that the input comes first when there are two.
   const [first, second] = args as ReadonlyArray<never>
   const input = args.length === 2 ? extended(first!, second!) : (self: Runs) => extended(self, first!)

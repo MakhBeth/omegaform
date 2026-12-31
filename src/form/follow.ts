@@ -4,7 +4,6 @@ import { dual } from "effect/Function"
 import { Command, Component, Renderer } from "effect/ui"
 import type { Model } from "../core/form/model.ts"
 import { again, type Origin, startsIn } from "../core/form/starts.ts"
-import { get } from "../core/path.ts"
 import { ask, fromSpec, type Message, type Next, type Page, Root, type Spec, type Step } from "./form.ts"
 import { toEmpty } from "./reset.ts"
 
@@ -37,16 +36,13 @@ const isBaseline = (form: Spec, { baseline }: Model, { initial }: Props) =>
 /** Starts again. A list that stays the same keeps the keys of its rows, and so the focus in it. */
 const startFrom = (form: Spec, model: Model, { initial }: Props, origin: { readonly ""?: Origin } = {}): Model => {
   const { draft } = form.begin({ initial }, form)
-  const { find, refused = {}, rows = {} } = model.at
-  const same = Object.entries(rows).filter(([list]) => Equal.equals(get(draft, list), get(model.draft, list)))
-  const next = again(model, draft)
+  const { refused = {} } = model.at
+  const next = again(model, draft, origin, { isSame: Equal.equals })
   const { "": reason } = refused
   return {
     ...next,
     at: {
       ...next.at,
-      origin,
-      ...(find !== undefined && same.length > 0 && { find, rows: Object.fromEntries(same) }),
       // The reason of a refusal stays, but not on fields that now hold other values.
       ...(reason !== undefined && { refused: { "": reason } })
     }
@@ -129,8 +125,8 @@ const following = (follow: true | Follow): Spec["through"] & {} => (step) =>
     if (startsIn(next.model) > startsIn(model)) {
       if (before.newer === undefined || step === toEmpty) return next
       // From the newest `initial` when one is waiting, with nothing kept.
-      const { starts = {} } = model.at
-      return { ...next, model: startFrom(form, { ...model, at: { starts } }, props) }
+      const { rows = {}, starts = {} } = model.at
+      return { ...next, model: startFrom(form, { ...model, at: { starts, rows } }, props) }
     }
     if (model.busy && !next.model.busy) {
       const isSent = model.at["saving"] !== undefined
@@ -162,7 +158,9 @@ const following = (follow: true | Follow): Spec["through"] & {} => (step) =>
   }
 
 /**
- * Takes a changed `initial`. The form waits with it while something is unsaved, while people write, and while it saves.
+ * Takes a changed `initial`. While something is unsaved, all of the form waits, also the fields nobody touched: it
+ * takes the newest `initial` only after a save, a reset or undoing the edit. So a new revision number never stands
+ * under an old text, and a save can't overwrite what somebody else changed.
  *
  * With a function it also starts from what `save` answered: it gets the answer and what was sent, and gives the new
  * `initial`, or `undefined` when the answer doesn't have it.

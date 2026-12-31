@@ -16,7 +16,7 @@ const finite = (value: number) => Number.isFinite(value) ? value : undefined
 const secretIn = (steps: ReadonlyArray<AST.AST>): FieldMeta["secret"] => {
   const secret = steps.find((step) => isOwn(step, "Redacted"))
   if (secret === undefined) return undefined
-  return { wrapped: secret.encoding === undefined, label: labelOf(secret) }
+  return { label: labelOf(secret) }
 }
 
 /** What takes any value comes before a literal: that is what people edit. */
@@ -31,19 +31,25 @@ export const metaOf = (ast: AST.AST): FieldMeta | undefined => {
   return structs.length > 0 || list !== undefined ? undefined : leafOf(ast)
 }
 
+/** Which of the two an emptied field holds. */
+export const nullableOf = ({ nothing }: Kind): FieldMeta["nullable"] => {
+  if (nothing.length === 0) return false
+  return nothing[0] === null ? "null" : "undefined"
+}
+
 /** What it takes besides structs and lists. */
 export const leafOf = (ast: AST.AST): FieldMeta => {
   const kind = drawnFirst(kindOf(ast))
-  const { nothing, optional, steps } = kind
+  const { optional, steps } = kind
   const { leaves } = kind
   const [leaf = []] = leaves
   const end = endOf(leaf)
   const base = {
     ast,
     required: isRequired(ast),
-    nullable: nothing.length === 0 ? false : nothing[0] === null ? "null" : "undefined",
+    nullable: nullableOf(kind),
     optionalKey: optional,
-    title: noteOf(steps, "title") ?? noteOf(leaf, "title"),
+    title: noteOf(steps, "title"),
     secret: secretIn(leaf)
   } as const
   const options = valuesOf(kind)

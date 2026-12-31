@@ -117,8 +117,8 @@ const secretAround = (ast: AST.AST, draft: unknown, path: string): string | unde
 }
 
 /** The check of a form with secrets. It says where a secret is wrong, and never what is in it. */
-export const hiding = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft) =>
-  Result.mapError(check(draft), (all) =>
+export const hiding = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft, isTaken) =>
+  Result.mapError(check(draft, isTaken), (all) =>
     all.map((found): Found => {
       const path = secretAround(ast, draft, found.path)
       return path === undefined ? found : { ...found, path, isSecret: true }

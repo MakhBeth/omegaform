@@ -1,9 +1,9 @@
 /** Fields that nobody can see and nobody gave a value: what is in them, the form made up. */
-import { SchemaAST as AST } from "effect"
+import { Equal, SchemaAST as AST } from "effect"
 import { child, contains, get, has, isIndex, nameOf, segments } from "../path.ts"
-import { isDate, structOf } from "./draft.ts"
-import type { Model } from "./model.ts"
-import { endOf, fieldsOf, type Kind, kindAt, kindOf, rowIn } from "./read.ts"
+import { isDate, isNothing, structOf } from "./draft.ts"
+import type { Model, Rules } from "./model.ts"
+import { endOf, fieldsOf, type Kind, kindOf, rowIn } from "./read.ts"
 import { keysOf } from "./rows.ts"
 
 /** `""`, `false` or `[]`, where the schema has no other way to say that there is nothing. */
@@ -41,21 +41,29 @@ export const madeUpIn = (
   return visit(root, draft, "", false)
 }
 
-/** Where a row was at the start: its key is the index it had. A new one was nowhere. */
+/** Where a row was at the start. A new one was nowhere. */
 const atStart = (model: Model, path: string): string =>
   segments(path).reduce(({ before, now }, key) => {
-    const row = isIndex(key) ? keysOf(model, now).keys[Number(key)] : undefined
-    return { now: child(now, key), before: child(before, String(row ?? key)) }
+    const { from, keys } = keysOf(model, now)
+    const row = isIndex(key) ? keys[Number(key)] : undefined
+    return { now: child(now, key), before: child(before, String(row === undefined ? key : from?.indexOf(row) ?? row)) }
   }, { now: "", before: "" }).before
 
+/** Remembers what was emptied: what comes back there starts its fields again. */
+export const remembering = (settle: Rules["settle"]): Rules["settle"] & {} => (ast, model, next, path) => {
+  const { at, draft } = settle?.(ast, model, next, path) ?? { at: model.at, draft: next }
+  return isNothing(get(draft, path)) ? { draft, at: { ...at, gone: { ...at["gone"], [path]: true } } } : { at, draft }
+}
+
 /** Whether somebody gave the value at `path`: the page in `initial`, people, or a save before. */
-export const isGiven = (ast: AST.AST, model: Model, initial: unknown, path: string): boolean => {
-  const { at, baseline, edited } = model
-  if (edited.includes(path)) return true
-  // Another branch, or a section that came back, starts its fields again. Rows that come or go leave the others alone.
-  const isRemade = edited.some((one) => contains(one, path) && kindAt(ast, one, model.draft)?.list === undefined)
-  if (isRemade) return false
-  if (path in (at["given"] ?? {})) return true
-  const origin = at["origin"]?.[""]
-  return origin !== "empty" && has(origin === "saved" ? baseline : initial, atStart(model, path))
+export const isGiven = ({ at, baseline, draft, ...model }: Model, initial: unknown, path: string): boolean => {
+  if (model.edited.includes(path)) return true
+  if (model.edited.some((one) => contains(one, path) && one in (at["gone"] ?? {}))) return false
+  // Another branch may have the same field with the same value. One that started again has another.
+  const isSame = (values: unknown, then: string) =>
+    has(values, then) && Equal.equals(get(values, then), get(draft, path))
+  const { given = {}, origin } = at
+  if (path in given && Equal.equals(given[path], get(draft, path))) return true
+  const source = origin?.[""] === "saved" ? baseline : initial
+  return origin?.[""] !== "empty" && source !== undefined && isSame(source, atStart({ ...model, at, baseline, draft }, path))
 }

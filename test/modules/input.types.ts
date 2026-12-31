@@ -3,8 +3,8 @@ import { type Effect, type Layer, Schema, type Scope } from "effect"
 import { Html } from "effect/ui/html"
 import { HtmlPlay } from "effect/ui/html/testing"
 import { type TestHost } from "effect/ui/testing"
-import * as Form from "../../src/Form.ts"
 import * as Input from "../../src/Input.ts"
+import { make } from "./forms.ts"
 
 const Supplier = Schema.Struct({
   name: Schema.String,
@@ -16,8 +16,8 @@ const Supplier = Schema.Struct({
   contacts: Schema.Array(Schema.Struct({ name: Schema.String }))
 })
 
-const SupplierForm = Form.make("SupplierForm", Supplier)
-const OtherForm = Form.make("OtherForm", Schema.Struct({ email: Schema.String, age: Schema.String }))
+const SupplierForm = make("SupplierForm", Supplier)
+const OtherForm = make("OtherForm", Schema.Struct({ email: Schema.String, age: Schema.String }))
 
 const rating = Input.make<number>((h) => h.span(""))
 const text = Input.text(SupplierForm)
@@ -176,7 +176,7 @@ declare const thousand:
 
 /** On this many fields a type that reads every path stops TypeScript (TS2589). */
 export const large = () => {
-  const Thousand = Form.make("Thousand", Schema.Struct(thousand))
+  const Thousand = make("Thousand", Schema.Struct(thousand))
   const text = Input.text(Thousand)
   text("text000")
   Input.number(Thousand, "number000", { min: 1 })
@@ -186,7 +186,7 @@ export const large = () => {
   text("size000")
 }
 
-const Dated = Form.make(
+const Dated = make(
   "Dated",
   Schema.Struct({
     name: Schema.String,

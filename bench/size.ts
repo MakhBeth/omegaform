@@ -17,14 +17,16 @@ const here = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 /** Where each feature lives. An entry that doesn't name a feature must not load its module. */
 const features = {
-  text: "ui/inputs/text.ts",
-  number: "ui/inputs/number.ts",
+  number: "form/number.ts",
+  dates: "form/date.ts",
   select: "ui/inputs/select.ts",
-  dates: "ui/inputs/date.ts",
   choices: "ui/inputs/radio.ts",
-  autogen: "ui/autogen.ts",
-  summary: "ui/errors.ts",
-  status: "ui/status.ts",
+  rows: "form/rows.ts",
+  autogen: "form/autogen.ts",
+  summary: "form/errors.ts",
+  status: "form/status.ts",
+  save: "form/save.ts",
+  posts: "core/form/posted.ts",
   shared: "init.ts"
 }
 
@@ -43,11 +45,12 @@ const modules = (body: string, top = "") => `
 import { pipe } from "effect"
 import * as Form from "#src/Form.ts"
 import * as Input from "#src/Input.ts"
-const Example = Form.make("Example", schema)
+import * as Messages from "#src/Messages.ts"
+const Example = Form.withMessages(Form.make("Example", schema), Messages.english)
 ${top}
 export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
 
-/** The small form that everything else will be built on. `on` changes the form, and `top` imports what it takes. */
+/** The same from the module of each part. `on` changes the form, and `top` imports what it takes. */
 const small = (body: string, top = "", on = "Messages.withMessages(Form.make(\"Example\", schema), Messages.english)") => `
 import * as Form from "#src/form/form.ts"
 import * as Input from "#src/form/input.ts"
@@ -88,60 +91,60 @@ const Example = OmegaForm.make("Example", schema, { save: () => null })
 export const run = page((h) => Example.Form(h, { view: ({ root, submit }) => root(h.form).children(Example.Input(h, "name"), submit(h.button)) }))`
 
 export const entries = {
-  "a form without fields": { uses: [], limit: [19100, 30150], code: modules("") },
-  "one text input": { uses: ["text"], limit: [21740, 32800], code: modules(`Input.text(form, "name")`) },
+  "a form without fields": { uses: [], limit: [3980, 13700], code: modules("") },
+  "one text input": { uses: [], limit: [6000, 15750], code: modules(`Input.text(form, "name")`) },
   "one bound text input": {
-    uses: ["text"],
-    limit: [21750, 32820],
+    uses: [],
+    limit: [6000, 15770],
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
-  "one number input": { uses: ["number"], limit: [22640, 33710], code: modules(`Input.number(form, "age")`) },
-  "a draft, checked": { uses: [], limit: [7900, 9120], code: draft("found.length") },
+  "one number input": { uses: ["number"], limit: [7840, 17580], code: modules(`Input.number(form, "age")`) },
+  "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {
     uses: [],
-    limit: [8670, 9890],
-    code: draft("found.map((issue) => Messages.format(Messages.english, issue))", `import * as Messages from "#src/Messages.ts"`)
+    limit: [8740, 10240],
+    code: draft("found.map((issue) => Messages.format(Messages.everything, issue))", `import * as Messages from "#src/Messages.ts"`)
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5980, 15740],
+    limit: [5940, 15640],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [6000, 15820], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [6000, 15750], code: small(text) },
   "small: three texts, saved": {
-    uses: [],
-    limit: [6590, 16370],
+    uses: ["save"],
+    limit: [6690, 16450],
     code: small(
       `${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`,
       smallModules,
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [8040, 17820], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [8210, 17930], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: ["number"], limit: [8010, 17750], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: ["dates"], limit: [8140, 17920], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
-    uses: [],
-    limit: [7620, 17400],
+    uses: ["rows"],
+    limit: [7630, 17430],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
   },
   "small: rows, without the blank ones": {
-    uses: [],
-    limit: [8790, 18590],
+    uses: ["rows", "save"],
+    limit: [8830, 18620],
     code: small(
       `${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`,
       `${smallModules}\nimport { withoutUnfilledRows } from "#src/form/blank.ts"`,
       `withoutUnfilledRows(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
-  "small: a time too": { uses: [], limit: [6840, 16580], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: a time too": { uses: [], limit: [6810, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
-    limit: [6270, 16050],
+    limit: [6610, 16390],
     code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
   },
   "small: a secret too": {
     uses: [],
-    limit: [7640, 17400],
+    limit: [7570, 17330],
     code: small(
       `${text}, Input.password(form, "email")`,
       `import { withSecrets } from "#src/form/secrets.ts"`,
@@ -150,7 +153,7 @@ export const entries = {
   },
   "small: drawn by a server": {
     uses: [],
-    limit: [6360, 16120],
+    limit: [6320, 16050],
     code: small(
       text,
       `import { withHydration } from "#src/form/hydration.ts"`,
@@ -158,8 +161,8 @@ export const entries = {
     )
   },
   "small: takes posts": {
-    uses: [],
-    limit: [10300, 20090],
+    uses: ["posts"],
+    limit: [10200, 19990],
     code: small(
       text,
       `import { withPosts } from "#src/form/posted.ts"`,
@@ -168,7 +171,7 @@ export const entries = {
   },
   "small: follows a changed initial": {
     uses: [],
-    limit: [7110, 16860],
+    limit: [7480, 17200],
     code: small(
       text,
       `import { withFollowInitial } from "#src/form/follow.ts"`,
@@ -176,13 +179,13 @@ export const entries = {
     )
   },
   "small: fields drawn by themselves": {
-    uses: ["select", "choices"],
-    limit: [31010, 41580],
+    uses: ["number", "dates", "select", "choices", "rows", "autogen"],
+    limit: [31680, 42280],
     code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
   },
   "small: a select too": {
     uses: ["select"],
-    limit: [7920, 18270],
+    limit: [7860, 18270],
     code: small(
       `${text}, select(form, "email", { options: [{ value: "a", label: "A" }] })`,
       `import { select } from "#src/form/select.ts"`
@@ -190,31 +193,31 @@ export const entries = {
   },
   "small: checkboxes too": {
     uses: [],
-    limit: [7790, 18160],
+    limit: [7720, 18120],
     code: small(
       `${text}, checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`,
       `import { checkboxes } from "#src/form/checkboxes.ts"`
     )
   },
   "small: a summary too": {
-    uses: [],
-    limit: [7320, 17680],
+    uses: ["summary"],
+    limit: [7430, 17840],
     code: small(
       `${text}, errors(h)`,
       `import { errors } from "#src/form/errors.ts"`
     )
   },
   "small: a status too": {
-    uses: [],
-    limit: [6290, 16020],
+    uses: ["status"],
+    limit: [6220, 15950],
     code: small(
       `${text}, status(h)`,
       `import { status } from "#src/form/status.ts"`
     )
   },
   "small: all so far, saved": {
-    uses: ["select"],
-    limit: [15160, 25630],
+    uses: ["number", "dates", "select", "rows", "save"],
+    limit: [15640, 26110],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
         range(form, "age"), Texts.textarea(form, "message"), Field.make(form, "name").input(h.input),
@@ -224,8 +227,8 @@ export const entries = {
     )
   },
   "OmegaForm with one field": {
-    uses: ["text", "number", "select", "dates", "choices", "autogen", "summary", "status", "shared"],
-    limit: [39130, 50200],
+    uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
+    limit: [39300, 50010],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

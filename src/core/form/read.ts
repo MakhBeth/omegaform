@@ -5,7 +5,7 @@ import { get, isIndex, segments } from "../path.ts"
 
 /** What a value takes when it is one, followed down to the side a form edits. */
 export interface Kind {
-  /** From the property as declared to the value a form edits. */
+  /** From the property as declared to the value a form edits, as far as all its members share the way. */
   readonly steps: ReadonlyArray<AST.AST>
   readonly optional: boolean
   /** Which of the two it takes. The first is what an emptied field holds. */
@@ -44,14 +44,19 @@ export const kindOf = memoize((declared: AST.AST): Kind => {
   const members = membersOf(steps)
   const ends = members.map(endOf)
   const present = members.filter((member) => !AST.isNull(endOf(member)) && !AST.isUndefined(endOf(member)))
-  const structs = ends.filter(isStruct)
+  // What a secret holds stays closed when it is more than one value.
+  const open = members.filter((member) => !member.some((step) => isOwn(step, "Redacted"))).map(endOf)
+  const [structs, lists] = [open.filter(isStruct), open.filter(isList)]
+  const inside: ReadonlyArray<AST.AST> = [...structs, ...lists]
+  const [first = steps, ...others] = present
   return {
-    steps,
+    // The title of one option isn't the title of the field.
+    steps: first.filter((step) => others.every((member) => member.includes(step))),
     optional: AST.isOptional(endOf(steps)),
     nothing: [...ends.some(AST.isUndefined) ? [undefined] : [], ...ends.some(AST.isNull) ? [null] : []],
     structs,
-    list: structs.length === 0 ? ends.find(isList) : undefined,
-    leaves: present.filter((member) => !isStruct(endOf(member)) && !isList(endOf(member))),
+    list: structs.length === 0 ? lists[0] : undefined,
+    leaves: present.filter((member) => !inside.includes(endOf(member))),
     isUnion: structs.length > 0 && present.length > 1
   }
 })
@@ -71,7 +76,9 @@ export const isRequired = memoize((declared: AST.AST): boolean => {
   if (optional || nothing.length > 0) return false
   if (list === undefined && !AST.isString(endOf(leaf))) return true
   const answer = answerOf(declared, list ? [] : "")
-  return answer !== undefined && Result.isFailure(answer)
+  if (answer !== undefined) return Result.isFailure(answer)
+  // A check that can't be asked here. The length still says it.
+  return endOf(leaf).checks?.some(({ annotations }) => Number(get(annotations, "representation.payload.minLength")) > 0) === true
 })
 
 /** The values of a literal or an enum. */
@@ -91,7 +98,7 @@ export const noteOf = (steps: ReadonlyArray<AST.AST>, name: "title" | "format"):
 }
 
 export const fieldsOf = memoize((struct: AST.Objects): ReadonlyMap<string, AST.AST> =>
-  new Map(struct.propertySignatures.map(({ name, type }) => [String(name), type]))
+  new Map(struct.propertySignatures.flatMap(({ name, type }) => Predicate.isSymbol(name) ? [] : [[String(name), type]]))
 )
 
 export const tagsOf = (struct: AST.Objects): ReadonlyArray<AST.LiteralValue> => {

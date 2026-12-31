@@ -32,8 +32,8 @@ ls dist/assets/autocomplete-control-*.js dist/assets/multiple-control-*.js > /de
 # An app that imports only `Rejected` doesn't get the form: see scripts/mark-pure.ts.
 ./node_modules/.bin/vite build -c rejected.config.js
 node dist-rejected/rejected.js
-grep -q "OmegaForm.focusErrors" dist/assets/*.js
-if grep -q "OmegaForm.focusErrors" dist-rejected/rejected.js; then echo "Rejected brings the form in the bundle"; exit 1; fi
-# Inputs that nobody draws leave the bundle: see the marks in src/Input.ts.
+grep -q "OmegaForm.focusList" dist/assets/*.js
+if grep -q "OmegaForm.focusList" dist-rejected/rejected.js; then echo "Rejected brings the form in the bundle"; exit 1; fi
+# Inputs that nobody draws leave the bundle: see the marks in src/form/input.ts.
 ./node_modules/.bin/vite build -c unused.config.js
 if grep -q "OmegaFormControl" dist-unused/unused.js; then echo "Unused inputs stay in the bundle"; exit 1; fi

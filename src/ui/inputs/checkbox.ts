@@ -1,5 +1,5 @@
 import { marked } from "../../form/classes.ts"
-import { isLocked } from "../field.ts"
+import { isLocked } from "../../form/attrs.ts"
 import { renderer } from "../renderer.ts"
 
 export const checkbox = renderer<boolean>((h, f) =>

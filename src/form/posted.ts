@@ -1,7 +1,7 @@
 /** A form that also works without JavaScript: the browser posts it, and the server reads it and draws it again. */
 import { Predicate, Result, Schema } from "effect"
 import { View } from "effect/ui"
-import type { ValidationIssue } from "../core/check.ts"
+import type { ValidationIssue } from "../core/issue.ts"
 import { onPagePath } from "../core/form/blank.ts"
 import { againTexts } from "../core/form/all.ts"
 import type { Found } from "../core/form/check.ts"
@@ -12,7 +12,7 @@ import { isEdited } from "../core/form/model.ts"
 import { errorsOf, type Posted, type PostedEntries, type Read, readPost } from "../core/form/posted.ts"
 import { segments } from "../core/path.ts"
 import type { Initial } from "../core/shape.ts"
-import type * as Public from "../Form.ts"
+import type * as Public from "./types.ts"
 import { isLocked } from "./attrs.ts"
 import { fromSpec, type Model, type Spec, stop } from "./form.ts"
 import type { Field, Mark } from "./input.ts"
@@ -58,7 +58,7 @@ const drawnAgain = (form: Spec, model: Model, posted: Posted): Model => {
   }
   const paths = errors.map(({ path }) => path)
   // The page may draw a list as one field: what is wrong with an item is then wrong with the list.
-  const onLists = onTheList(form.ast, () => Result.fail(paths.map((path) => ({ path, issues: [] }))))
+  const onLists = onTheList(form.ast, () => Result.fail(paths.map((path) => ({ path, issues: [] }))), () => true)
   const lists = Result.match(onLists(draft), {
     onSuccess: () => [],
     onFailure: (all) => all.map(({ path }) => path)
@@ -162,7 +162,7 @@ export const read = <Name extends string, T, E>(
 ): Read<T> => {
   // SAFETY: every form of this library has it.
   const { form: spec } = form as typeof form & { readonly form: Spec }
-  if (spec.takesPosts !== true) stop(spec, "a post needs what the page adds for it. Add Form.withPosts")
+  if (spec.takesPosts !== true) stop(spec, "it needs Form.withPosts")
   // SAFETY: the form checks with its schema.
   return readPost(spec, data, options?.initial) as Read<T>
 }

@@ -3,7 +3,7 @@ import { Component, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import type { Choice } from "../../core/options.ts"
 import { marked } from "../../form/classes.ts"
-import { isLocked } from "../field.ts"
+import { isLocked } from "../../form/attrs.ts"
 import { clearName, OptionProps } from "../options.ts"
 import { renderer } from "../renderer.ts"
 

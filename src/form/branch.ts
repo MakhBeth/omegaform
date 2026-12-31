@@ -3,7 +3,8 @@ import { writeBranch } from "../core/form/branch.ts"
 import { choiceWords } from "../core/form/choice-words.ts"
 import { emptied } from "../core/form/draft.ts"
 import { isRequired, kindAt, placesAt, tagsOf } from "../core/form/read.ts"
-import { child, parentOf, segments } from "../core/path.ts"
+import { rekeyed } from "../core/form/rows.ts"
+import { child, contains, get, parentOf, segments } from "../core/path.ts"
 import { selectInput } from "../ui/inputs/select.ts"
 import { choosing, type Offered, offered } from "./choice.ts"
 import { ask, changed, leave, type Model, type Spec, within } from "./form.ts"
@@ -11,12 +12,26 @@ import { callWith, type Draw, type Field, type Kit } from "./input.ts"
 import { unions } from "./unions.ts"
 
 const toBranch = /* @__PURE__ */ within<{ readonly path: string; readonly value: unknown }>(
-  (model, { path, value }, form) => ({
-    model: changed(form, model, writeBranch(form.ast, model.draft, path, value), parentOf(path))
-  })
+  (model, { path, value }, form) => {
+    const union = parentOf(path)
+    const next = changed(form, model, writeBranch(form.ast, model.draft, path, value), union)
+    // A field that both branches have stays, and so does that somebody wrote in it.
+    const kept = model.edited.filter((one) =>
+      one !== union && contains(union, one) && get(next.draft, one) === get(model.draft, one)
+    )
+    if (next === model) return { model }
+    return { model: rekeyed(model, { ...next, edited: [...next.edited, ...kept] }, { around: union }) }
+  }
 )
 
-const isBranch = (path: string) => segments(path).at(-1) === "_tag"
+/** An edit of the choice is one of the whole union. */
+const leaveBranch = /* @__PURE__ */ within<{ readonly path: string }>((model, { path }, form) => {
+  const { edited } = model
+  if (!edited.includes(parentOf(path))) return { model }
+  return { model: { ...leave({ ...model, edited: [path] }, { path }, form).model, edited } }
+})
+
+export const isBranch = (path: string) => segments(path).at(-1) === "_tag"
 
 /** The schema at `_tag` has only the branch it is on, so the ones to choose from come from around it. */
 export const branchesOr = (form: Spec, model: Model, path: string): Offered => {
@@ -36,7 +51,7 @@ export const isNeeded = ({ ast }: Spec, { draft }: Model, path: string): boolean
 /** Which fields are on the page depends on the branch, so its error shows at once. */
 export const branching = ({ path, target }: Field): Partial<Pick<Field, "blur" | "change">> =>
   isBranch(path)
-    ? { change: (value) => ask(toBranch, { path: target, value }), blur: () => ask(leave, { path: target }) }
+    ? { change: (value) => ask(toBranch, { path: target, value }), blur: () => ask(leaveBranch, { path: target }) }
     : {}
 
 const draw = /* @__PURE__ */ choosing(selectInput)

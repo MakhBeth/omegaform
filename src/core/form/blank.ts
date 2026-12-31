@@ -134,7 +134,7 @@ export const keepOnly = (model: Model, { draft, kept }: Filled): Model => {
       (now, index) => ({ ...without(now, list, index), draft: remove(now.draft, child(list, String(index))) }),
       made
     )
-    return rows.length === 0 ? { ...next, at: { ...next.at, given: { ...next.at["given"], [list]: true } } } : next
+    return rows.length === 0 ? { ...next, at: { ...next.at, given: { ...next.at["given"], [list]: [] } } } : next
   }, model)
   return { ...left, draft }
 }

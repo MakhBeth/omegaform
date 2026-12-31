@@ -6,6 +6,7 @@ import type { Said } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Found } from "../core/form/check.ts"
 import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
+import { leavingFirst } from "./press.ts"
 
 interface Rejection {
   readonly path: string
@@ -66,7 +67,7 @@ const FocusRefused = Command.make("OmegaForm.focusRefused", {}, () =>
 
 const saved = { origin: { "": "saved" } }
 
-const answered: Step<unknown> = (model, result) => ({
+export const answered: Step<unknown> = (model, result) => ({
   model: { ...keeping(model, false, isSent(model) ? saved : {}), baseline: isSent(model) ? model.at["saving"]?.["sent"] : model.baseline },
   submitted: { value: result }
 })
@@ -91,7 +92,7 @@ export const withSave = <F extends { readonly form: Spec }>({ form }: F, save: S
     ]
   })
   // SAFETY: only what a submit does changes.
-  return fromSpec({
+  return fromSpec(leavingFirst({
     ...form,
     submit: (model, _, spec) => {
       if (model.busy) return { model }
@@ -103,5 +104,5 @@ export const withSave = <F extends { readonly form: Spec }>({ form }: F, save: S
       }
     },
     found: (model, spec) => [...form.found(model, spec), ...refusals(model)]
-  }) as never
+  })) as never
 }

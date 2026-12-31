@@ -1,9 +1,9 @@
 /** The smallest form: it starts from a schema, takes edits, and checks on submit. The rest a page names adds itself. */
-import { Effect, Equal, Option, Result, Schema, type SchemaAST as AST } from "effect"
+import { Effect, Equal, Option, type Pipeable, Result, Schema, type SchemaAST as AST } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
-import type * as Public from "../Form.ts"
+import type * as Public from "./types.ts"
 import type { Fill } from "../core/form/blank.ts"
 import { checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
@@ -65,6 +65,8 @@ export interface Spec extends Rules {
   readonly through?: <V, R>(step: Step<V, R>) => Step<V, R>
   /** What to do when the props change. */
   readonly onProps?: (props: Page["props"], previous: Page["props"]) => Message | undefined
+  /** What to do when the submit button is clicked, before the submit. */
+  readonly onPress?: (click: { readonly pointerType: string }) => Message | undefined
   /** What to do when the focus leaves a control, and `within` when it stays in the form. */
   readonly onLeave?: (left: { readonly within: boolean }) => Message | undefined
   /** Whether `Posted.read` can read what the browser posts. */
@@ -186,15 +188,12 @@ export const Root = Html.ref("OmegaForm", "form")
 export const SubmitButton = Html.ref("OmegaForm.submit", "button")
 
 /** Does something with an element of the form. No DOM in a test host. */
-const withElement = <E extends HTMLElement>(name: string, ref: Renderer.Ref<E>, act: (element: E) => void) =>
+export const withElement = <E extends HTMLElement>(name: string, ref: Renderer.Ref<E>, act: (element: E) => void) =>
   Command.make(name, {}, () =>
     Renderer.Refs.use((refs) => refs.lookup(ref)).pipe(
       Effect.map(Option.map((element) => "ownerDocument" in element && act(element))),
       Effect.as(Component.noop)
     ))
-
-// As after any click, without a ring around it.
-const FocusPressed = withElement("OmegaForm.focusPressed", SubmitButton, (button) => button.focus({ focusVisible: false }))
 
 /** Without a control to fix, people go to the first list with an error: a button can't be `aria-invalid`. */
 const FocusList = withElement("OmegaForm.focusList", Root, (form) => {
@@ -205,13 +204,7 @@ const FocusList = withElement("OmegaForm.focusList", Root, (form) => {
 })
 
 /** What the parts on the page bring can change what a submit does. */
-const submitNow: Step<undefined> = (model, _, form, props) => form.submit(model, undefined, form, props)
-
-/** The field is left before the submit: it may still have something to say. */
-const pressed: Step<undefined> = (model) => ({
-  model,
-  run: [FocusPressed.make().pipe(Command.map(() => ask(submitNow, undefined)))]
-})
+export const submitNow: Step<undefined> = (model, _, form, props) => form.submit(model, undefined, form, props)
 
 /** Leads people to what is wrong. */
 export const toWrong = ({ summary }: Spec) =>
@@ -219,7 +212,7 @@ export const toWrong = ({ summary }: Spec) =>
 
 /** The submit of a form that only checks its values. */
 const submitted: Step<undefined> = (model, _, form) =>
-  Result.match(form.check(model.draft), {
+  Result.match(form.check(model.draft, true), {
     onSuccess: (value): Next => ({ model: { ...model, submitted: true, shown: [], edited: [] }, submitted: { value } }),
     onFailure: (found): Next => ({
       model: { ...model, submitted: true, shown: pathsOf(found) },
@@ -237,7 +230,7 @@ const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
 
 const Submitted = Schema.TaggedStruct("Submitted", { value: Schema.Unknown })
 
-const asJson = /* @__PURE__ */ Schema.Json.annotate({ message: "Add Form.withHydration" })
+const asJson = /* @__PURE__ */ Schema.Json.annotate({ message: "It needs Form.withHydration" })
 
 const component = (form: Spec) =>
   Html.component({
@@ -264,7 +257,7 @@ const component = (form: Spec) =>
       leaving: {
         provider: LeavingKey,
         optional: true,
-        report: () => stop(form, "it is in a Leaving. Add Leaving.withQuestion"),
+        report: () => stop(form, "it needs Leaving.withQuestion"),
         ...form.leaving
       }
     },
@@ -272,7 +265,7 @@ const component = (form: Spec) =>
   }).make({
     onPropsChange: form.onProps,
     init: ($) => {
-      if (form.say === undefined) stop(form, "it has no texts. Add Form.withMessages")
+      if (form.say === undefined) stop(form, "it needs Form.withMessages")
       return form.begin($.props, form)
     },
     update: ($, message) => {
@@ -293,11 +286,9 @@ const component = (form: Spec) =>
           "data-loading": model.busy ? "" : undefined
         })
           // A field that is left can draw an error above the button and move it from under the pointer, and the click
-          // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
+          // is lost.
           .on("mousedown", () => undefined, { preventDefault: "always" })
-          .on("click", ({ pointerType }) => ask(pointerType === "" ? submitNow : pressed, undefined), {
-            preventDefault: "always"
-          }))
+          .on("click", (click) => used.onPress?.(click)))
       return {
         root: postedByDefault(p.part("form", (b) =>
           b.ref(Root).attr("novalidate", "").on("submit", ask(submitNow, undefined))
@@ -323,7 +314,7 @@ export type Form = ReturnType<typeof fromSpec>
 type Drawable<Name extends string, T, E> = Public.Form<Name, T, E> & { readonly form: Spec }
 
 /** A form that can't say yet what is wrong. No page draws it: its errors would have no words. */
-export interface Untold<out F> {
+export interface Untold<out F> extends Pipeable.Pipeable {
   (h: "This form has no texts. Give it some with Form.withMessages(form, Messages.english)"): never
   readonly form: Spec
   readonly "~Told"?: F
