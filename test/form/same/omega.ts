@@ -3,6 +3,7 @@ import type { Schema } from "effect"
 import type { OmegaForm as Today } from "../../../src/index.ts"
 import { kitsFor } from "../../../src/form/any.ts"
 import { withInputs } from "../../../src/form/autogen.ts"
+import { withoutUnfilledRows } from "../../../src/form/blank.ts"
 import type { Classes } from "../../../src/form/classes.ts"
 import type { TransInput } from "../../../src/core/trans.ts"
 import { withLanguage } from "../../../src/form/language.ts"
@@ -29,6 +30,7 @@ import { renderer, type Wrapper } from "../../../src/ui/renderer.ts"
 interface Options {
   readonly save?: never
   readonly i18nNamespace?: string
+  readonly omitUnfilledRows?: "all" | ReadonlyArray<string>
 }
 
 interface Drawing {
@@ -67,10 +69,12 @@ interface Look {
 const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) => {
   const kits = kitsFor(inputs)
   const { fields } = withInputs(inputs)
-  return (name: string, schema: Schema.Codec<unknown, unknown>, { i18nNamespace, save }: Options = {}) => {
+  return (name: string, schema: Schema.Codec<unknown, unknown>, options: Options = {}) => {
+    const { i18nNamespace, omitUnfilledRows, save } = options
     const last = everything["~OmegaForm/Messages"]
     let form = Form.fromSpec(withLanguage(Form.make(name, schema).form, { last, namespace: i18nNamespace, trans }))
     form = withUnions(withQuestion(withSecrets(form)))
+    if (omitUnfilledRows !== undefined) form = withoutUnfilledRows(form, omitUnfilledRows)
     if (save !== undefined) form = withSave(form, save)
     if (classes !== undefined) form = withClasses(form, classes)
     if (wrapper !== undefined) form = withWrapper(form, wrapper)

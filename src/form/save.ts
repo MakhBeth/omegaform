@@ -53,7 +53,7 @@ const moveFocus = (
     return Component.noop
   })
 
-const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
+export const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   moveFocus(
     (form, active) => active !== null && active.matches(":disabled") && Node.prototype.contains.call(form, active),
     (button) =>

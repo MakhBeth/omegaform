@@ -3,7 +3,7 @@ import { Array as Arr, Order, Predicate, SchemaAST as AST } from "effect"
 import { child, contains, get, nameOf, segments } from "../path.ts"
 import { canGo } from "./draft.ts"
 import type { Model } from "./model.ts"
-import { endOf, fieldsOf, isRequired, type Kind, kindOf, membersOf, rowIn, tagsOf } from "./read.ts"
+import { endOf, fieldsOf, isMixed, isRequired, type Kind, kindOf, membersOf, rowIn, tagsOf } from "./read.ts"
 import { keysOf } from "./rows.ts"
 
 export interface Selection {
@@ -78,10 +78,6 @@ export const leavesOut = ({ omit = [], pick }: Selection) => (name: string, ast:
     contains(picked, name)
     || (contains(name, picked) && reaches(ast, segments(picked).slice(segments(name).length)))
   ))
-
-/** Whether the first rows of a list differ from the others, as in a tuple with a rest. */
-export const isMixed = ({ list }: Kind): boolean =>
-  list !== undefined && list.elements.some((element) => element !== list.rest[0])
 
 const isStruct = ({ isUnion, structs }: Kind) => structs.length === 1 && !isUnion
 

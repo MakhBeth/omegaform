@@ -103,10 +103,10 @@ export const entries = {
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5920, 15670],
+    limit: [5920, 15680],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [5990, 15750], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [5990, 15760], code: small(text) },
   "small: three texts, saved": {
     uses: [],
     limit: [6550, 16320],
@@ -116,17 +116,26 @@ export const entries = {
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [7980, 17750], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [8130, 17850], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: [], limit: [7990, 17760], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [8140, 17850], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: [],
-    limit: [7560, 17330],
+    limit: [7560, 17340],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
   },
-  "small: a time too": { uses: [], limit: [6770, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: rows, without the blank ones": {
+    uses: [],
+    limit: [8770, 18560],
+    code: small(
+      `${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`,
+      `${smallModules}\nimport { withoutUnfilledRows } from "#src/form/blank.ts"`,
+      `withoutUnfilledRows(Messages.withMessages(Form.make("Example", schema), Messages.english))`
+    )
+  },
+  "small: a time too": { uses: [], limit: [6780, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
-    limit: [6210, 15980],
+    limit: [6200, 15980],
     code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
   },
   "small: a secret too": {
@@ -149,7 +158,7 @@ export const entries = {
   },
   "small: fields drawn by themselves": {
     uses: ["select", "choices"],
-    limit: [30800, 41380],
+    limit: [30820, 41390],
     code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
   },
   "small: a select too": {

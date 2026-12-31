@@ -9,6 +9,8 @@ export interface Found {
   readonly issues: ReadonlyArray<SchemaIssue.Issue>
   /** What to say, from someone else than the schema. */
   readonly message?: string
+  /** The value it is about, when the draft has another one there. */
+  readonly held?: unknown
   /** Nothing may say what is there. */
   readonly isSecret?: boolean
 }

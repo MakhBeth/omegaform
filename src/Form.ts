@@ -6,8 +6,11 @@
  * ```ts
  * const NameForm = Form.make("NameForm", Schema.Struct({ name: Schema.NonEmptyString }))
  *
- * // In a view:
- * NameForm(h, { view: (form) => form.root(h.form).children(Input.text(form, "name")) })
+ * // In a view. `root` turns the `<form>` element you give it into this form.
+ * NameForm(h, {
+ *   view: ({ root, submit }) =>
+ *     root(h.form).children(Input.text(NameForm, "name"), submit(h.button).children("Save"))
+ * })
  * ```
  */
 import type { Schema } from "effect"

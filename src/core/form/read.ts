@@ -101,6 +101,10 @@ export const tagsOf = (struct: AST.Objects): ReadonlyArray<AST.LiteralValue> => 
 
 export const rowIn = ({ elements, rest }: AST.Arrays, index: number): AST.AST | undefined => elements[index] ?? rest[0]
 
+/** Whether the first rows of a list differ from the others, as in a tuple with a rest. */
+export const isMixed = ({ list }: Kind): boolean =>
+  list !== undefined && list.elements.some((element) => element !== list.rest[0])
+
 /** Whether it is this one of Effect's own classes. */
 export const isOwn = (ast: AST.AST, name: "Date" | "Redacted"): ast is AST.Declaration =>
   AST.isDeclaration(ast) && get(ast.annotations, "representation.id") === `effect/schema/${name}`

@@ -58,6 +58,8 @@ export interface Spec extends Rules {
   readonly wrap?: Wrap
   /** What is wrong and shows. */
   readonly found: (model: Model, form: Spec) => ReadonlyArray<Found>
+  /** Whether a path is in a row that a submit leaves out. */
+  readonly isBlank?: (model: Model, path: string) => boolean
   /** Whether a field that isn't on the page has no value. */
   readonly lacks?: (model: Model) => boolean
   /** What it says about it, with the words of the input at that path. */
