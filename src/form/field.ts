@@ -6,6 +6,7 @@ import type { Holds, Tagged, TagOf } from "../core/shape.ts"
 import type { FieldPart, InView } from "./types.ts"
 import { ask, change, type Inside, leave, pathIn } from "./form.ts"
 import { labelOf } from "./input.ts"
+import { partsAt } from "./parts-at.ts"
 
 interface Options {
   readonly validateOnBlur?: boolean | undefined
@@ -65,17 +66,7 @@ interface Make {
  * Prefer `Input`: a summary of errors can't link to a field drawn with this.
  */
 /* @__NO_SIDE_EFFECTS__ */
-export const make: Make = (...args: ReadonlyArray<unknown>): never => {
-  // SAFETY: the types of `Make` say what comes at each place, and what comes back.
-  const [first, second, third] = args as ReadonlyArray<never>
-  const parts = Predicate.isString(first)
-    ? (form: Inside) => partsOf(form, first, second)
-    : second === undefined
-      ? (path: string, options?: Options) => partsOf(first!, path, options)
-      : partsOf(first!, second, third)
-  // SAFETY: and they say what comes back.
-  return parts as never
-}
+export const make: Make = (...args: ReadonlyArray<unknown>) => partsAt(partsOf, args)
 
 interface Tag {
   <Name extends string, E, T, const P extends Path<E>>(

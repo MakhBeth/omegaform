@@ -38,6 +38,7 @@
     "./Form": "./src/Form.ts",
     "./Input": "./src/Input.ts",
     "./Messages": "./src/Messages.ts",
+    "./Rows": "./src/Rows.ts",
     "./oxlint": "./src/oxlint/index.ts",
     "./omega-form.css": "./src/ui/omega-form.css"
   },
@@ -66,6 +67,10 @@
       "./Messages": {
         "types": "./dist/package/Messages.d.ts",
         "default": "./dist/package/Messages.js"
+      },
+      "./Rows": {
+        "types": "./dist/package/Rows.d.ts",
+        "default": "./dist/package/Rows.js"
       },
       "./oxlint": {
         "types": "./dist/package/oxlint/index.d.ts",

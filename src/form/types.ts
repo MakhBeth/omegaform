@@ -37,6 +37,20 @@ export type ListParts<Path extends string = string> = {
   readonly add: Replaceable<"button">
 }
 
+/** The parts of a struct that can be missing. */
+export type SectionParts = {
+  /** Whether it is there. Render `root` when it is, and `add` when it isn't. */
+  readonly exists: boolean
+  /** The button that adds it, with the starting values of its schema. */
+  readonly add: Replaceable<"button">
+  /** Its container: `address.root(h.fieldset)`. */
+  readonly root: Replaceable<string>
+  /** Its title. Required: it names `remove`. */
+  readonly title: Replaceable<string>
+  /** The button that takes it away, with what people wrote in it. Write only the verb: screen readers add the title. */
+  readonly remove: Replaceable<"button">
+}
+
 type OptionalPart =
   & (<B extends View.PartTarget<string>>(element: B) => ReturnType<B["attr"]> | null)
   & Pick<Replaceable<string>, "~R">
@@ -48,24 +62,33 @@ export interface TagPart<E> {
   <const P extends Path<E>>(path: P & Tagged<E, P>): TagOf<NonNullable<At<E, P>>> | null
 }
 
-export type FormProps<E> = {
+export interface Props<E> {
   /**
-   * The starting values, encoded. Any field may be omitted. Changing `initial` alone has no effect, unless `make` got
-   * `followInitial`. To show another record, change the `key` of `Form`.
+   * The starting values, encoded. Any field may be omitted. Changing `initial` alone has no effect, unless the form
+   * follows it. To show another record, change the `key` of the form.
    */
   readonly initial?: Initial<E> | undefined
+}
+
+export interface PostedProps {
   /**
-   * The form as the browser posted it, from `OmegaForm.read`: it draws what people typed, with the errors. It takes the
-   * place of `initial`.
+   * The form as the browser posted it, from `read`: it draws what people typed, with the errors. It takes the place of
+   * `initial`.
    */
   readonly from?: Posted | undefined
-  /** The messages of this form. They go over the `trans` of `init` and `extend`, one message at a time. */
-  readonly trans?: TransInput | undefined
+}
+
+export interface LeavingProps {
   /**
    * `false` for a form with nothing to lose, such as a search: a `Leaving` above it doesn't ask for its changes, and
    * discarding leaves it alone.
    */
   readonly askBeforeLeaving?: boolean | undefined
+}
+
+export interface FormProps<E> extends Props<E>, PostedProps, LeavingProps {
+  /** The messages of this form. They go over the `trans` of `init` and `extend`, one message at a time. */
+  readonly trans?: TransInput | undefined
 }
 
 /** `true`, or also what `save` answered, as the new `initial`. `undefined` when the answer doesn't have it. */
@@ -210,9 +233,9 @@ export interface InView<Name extends string, E, T> extends Fields<Name, E, T> {
  * A form of a `T`, edited as an `E`: a component for your view, which also says what its fields are. `Submitted` has an
  * `A`: the `T`, or what saving it answered.
  */
-export interface Form<Name extends string, T, E, A = T, R = never, Props = Pick<FormProps<E>, "initial">> extends
+export interface Form<Name extends string, T, E, A = T, R = never, Given = Props<E>> extends
   Component.Headless<
-    Props,
+    Given,
     Event<A>,
     View<Name, T, E>,
     R,

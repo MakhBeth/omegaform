@@ -1,5 +1,5 @@
 /** Lists people add rows to and take rows from. */
-import { Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { keysOf, type Removed, removedIn } from "../core/form/rows.ts"
 import { child, parentOf, type Path, segments } from "../core/path.ts"
@@ -7,6 +7,7 @@ import type { Listed } from "../core/shape.ts"
 import { type Dress, marked } from "./classes.ts"
 import type { InView, ListParts, RowPart } from "./types.ts"
 import { ask, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
+import { partsAt } from "./parts-at.ts"
 import { addRow, removeRow } from "../core/form/row-edits.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 
@@ -145,14 +146,24 @@ interface Make {
   ): ListParts<`${P}.${number}`>
 }
 
-/** The rows of a list, its error, and the button that adds one. */
+/**
+ * The rows of a list, its error, and the button that adds one.
+ *
+ * **Example** (People with a name)
+ *
+ * ```ts
+ * const people = Rows.make(form, "people")
+ *
+ * people.rows.map((person) =>
+ *   person.root(h.fieldset).children(
+ *     person.title(h.legend).children(`Person ${person.index + 1}`),
+ *     Input.text(form, `${person.path}.name`),
+ *     person.remove(h.button).children("Remove")
+ *   )
+ * ),
+ * people.error(h.p),
+ * people.add(h.button).children("Add another person")
+ * ```
+ */
 /* @__NO_SIDE_EFFECTS__ */
-export const make: Make = (...args: ReadonlyArray<unknown>): never => {
-  // SAFETY: the types of `Make` say what comes at each place, and what comes back.
-  const [first, second] = args as ReadonlyArray<never>
-  const parts = Predicate.isString(first)
-    ? (form: Inside) => partsOf(form, first)
-    : second === undefined ? (path: string) => partsOf(first!, path) : partsOf(first!, second)
-  // SAFETY: and they say what comes back.
-  return parts as never
-}
+export const make: Make = (...args: ReadonlyArray<unknown>) => partsAt(partsOf, args)

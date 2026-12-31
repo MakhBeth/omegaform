@@ -46,6 +46,7 @@ import { pipe } from "effect"
 import * as Form from "#src/Form.ts"
 import * as Input from "#src/Input.ts"
 import * as Messages from "#src/Messages.ts"
+import * as Rows from "#src/Rows.ts"
 const Example = Form.withMessages(Form.make("Example", schema), Messages.english)
 ${top}
 export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
@@ -99,6 +100,11 @@ export const entries = {
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
   "one number input": { uses: ["number"], limit: [7840, 17580], code: modules(`Input.number(form, "age")`) },
+  "a text and rows": {
+    uses: ["rows"],
+    limit: [7640, 17450],
+    code: modules(`Input.text(form, "name"), Rows.make(form, "people").rows.map((row) => row.root(h.div))`)
+  },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {
     uses: [],
@@ -237,6 +243,7 @@ const bound = `const text = Input.text(Example, { required: true })`
 
 /** Inputs that nobody draws. Next to a form without fields, each must add nothing at all. */
 export const unused = {
+  "rows bound at the top": `const people = Rows.make("people")\nconst home = Rows.optional("home")`,
   "a bound input": bound,
   "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
   "one extended before it has a form": `const wide = Input.withDefaults(Input.text, { attrs: { class: "wide" } })`,

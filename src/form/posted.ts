@@ -101,7 +101,7 @@ const draw: Spec["draw"] = (kit, h, field) => {
 /** For a form that works before the page's code has loaded, or without it. `Posted.read` reads what it sends. */
 export const withPosts = <F extends { readonly form: Spec }>(
   { form }: F
-): Public.WithProps<F, Pick<Public.FormProps<never>, "from">> =>
+): Public.WithProps<F, Public.PostedProps> =>
   // SAFETY: the form takes and gives the same values.
   fromSpec({
     ...form,

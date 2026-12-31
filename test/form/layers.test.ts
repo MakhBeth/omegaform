@@ -85,7 +85,9 @@ const above = {
   ],
   "form/range": ["core/form/number-words", "form/choice", "form/input", "form/numeric"],
   "form/texts": ["form/attrs", "form/classes", "form/input"],
-  "form/field": ["core/form/read", "form/form", "form/input"],
+  "form/parts-at": ["form/form"],
+  "form/section": ["core/form/draft", "form/form", "form/parts-at", "form/rows"],
+  "form/field": ["core/form/read", "form/form", "form/input", "form/parts-at"],
   "form/date": [
     "core/form/date-words",
     "core/form/days",
@@ -117,7 +119,7 @@ const above = {
     "form/unions"
   ],
   "form/unions": ["core/form/unions", "form/form"],
-  "form/rows": ["core/form/row-edits", "core/form/draft", "core/form/read", "core/form/rows", "core/form/rows-words", "form/classes", "form/form"],
+  "form/rows": ["core/form/row-edits", "core/form/draft", "core/form/read", "core/form/rows", "core/form/rows-words", "form/classes", "form/form", "form/parts-at"],
   "form/look": ["form/classes", "form/form"],
   "form/summary": ["form/classes"],
   "form/errors": [
@@ -131,7 +133,6 @@ const above = {
   ],
   "form/autogen": [
     "core/form/blank",
-    "core/form/draft",
     "core/form/missing",
     "core/form/model",
     "core/form/outline",
@@ -141,7 +142,8 @@ const above = {
     "form/classes",
     "form/form",
     "form/input",
-    "form/rows"
+    "form/rows",
+    "form/section"
   ],
   "form/status": ["core/form/rows", "form/classes", "form/form"],
   "form/choice": [

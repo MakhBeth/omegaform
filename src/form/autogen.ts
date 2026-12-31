@@ -1,9 +1,8 @@
 /** Draws the fields of a schema by itself, with its sections, lists and unions. */
 import { Array as Arr, Console, Effect, Match, Predicate, Result, Schema, type SchemaAST as AST } from "effect"
-import { Command, Component, type Renderer, type View } from "effect/ui"
+import { Command, Component, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { isKept } from "../core/form/blank.ts"
-import { write } from "../core/form/draft.ts"
 import { isGiven, madeUpIn, remembering } from "../core/form/missing.ts"
 import { pathsOf } from "../core/form/model.ts"
 import { type Block, leavesOut, outline, type Selection } from "../core/form/outline.ts"
@@ -14,9 +13,7 @@ import type { AnyRenderer } from "../ui/renderer.ts"
 import { isDrawable, kitsFor } from "./any.ts"
 import { marked } from "./classes.ts"
 import {
-  ask,
   type Brings,
-  changed,
   type Form,
   FormKey,
   type Inside,
@@ -26,13 +23,12 @@ import {
   pathIn,
   type Report,
   type Spec,
-  type Step,
   toWrong,
-  using,
-  within
+  using
 } from "./form.ts"
 import { callWith, type Kit, labelOf } from "./input.ts"
-import { buttonsFor, dressOf, FocusRow, partsOf as rowsOf } from "./rows.ts"
+import { partsOf as rowsOf } from "./rows.ts"
+import { sectionOf } from "./section.ts"
 
 /** What a function in `draw` may return. */
 type Drawn<M, R> = View.Content<M, R> | string | false | null | View.Children<M, R>
@@ -144,52 +140,9 @@ const brings: Brings = (form, _, { parts, props }) => {
   }
 }
 
-// Sections
-
-const addSection: Step<{ readonly path: string }, Renderer.Refs> = within((model, { path }, form) => ({
-  model: changed(form, model, write(form.ast, model.draft, path, {}, form.choose), path),
-  run: [FocusRow.make({ path, mark: "section", inside: true })]
-}))
-
-/** What the form kept about it goes too: when it comes back, nobody has written in it. */
-const removeSection: Step<{ readonly path: string }, Renderer.Refs> = within((model, { path }, form) => {
-  const stays = (one: string) => !contains(path, one)
-  const at = Object.fromEntries(
-    Object.entries(model.at).map(([name, held]) => [
-      name,
-      Object.fromEntries(Object.entries(held).filter(([one]) => one === "" || stays(one)))
-    ])
-  )
-  return {
-    model: changed(form, { ...model, at }, write(form.ast, model.draft, path, undefined, form.choose), path),
-    run: [FocusRow.make({ path, mark: "section-add", inside: false })]
-  }
-})
-
-/** The parts of a section that can be missing. `add` is for one that is, the others for one that is there. */
 /** The label of the choice of a union at the root or in a row, where nothing else names it. */
 export const branchLabelOf = ({ texts }: Spec, path: string, union: Kind | undefined): string =>
   texts?.(`general.fields.${nameOf(path)}`) ?? noteOf(union?.steps ?? [], "title") ?? "Type"
-
-const sectionOf = (inside: Inside, given: string) => {
-  const { model, page } = inside
-  const [button, dress] = [buttonsFor(inside), dressOf(inside)]
-  const path = pathIn(model, given)
-  const [titleId, removeId] = [page.id("section-title", given), page.id("section-remove", given)]
-  return {
-    add: button("section-add", ask(addSection, { path: given, byPage: true }), { "data-path": path }),
-    root: dress(
-      page.part((b) => b.attrs({ "data-omega-form": "section", tabindex: "-1", "data-path": path })),
-      "section"
-    ),
-    title: dress(page.part((b) => b.attrs({ "data-omega-form": "section-title", id: titleId })), "section-title"),
-    // Its own text, then the title of the section.
-    remove: button("section-remove", ask(removeSection, { path: given, byPage: true }), {
-      id: removeId,
-      "aria-labelledby": `${removeId} ${titleId}`
-    })
-  }
-}
 
 // Drawing
 
