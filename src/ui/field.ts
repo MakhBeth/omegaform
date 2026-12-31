@@ -6,6 +6,8 @@ import { get, segments } from "../core/path.ts"
 import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
 import type { Classes } from "../form/classes.ts"
+
+export { isLocked, typing } from "../form/attrs.ts"
 import type { Attrs, Wrapper } from "./renderer.ts"
 
 export interface Texts {
@@ -96,9 +98,6 @@ export const fieldReaderFor = (root: Node, { i18nNamespace }: Pick<Texts, "i18nN
     }
   }
 
-/** Saving sets `disabled` in `attrs` too. */
-export const isLocked = (attrs: Attrs): boolean => attrs.disabled !== undefined || attrs.readonly !== undefined
-
 const joinIds = (...ids: ReadonlyArray<string | false | undefined>): string | undefined =>
   ids.filter(Boolean).join(" ") || undefined
 
@@ -119,9 +118,6 @@ export const controlAttrs = (
   "aria-invalid": invalid ? "true" : undefined,
   "aria-describedby": joinIds(hint && ids.hintId, invalid && ids.errorId, tip && ids.tipId)
 })
-
-/** For a text that isn't prose. */
-export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 
 const reserved = new Set(["id", "name", "value"])
 

@@ -6,14 +6,14 @@ import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "../Form.ts"
 import { checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
-import { begin, changed, indexed, type Model, pathsOf, type Rules, wrongIn } from "../core/form/model.ts"
+import { begin, changed, indexed, type Model, pathIn, pathsOf, type Reads, type Rules, wrongIn } from "../core/form/model.ts"
 import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
-import type { Classes } from "./classes.ts"
+import type { Classes, Dress } from "./classes.ts"
 import type { Wrap } from "./input.ts"
 import { LeavingKey, type Unsaved } from "./unsaved.ts"
 
-export { changed, indexed, type Model }
+export { changed, indexed, type Model, pathIn }
 
 /** What a step answers: the next state, and what to do then. */
 export interface Next<R = never> {
@@ -45,6 +45,13 @@ export interface Spec extends Rules {
     readonly focus: () => ReadonlyArray<Command.Command<Component.Noop>>
   }
   readonly classes?: Classes
+  /** Gives a part of the page its class. */
+  readonly dress?: Dress
+  /** The values as a page reads them. */
+  readonly values?: Reads
+  /** What else the component reads, and the form with what comes from there and from its props. */
+  readonly reads?: {}
+  readonly live?: (form: Spec, props: {}, reads: {}) => Spec
   /** Draws what is around a control in another way. */
   readonly wrap?: Wrap
   /** What is wrong and shows. */
@@ -67,6 +74,13 @@ export interface Report {
   readonly brings?: Brings | undefined
   readonly words?: Words | undefined
 }
+
+interface Given {
+  readonly props: {}
+  readonly reads: {}
+}
+
+const lively = (form: Spec, { props, reads }: Given) => form.live?.(form, props, reads) ?? form
 
 /** A form with what the parts on the page bring, each once. */
 const using = (form: Spec, parts: ReadonlyArray<Report>) =>
@@ -108,16 +122,25 @@ export const FormKey = Component.sharedKey({
   reports: Reports
 })
 
-export const change: Step<{ readonly path: string; readonly value: unknown }> = (model, { path, value }, form) => ({
-  model: changed(form, model, write(form.ast, model.draft, path, value, form.choose), path)
-})
+/** A step on a field, wherever its row is now. When the row is gone, so is what the step is about. */
+export const within = <V extends { readonly path: string }, R = never>(step: Step<V, R>): Step<V, R> =>
+  (model, edit, form, props) => {
+    const path = pathIn(model, edit.path)
+    return path === undefined ? { model } : step(model, { ...edit, path }, form, props)
+  }
+
+export const change = /* @__PURE__ */ within<{ readonly path: string; readonly value: unknown }>(
+  (model, { path, value }, form) => ({
+    model: changed(form, model, write(form.ast, model.draft, path, value, form.choose), path)
+  })
+)
 
 /** People left a control that is checked at once. */
-export const leave: Step<string> = (model, path, form) => ({
+export const leave = /* @__PURE__ */ within<{ readonly path: string }>((model, { path }, form) => ({
   model: model.edited.includes(path)
     ? { ...model, shown: pathsOf(wrongIn(form, model.draft, [...model.shown, path])) }
     : model
-})
+}))
 
 /** For what the types can't rule out. Better no page than a wrong value. */
 export const stop = ({ name }: Spec, why: string): never => {
@@ -192,14 +215,15 @@ const component = (form: Spec) =>
     shares: {
       key: FormKey,
       schema: FormKey.sharesSchema,
-      value: ({ collected, model }): Shared => {
-        const used = using(form, collected)
-        return { parts: collected, model, form, found: form.found(model, used) }
+      value: ({ collected, model, ...given }): Shared => {
+        const now = lively(form, given)
+        return { parts: collected, model, form: now, found: form.found(model, using(now, collected)) }
       },
       receives: ["Asked"],
       collects: { schema: Reports }
     },
     reads: {
+      ...form.reads,
       leaving: {
         provider: LeavingKey,
         optional: true,
@@ -217,12 +241,25 @@ const component = (form: Spec) =>
     update: ($, message) => {
       // SAFETY: a step comes with the value it takes.
       const value = message.value as never
-      const { model, run = [], submitted } = message.step($.model, value, using(form, $.collected), $.props)
+      const { model, run = [], submitted } = message.step($.model, value, using(lively(form, $), $.collected), $.props)
       const next = $.set(model).run(...run)
       return submitted === undefined ? next : next.emit(Submitted.make(submitted))
     },
     parts: (p, model) => {
-      const used = using(form, p.collected)
+      const used = using(lively(form, p), p.collected)
+      const submit = p.part("button", (b) =>
+        b.ref(SubmitButton).attrs({
+          "data-omega-form": "submit",
+          type: "submit",
+          "aria-disabled": model.busy ? "true" : undefined,
+          "data-loading": model.busy ? "" : undefined
+        })
+          // A field that is left can draw an error above the button and move it from under the pointer, and the click
+          // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
+          .on("mousedown", () => undefined, { preventDefault: "always" })
+          .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
+            preventDefault: "always"
+          }))
       return {
         root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(form.submit, undefined)))),
         /** For the parts of other modules. */
@@ -230,21 +267,11 @@ const component = (form: Spec) =>
         model,
         form: used,
         found: form.found(model, used),
-        values: model.draft,
+        values: used.values?.(model.draft) ?? model.draft,
         isDirty: !Equal.equals(model.draft, model.baseline),
         submitted: model.submitted,
-        submit: p.part("button", (b) =>
-          b.ref(SubmitButton).attrs({
-            type: "submit",
-            "aria-disabled": model.busy ? "true" : undefined,
-            "data-loading": model.busy ? "" : undefined
-          })
-            // A field that is left can draw an error above the button and move it from under the pointer, and the click
-            // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
-            .on("mousedown", () => undefined, { preventDefault: "always" })
-            .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
-              preventDefault: "always"
-            }))
+        saving: model.busy,
+        submit: form.dress?.(submit, "submit") ?? submit
       }
     }
   })

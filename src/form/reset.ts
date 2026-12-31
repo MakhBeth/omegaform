@@ -1,14 +1,11 @@
 /** Back to where the form started or last saved, or to an empty one. */
 import { start } from "../core/form/draft.ts"
-import { begin, type Model } from "../core/form/model.ts"
+import { again } from "../core/form/starts.ts"
 import { ask, type Inside, type Step } from "./form.ts"
 
-/** What is being saved goes on. */
-const from = ({ busy }: Model, { draft }: Pick<Model, "draft">) => ({ model: { ...begin(draft), busy } })
+export const toStart: Step<unknown> = (model) => ({ model: again(model, model.baseline) })
 
-export const toStart: Step<unknown> = (model) => from(model, { draft: model.baseline })
-
-const toEmpty: Step<unknown> = (model, _, { ast }) => from(model, { draft: start(ast) })
+const toEmpty: Step<unknown> = (model, _, { ast }) => ({ model: again(model, start(ast)) })
 
 const button = (step: Step<unknown>) => ({ page }: Pick<Inside, "page">) =>
   page.part("button", (b) => b.attr("type", "button").on("click", ask(step, undefined)))

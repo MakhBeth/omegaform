@@ -27,6 +27,8 @@ export const numberWords: Words = {
     return isType || isUnion ? say("validation.number.expected", actual(last.input)) : undefined
   },
   texts: {
+    "form.increase": ({ label }) => `Increase ${label}`,
+    "form.decrease": ({ label }) => `Decrease ${label}`,
     "validation.number.expected": "Enter a number",
     "validation.integer.expected": "Enter a whole number",
     "validation.number.min": ({ minimum, isExclusive }) =>

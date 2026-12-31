@@ -56,7 +56,7 @@ const Page = Html.component({
             form.submit(h.button).children("Send")
           )
       }),
-      h.output(saved)
+      h.output.attr("aria-label", "Saved").children(saved)
     )
 })
 
@@ -116,7 +116,7 @@ it("is filled in, corrected and saved", async () => {
   await expect.element(field("Guests")).toHaveValue("1,")
   await userEvent.fill(field("Guests"), "1,5")
   await send()
-  await expect.element(page.getByRole("status")).toHaveTextContent("Ada 1.5")
+  await expect.element(page.getByRole("status", { name: "Saved" })).toHaveTextContent("Ada 1.5")
 })
 
 it("focuses what a save refuses", async () => {
@@ -149,7 +149,7 @@ it("goes on from what the server drew, with what people typed before the code ra
   expect(document.activeElement).toBe(field("Email").element())
   await expect.element(field("Guests")).toHaveValue("1,50")
   await send()
-  await expect.element(page.getByRole("status")).toHaveTextContent("Ada 1.5")
+  await expect.element(page.getByRole("status", { name: "Saved" })).toHaveTextContent("Ada 1.5")
 })
 
 const Phone = Schema.Struct({ number: Schema.Finite })
@@ -203,7 +203,7 @@ const TeamPage = Html.component({
             people.add(h.button).children("Add person"),
             date(form, "since", { validateOnBlur: true }),
             form.submit(h.button).children("Send"),
-            h.output(saved)
+            h.output.attr("aria-label", "Saved").children(saved)
           )
         }
       })
@@ -273,7 +273,7 @@ it("keeps half a date, leads to the part to fix, and saves the day people typed"
   await expect.element(field("Day")).toHaveAccessibleDescription("Enter 1 January 2020 or later")
   await userEvent.fill(field("Year"), "2024")
   await send()
-  await expect.element(page.getByRole("status")).toHaveTextContent("Ada,Bob 2024-02-05T00:00:00.000Z")
+  await expect.element(page.getByRole("status", { name: "Saved" })).toHaveTextContent("Ada,Bob 2024-02-05T00:00:00.000Z")
 })
 
 it("saves on a click, also when leaving the last field draws an error above the button", async () => {

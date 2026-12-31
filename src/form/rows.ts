@@ -1,14 +1,15 @@
 /** Lists people add rows to and take rows from. */
 import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
-import { keep, keysOf, removedIn, without } from "../core/form/rows.ts"
+import { keep, keysOf, type Removed, removedIn, without } from "../core/form/rows.ts"
 import { child, parentOf, remove, segments, set } from "../core/path.ts"
 import type { Path } from "../core/path.ts"
 import type { Listed } from "../core/shape.ts"
 import type { Fields } from "../Form.ts"
+import { marked } from "./classes.ts"
 import type { ListParts, RowPart } from "../ui/rows.ts"
 import { fresh, write } from "../core/form/draft.ts"
-import { ask, changed, indexed, type Inside, type Message, type Model, Root, type Step } from "./form.ts"
+import { ask, changed, indexed, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
 import { kindAt, rowIn } from "../core/form/read.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 
@@ -27,14 +28,17 @@ const FocusRow = Command.make(
         const drawn = "ownerDocument" in form
           ? Element.prototype.querySelector.call(form, `[data-omega-form="${mark}"][data-path="${CSS.escape(path)}"]`)
           : null
-        const target = (inside ? drawn?.querySelector(controls) : undefined) ?? drawn
-        if (target instanceof HTMLElement) target.focus()
+        // SAFETY: the marks are on HTML elements only, and so are the controls.
+        const target = ((inside ? drawn?.querySelector(controls) : undefined) ?? drawn) as HTMLElement | null
+        target?.focus()
       })),
       Effect.as(Component.noop)
     )
 )
 
-const add: Step<string, Renderer.Refs> = (model, list, form) => {
+const add: Step<string, Renderer.Refs> = (model, given, form) => {
+  const list = pathIn(model, given)
+  if (list === undefined) return { model }
   const { keys, next } = keysOf(model, list)
   const kind = kindAt(form.ast, list, model.draft)
   const type = kind?.list && rowIn(kind.list, keys.length)
@@ -48,13 +52,17 @@ const add: Step<string, Renderer.Refs> = (model, list, form) => {
   }
 }
 
-/** `Status` says it until the values change again. The number of the row tells two in a row apart. */
-const announced = (model: Model, { left, row }: { readonly left: number; readonly row: number }): Model => ({
-  ...model,
-  at: { ...model.at, removed: { "": { draft: model.draft, count: (removedIn(model)?.count ?? 0) + 1, left, row } } }
-})
+/** The number of the row tells two in a row apart. */
+const announced = (model: Model, { left, row }: Pick<Removed, "left" | "row">): Model => {
+  const { draft, shown } = model
+  const removed: Removed = { draft, shown, count: (removedIn(model)?.count ?? 0) + 1, left, row }
+  return { ...model, at: { ...model.at, removed: { "": removed } } }
+}
 
-const takeOut: Step<string, Renderer.Refs> = (model, path, form) => {
+const takeOut: Step<string, Renderer.Refs> = (model, given, form) => {
+  const path = pathIn(model, given)
+  // The second of two quick clicks.
+  if (path === undefined) return { model }
   const [list, index] = [parentOf(path), Number(segments(path).at(-1))]
   const kind = kindAt(form.ast, list, model.draft)
   const moved = without(model, list, index)
@@ -81,15 +89,20 @@ const partsOf = ({ form, found, model, page }: Inside, given: string): ListParts
   const id = (name: string, key: string) => page.id(name, key)
   const issue = found.find(({ path }) => path === list)
   const errorId = id("row-error", given)
-  const button = (mark: string, message: Message, attrs: Readonly<Record<string, string | undefined>>) =>
-    page.part("button", (b) =>
+  const dress = form.dress ?? ((part) => part)
+  const button = (
+    mark: "row-add" | "row-remove",
+    message: Message,
+    attrs: Readonly<Record<string, string | undefined>>
+  ) =>
+    dress(page.part("button", (b) =>
       b.attrs({ "data-omega-form": mark, type: "button", ...attrs })
         .disabled(model.busy)
         // Leaving a field may draw its error, and move the button away before the click ends.
         .on("mousedown", () => undefined, { preventDefault: "always" })
-        .on("click", message))
+        .on("click", message)), mark)
   const error = page.part((b) =>
-    b.attrs({ id: errorId, "data-omega-form": "error" })
+    b.attrs({ ...marked(form.classes ?? {}, "error"), id: errorId })
       .children(issue === undefined ? "" : form.say?.(issue, model, form, rowsWords) ?? ""))
   return {
     rows: keysOf(model, list).keys.map((key, index): RowPart => {
@@ -97,27 +110,28 @@ const partsOf = ({ form, found, model, page }: Inside, given: string): ListParts
       // The index leads to the value. The key keeps the row's elements when it moves.
       const path = `${child(given, String(index))}#${key}`
       const [titleId, removeId] = [id("row-title", path), id("row-remove", path)]
-      const root = page.part((b) =>
+      const root = dress(page.part((b) =>
         b.attrs({
           "data-omega-form": "row",
           role: "group",
           "aria-labelledby": titleId,
           tabindex: "-1",
           "data-path": at
-        }))
+        })), "row")
       return {
         key: String(key),
         index,
         path,
-        root: withKey(root, String(key)),
-        title: page.part((b) => b.attrs({ "data-omega-form": "row-title", id: titleId })),
+        // Two lists can be in one element.
+        root: withKey(root, path.replace(/\d+#/g, "#")),
+        title: dress(page.part((b) => b.attrs({ "data-omega-form": "row-title", id: titleId })), "row-title"),
         // Its own text, then the title of the row.
-        remove: button("row-remove", ask(takeOut, at), { id: removeId, "aria-labelledby": `${removeId} ${titleId}` })
+        remove: button("row-remove", ask(takeOut, path), { id: removeId, "aria-labelledby": `${removeId} ${titleId}` })
       }
     }),
     error: View.wrapPart(error, <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> | null =>
       issue === undefined ? null : error(element)),
-    add: button("row-add", ask(add, list), {
+    add: button("row-add", ask(add, given), {
       id: form.summary && `${form.summary.id}-${list}`,
       "data-path": list,
       "data-invalid": issue === undefined ? undefined : "",

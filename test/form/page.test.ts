@@ -17,6 +17,7 @@ import * as Messages from "../../src/form/messages.ts"
 import { number } from "../../src/form/number.ts"
 import * as Save from "../../src/form/save.ts"
 import { withSecrets } from "../../src/form/secrets.ts"
+import { select } from "../../src/form/select.ts"
 
 const Contact = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(2)),
@@ -106,7 +107,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a small form with a few modules
   it.effect("starts another branch, and keeps what people wrote", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(pageWith("Ada"), {})
-      yield* play.type(HtmlLocator.role("combobox", { name: "By" }), "Phone")
+      yield* play.change(HtmlLocator.role("combobox", { name: "By" }), "Phone")
       yield* play.expect(Locator.attr("data-values", "now")).toHaveText(
         JSON.stringify({ name: "Ada", age: 36, by: { _tag: "Phone", note: "hi", email: "a@b.c", phone: "" } })
       )
@@ -284,7 +285,7 @@ describe("what an input brings to its form", () => {
     ]),
     day: Schema.DateFromString
   })
-  const playing = (draw: (form: never) => ReadonlyArray<never>) => {
+  const pageOf = (draw: (form: never) => ReadonlyArray<never>) => {
     const Any = Messages.withMessages(Form.make("AnyForm", Told), Messages.english)
     const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
@@ -296,8 +297,9 @@ describe("what an input brings to its form", () => {
             form.root(h.form).children(...draw(form as never), form.submit(h.button).children("Send"))
         })
     })
-    return HtmlPlay.make(Page, {})
+    return Page
   }
+  const playing = (draw: (form: never) => ReadonlyArray<never>) => HtmlPlay.make(pageOf(draw), {})
 
   layer(TestHost.layer(), { buildPerTest: true })((it) => {
     it.effect("a date brings the days that exist", () =>
@@ -318,6 +320,12 @@ describe("what an input brings to its form", () => {
         yield* play.expect(send).toHaveCount(1)
       }))
   })
+
+  it.effect("another input at the choice of a branch names the one to use", () =>
+    Effect.gen(function*() {
+      const { failures } = yield* HtmlServer.renderToHtml(pageOf((form) => [select(form, "by._tag" as never) as never]), {})
+      assert.include(inspect(failures, { depth: 9 }), "\"by._tag\" is the choice of a union. Use Input.branch")
+    }))
 
   it("and without that choice an emptied field names what to add", () => {
     assert.throws(() => write(Told.ast, { by: { note: "hi" } }, "by.note", undefined), /"by.note".*Add Form.withUnions/)

@@ -25,7 +25,7 @@ const passesTextOn = ({ transformation }: AST.Link): boolean => {
 }
 
 /** Whether the text is the one of `Schema.DateFromString`. One with a format of its own is its schema's. */
-const isIso = (leaf: ReadonlyArray<AST.AST>): boolean => {
+export const isIso = (leaf: ReadonlyArray<AST.AST>): boolean => {
   const startOf = ({ encoding }: AST.AST) =>
     encoding?.findLastIndex(({ transformation }) => transformation === SchemaTransformation.dateFromString) ?? -1
   const isHidden = (step: AST.AST) => {

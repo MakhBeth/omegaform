@@ -1,6 +1,6 @@
 /** What a form says about what is wrong. An input brings the words that only its values need. */
 import { dual } from "effect/Function"
-import { type Params, resolveTrans } from "../core/trans.ts"
+import { type Params, resolveTrans, type Trans } from "../core/trans.ts"
 import { make, type Messages } from "../Messages.ts"
 import { fromSpec, type Spec, type Told } from "./form.ts"
 import { issueOf } from "../core/form/issue.ts"
@@ -17,15 +17,11 @@ export const english: Messages = /* @__PURE__ */ make({
   "validation.string.maxLength": ({ maxLength }) => `Enter ${maxLength} characters or fewer`
 })
 
-/** Gives a form its texts. A page draws only a form that has them. */
-export const withMessages: {
-  (messages: Messages): <F extends { readonly form: Spec }>(form: F) => Told<F>
-  <F extends { readonly form: Spec }>(form: F, messages: Messages): Told<F>
-} = dual(2, ({ form }: { readonly form: Spec }, messages: Messages) => {
-  const trans = messages["~OmegaForm/Messages"]
+/** A form that says what is wrong with these texts, and with those its inputs bring. */
+export const telling = (form: Spec, trans: Trans): Spec => {
   const texts = (key: string, params?: Params, words?: Words) =>
     trans(key, params) ?? (words && resolveTrans(words.texts)(key, params))
-  return fromSpec({
+  return {
     ...form,
     say: (found, { draft }, { ast }, words) => {
       if (found.message !== undefined) return found.message
@@ -34,5 +30,12 @@ export const withMessages: {
       return text ?? ("message" in said ? said.message : said.key)
     },
     texts
-  })
-})
+  }
+}
+
+/** Gives a form its texts. A page draws only a form that has them. */
+export const withMessages: {
+  (messages: Messages): <F extends { readonly form: Spec }>(form: F) => Told<F>
+  <F extends { readonly form: Spec }>(form: F, messages: Messages): Told<F>
+} = dual(2, ({ form }: { readonly form: Spec }, messages: Messages) =>
+  fromSpec(telling(form, messages["~OmegaForm/Messages"])))

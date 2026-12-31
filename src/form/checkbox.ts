@@ -3,10 +3,11 @@ import { choiceWords } from "../core/form/choice-words.ts"
 import type * as Public from "../Input.ts"
 import { checkbox as renderer } from "../ui/inputs/checkbox.ts"
 import { drawnBy } from "./choice.ts"
-import { callWith } from "./input.ts"
+import { callWith, type Kit } from "./input.ts"
 
-const drawCheckbox = drawnBy(renderer)
+const drawCheckbox = /* @__PURE__ */ drawnBy(renderer)
+
+export const checkboxKit: Kit = { draw: drawCheckbox, words: choiceWords }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const checkbox: Public.Input<boolean> = (...args: ReadonlyArray<unknown>) =>
-  callWith({ draw: drawCheckbox, words: choiceWords }, args)
+export const checkbox: Public.Input<boolean> = (...args: ReadonlyArray<unknown>) => callWith(checkboxKit, args)

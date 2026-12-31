@@ -1,10 +1,12 @@
 /** An email address. */
 import { emailWords } from "../core/form/email-words.ts"
 import type * as Public from "../Input.ts"
-import { callWith, drawText, typing } from "./input.ts"
+import { typing } from "./attrs.ts"
+import { callWith, drawText, type Kit } from "./input.ts"
 
-const drawEmail = drawText("email", { ...typing, autocomplete: "email" })
+const drawEmail = /* @__PURE__ */ drawText("email", { ...typing, autocomplete: "email" })
+
+export const emailKit: Kit = { draw: drawEmail, words: emailWords }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const email: typeof Public.email = (...args: ReadonlyArray<unknown>) =>
-  callWith({ draw: drawEmail, words: emailWords }, args)
+export const email: typeof Public.email = (...args: ReadonlyArray<unknown>) => callWith(emailKit, args)

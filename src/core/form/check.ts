@@ -39,6 +39,13 @@ export type Check<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<Found>
 
 export const checkFor = <T, E>(schema: Schema.Codec<T, E>): Check<T> => {
   const decode = Schema.decodeUnknownResult(schema)
-  return (draft) =>
-    Result.mapError(decode(draft, { errors: "all", reportInput: true }), ({ issue }) => find(schema.ast, draft, issue, ""))
+  let last: readonly [draft: unknown, answer: ReturnType<Check<T>>] | undefined
+  // Every part of a page that shows what is wrong asks about the same draft.
+  return (draft) => {
+    if (last?.[0] !== draft || last === undefined) {
+      const answer = decode(draft, { errors: "all", reportInput: true })
+      last = [draft, Result.mapError(answer, ({ issue }) => find(schema.ast, draft, issue, ""))]
+    }
+    return last[1]
+  }
 }

@@ -27,6 +27,9 @@ export interface Rules {
   readonly settle?: (ast: AST.AST, model: Model, next: unknown, path: string) => Pick<Model, "at" | "draft">
 }
 
+/** Reads the values of a draft in another way. */
+export type Reads = (draft: unknown) => unknown
+
 export const begin = (draft: unknown): Model => ({
   draft,
   baseline: draft,
@@ -64,3 +67,14 @@ export const changed = (rules: Rules, model: Model, next: unknown, path: string)
 
 /** The path of a value, from the path of an input. In a row that one also has the key of the row: `people.0#3.name`. */
 export const indexed = (path: string): string => path.replace(/#\d+/g, "")
+
+/** Finds where a path leads now, and `undefined` when its row is gone. */
+export type Find = (model: Model, path: string) => string | undefined
+
+/**
+ * Where a path is now. Until a first row comes or goes, a key is an index. With it the module of the rows leaves here
+ * how to find them.
+ */
+export const pathIn: Find = (model, path) =>
+  // SAFETY: only that module writes here.
+  ((model.at["find"]?.[""] ?? ((_, at) => indexed(at))) as Find)(model, path)

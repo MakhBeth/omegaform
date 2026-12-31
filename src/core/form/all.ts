@@ -25,9 +25,12 @@ const readFirst = (words: ReadonlyArray<Words>): Words["read"] => (facts) => {
   return undefined
 }
 
+/** Reads the issues of any value. Their texts are in `Messages.everything`. */
+export const everyWord: Words = { read: readFirst(every.slice(0, -1)), texts: {} }
+
 /** An issue as `Draft.check` gives it. The length of a list has two texts: for options, and for rows. */
 const wholeIssue = (found: Found, ast: AST.AST, draft: unknown): ValidationIssue => {
-  const said = issueOf(found, ast, draft, readFirst(every.slice(0, -1)))
+  const said = issueOf(found, ast, draft, everyWord.read)
   const rows = issueOf(found, ast, draft, rowsWords.read)
   // SAFETY: a key of our own never has a message, and one of the schema has `.errors.` in it.
   const issue = { path: found.path, ...said } as ValidationIssue

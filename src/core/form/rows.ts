@@ -1,7 +1,7 @@
 /** The rows of a list keep their key when others go, and what the form keeps by path moves along with them. */
 import { Array as Arr, type SchemaAST as AST } from "effect"
-import { contains, get, isIndex, segments } from "../path.ts"
-import type { Model } from "./model.ts"
+import { child, contains, get, has, isIndex, segments } from "../path.ts"
+import type { Find, Model } from "./model.ts"
 import { kindAt } from "./read.ts"
 
 /** The keys of the rows in a list, which stay with their row when others go. */
@@ -20,9 +20,21 @@ export const keysOf = ({ at, draft }: Model, list: string): Keys => {
   return { keys: [...keys, ...added].slice(0, count), next: next + added.length }
 }
 
+/** A row is found by its key, `people.0#3` or `people.#3`. */
+const find: Find = (model, path) => {
+  let now = ""
+  for (const segment of segments(path)) {
+    const [index = "", key] = segment.split("#")
+    const at = key === undefined ? index : String(keysOf(model, now).keys.indexOf(Number(key)))
+    now = child(now, at)
+    if (key !== undefined && !has(model.draft, now)) return undefined
+  }
+  return now
+}
+
 export const keep = (model: Model, list: string, keys: Keys): Model => ({
   ...model,
-  at: { ...model.at, rows: { ...model.at["rows"], [list]: keys } }
+  at: { ...model.at, find: { "": find }, rows: { ...model.at["rows"], [list]: keys } }
 })
 
 /** Moves everything the form keeps by path, now that the row at `index` is out of `list`. */
@@ -62,7 +74,9 @@ export const rowNumbers = (ast: AST.AST, draft: unknown, path: string): string =
 
 /** The last row taken out. */
 export interface Removed {
+  /** The state it was said in. An edit and a submit change these, and then it is old news. */
   readonly draft: unknown
+  readonly shown: ReadonlyArray<string>
   readonly count: number
   readonly row: number
   readonly left: number
@@ -70,3 +84,9 @@ export interface Removed {
 
 // SAFETY: only the rows write here.
 export const removedIn = ({ at }: Model) => at["removed"]?.[""] as Removed | undefined
+
+/** The last row taken out, until anything else happens. */
+export const justRemoved = (model: Model): Removed | undefined => {
+  const removed = removedIn(model)
+  return removed?.draft === model.draft && removed?.shown === model.shown ? removed : undefined
+}

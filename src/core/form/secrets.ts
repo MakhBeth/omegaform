@@ -7,7 +7,7 @@ import { fieldsOf, isOwn, kindOf, placesAt } from "./read.ts"
 
 type Any = Schema.Codec<unknown, unknown>
 
-const labelOf = (ast: AST.AST): string | undefined => {
+export const labelOf = (ast: AST.AST): string | undefined => {
   const label = get(ast.annotations, "representation.payload.label")
   return Predicate.isString(label) ? label : undefined
 }

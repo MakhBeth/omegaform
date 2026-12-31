@@ -4,13 +4,13 @@ import type { View as UiView } from "effect/ui"
 import type * as Public from "../Input.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
-import { ask, type Brings, change, FormKey, indexed, leave, type Message, type Model, type Report, type Spec, stop } from "./form.ts"
+import { ask, type Brings, change, FormKey, leave, type Message, type Model, pathIn, type Report, type Spec, stop } from "./form.ts"
 import { isDate } from "../core/form/draft.ts"
 import { endOf, isOwn, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
 import type { Words } from "../core/form/words.ts"
+import type { Params } from "../core/trans.ts"
+import { type Attrs, typing } from "./attrs.ts"
 import { type Classes, marked } from "./classes.ts"
-
-type Attrs = Readonly<Record<string, string | undefined>>
 
 export interface Options {
   readonly label?: string
@@ -25,6 +25,8 @@ export interface Options {
 interface About {
   readonly form: Spec
   readonly path: string
+  /** The same with the keys of the rows around it, for what it sends: a row that moved is still the same row. */
+  readonly target: string
   /** What the schema has there. */
   readonly kind: Kind | undefined
   readonly value: unknown
@@ -52,7 +54,7 @@ export interface Field<V = unknown> extends Omit<About, "value"> {
   /** People left it. */
   readonly blur: () => Message | undefined
   /** A text of the form, by key. */
-  readonly text: (key: string) => string | undefined
+  readonly text: (key: string, params?: Params) => string | undefined
   /** The control of the field, with everything that ties it to its label, hint and error. */
   readonly control: <B extends { readonly attrs: (attrs: Attrs) => B }>(builder: B) => B
   /** The label, hint, error and tip around it. */
@@ -73,6 +75,8 @@ export interface Kit {
   readonly words?: Words
   /** What its values need of the form, such as a day that exists. */
   readonly brings?: Brings
+  /** Whether the field needs an answer, when the schema at its path can't say. */
+  readonly required?: (form: Spec, model: Model, path: string) => boolean | undefined
   /** What it needs from the rest of the form to draw. */
   readonly more?: (form: Spec, model: Model, path: string) => ReadonlyArray<unknown>
   /** Where the value of the field at a path is, when it isn't all of it. */
@@ -125,7 +129,7 @@ const Control = Html.component({
   update: ($, message) => $.send(FormKey, message as never),
   view: (h) => {
     const { about, kit, options } = h.props
-    const { busy, form, id, path, required, says } = about
+    const { busy, form, id, path, required, says, target } = about
     const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
     const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(
       own.filter(([name]) => !reserved.includes(name))
@@ -145,10 +149,10 @@ const Control = Html.component({
       classes: form.classes ?? {},
       given: options,
       attrs,
-      change: (value) => ask(change, { path, value }),
+      change: (value) => ask(change, { path: target, value }),
       ask,
-      text: (key) => form.texts?.(key, undefined, kit.words),
-      blur: () => options.validateOnBlur === true ? ask(leave, path) : undefined,
+      text: (key, params) => form.texts?.(key, params, kit.words),
+      blur: () => options.validateOnBlur === true ? ask(leave, { path: target }) : undefined,
       control: (builder) => builder.attrs(attrs),
       wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? wrap)(h, field, control, labelBeside)
     }
@@ -178,8 +182,10 @@ const Input = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { kit, options } = h.props
-    const path = indexed(h.props.path)
     const { form, found, model } = h.reads.form
+    const path = pathIn(model, h.props.path)
+    // Its row is gone, and so will the field be on the next draw.
+    if (path === undefined) return h.span()
     const [place] = placesAt(form.ast, path, model.draft)
     const kind = place && kindOf(place)
     if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
@@ -193,6 +199,7 @@ const Input = Html.component({
         about: {
           form,
           path,
+          target: h.props.path,
           kind,
           value: get(model.draft, path),
           kept: Object.fromEntries(
@@ -208,7 +215,7 @@ const Input = Html.component({
             error: issue ? form.say?.(issue, model, form, kit.words) : "",
             tip: options.tip
           },
-          required: options.required ?? (place !== undefined && isRequired(place))
+          required: options.required ?? kit.required?.(form, model, path) ?? (place !== undefined && isRequired(place))
         }
       }
     })
@@ -245,42 +252,39 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>): never => {
   return input as never
 }
 
-export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
-
 /** Whether the schema has plain text there. A date written as text needs the input that knows its days. */
 const isText = (kind: Kind | undefined) =>
   kind === undefined || kind.leaves.some((leaf) => AST.isString(endOf(leaf)) && !leaf.some(isDate))
 
-export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
-  const { change, form, kind, path, value } = field
+/** What every text control does with its text. */
+export const typed = ({ change, form, kind, path, value }: Field) => {
   if (!isText(kind)) stop(form, `"${path}" isn't plain text. Use the input for its type, such as Input.date`)
+  return {
+    text: Predicate.isString(value) ? value : "",
+    // An emptied text says nothing, also where a branch of a union has `""` as a choice.
+    onInput: ({ value }: { readonly value: string }) => change(value === "" ? undefined : value)
+  }
+}
+
+export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
+  const { onInput, text } = typed(field)
   return field.wrap(
-    field.control(h.input.attrs({ type, "data-omega-form": "input", ...own }))
-      .value(Predicate.isString(value) ? value : "")
-      // An emptied text says nothing, also where a branch of a union has `""` as a choice.
-      .on("input", ({ value }) => change(value === "" ? undefined : value))
+    field.control(h.input.attrs({ ...marked(field.classes, "input"), type, ...own }))
+      .value(text)
+      .on("input", onInput)
       .on("blur", field.blur)
   )
 }
 
-const plain = drawText("text", typing)
+export const textKit: Kit = { draw: /* @__PURE__ */ drawText("text", typing) }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const text: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith({ draw: plain }, args)
+export const text: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(textKit, args)
 
-const hidden = drawText("password", typing)
+export const passwordKit: Kit = { draw: /* @__PURE__ */ drawText("password", typing) }
 
 /* @__NO_SIDE_EFFECTS__ */
-export const password: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith({ draw: hidden }, args)
-
-/** An input of your own, which edits a `V`: the encoded value of the field. */
-/* @__NO_SIDE_EFFECTS__ */
-export function make<V>(
-  draw: (h: H, field: Field<V | undefined>) => UiView.Content<Message>
-): Public.Input<V> {
-  // SAFETY: the types take only a field with a `V`.
-  return (...args: ReadonlyArray<unknown>) => callWith({ draw: draw as Draw }, args)
-}
+export const password: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(passwordKit, args)
 
 const extended = (self: Runs, defaults: Options) =>
   Object.assign((...args: ReadonlyArray<unknown>) => {
