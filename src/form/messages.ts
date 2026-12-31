@@ -5,6 +5,7 @@ import { make, type Messages } from "./dictionary.ts"
 import { fromSpec, type Spec, type Told } from "./form.ts"
 import { issueOf } from "../core/form/issue.ts"
 import type { Words } from "../core/form/words.ts"
+import type { Needing } from "./types.ts"
 
 /**
  * What a form of texts says in English. Every other input brings its own.
@@ -36,7 +37,7 @@ export const telling = (form: Spec, trans: Trans): Spec => {
 
 /** Gives a form its texts. A page draws only a form that has them. */
 export const withMessages: {
-  (messages: Messages): <F extends { readonly form: Spec }>(form: F) => Told<F>
-  <F extends { readonly form: Spec }>(form: F, messages: Messages): Told<F>
+  <R = never>(messages: Messages<R>): <F extends { readonly form: Spec }>(form: F) => Needing<Told<F>, R>
+  <F extends { readonly form: Spec }, R = never>(form: F, messages: Messages<R>): Needing<Told<F>, R>
 } = dual(2, ({ form }: { readonly form: Spec }, messages: Messages) =>
-  fromSpec(telling(form, messages["~OmegaForm/Messages"])))
+  fromSpec(messages.live?.tell(form, messages) ?? telling(form, messages["~OmegaForm/Messages"])))

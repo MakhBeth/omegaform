@@ -19,6 +19,8 @@ import {
   type Inside,
   type Message,
   type Model,
+  mustBe,
+  nameOfForm,
   type Next,
   pathIn,
   type Report,
@@ -160,6 +162,7 @@ interface Kits {
 const Generator = Html.component({
   name: "OmegaFormAutoGen",
   props: Schema.Struct({
+    of: Schema.String,
     generated: Schema.declare((_): _ is Generated => true),
     order: Schema.UndefinedOr(Schema.Array(Schema.String)),
     /** The names in `draw`. The functions stay in `view`. */
@@ -179,6 +182,7 @@ const Generator = Html.component({
   update: ($, message) => $.send(FormKey, message as never),
   parts: (p) => {
     const { found, model, parts, ...shared } = p.reads.form
+    mustBe(shared.form, p.props.of, "AutoGen.fields")
     const form = using(shared.form, { parts, props: {} })
     // The summary links a list to the button that adds a row, and so does its title.
     const summary = form.summary ?? { id: p.id("rows"), focus: () => [] }
@@ -218,7 +222,7 @@ const drawingOf = (h: Html.H<Message>, { inside, summary, titleId }: {
   const labelAt = (path: string) => labels.get(nameOf(path)) ?? labelOf(form, at(path), kindOfField(path))
   // SAFETY: an input is the content of any view.
   const input = (kit: Kit, path: string, label: string | undefined): Content =>
-    callWith(kit, [form, path, { label }], drawn)
+    callWith(kit, [{ form }, path, { label }], drawn)
 
   const tagLabel = (path: string): string => {
     const union = parentOf(path)
@@ -292,7 +296,7 @@ type AnyOptions = Selection & {
 
 const fieldsWith = (kit: Kit, drawn?: Around) => {
   const kits: Kits = { all: { ...kit, rows: "all" }, outer: { ...kit, rows: "outer" }, drawn }
-  return ({ draw = {}, labelMap = {}, omit, order, pick }: AnyOptions = {}): Content => {
+  return (of: string, { draw = {}, labelMap = {}, omit, order, pick }: AnyOptions = {}): Content => {
     const custom: Custom = new Map(
       Object.entries(draw).flatMap(([name, own]) => Predicate.isFunction(own) ? [[name, own]] : [])
     )
@@ -302,7 +306,7 @@ const fieldsWith = (kit: Kit, drawn?: Around) => {
     return Generator(h, {
       // Two of them need a key each, and it has to last while the options change: no two pick the same field.
       key: pick === undefined ? "" : `pick ${pick[0]}`,
-      props: { generated: { pick, omit, labels }, order, drawn: [...custom.keys()] },
+      props: { of, generated: { pick, omit, labels }, order, drawn: [...custom.keys()] },
       view: (parts) => {
         const { form, model } = parts.inside
         const blocks = outline(form.ast, model, {
@@ -330,7 +334,7 @@ export interface FieldsInput {
 export const fieldsOf = (kit: Kit, drawn?: Around): FieldsInput => {
   const draw = fieldsWith(kit, drawn)
   // SAFETY: the types say what each function in `draw` gets, and what comes back.
-  return (_form, options) => draw(options as never) as never
+  return (form, options) => draw(nameOfForm(form), options as never) as never
 }
 
 const kit = /* @__PURE__ */ (() => kitsFor({})(undefined)!)()
@@ -397,7 +401,12 @@ interface PickedKit extends Kit {
 
 const Picked = Html.component({
   name: "OmegaFormPicked",
-  props: Schema.Struct({ ...kitProps, kit: Schema.declare((_): _ is PickedKit => true), path: Schema.String }),
+  props: Schema.Struct({
+    ...kitProps,
+    kit: Schema.declare((_): _ is PickedKit => true),
+    of: Schema.String,
+    path: Schema.String
+  }),
   model: Schema.Null,
   message: Schema.Never,
   reads: {
@@ -410,15 +419,16 @@ const Picked = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) => {
-    const { kit: { inputs }, options, path } = h.props
+    const { kit: { inputs }, of, options, path } = h.props
     const { form, model } = h.reads.form
+    mustBe(form, of, `"${path}"`)
     const at = pathIn(model, path)
     // Its row is gone, and so will the field be on the next draw.
     if (at === undefined) return h.span()
     const name = names.get(chosenAt(form, model, at))
     // SAFETY: the types of `Inputs` say that it takes such a field.
     const own: Draws = ((name && inputs[name]) ?? input) as never
-    return own(form, path, options)
+    return own({ form }, path, options)
   }
 })
 

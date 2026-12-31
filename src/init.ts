@@ -16,7 +16,9 @@ import { withFollowInitial } from "./form/follow.ts"
 import * as Form from "./form/form.ts"
 import { callWith, type Options as InputGiven } from "./form/input.ts"
 import type { InputOptions } from "./form/input-types.ts"
-import { withLanguage } from "./form/language.ts"
+import { make as messagesOf, type Messages as Texts, nested, orElse } from "./form/dictionary.ts"
+import { fromProps, fromShared } from "./form/language.ts"
+import { withMessages } from "./form/messages.ts"
 import { withClasses, withWrapper } from "./form/look.ts"
 import { type PostedEntries, type Read, read as readPosted, withPosts } from "./form/posted.ts"
 import { withQuestion } from "./form/question.ts"
@@ -43,7 +45,7 @@ import type {
   Usable,
   Wrapper
 } from "./ui/renderer.ts"
-import { type AnyTransFrom, isFrom, type ProviderTexts, textsFrom, type TransFrom } from "./ui/trans-from.ts"
+import { type AnyTransFrom, isFrom, type TransFrom } from "./ui/trans-from.ts"
 
 export type { DateParts } from "./core/date.ts"
 export type { Posted, PostedEntries, Read } from "./form/posted.ts"
@@ -90,7 +92,8 @@ interface Setup {
   readonly wrapper: Wrapper | undefined
   readonly errors: SummaryView | undefined
   readonly trans?: TransInput | undefined
-  readonly provided?: ProviderTexts | undefined
+  /** From a provider of the app, over the fixed ones before it. */
+  readonly provided?: { readonly messages: Texts; readonly fixed: Texts } | undefined
 }
 
 type InForm<Name extends string> = Component.Shared<Name>
@@ -440,19 +443,22 @@ const withParts = (form: Form.Form): Form.Form =>
         })
     } as never), form) as never
 
-const last = /* @__PURE__ */ (() => everything["~OmegaForm/Messages"])()
-
 const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapper }: Setup): Make<Reg> => {
   const kits = kitsFor(registry)
   const fields = fieldsOf(kits(undefined)!)
+  const fixed = messagesOf(trans ?? {})
+  const own = provided === undefined ? fixed : orElse(fixed, provided.messages)
+  const messages = orElse(fromProps, orElse(own, everything))
   const make = <T, E, A, R>(
     name: string,
     schema: Schema.Codec<T, E>,
     { followInitial = false, i18nNamespace, omitUnfilledRows, save }: Options<T, E, A, R> = {}
   ) => {
-    let form = Form.fromSpec(
-      withLanguage(Form.make(name, schema).form, { last, namespace: i18nNamespace, trans, provided })
-    )
+    // SAFETY: the types of `make` say what the form needs above it.
+    let form: Form.Form = withMessages(
+      Form.make(name, schema),
+      i18nNamespace === undefined ? messages : nested(messages, i18nNamespace)
+    ) as never
     form = withUnions(withQuestion(withSecrets(form)))
     if (omitUnfilledRows !== undefined) form = withoutUnfilledRows(form, omitUnfilledRows)
     if (save !== undefined) {
@@ -476,16 +482,17 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
       }
       return kits("unknown")!
     }
+    // SAFETY: the interfaces above have the types of this form.
+    const typed = form as never
     return {
       schema,
       Form: withParts(form),
       write,
       Input: (_: {}, path: string, { kind, ...options }: InputGiven & { readonly kind?: string } = {}) =>
         callWith(kitOf(kind), [form, path, options]),
-      // SAFETY: the types of `AutoGen` have the ones of this form.
-      AutoGen: (_: {}, options?: never) => fields(form as never, options),
-      Errors: (h: never) => errors(h, { view }),
-      Status: status
+      AutoGen: (_: {}, options?: never) => fields(typed, options),
+      Errors: () => errors(typed, { view }),
+      Status: () => status(typed)
     }
   }
   // SAFETY: the interfaces above say what the forms, inputs and parts of the modules take and give.
@@ -497,10 +504,26 @@ type AnyOptions = LookOptions & {
   readonly trans?: TransInput | AnyTransFrom
 }
 
+/** The texts of a provider, and those fixed before it. */
+const providedBy = (
+  { from, texts }: AnyTransFrom,
+  before: TransInput | undefined,
+  provided: Setup["provided"]
+) => {
+  // SAFETY: `init` checked that `texts` takes what `from` shares, and adds `from` to what a form requires.
+  const own: Texts = fromShared(from as never, (shared: never) => {
+    const given = texts(shared)
+    return given && messagesOf(given)
+  }) as never
+  const under = messagesOf(before ?? {})
+  const fixed = provided === undefined ? under : orElse(under, provided.fixed)
+  return { messages: orElse(own, fixed), fixed }
+}
+
 /** Fixed messages go over those of a provider. A provider goes over the fixed ones, and replaces the one before. */
 const textsOver = ({ provided, trans: before }: Setup, trans: AnyOptions["trans"]) =>
   isFrom(trans)
-    ? { trans: undefined, provided: textsFrom(trans, mergeTrans(resolveTrans(before), provided?.under)) }
+    ? { trans: undefined, provided: providedBy(trans, before, provided) }
     : { trans: mergeTrans(resolveTrans(trans), resolveTrans(before)), provided }
 
 // Each option is read by name: a spread would lose the methods of a class instance.

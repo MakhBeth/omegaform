@@ -13,7 +13,7 @@ import { marked } from "./classes.ts"
 import { type Next, within } from "./form.ts"
 import { callWith, type Draw, type Kit } from "./input.ts"
 import { numericOf } from "./numeric.ts"
-import { type } from "./typed.ts"
+import { keeps, keptOf, type } from "./typed.ts"
 
 interface Move {
   readonly path: string
@@ -49,12 +49,12 @@ const move = /* @__PURE__ */ within<Move>((model, { by = 0, limits, path, says, 
 const hidden = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
 
 const drawNumber: Draw = (h, field) => {
-  const { ask, attrs, blur, classes, control, kept, target: path, value, wrap } = field
+  const { ask, attrs, blur, classes, control, target: path, value, wrap } = field
   const limits = numericOf(field)
   const { decimalSeparator, decrease, increase, integer, largeStep, max, min, step } = limits
   const isHalf = isHalfNumber(value)
   const current = finiteIn(value)
-  const typed = kept["typed"]
+  const { said, typed } = keptOf(field)
   // What was typed stays while it says the value: `1,50` is not rewritten as `1.5`.
   const shown = isHalf
     ? value.text
@@ -101,11 +101,11 @@ const drawNumber: Draw = (h, field) => {
       }, { preventDefault: true }),
     button("+", increase, step),
     // A number the input no longer shows, as after a reset, is taken back so that it can be said again.
-    h.span.attrs({ role: "status", style: hidden }).children(kept["said"] === shown ? shown : "")
+    h.span.attrs({ role: "status", style: hidden }).children(said === shown ? shown : "")
   ))
 }
 
-export const numberKit: Kit = { draw: drawNumber, words: numberWords }
+export const numberKit: Kit = { draw: drawNumber, keeps, words: numberWords }
 
 /* @__NO_SIDE_EFFECTS__ */
 export const number: Public.NumberInput = (...args: ReadonlyArray<unknown>) => callWith(numberKit, args)

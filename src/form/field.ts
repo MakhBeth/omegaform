@@ -19,7 +19,7 @@ const partsOf = ({ form, found, model, page }: Inside, given: string, { validate
   const value = Predicate.isString(held) ? held : ""
   const errors = found.filter((one) => one.path === path).map((one) => form.say?.(one, model, form) ?? "")
   const required = place !== undefined && isRequired(place)
-  const [id, errorId] = [page.id("field", given), page.id("error", given)]
+  const [id, errorId] = [form.idOf?.(path) ?? page.id("field", given), page.id("error", given)]
   const isWrong = errors.length > 0
   return {
     value,

@@ -8,7 +8,7 @@ import { rowsWords } from "../core/form/rows-words.ts"
 import { nameOf } from "../core/path.ts"
 import { marked } from "./classes.ts"
 import type { Drawn } from "./input-types.ts"
-import { type Brings, FormKey, pathIn, type Report, Root, type Shared } from "./form.ts"
+import { type Brings, FormKey, mustBe, nameOfForm, pathIn, type Report, Root, type Shared } from "./form.ts"
 import { labelOf } from "./input.ts"
 import { Container, FocusControl, SummaryMessage, type SummaryView, summaryWith } from "./summary.ts"
 import type { Fields } from "./types.ts"
@@ -77,7 +77,7 @@ const entriesOf = ({ form, found, model, parts }: Shared, id: string) => {
       label: row === "" ? name : form.texts?.("form.row_label", { label: name, row }) ?? `${name} (row ${row})`,
       // Nothing else on the page says that a list without an input is one of rows.
       message: form.say?.(first, model, form, input === undefined ? rowsWords : input.kit.words) ?? "",
-      id: input?.id ?? (kind?.list?.rest.length === 1 && !isOut(path, kind) ? `${id}-${path}` : undefined)
+      id: (input && (form.idOf?.(path) ?? input.id)) ?? (kind?.list?.rest.length === 1 && !isOut(path, kind) ? `${id}-${path}` : undefined)
     }]
   })
 }
@@ -88,7 +88,7 @@ const generalOf = ({ form, found, model }: Shared) =>
 // On the page also when empty: screen readers announce only what appears in an element already there.
 const Errors = Html.component({
   name: "OmegaFormErrors",
-  props: Schema.Struct({ view: Schema.UndefinedOr(Schema.declare((_): _ is SummaryView => true)) }),
+  props: Schema.Struct({ of: Schema.String, view: Schema.UndefinedOr(Schema.declare((_): _ is SummaryView => true)) }),
   model: Schema.Null,
   message: SummaryMessage,
   reads: {
@@ -99,6 +99,7 @@ const Errors = Html.component({
   update: ($, { id }) => $.run(FocusControl.make({ id })),
   view: (h) => {
     const { form, found, model } = h.reads.form
+    mustBe(form, h.props.of, "Feedback.errors")
     const classes = form.classes ?? {}
     const id = h.id("summary")
     // `tabindex` also when empty: removing it from the focused summary would drop the focus.
@@ -136,8 +137,8 @@ const Errors = Html.component({
  * ```
  */
 export const errors = <Name extends string, E, T>(
-  _form: Fields<Name, E, T>,
+  form: Fields<Name, E, T>,
   { view }: { readonly view?: SummaryView | undefined } = {}
 ): Drawn<Name> =>
   // SAFETY: the elements are the ones of any view, and it finds the form above it, which the types name.
-  Errors(Html.tags as never, { props: { view } }) as never
+  Errors(Html.tags as never, { props: { of: nameOfForm(form), view } }) as never

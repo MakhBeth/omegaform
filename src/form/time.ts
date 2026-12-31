@@ -8,7 +8,7 @@ import { marked } from "./classes.ts"
 import { type Brings, leave, within } from "./form.ts"
 import { typing } from "./attrs.ts"
 import { callWith, type Draw, type Kit } from "./input.ts"
-import { type } from "./typed.ts"
+import { keeps, keptOf, type } from "./typed.ts"
 
 /** Remembers that people left the time, until they type again. */
 const left = /* @__PURE__ */ within<{ readonly path: string; readonly isChecked: boolean }>((
@@ -27,12 +27,12 @@ const typeTime = /* @__PURE__ */ within<{ readonly path: string; readonly value:
 ) =>
   type({ ...model, at: { ...model.at, left: {} } }, edit, form))
 
-const drawTime: Draw = (h, { ask, classes, control, given, kept, target: path, value, wrap }) => {
+const drawTime: Draw = (h, field) => {
+  const { ask, classes, control, given, target: path, value, wrap } = field
+  const { isLeft, typed: text } = keptOf(field)
   const held = Predicate.isString(value) ? value : ""
-  const text = kept["typed"]
   // What was typed stays while it says the value: `2` is not rewritten as `02:00`.
   const typed = Predicate.isString(text) && parseTime(text) === held ? text : undefined
-  const isLeft = kept["left"] === true
   const read = (text: string) => text.trim() === "" ? undefined : parseTime(text) ?? HalfTime.make({ text })
   return wrap(h.div(
     control(h.input.attrs({ ...marked(classes, "input"), type: "text", ...typing }))
@@ -47,7 +47,7 @@ const drawTime: Draw = (h, { ask, classes, control, given, kept, target: path, v
 
 const times: Brings = (form) => ({ ...form, values: withoutHalf })
 
-export const timeKit: Kit = { draw: drawTime, words: timeWords, brings: times, mark: "time" }
+export const timeKit: Kit = { draw: drawTime, keeps, words: timeWords, brings: times, mark: "time" }
 
 /* @__NO_SIDE_EFFECTS__ */
 export const time: Public.Input<string> = (...args: ReadonlyArray<unknown>) => callWith(timeKit, args)

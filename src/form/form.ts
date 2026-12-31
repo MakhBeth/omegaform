@@ -59,6 +59,8 @@ export interface Spec extends Rules {
   readonly live?: (form: Spec, props: {}, reads: {}) => Spec
   /** Draws what is around a control in another way. */
   readonly wrap?: Wrap
+  /** The id of the control at a path, when the app says it. */
+  readonly idOf?: (path: string) => string
   /** Draws an input, with what the form adds to it. */
   readonly draw?: DrawWith
   /** Does more in each step. */
@@ -183,6 +185,15 @@ export const leave = /* @__PURE__ */ within<{ readonly path: string }>((model, {
 export const stop = ({ name }: Spec, why: string): never => {
   throw new Error(`OmegaForm ${name}: ${why}`)
 }
+
+/** All forms share one key, so a part finds the nearest form, also when it is of the one around that. */
+export const mustBe = (form: Spec, of: string, what: string) => {
+  if (form.name !== of) stop(form, `${what} belongs to ${of}`)
+}
+
+/** The name of a form, or of the form in its view. */
+// SAFETY: both have it, and the types of a page don't say so.
+export const nameOfForm = (form: {}) => (form as { readonly form: Spec }).form.name
 
 export const Root = Html.ref("OmegaForm", "form")
 

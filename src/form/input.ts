@@ -30,8 +30,8 @@ interface About {
   /** What the schema has there. */
   readonly kind: Kind | undefined
   readonly value: unknown
-  /** What modules keep about this field in the state of the form, by name. */
-  readonly kept: Model["at"][string]
+  /** What the state of the form has about this field under each name its kit `keeps`. */
+  readonly kept: ReadonlyArray<unknown> | undefined
   /** What its kit reads from the rest of the form. */
   readonly more: ReadonlyArray<unknown> | undefined
   readonly busy: boolean
@@ -78,12 +78,16 @@ export interface Kit {
   readonly draw: Draw
   readonly words?: Words
   readonly rows?: "all" | "outer"
+  /** What is around the control, when it isn't what a text has. */
+  readonly wrap?: Wrap
   /** What a post has to say about its text. */
   readonly mark?: Mark
   /** What its values need of the form, such as a day that exists. */
   readonly brings?: Brings
   /** Whether the field needs an answer, when the schema at its path can't say. */
   readonly required?: (form: Spec, model: Model, path: string) => boolean | undefined
+  /** The names under which it keeps something about its field in the state of the form. */
+  readonly keeps?: ReadonlyArray<string>
   /** What it needs from the rest of the form to draw. */
   readonly more?: (form: Spec, model: Model, path: string) => ReadonlyArray<unknown>
   /** Where the value of the field at a path is, when it isn't all of it. */
@@ -101,24 +105,26 @@ export const labelOf = (form: Spec, path: string, kind: Kind | undefined): strin
     ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
 }
 
-const reserved = ["id", "name", "value"]
-
-/** Puts the label, hint, error and tip around a control. `isBeside` for a checkbox, whose label comes after it. */
+/**
+ * Puts the label, hint, error and tip around a control. `isBeside` for a checkbox, whose label comes after it: a kit
+ * that asks for it brings the `wrap` that knows it.
+ */
 export type Wrap = (h: H, field: Field, control: UiView.Content<Message>, isBeside: boolean) => UiView.Content<Message>
 
-const wrap: Wrap = (h, { classes, form, id, label, required, says }, control, isBeside) => {
-  const line = (name: "hint" | "error" | "tip") =>
-    says[name] === undefined ? null : h.p.attrs({ ...marked(classes, name), id: `${id}-${name}` }).children(says[name])
-  const name = h.label.attrs({ ...marked(classes, "label"), id: `${id}-label`, for: id })
-    .children(label, required || isBeside ? null : ` (${form.texts?.("form.optional") ?? "optional"})`)
-  return h.div.attrs(marked(classes, "field")).children(
-    isBeside ? null : name,
-    line("hint"),
-    isBeside ? h.div.key("control").attrs(marked(classes, "checkbox")).children(control, name) : control,
-    line("error"),
-    line("tip")
+export const lineOf = (h: H, { classes, id, says }: Field, name: "hint" | "error" | "tip") =>
+  says[name] === undefined ? null : h.p.attrs({ ...marked(classes, name), id: `${id}-${name}` }).children(says[name])
+
+export const nameOf = (h: H, { classes, id, label }: Field, optional: string | null) =>
+  h.label.attrs({ ...marked(classes, "label"), id: `${id}-label`, for: id }).children(label, optional)
+
+export const wrap: Wrap = (h, field, control) =>
+  h.div.attrs(marked(field.classes, "field")).children(
+    nameOf(h, field, field.required ? null : ` (${field.form.texts?.("form.optional") ?? "optional"})`),
+    lineOf(h, field, "hint"),
+    control,
+    lineOf(h, field, "error"),
+    lineOf(h, field, "tip")
   )
-}
 
 export const kitProps = {
   kit: Schema.declare((_): _ is Kit => true),
@@ -138,9 +144,7 @@ const Control = Html.component({
     const { about, kit, options } = h.props
     const { busy, form, id, path, required, says, target } = about
     const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
-    const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(
-      own.filter(([name]) => !reserved.includes(name))
-    )
+    const { "aria-describedby": more, id: _id, name: _name, value: _value, ...given }: Attrs = Object.fromEntries(own)
     const attrs = {
       id,
       name: path,
@@ -161,7 +165,7 @@ const Control = Html.component({
       text: (key, params) => form.texts?.(key, params, kit.words),
       blur: () => options.validateOnBlur === true ? ask(leave, { path: target }) : undefined,
       control: (builder) => builder.attrs(attrs),
-      wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? wrap)(h, field, control, labelBeside)
+      wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? kit.wrap ?? wrap)(h, field, control, labelBeside)
     }
     return form.draw?.(kit, h, field) ?? kit.draw(h, field)
   }
@@ -169,7 +173,7 @@ const Control = Html.component({
 
 const Input = Html.component({
   name: "OmegaFormInput",
-  props: Schema.Struct({ ...kitProps, path: Schema.String }),
+  props: Schema.Struct({ ...kitProps, of: Schema.String, path: Schema.String }),
   model: Schema.Null,
   message: Schema.Never,
   reads: {
@@ -187,8 +191,9 @@ const Input = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) => {
-    const { kit, options } = h.props
+    const { kit, of, options } = h.props
     const { form, found, model } = h.reads.form
+    if (form.name !== of) stop(form, `"${h.props.path}" belongs to ${of}`)
     const path = pathIn(model, h.props.path)
     // Its row is gone, and so will the field be on the next draw.
     if (path === undefined) return h.span()
@@ -208,9 +213,7 @@ const Input = Html.component({
           target: h.props.path,
           kind,
           value: get(model.draft, path),
-          kept: Object.fromEntries(
-            Object.entries(model.at).flatMap(([name, held]) => path in held ? [[name, held[path]]] : [])
-          ),
+          kept: kit.keeps?.map((name) => model.at[name]?.[path]),
           more: kit.more?.(form, model, path),
           busy: model.busy,
           id: h.id("control"),
@@ -246,11 +249,11 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>, component = Inp
     // SAFETY: the elements are the ones of any view.
     return component(Html.tags as never, {
       key: path,
-      props: { path, kit, options }
+      props: { path, kit, options, of: (first as { readonly form: Spec } | undefined)!.form.name }
     })
   }
   const input = Predicate.isString(first)
-    ? () => drawn(first, second)
+    ? (form: {}) => callWith(kit, [form, first, second], component)
     : Predicate.isString(second)
       ? drawn(second, third)
       : Object.assign((path: string, options?: Options) => drawn(path, over(second, options)), Pipeable.Prototype)

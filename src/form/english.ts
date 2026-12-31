@@ -1,6 +1,7 @@
 /** Everything a form can say, in English. */
 import { againTexts, every } from "../core/form/all.ts"
-import { make, type Messages, orElse } from "./dictionary.ts"
+import { mergeTrans, resolveTrans, type Trans } from "../core/trans.ts"
+import { make, type Messages } from "./dictionary.ts"
 import { english as ofText } from "./messages.ts"
 
 /**
@@ -9,7 +10,9 @@ import { english as ofText } from "./messages.ts"
  *
  * @category languages
  */
-export const everything: Messages = /* @__PURE__ */ every.reduce(
-  (all, { texts }) => orElse(all, make(texts)),
-  orElse(ofText, make(againTexts))
+export const everything: Messages = /* @__PURE__ */ make(
+  [againTexts, ...every.map(({ texts }) => texts)].reduce<Trans>(
+    (all, texts) => mergeTrans(all, resolveTrans(texts)),
+    ofText["~OmegaForm/Messages"]
+  )
 )

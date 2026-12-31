@@ -271,6 +271,12 @@ export type WithProps<F extends Any, More> = F extends Untold<infer Inner extend
   : F extends Form<infer Name, infer T, infer E, infer A, infer R, infer Props> ? Form<Name, T, E, A, R, Props & More>
   : F
 
+/** The form with one more thing it needs above it. */
+export type Needing<F, R> = [R] extends [never] ? F
+  : F extends Form<infer Name, infer T, infer E, infer A, infer Before, infer Props>
+    ? Form<Name, T, E, A, Before | R, Props>
+  : F
+
 /** The form whose `Submitted` has what saving answered. */
 export type Saved<F extends Any, A, R> = F extends Untold<infer Inner extends Any> ? Untold<Saved<Inner, A, R>>
   : F extends Form<infer Name, infer T, infer E, infer _A, infer Before, infer Props>

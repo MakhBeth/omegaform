@@ -105,7 +105,7 @@ export const entries = {
     limit: [6000, 15770],
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
-  "one number input": { uses: ["number"], limit: [7840, 17580], code: modules(`Input.number(form, "age")`) },
+  "one number input": { uses: ["number"], limit: [7860, 17620], code: modules(`Input.number(form, "age")`) },
   "a text and rows": {
     uses: ["rows"],
     limit: [7640, 17450],
@@ -113,22 +113,22 @@ export const entries = {
   },
   "a text and a field of your own": {
     uses: [],
-    limit: [6260, 15960],
+    limit: [6290, 15990],
     code: modules(`Input.text(form, "name"), Field.make(form, "email").input(h.input)`)
   },
   "a text, a summary and a status": {
     uses: ["summary", "status"],
-    limit: [7620, 18030],
+    limit: [7690, 18110],
     code: modules(`Feedback.errors(form), Input.text(form, "name"), Feedback.status(form)`)
   },
   "fields drawn by themselves": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen"],
-    limit: [31420, 42050],
+    limit: [31590, 42250],
     code: modules("AutoGen.fields(form)")
   },
   "a text, and a question before leaving": {
     uses: ["leaving"],
-    limit: [10100, 20490],
+    limit: [10110, 20510],
     code: modules(
       `Leaving.make(h, { view: ({ asking }) => h.div(Input.text(form, "name"), asking ? "Leave?" : null) })`,
       "export const Asking = Leaving.withQuestion(Example)"
@@ -136,7 +136,7 @@ export const entries = {
   },
   "a text, and a server that reads posts": {
     uses: ["posts"],
-    limit: [14920, 24720],
+    limit: [14950, 24740],
     code: modules(
       `Input.text(form, "name")`,
       "const Sent = Form.withPosts(Example)\nexport const read = (entries) => Posted.read(Sent, entries)"
@@ -163,8 +163,8 @@ export const entries = {
       saved
     )
   },
-  "small: a number too": { uses: ["number"], limit: [8010, 17750], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: ["dates"], limit: [8140, 17920], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: ["number"], limit: [8030, 17770], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: ["dates"], limit: [8170, 17930], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: ["rows"],
     limit: [7630, 17430],
@@ -179,7 +179,7 @@ export const entries = {
       `withoutUnfilledRows(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
-  "small: a time too": { uses: [], limit: [6810, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: a time too": { uses: [], limit: [6810, 16530], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
     limit: [6610, 16390],
@@ -205,7 +205,7 @@ export const entries = {
   },
   "small: takes posts": {
     uses: ["posts"],
-    limit: [10200, 19990],
+    limit: [10230, 20020],
     code: small(
       text,
       `import { withPosts } from "#src/form/posted.ts"`,
@@ -223,12 +223,12 @@ export const entries = {
   },
   "small: fields drawn by themselves": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen"],
-    limit: [31680, 42280],
+    limit: [31840, 42440],
     code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
   },
   "small: a select too": {
     uses: ["select"],
-    limit: [7860, 18270],
+    limit: [7890, 18300],
     code: small(
       `${text}, select(form, "email", { options: [{ value: "a", label: "A" }] })`,
       `import { select } from "#src/form/select.ts"`
@@ -236,7 +236,7 @@ export const entries = {
   },
   "small: checkboxes too": {
     uses: [],
-    limit: [7720, 18120],
+    limit: [7740, 18150],
     code: small(
       `${text}, checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`,
       `import { checkboxes } from "#src/form/checkboxes.ts"`
@@ -244,7 +244,7 @@ export const entries = {
   },
   "small: a summary too": {
     uses: ["summary"],
-    limit: [7430, 17840],
+    limit: [7470, 17900],
     code: small(
       `${text}, errors(form)`,
       `import { errors } from "#src/form/errors.ts"`
@@ -252,7 +252,7 @@ export const entries = {
   },
   "small: a status too": {
     uses: ["status"],
-    limit: [6220, 15950],
+    limit: [6240, 15970],
     code: small(
       `${text}, status(form)`,
       `import { status } from "#src/form/status.ts"`
@@ -271,7 +271,7 @@ export const entries = {
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
-    limit: [39340, 50040],
+    limit: [39800, 50500],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

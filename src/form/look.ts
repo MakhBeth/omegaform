@@ -3,7 +3,7 @@ import { dual } from "effect/Function"
 import type { Wrapper } from "../ui/renderer.ts"
 import { type Classes, replaceable } from "./classes.ts"
 import { fromSpec, type Spec } from "./form.ts"
-import type { Wrap } from "./input.ts"
+import { type DrawWith, type Field, type Kit, type Wrap, wrap } from "./input.ts"
 
 interface Styled {
   readonly form: Spec
@@ -41,6 +41,48 @@ const wrapWith = (wrapper: Wrapper): Wrap => (h, { form, id, label, required, sa
   )
   // SAFETY: as above.
   return drawn as never
+}
+
+/**
+ * Gives the controls ids of your own, for a link, a test or a script that looks for them. The label, hint and error of
+ * a control get the same id with `-label`, `-hint` and `-error`. Two forms on a page need different ids.
+ *
+ * **Example** (Ids that stay the same)
+ *
+ * ```ts
+ * const ContactForm = Form.make("ContactForm", Contact).pipe(
+ *   Form.withMessages(Messages.english),
+ *   Form.withIds((path) => `contact-${path}`)
+ * )
+ * ```
+ */
+export const withIds: {
+  (idOf: (path: string) => string): <F extends Styled>(form: F) => F
+  <F extends Styled>(form: F, idOf: (path: string) => string): F
+} = dual(2, ({ form }: Styled, idOf: (path: string) => string) => {
+  const before = form.draw ?? drawnBy
+  // Again only with the ids: what was put around it stays.
+  const draw: DrawWith = form.idOf === undefined
+    ? (kit, h, field) => before(kit, h, identified(kit, h, field, field.form.idOf?.(field.path) ?? field.id))
+    : before
+  return fromSpec({ ...form, idOf, draw })
+})
+
+const drawnBy: DrawWith = (kit, h, field) => kit.draw(h, field)
+
+const identified = (kit: Kit, h: Parameters<Wrap>[0], field: Field, id: string): Field => {
+  const { form } = field
+  const described = field.attrs["aria-describedby"]?.split(" ")
+    .map((one) => one.startsWith(`${field.id}-`) ? id + one.slice(field.id.length) : one).join(" ")
+  const attrs = { ...field.attrs, id, "aria-describedby": described }
+  const next: Field = {
+    ...field,
+    id,
+    attrs,
+    control: (builder) => builder.attrs(attrs),
+    wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? kit.wrap ?? wrap)(h, next, control, labelBeside)
+  }
+  return next
 }
 
 /** Draws the label, hint, error and tip around each control in your own way. */

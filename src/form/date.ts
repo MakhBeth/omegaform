@@ -8,7 +8,7 @@ import type * as Public from "./input-types.ts"
 import { marked } from "./classes.ts"
 import { type Brings, type Next, within } from "./form.ts"
 import { callWith, type Draw, type Kit } from "./input.ts"
-import { type } from "./typed.ts"
+import { keeps, keptOf, type } from "./typed.ts"
 
 const typePart = /* @__PURE__ */ within<{
   readonly path: string
@@ -37,8 +37,9 @@ const notOnGroup = new Set([
   "list"
 ])
 
-const drawDate: Draw = (h, { ask, attrs, blur, classes, id: controlId, kept, path, target, text, value, wrap }) => {
-  const parts = shownDate(value, kept["typed"])
+const drawDate: Draw = (h, field) => {
+  const { ask, attrs, blur, classes, id: controlId, path, target, text, value, wrap } = field
+  const parts = shownDate(value, keptOf(field).typed)
   const given = Object.entries(attrs)
   // With a date that exists, what is wrong is the whole of it.
   const toFix = attrs["aria-invalid"] === "true" ? dateProblem(parts)?.parts ?? dateParts : []
@@ -87,7 +88,7 @@ export const days: Brings = (form) => ({
   values: withoutHalf
 })
 
-export const dateKit: Kit = { draw: drawDate, words: dateWords, brings: days }
+export const dateKit: Kit = { draw: drawDate, keeps, words: dateWords, brings: days }
 
 /* @__NO_SIDE_EFFECTS__ */
 export const date: Public.Input<string> = (...args: ReadonlyArray<unknown>) => callWith(dateKit, args)

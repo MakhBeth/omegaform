@@ -3,13 +3,14 @@ import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 import { justRemoved } from "../core/form/rows.ts"
 import { marked } from "./classes.ts"
-import { FormKey } from "./form.ts"
+import { FormKey, mustBe, nameOfForm } from "./form.ts"
 import type { Drawn } from "./input-types.ts"
 import type { Fields } from "./types.ts"
 
 // Screen readers don't reliably announce that a button is loading.
 const Status = Html.component({
   name: "OmegaFormStatus",
+  props: Schema.Struct({ of: Schema.String }),
   model: Schema.Null,
   message: Schema.Never,
   reads: { form: FormKey }
@@ -18,6 +19,7 @@ const Status = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { form, model } = h.reads.form
+    mustBe(form, h.props.of, "Feedback.status")
     const container = h.p.attrs({ ...marked(form.classes ?? {}, "status"), role: "status" })
     if (model.busy) return container.children(form.texts?.("form.saving") ?? "Saving…")
     const removed = justRemoved(model)
@@ -33,6 +35,6 @@ const Status = Html.component({
 })
 
 /** Tells screen readers that the form saves, or that a row is gone. Draw it always: they hear what changes in it. */
-export const status = <Name extends string, E, T>(_form: Fields<Name, E, T>): Drawn<Name> =>
+export const status = <Name extends string, E, T>(form: Fields<Name, E, T>): Drawn<Name> =>
   // SAFETY: the elements are the ones of any view, and it finds the form above it, which the types name.
-  Status(Html.tags as never, {}) as never
+  Status(Html.tags as never, { props: { of: nameOfForm(form) } }) as never

@@ -12,7 +12,8 @@
  * const messages = Messages.orElse(italian, Messages.english)
  * ```
  */
-export { format, make, type Messages, orElse } from "./form/dictionary.ts"
+export { format, make, type Messages, nested, orElse } from "./form/dictionary.ts"
 export { everything } from "./form/english.ts"
+export { fromShared } from "./form/language.ts"
 export { english } from "./form/messages.ts"
 export type { MessageKey, MessageParams, Messages as Texts, Trans } from "./core/trans.ts"

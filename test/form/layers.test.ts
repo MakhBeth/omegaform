@@ -69,7 +69,7 @@ const above = {
   "form/dictionary": [],
   "form/messages": ["form/dictionary", "core/form/issue", "form/form"],
   "form/valid": [],
-  "form/language": ["form/messages"],
+  "form/language": ["form/dictionary", "form/messages"],
   "form/english": ["form/dictionary", "core/form/all", "form/messages"],
   "form/typed": ["form/form"],
   "form/numeric": ["core/form/limits", "form/input"],
@@ -120,7 +120,7 @@ const above = {
   ],
   "form/unions": ["core/form/unions", "form/form"],
   "form/rows": ["core/form/row-edits", "core/form/draft", "core/form/read", "core/form/rows", "core/form/rows-words", "form/classes", "form/form", "form/parts-at"],
-  "form/look": ["form/classes", "form/form"],
+  "form/look": ["form/classes", "form/form", "form/input"],
   "form/summary": ["form/classes"],
   "form/errors": [
     "core/form/read",
@@ -155,6 +155,7 @@ const above = {
     "form/input"
   ],
   "form/renderer": [
+    "form/beside",
     "form/press",
     "core/form/all",
     "core/form/date-words",
@@ -173,6 +174,7 @@ const above = {
     "form/unions"
   ],
   "form/any": [
+    "form/beside",
     "core/form/all",
     "core/form/choices",
     "core/form/draft",
@@ -189,9 +191,11 @@ const above = {
     "form/range",
     "form/renderer",
     "form/texts",
-    "form/time"
+    "form/time",
+    "form/typed"
   ],
-  "form/checkbox": ["core/form/choice-words", "form/choice", "form/input"],
+  "form/beside": ["form/classes", "form/input"],
+  "form/checkbox": ["form/beside", "core/form/choice-words", "form/choice", "form/input"],
   "form/select": ["form/choice"],
   "form/radio": ["form/choice"],
   "form/checkboxes": ["form/choice"],

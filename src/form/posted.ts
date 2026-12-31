@@ -15,7 +15,7 @@ import type { Initial } from "../core/shape.ts"
 import type * as Public from "./types.ts"
 import { isLocked } from "./attrs.ts"
 import { fromSpec, type Model, type Spec, stop } from "./form.ts"
-import type { Field, Mark } from "./input.ts"
+import type { DrawWith, Field, Mark } from "./input.ts"
 
 export type { Posted, PostedEntries, Read }
 
@@ -89,8 +89,8 @@ const marksOf = ({ attrs, kind, path, value }: Field, marked: Mark | undefined) 
   ]
 }
 
-const draw: Spec["draw"] = (kit, h, field) => {
-  const drawn = kit.draw(h, field)
+const draw = ({ draw: before }: Spec): DrawWith => (kit, h, field) => {
+  const drawn = before?.(kit, h, field) ?? kit.draw(h, field)
   const hidden = marksOf(field, kit.mark).map(([name, value]) =>
     h.input.key(`mark-${name}`).attrs({ type: "hidden", name: `${field.path}.${name}`, value })
   )
@@ -114,7 +114,7 @@ export const withPosts = <F extends { readonly form: Spec }>(
       const model = form.begin(props, now)
       return from === undefined ? model : drawnAgain(form, model, from)
     },
-    draw,
+    draw: draw(form),
     found: (model, now) => {
       const left = leftIn(model)
       const isInstead = ({ path }: Found) => left.some(([at, { instead }]) => at === path && instead.length > 0)

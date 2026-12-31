@@ -14,6 +14,7 @@ import { multipleInput } from "../ui/inputs/multiple.ts"
 import { radioInput } from "../ui/inputs/radio.ts"
 import { selectInput } from "../ui/inputs/select.ts"
 import type { AnyRenderer, Builtins } from "../ui/renderer.ts"
+import { wrapBeside } from "./beside.ts"
 import { branching, isNeeded } from "./branch.ts"
 import { checkboxKit } from "./checkbox.ts"
 import { choiceKit } from "./choice.ts"
@@ -26,6 +27,7 @@ import { rangeKit } from "./range.ts"
 import { around, brings, drawnWhole, metaAt } from "./renderer.ts"
 import { colorKit, searchKit, telKit, textareaKit, urlKit } from "./texts.ts"
 import { timeKit } from "./time.ts"
+import { keeps } from "./typed.ts"
 
 /** Only under 20, the width browsers already use: a bigger `size` would leave a narrow page. */
 const sizeOf = (kind: Kind | undefined): string | undefined => {
@@ -113,6 +115,8 @@ export const kitsFor = (own: Readonly<Record<string, AnyRenderer>>) => {
   const kitFor = (draw: Draw, mark?: Mark): Kit => ({
     ...(mark && { mark }),
     draw,
+    keeps,
+    wrap: wrapBeside,
     words: everyWord,
     brings,
     more: around,

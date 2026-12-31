@@ -5,7 +5,8 @@ import type { Trans } from "../../src/core/trans.ts"
 import { branchLabelOf } from "../../src/form/autogen.ts"
 import * as Form from "../../src/form/form.ts"
 import { labelOf } from "../../src/form/input.ts"
-import { withLanguage } from "../../src/form/language.ts"
+import { withMessages } from "../../src/form/messages.ts"
+import * as Messages from "../../src/Messages.ts"
 
 const translations = (texts: Readonly<Record<string, string>>): Trans => (key) => texts[key]
 
@@ -27,8 +28,10 @@ interface Asked {
 }
 
 const formWith = ({ i18nNamespace, trans = () => undefined }: Asked) => {
-  const form = withLanguage(Form.make("Example", Users).form, { last: trans, namespace: i18nNamespace })
-  return form.live?.(form, {}, {}) ?? form
+  const messages = Messages.make(trans)
+  return Form.make("Example", Users).pipe(
+    withMessages(i18nNamespace === undefined ? messages : Messages.nested(messages, i18nNamespace))
+  ).form
 }
 
 const fieldLabel = (asked: Asked) => labelOf(formWith(asked), asked.path, asked.node)

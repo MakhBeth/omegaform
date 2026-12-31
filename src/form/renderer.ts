@@ -14,6 +14,7 @@ import type { FieldMeta } from "../core/meta.ts"
 import { parentOf } from "../core/path.ts"
 import type * as Public from "./input-types.ts"
 import type { AnyRenderer, Renderer } from "../ui/renderer.ts"
+import { wrapBeside } from "./beside.ts"
 import { branchesOr, branching, isBranch, isNeeded } from "./branch.ts"
 import { choicesOf, drawnBy, items } from "./choice.ts"
 import { days } from "./date.ts"
@@ -91,6 +92,7 @@ export const brings: Brings = (form, from, page) =>
 
 const ownKit = memoize((renderer: AnyRenderer): Kit => ({
   draw: drawnWhole("own", renderer),
+  wrap: wrapBeside,
   words: everyWord,
   brings,
   more: around,
