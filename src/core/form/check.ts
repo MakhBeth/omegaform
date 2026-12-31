@@ -9,6 +9,8 @@ export interface Found {
   readonly issues: ReadonlyArray<SchemaIssue.Issue>
   /** What to say, from someone else than the schema. */
   readonly message?: string
+  /** Nothing may say what is there. */
+  readonly isSecret?: boolean
 }
 
 const find = (

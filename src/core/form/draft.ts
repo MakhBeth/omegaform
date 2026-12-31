@@ -1,7 +1,7 @@
 /** The values of a form while people edit them. What isn't there yet comes from the schema. */
 import { Effect, Equal, Exit, Option, Predicate, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { get, has, parentOf, remove, segments, set } from "../path.ts"
-import { endOf, fieldsOf, type Kind, kindOf, placesAt, rowIn, tagsOf, valuesOf } from "./read.ts"
+import { answerOf, endOf, fieldsOf, isOwn, type Kind, kindOf, placesAt, rowIn, tagsOf, valuesOf } from "./read.ts"
 
 type Fields = Readonly<Record<string, unknown>>
 type Building = ReadonlyArray<AST.Objects>
@@ -56,18 +56,25 @@ export const hiddenIn = (ast: AST.AST): ReadonlyArray<AST.AST> =>
 
 /** Also of a date that is written as text. */
 export const isDate = (ast: AST.AST): boolean =>
-  hiddenIn(ast).some(isDate) || [ast, ...(ast.encoding ?? []).map(({ to }) => to)].some((step) =>
-    AST.isDeclaration(step) && get(step.annotations, "representation.id") === "effect/schema/Date")
+  hiddenIn(ast).some(isDate) || [ast, ...(ast.encoding ?? []).map(({ to }) => to)].some((step) => isOwn(step, "Date"))
+
+/** A date that is incomplete or doesn't exist, in the parts people type. The schema refuses it. */
+export const HalfDate = Schema.TaggedStruct("PendingDate", {
+  parts: Schema.Struct({ day: Schema.String, month: Schema.String, year: Schema.String })
+})
 
 /**
  * A text that starts with a day, as `Date` reads it the same everywhere: it takes `2024-1-5` for the local midnight.
- * None for a day that doesn't exist, as it turns 31 February into 2 March. Other texts are the schema's.
+ * A day that doesn't exist becomes half a date, which the schema refuses: `Date` turns 31 February into 2 March. Other
+ * texts are the schema's.
  */
-export const dayIn = (text: string): string | undefined => {
+export const dayIn = (text: string): unknown => {
   const [, year, month = "", day = "", time] = /^(\d{4})-(\d\d?)-(\d\d?)(?!\d)(.*)/.exec(text) ?? []
   if (year === undefined) return text
   const whole = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
-  return new Date(whole).getUTCDate() === Number(day) ? `${whole}${time}` : undefined
+  return new Date(whole).getUTCDate() === Number(day)
+    ? `${whole}${time}`
+    : HalfDate.make({ parts: { day: `${Number(day)}`, month: `${Number(month)}`, year } })
 }
 
 export const fresh = (ast: AST.AST, building: Building = []): unknown => {
@@ -87,7 +94,7 @@ export const fill = (ast: AST.AST, value: unknown, building: Building = []): unk
   const kind = kindOf(ast)
   const { leaves, list } = kind
   // A day that doesn't exist is no value: the form asks for it, and never saves another day.
-  if (Predicate.isString(value) && leaves.some((leaf) => leaf.some(isDate))) return dayIn(value) ?? absent
+  if (Predicate.isString(value) && leaves.some((leaf) => leaf.some(isDate))) return dayIn(value)
   const struct = Predicate.isObject(value) ? structOf(kind, value) : undefined
   const parts: ReadonlyArray<readonly [name: string, type: AST.AST | undefined]> = struct !== undefined
     ? [...fieldsOf(struct)]
@@ -141,15 +148,8 @@ const costOf = (issue: SchemaIssue.Issue): number => {
 }
 
 const costIn = (ast: AST.AST, draft: unknown): number => {
-  try {
-    return Result.match(Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(ast))(draft, { errors: "all" }), {
-      onSuccess: () => 0,
-      onFailure: ({ issue }) => costOf(issue)
-    })
-  } catch {
-    // The schema needs a service, or has a filter that throws, so it can't be asked here.
-    return Number.NaN
-  }
+  const answer = answerOf(ast, draft)
+  return answer === undefined ? Number.NaN : Result.isFailure(answer) ? costOf(answer.failure.issue) : 0
 }
 
 const isNothing = (value: unknown) => value === "" || value === null || value === undefined

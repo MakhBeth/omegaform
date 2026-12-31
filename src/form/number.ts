@@ -20,7 +20,7 @@ const drawNumber: Draw = (h, { ask, blur, control, model, path, text, value, wra
     control(h.input.attrs({ type: "text", inputmode: "decimal", autocomplete: "off", "data-omega-form": "input" }))
       .value(shown())
       .on("input", ({ value }) => ask(type, { path, typed: value, value: read(value) }))
-      .on("blur", blur())
+      .on("blur", blur)
   )
 }
 

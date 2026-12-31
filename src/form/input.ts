@@ -4,9 +4,9 @@ import type { View as UiView } from "effect/ui"
 import type * as Public from "../Input.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
-import { ask, change, FormKey, indexed, leave, type Message, type Shared, type Step, stop } from "./form.ts"
+import { ask, change, FormKey, indexed, leave, type Message, type Shared, stop } from "./form.ts"
 import { isDate } from "../core/form/draft.ts"
-import { endOf, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
+import { endOf, isOwn, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
 import type { Words } from "../core/form/words.ts"
 
 type Attrs = Readonly<Record<string, string | undefined>>
@@ -30,7 +30,8 @@ export interface Field<V = unknown> extends Pick<Shared, "form" | "model"> {
   /** `undefined` empties the field. */
   readonly change: (value: V | undefined) => Message
   readonly ask: typeof ask
-  readonly blur: () => Message
+  /** People left it. */
+  readonly blur: () => Message | undefined
   /** A text of the form, by key. */
   readonly text: (key: string) => string | undefined
   /** The control of the field, with everything that ties it to its label, hint and error. */
@@ -56,7 +57,7 @@ export interface Kit {
 const readable = (name: string): string =>
   name.replace(/([A-Z])/g, " $1").trim().toLowerCase().replace(/^./, (first) => first.toUpperCase())
 
-const reserved = new Set(["id", "name", "value"])
+const reserved = ["id", "name", "value"]
 
 const Control = Html.component({
   name: "OmegaFormControl",
@@ -80,6 +81,9 @@ const Control = Html.component({
     const { form, found, model } = h.reads.form
     const [place] = placesAt(form.ast, path, model.draft)
     const kind = place && kindOf(place)
+    if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
+      stop(form, `"${path}" is a secret. Add Form.withSecrets`)
+    }
     const names = segments(path).filter((key) => !isIndex(key))
     const required = options.required ?? (place !== undefined && isRequired(place))
     const label = options.label
@@ -88,21 +92,28 @@ const Control = Html.component({
       ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
     const issue = found.find((one) => one.path === path)
     const id = h.id("control")
-    const own = Object.entries(options.attrs ?? {})
-      .flatMap(([name, value]) => reserved.has(name.toLowerCase()) ? [] : [[name.toLowerCase(), value] as const])
-    const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(own)
-    const around = [["hint", options.hint], ["error", issue && (form.say?.(issue, model, form, kit.words) ?? "")], ["tip", options.tip]] as const
-    const [hint, error, tip] = around.map(([part, text]) =>
-      text === undefined && part !== "error"
-        ? null
-        : h.p.attrs({ id: `${id}-${part}`, "data-omega-form": part }).children(text ?? ""))
-    const ids = [...around.flatMap(([part, text]) => text === undefined ? [] : [`${id}-${part}`]), more ?? []].flat()
+    const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
+    const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(
+      own.filter(([name]) => !reserved.includes(name))
+    )
+    const describing: Array<string> = []
+    const part = (name: string, text: string | undefined) => {
+      if (text === undefined) return null
+      if (text !== "") describing.push(`${id}-${name}`)
+      return h.p.attrs({ id: `${id}-${name}`, "data-omega-form": name }).children(text)
+    }
+    const hint = part("hint", options.hint)
+    // Always on the page: screen readers announce what changes in an element already there.
+    const error = part("error", issue === undefined ? "" : form.say?.(issue, model, form, kit.words))
+    const tip = part("tip", options.tip)
+    if (more !== undefined) describing.push(more)
     const attrs = {
       id,
       name: path,
+      disabled: model.busy ? "" : undefined,
       "aria-required": required ? "true" : undefined,
       "aria-invalid": issue === undefined ? undefined : "true",
-      "aria-describedby": ids.join(" ") || undefined,
+      "aria-describedby": describing.join(" ") || undefined,
       ...given
     }
     return kit.draw(h, {
@@ -117,7 +128,7 @@ const Control = Html.component({
       change: (value) => ask(change, { path, value }),
       ask,
       text: (key) => form.texts?.(key, undefined, kit.words),
-      blur: () => ask(options.validateOnBlur === true ? leave : stay, path),
+      blur: () => options.validateOnBlur === true ? ask(leave, path) : undefined,
       control: (builder) => builder.attrs(attrs),
       wrap: (control) =>
         h.div.attr("data-omega-form", "field").children(
@@ -131,8 +142,6 @@ const Control = Html.component({
     })
   }
 })
-
-const stay: Step<string> = (model) => ({ model })
 
 /** One input: `text(form, "name")`, `text(form)("name")` or `text("name")(form)`. */
 type Runs = (...args: ReadonlyArray<unknown>) => UiView.Content<Message> | Runs
@@ -164,13 +173,13 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>): never => {
   return input as never
 }
 
-const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
+export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 
 /** Whether the schema has plain text there. A date written as text needs the input that knows its days. */
 const isText = (kind: Kind | undefined) =>
   kind === undefined || kind.leaves.some((leaf) => AST.isString(endOf(leaf)) && !leaf.some(isDate))
 
-const drawText = (type: string, own: Attrs): Draw => (h, field) => {
+export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
   const { change, form, kind, path, value } = field
   if (!isText(kind)) stop(form, `"${path}" isn't plain text. Use the input for its type, such as Input.date`)
   return field.wrap(
@@ -178,7 +187,7 @@ const drawText = (type: string, own: Attrs): Draw => (h, field) => {
       .value(Predicate.isString(value) ? value : "")
       // An emptied text says nothing, also where a branch of a union has `""` as a choice.
       .on("input", ({ value }) => change(value === "" ? undefined : value))
-      .on("blur", field.blur())
+      .on("blur", field.blur)
   )
 }
 
@@ -187,10 +196,10 @@ const plain = drawText("text", typing)
 /* @__NO_SIDE_EFFECTS__ */
 export const text: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith({ draw: plain }, args)
 
-const mail = drawText("email", { ...typing, autocomplete: "email" })
+const hidden = drawText("password", typing)
 
 /* @__NO_SIDE_EFFECTS__ */
-export const email: typeof Public.email = (...args: ReadonlyArray<unknown>) => callWith({ draw: mail }, args)
+export const password: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith({ draw: hidden }, args)
 
 /** An input of your own, which edits a `V`: the encoded value of the field. */
 /* @__NO_SIDE_EFFECTS__ */

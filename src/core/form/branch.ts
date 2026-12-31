@@ -14,7 +14,7 @@ const holdsLeaf = (leaf: ReadonlyArray<AST.AST>, value: unknown, wasText: () => 
   if (AST.isBoolean(end)) return Predicate.isBoolean(value)
   if (leaf.some(isDate)) {
     if (isHalf(value)) return Predicate.isTagged(value, "PendingDate")
-    return !AST.isString(end) || (Predicate.isString(value) && !Number.isNaN(Date.parse(dayIn(value) ?? "")))
+    return !AST.isString(end) || (Predicate.isString(value) && !Number.isNaN(Date.parse(String(dayIn(value)))))
   }
   if (!AST.isString(end)) return !isHalf(value)
   // Of half a date a text input shows nothing, and the submit would still report it.

@@ -59,8 +59,10 @@ const smallModules = `
 import { branch } from "#src/form/branch.ts"
 import { date } from "#src/form/date.ts"
 import { number } from "#src/form/number.ts"
+import { withQuestion } from "#src/form/question.ts"
 import * as Rows from "#src/form/rows.ts"
-import * as Save from "#src/form/save.ts"`
+import * as Save from "#src/form/save.ts"
+import { time } from "#src/form/time.ts"`
 
 const saved = `Save.withSave(Messages.withMessages(Form.make("Example", schema), Messages.english), () => null)`
 const text = `Input.text(form, "name")`
@@ -97,32 +99,47 @@ export const entries = {
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5840, 16200],
+    limit: [5920, 15690],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [5940, 16310], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [6000, 15770], code: small(text) },
   "small: three texts, saved": {
     uses: [],
-    limit: [6540, 16960],
+    limit: [6530, 16310],
     code: small(
-      `${text}, Input.text(form, "email"), Input.text(form, "message"), Save.submit(form)(h.button)`,
+      `${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`,
       smallModules,
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [6790, 17220], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [7610, 18010], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: [], limit: [6910, 16680], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [7690, 17470], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: [],
-    limit: [7280, 17670],
+    limit: [7330, 17150],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
+  },
+  "small: a time too": { uses: [], limit: [6590, 16370], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: asks before leaving": {
+    uses: [],
+    limit: [6180, 15970],
+    code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
+  },
+  "small: a secret too": {
+    uses: [],
+    limit: [7560, 17330],
+    code: small(
+      `${text}, Input.password(form, "email")`,
+      `import { withSecrets } from "#src/form/secrets.ts"`,
+      `withSecrets(Messages.withMessages(Form.make("Example", schema), Messages.english))`
+    )
   },
   "small: all so far, saved": {
     uses: [],
-    limit: [11050, 21540],
+    limit: [11070, 20870],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
-        Rows.make(form, "people").rows.map((row) => row.root(h.div)), Save.submit(form)(h.button)`,
+        Rows.make(form, "people").rows.map((row) => row.root(h.div)), form.submit(h.button)`,
       smallModules,
       saved
     )

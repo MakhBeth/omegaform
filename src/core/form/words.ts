@@ -16,6 +16,7 @@ export interface Facts {
   readonly filter: SchemaIssue.Filter | undefined
   readonly held: unknown
   readonly kind: Kind | undefined
+  readonly isSecret: boolean | undefined
 }
 
 export interface Words {

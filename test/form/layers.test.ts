@@ -8,29 +8,36 @@ const small = {
   "core/form/check": ["core/form/read"],
   "core/form/json": [],
   "core/form/model": ["core/form/draft"],
-  "form/form": ["core/form/check", "core/form/draft", "core/form/json", "core/form/model", "core/form/read"],
+  "form/unsaved": [],
+  "form/form": ["core/form/check", "core/form/draft", "core/form/json", "core/form/model", "form/unsaved"],
   "form/input": ["core/form/draft", "core/form/read", "form/form"]
 } satisfies Readonly<Record<string, ReadonlyArray<string>>>
 
 const above = {
   "core/form/words": [],
   "core/form/limits": [],
-  "core/form/half": [],
+  "core/form/half": ["core/form/draft"],
   "core/form/walk": ["core/form/draft", "core/form/read"],
   "core/form/issue": ["core/form/read", "core/form/words"],
   "core/form/branch": ["core/form/draft", "core/form/half", "core/form/read"],
   "core/form/choice-words": ["core/form/read", "core/form/words"],
   "core/form/number-words": ["core/form/half", "core/form/limits", "core/form/read", "core/form/words"],
   "core/form/date-words": ["core/form/draft", "core/form/half", "core/form/limits", "core/form/words"],
+  "core/form/email-words": ["core/form/read", "core/form/words"],
+  "core/form/time-words": ["core/form/half", "core/form/words"],
   "core/form/rows": [],
   "core/form/rows-words": ["core/form/words"],
+  "core/form/secrets": ["core/form/check", "core/form/read"],
   "core/form/all": [
     "core/form/check",
     "core/form/choice-words",
     "core/form/date-words",
+    "core/form/email-words",
     "core/form/issue",
     "core/form/number-words",
     "core/form/rows-words",
+    "core/form/secrets",
+    "core/form/time-words",
     "core/form/walk"
   ],
   "form/messages": ["core/form/issue", "form/form"],
@@ -38,9 +45,17 @@ const above = {
   "form/typed": ["form/form"],
   "form/number": ["core/form/half", "core/form/number-words", "form/input", "form/typed"],
   "form/date": ["core/form/date-words", "core/form/half", "form/input", "form/typed"],
+  "form/email": ["core/form/email-words", "form/input"],
+  "form/time": ["core/form/half", "core/form/time-words", "form/form", "form/input", "form/typed"],
   "form/branch": ["core/form/branch", "core/form/choice-words", "core/form/read", "form/form", "form/input"],
   "form/rows": ["core/form/draft", "core/form/read", "core/form/rows", "core/form/rows-words", "form/form"],
-  "form/save": ["form/form"]
+  "form/save": ["form/form"],
+  "form/rejected": [],
+  "form/write": ["form/form"],
+  "form/reset": ["core/form/draft", "core/form/model", "form/form"],
+  "form/question": ["form/form", "form/reset"],
+  "form/leaving": ["form/unsaved"],
+  "form/secrets": ["core/form/check", "core/form/secrets", "form/form"]
 } satisfies Readonly<Record<string, ReadonlyArray<string>>>
 
 const src = `${import.meta.dirname}/../../src/`

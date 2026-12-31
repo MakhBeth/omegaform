@@ -18,7 +18,7 @@ const toJson = (value: unknown): unknown => {
   if (value === null || Predicate.isString(value) || Predicate.isBoolean(value) || Number.isFinite(value)) return value
   if (Array.isArray(value) || (Predicate.isObject(value) && isPlain(value))) return eachIn(value, toJson)
   // The browser then draws the form from the start.
-  throw new Error("The form holds a value JSON can't say, such as a file")
+  throw new Error("JSON can't say a value of the form, such as a file")
 }
 
 const fromJson = (json: unknown): unknown => {

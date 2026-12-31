@@ -8,11 +8,12 @@ import { say, type Words } from "./words.ts"
 export const isHalfNumber = Schema.is(HalfNumber)
 
 export const numberWords: Words = {
-  read: ({ filter, held, kind, last }) => {
-    if (isHalfNumber(held)) return say("validation.number.expected", { actualValue: held.text })
+  read: ({ filter, held, isSecret, kind, last }) => {
+    const actual = (value: unknown) => ({ actualValue: isSecret === true ? "<redacted>" : String(value) })
+    if (isHalfNumber(held)) return say("validation.number.expected", actual(held.text))
     const limit = filter && limitIn(filter)
     if (filter !== undefined && limit?.name === "Int") {
-      return say("validation.integer.expected", { actualValue: String(filter.input) })
+      return say("validation.integer.expected", actual(filter.input))
     }
     if (filter !== undefined && limit !== undefined && !limit.isDate && !limit.name.endsWith("Length")) {
       const { isAbove, isBelow, least, most } = limit
@@ -23,7 +24,7 @@ export const numberWords: Words = {
     }
     const isType = Predicate.isTagged(last, "InvalidType") && last.input !== undefined && AST.isNumber(last.ast)
     const isUnion = Predicate.isTagged(last, "AnyOf") && kind?.leaves.some((leaf) => AST.isNumber(endOf(leaf))) === true
-    return isType || isUnion ? say("validation.number.expected", { actualValue: String(last.input) }) : undefined
+    return isType || isUnion ? say("validation.number.expected", actual(last.input)) : undefined
   },
   texts: {
     "validation.number.expected": "Enter a number",

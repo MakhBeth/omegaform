@@ -1,7 +1,14 @@
 import { Array as Arr, Context, Effect, Exit, Option, Schema, SchemaTransformation, Scope } from "effect"
 import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { LeavingInside, LeavingKey, Unsaved } from "./unsaved.ts"
+import { LeavingKey } from "./unsaved.ts"
+
+const Unsaved = Schema.Struct({
+  form: Schema.String,
+  dirty: Schema.Boolean,
+  saving: Schema.Boolean,
+  refused: Schema.Boolean
+})
 
 const Close = Schema.TaggedStruct("Close", {})
 
@@ -273,7 +280,7 @@ export const Leaving = Html.component({
       const gone = $.evolve({ target: undefined, discarded: discarded + 1, released: true })
       if (isClose(target)) return gone.emit(Events.Closed())
       // A link leaves the page under the dialog too: one answer for both.
-      const both = $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
+      const both = $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingMessage.DiscardedInside())
       return both.run(Retry.make({ attempt: target }))
     },
     Superseded: ($) => $.evolve({ target: superseded($.model, $.props) }),
@@ -281,7 +288,7 @@ export const Leaving = Html.component({
       // While a form here saves, it holds the link itself, and asks if the save is refused.
       if ($.model.unsaved.saving) return $.model
       const gone = $.evolve({ discarded: $.model.discarded + 1, released: true })
-      return $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingInside.DiscardedInside())
+      return $.reads.above === undefined ? gone : gone.send(LeavingKey, LeavingMessage.DiscardedInside())
     },
     // The forms reset, and the link goes on once they have.
     DiscardedAbove: ($) => $.model.unsaved.saving ? $.model : $.evolve({ discarded: $.model.discarded + 1 })

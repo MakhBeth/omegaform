@@ -1,7 +1,7 @@
 /** The state of a form, and what an edit does to it. */
 import { Result, type SchemaAST as AST } from "effect"
 import type { Check, Found } from "./check.ts"
-import { emptyAgain, start, unclearIn } from "./draft.ts"
+import { emptyAgain, unclearIn } from "./draft.ts"
 
 export interface Model {
   readonly draft: unknown
@@ -16,6 +16,8 @@ export interface Model {
   readonly unclear: ReadonlyArray<string>
   /** While it saves. */
   readonly busy: boolean
+  /** A pointer pressed the submit button, and its submit is still to come. */
+  readonly pressed: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
   readonly at: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
@@ -26,10 +28,17 @@ export interface Rules {
   readonly check: Check<unknown>
 }
 
-export const begin = (ast: AST.AST, initial: unknown): Model => {
-  const draft = start(ast, initial)
-  return { draft, baseline: draft, submitted: false, edited: [], shown: [], unclear: [], busy: false, at: {} }
-}
+export const begin = (draft: unknown): Model => ({
+  draft,
+  baseline: draft,
+  submitted: false,
+  edited: [],
+  shown: [],
+  unclear: [],
+  busy: false,
+  pressed: false,
+  at: {}
+})
 
 export const pathsOf = (found: ReadonlyArray<Found>): ReadonlyArray<string> => [
   ...new Set(found.map(({ path }) => path))

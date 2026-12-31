@@ -1,7 +1,7 @@
 /** What a form reads of a schema: one way through it, for every module. */
 import { Predicate, Result, Schema, SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
-import { child, get, isIndex, segments } from "../path.ts"
+import { get, isIndex, segments } from "../path.ts"
 
 /** What a value takes when it is one, followed down to the side a form edits. */
 export interface Kind {
@@ -56,17 +56,22 @@ export const kindOf = memoize((declared: AST.AST): Kind => {
   }
 })
 
+/** What a schema says about a value. Nothing when it can't be asked here: it needs a service, or a filter throws. */
+export const answerOf = (ast: AST.AST, value: unknown): Result.Result<unknown, Schema.SchemaError> | undefined => {
+  try {
+    return Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(ast))(value, { errors: "all" })
+  } catch {
+    return undefined
+  }
+}
+
 /** Whether a field needs an answer: nothing isn't one, and neither is an empty text the schema refuses. */
 export const isRequired = memoize((declared: AST.AST): boolean => {
   const { leaves: [leaf = []], nothing, optional } = kindOf(declared)
   if (optional || nothing.length > 0) return false
   if (!AST.isString(endOf(leaf))) return true
-  try {
-    return Result.isFailure(Schema.decodeResult(Schema.make<Schema.Codec<unknown>>(declared))(""))
-  } catch {
-    // The schema needs a service, or has a filter that throws, so it can't be asked here.
-    return false
-  }
+  const answer = answerOf(declared, "")
+  return answer !== undefined && Result.isFailure(answer)
 })
 
 /** The values of a literal or an enum. */
@@ -96,25 +101,9 @@ export const tagsOf = (struct: AST.Objects): ReadonlyArray<AST.LiteralValue> => 
 
 export const rowIn = ({ elements, rest }: AST.Arrays, index: number): AST.AST | undefined => elements[index] ?? rest[0]
 
-/** The path of the first secret in a schema. */
-export const secretIn = (ast: AST.AST, path = "", seen = new Set<AST.AST>()): string | undefined => {
-  if (seen.has(ast)) return undefined
-  seen.add(ast)
-  const { leaves, list, steps, structs } = kindOf(ast)
-  const isSecret = (step: AST.AST) =>
-    AST.isDeclaration(step) && get(step.annotations, "representation.id") === "effect/schema/Redacted"
-  if ([steps, ...leaves].flat().some(isSecret)) return path
-  const rows = [...list?.elements ?? [], ...list?.rest ?? []]
-  const inside = [
-    ...structs.flatMap((struct) => [...fieldsOf(struct)]),
-    ...rows.map((row): readonly [string, AST.AST] => ["0", row])
-  ]
-  for (const [name, type] of inside) {
-    const found = secretIn(type, child(path, name), seen)
-    if (found !== undefined) return found
-  }
-  return undefined
-}
+/** Whether it is this one of Effect's own classes. */
+export const isOwn = (ast: AST.AST, name: "Date" | "Redacted"): ast is AST.Declaration =>
+  AST.isDeclaration(ast) && get(ast.annotations, "representation.id") === `effect/schema/${name}`
 
 /** The structs `value` may be: the one its `_tag` names, or all of them. */
 export const structsFor = ({ structs }: Kind, value: unknown): ReadonlyArray<AST.Objects> => {

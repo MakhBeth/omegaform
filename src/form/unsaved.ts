@@ -1,17 +1,19 @@
 import { Schema } from "effect"
-import { Component, UiSchema } from "effect/ui"
+import { Component } from "effect/ui"
 
 /** What a form tells the `Leaving` above it. */
-export const Unsaved = Schema.Struct({
-  form: Schema.String,
-  dirty: Schema.Boolean,
-  saving: Schema.Boolean,
+export interface Unsaved {
+  readonly form: string
+  readonly dirty: boolean
+  readonly saving: boolean
   /** The last save was refused: whoever waited for it has to hear it, even if the form is clean. */
-  refused: Schema.Boolean
-})
+  readonly refused: boolean
+}
 
 /** What a `Leaving` in another, such as a dialog over a page, tells it: people discard, and leave them both. */
-export const LeavingInside = UiSchema.TaggedEnum({ DiscardedInside: {} })
+export interface LeavingInside {
+  readonly _tag: "DiscardedInside"
+}
 
 /**
  * Apart from `Leaving`, so that a form without it doesn't bundle it. It shares how many times people chose to discard:
@@ -20,7 +22,7 @@ export const LeavingInside = UiSchema.TaggedEnum({ DiscardedInside: {} })
 export const LeavingKey = Component.sharedKey({
   name: "OmegaFormLeaving",
   schema: Schema.Finite,
-  message: LeavingInside,
+  message: Schema.declare((_): _ is LeavingInside => true),
   receives: ["DiscardedInside"],
-  reports: Unsaved
+  reports: Schema.declare((_): _ is Unsaved => true)
 })

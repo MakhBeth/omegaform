@@ -1,6 +1,6 @@
 import { inspect } from "node:util"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { Command } from "effect/ui"
 import { Html, HtmlServer } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -9,9 +9,11 @@ import { branch } from "../../src/form/branch.ts"
 import { start } from "../../src/core/form/draft.ts"
 import * as Form from "../../src/form/form.ts"
 import * as Input from "../../src/form/input.ts"
+import { Leaving } from "../../src/form/leaving.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { number } from "../../src/form/number.ts"
 import * as Save from "../../src/form/save.ts"
+import { withSecrets } from "../../src/form/secrets.ts"
 
 const Contact = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(2)),
@@ -50,7 +52,7 @@ const pageWith = (name: string) =>
               Input.text(form, "name"),
               number(form, "age"),
               branch(form, "by"),
-              Save.submit(form as never)(h.button).children("Send"),
+              form.submit(h.button).children("Send"),
               h.output.attr("data-values", "now").children(JSON.stringify(form.values))
             )
         }),
@@ -138,7 +140,9 @@ describe("a part of the schema the page has no module for", () => {
       const day = Schema.NullOr(Schema.DateFromString).pipe(Schema.withDecodingDefaultKey(first))
       const Maybe = Schema.Struct({ day })
       assert.include(yield* drawn(Maybe, {}, "day"), `"day" isn't plain text`)
-      assert.deepStrictEqual(start(Maybe.ast, { day: "2024-02-31" }), {})
+      // Half a date, which the schema refuses.
+      const parts = { day: "31", month: "2", year: "2024" }
+      assert.deepStrictEqual(start(Maybe.ast, { day: "2024-02-31" }), { day: { _tag: "PendingDate", parts } })
       assert.deepStrictEqual(start(Day.ast, { day: "2024-1-5" }), { day: "2024-01-05" })
     }))
 
@@ -154,15 +158,77 @@ describe("a part of the schema the page has no module for", () => {
       assert.include(inspect(failures, { depth: 9 }), "Untold: it has no texts. Add Form.withMessages")
     }))
 
-  it.effect("stops a form with a secret, wherever it is", () =>
+  it.effect("stops a form in a Leaving that would lose what people changed without a question", () =>
     Effect.gen(function*() {
-      const Account = Schema.Struct({ account: Schema.Struct({ password: Schema.RedactedFromValue(Schema.String) }) })
-      const said = yield* drawn(Account, {})
-      assert.include(said, `"account.password" is a secret`)
+      const Page = Html.component({ name: "One", model: Schema.Null, message: Schema.Unknown }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) => Leaving(h, { view: () => h.div(ContactForm(h, { view: ({ root }) => root(h.form) })) })
+      })
+      const { failures } = yield* HtmlServer.renderToHtml(Page, {})
+      assert.include(inspect(failures, { depth: 9 }), "ContactForm: it is in a Leaving. Add Leaving.withQuestion")
+    }))
+
+  it.effect("stops an input on a secret, of either kind", () =>
+    Effect.gen(function*() {
+      const password = Schema.RedactedFromValue(Schema.String)
+      const Account = Schema.Struct({ account: Schema.Struct({ password }), pin: Schema.Redacted(Schema.String) })
+      const initial = { account: { password: "a" }, pin: Redacted.make("b") }
+      assert.include(yield* drawn(Account, initial, "account.password"), `"account.password" is a secret`)
+      assert.include(yield* drawn(Account, initial, "pin"), `"pin" is a secret`)
     }))
 
   it.effect("leaves what nobody draws to the schema", () =>
     Effect.gen(function*() {
       assert.strictEqual(yield* drawn(Day, { day: "2024-02-29" }), "")
+    }))
+})
+
+const Login = Schema.Struct({
+  password: Schema.Redacted(Schema.String.check(Schema.isMinLength(4)), { label: "password" }),
+  pin: Schema.RedactedFromValue(Schema.Int)
+})
+const LoginForm = withSecrets(Messages.withMessages(
+  Form.make("LoginForm", Login),
+  Messages.make({
+    "validation.string.minLength": ({ minLength }) => `At least ${minLength}`,
+    "validation.integer.expected": ({ actualValue }) => `Not whole: ${actualValue}`
+  })
+))
+
+layer(TestHost.layer(), { buildPerTest: true })("a form with secrets", (it) => {
+  it.effect("edits the text, never says it, and gives a Redacted", () =>
+    Effect.gen(function*() {
+      const sent: Array<unknown> = []
+      const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Unknown }).make({
+        init: () => null,
+        update: ($, value) => {
+          sent.push(value)
+          return $.model
+        },
+        view: (h) =>
+          LoginForm(h, {
+            props: { initial: { password: Redacted.make("abc", { label: "password" }), pin: 1 } },
+            onEmit: { Submitted: ({ value }) => value },
+            view: (form) =>
+              form.root(h.form).children(
+                Input.password(form, "password"),
+                number(form, "pin"),
+                form.submit(h.button).children("Send")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      const password = Locator.attr("name", "password")
+      yield* play.expect(password).toHaveAttribute("type", "password")
+      yield* play.expect(password).toHaveValue("abc")
+      yield* play.type(box("Pin"), "12.5")
+      yield* play.click(send)
+      yield* play.expect(errorOf("At least 4")).toHaveCount(1)
+      yield* play.expect(errorOf("Not whole: <redacted>")).toHaveCount(1)
+      yield* play.type(password, "hunter2")
+      yield* play.type(box("Pin"), "12")
+      yield* play.click(send)
+      assert.deepStrictEqual(sent, [{ password: Redacted.make("hunter2", { label: "password" }), pin: Redacted.make(12) }])
     }))
 })

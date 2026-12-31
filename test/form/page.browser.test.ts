@@ -8,6 +8,7 @@ import * as Input from "../../src/form/input.ts"
 import { plain } from "../../src/core/form/json.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { date } from "../../src/form/date.ts"
+import { email } from "../../src/form/email.ts"
 import { number } from "../../src/form/number.ts"
 import * as Rows from "../../src/form/rows.ts"
 import * as Save from "../../src/form/save.ts"
@@ -48,10 +49,10 @@ const Page = Html.component({
         view: (form) =>
           form.root(h.form).children(
             Input.text(form, "name"),
-            Input.email(form, "email"),
+            email(form, "email"),
             Input.text(form, "nick"),
             number(form, "guests"),
-            Save.submit(form as never)(h.button).children("Send")
+            form.submit(h.button).children("Send")
           )
       }),
       h.output(saved)
@@ -199,8 +200,8 @@ const TeamPage = Html.component({
             }),
             people.error(h.p),
             people.add(h.button).children("Add person"),
-            date(form, "since"),
-            Save.submit(form as never)(h.button).children("Send"),
+            date(form, "since", { validateOnBlur: true }),
+            form.submit(h.button).children("Send"),
             h.output(saved)
           )
         }
@@ -272,4 +273,21 @@ it("keeps half a date, leads to the part to fix, and saves the day people typed"
   await userEvent.fill(field("Year"), "2024")
   await send()
   await expect.element(page.getByRole("status")).toHaveTextContent("Ada,Bob 2024-02-05T00:00:00.000Z")
+})
+
+it("saves on a click, also when leaving the last field draws an error above the button", async () => {
+  await team({ people: people("", "Bob") })
+  await userEvent.fill(field("Day"), "5")
+  // As long as a person holds the button down.
+  await userEvent.click(button("Send"), { delay: 100 })
+  await expect.element(nameOf(0)).toHaveFocus()
+  await expect.element(nameOf(0)).toHaveAccessibleDescription("Enter a value")
+})
+
+it("leads to what a save refuses after a click, with the focus still in a field", async () => {
+  await team({ people: people("Ada", "Taken"), since: "2024-02-29" })
+  await userEvent.fill(field("Year"), "2025")
+  await userEvent.fill(field("Day"), "28")
+  await userEvent.click(button("Send"), { delay: 100 })
+  await expect.element(nameOf(1)).toHaveFocus()
 })
