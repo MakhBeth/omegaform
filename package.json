@@ -35,6 +35,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./Draft": "./src/Draft.ts",
+    "./Field": "./src/Field.ts",
     "./Form": "./src/Form.ts",
     "./Input": "./src/Input.ts",
     "./Messages": "./src/Messages.ts",
@@ -55,6 +56,10 @@
       "./Draft": {
         "types": "./dist/package/Draft.d.ts",
         "default": "./dist/package/Draft.js"
+      },
+      "./Field": {
+        "types": "./dist/package/Field.d.ts",
+        "default": "./dist/package/Field.js"
       },
       "./Form": {
         "types": "./dist/package/Form.d.ts",

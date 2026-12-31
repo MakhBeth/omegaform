@@ -43,6 +43,7 @@ interface Entry {
 /** A form of the modules. `top` is code beside it, at the top of the module. */
 const modules = (body: string, top = "") => `
 import { pipe } from "effect"
+import * as Field from "#src/Field.ts"
 import * as Form from "#src/Form.ts"
 import * as Input from "#src/Input.ts"
 import * as Messages from "#src/Messages.ts"
@@ -104,6 +105,11 @@ export const entries = {
     uses: ["rows"],
     limit: [7640, 17450],
     code: modules(`Input.text(form, "name"), Rows.make(form, "people").rows.map((row) => row.root(h.div))`)
+  },
+  "a text and a field of your own": {
+    uses: [],
+    limit: [6240, 15940],
+    code: modules(`Input.text(form, "name"), Field.make(form, "email").input(h.input)`)
   },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {
@@ -244,6 +250,7 @@ const bound = `const text = Input.text(Example, { required: true })`
 /** Inputs that nobody draws. Next to a form without fields, each must add nothing at all. */
 export const unused = {
   "rows bound at the top": `const people = Rows.make("people")\nconst home = Rows.optional("home")`,
+  "a field without a form yet": `const name = Field.make("name")`,
   "a bound input": bound,
   "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
   "one extended before it has a form": `const wide = Input.withDefaults(Input.text, { attrs: { class: "wide" } })`,
