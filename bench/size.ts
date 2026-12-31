@@ -6,6 +6,7 @@ import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
+import { Effect, Semaphore } from "effect"
 import { build } from "vite"
 import { markPure } from "../scripts/mark-pure.ts"
 
@@ -303,7 +304,13 @@ globalThis.app = [Shell, Reader, (x) => Result.match(Schema.decodeUnknownResult(
   onFailure: String
 }), (x) => Exit.isSuccess(Schema.encodeUnknownExit(Schema.toCodecJson(Item))(x))]`
 
-const bundle = async (code: string, root: string) => {
+/** Each build holds every module of Effect in memory while it runs, so only two run at a time. */
+const turns = Semaphore.makeUnsafe(2)
+
+const bundle = (code: string, root: string) =>
+  Effect.runPromise(turns.withPermits(1)(Effect.promise(() => bundleNow(code, root))))
+
+const bundleNow = async (code: string, root: string) => {
   const src = `${root}/src/`
   const entry = `${root}/bench/size-entry.js`
   const out = await build({
@@ -351,11 +358,21 @@ export const addedUnused = async (
 
 export const addedUnusedSmall = (code: string) => addedUnused(code, here, small)
 
+const starts = new Map<string, ReturnType<typeof bundle>>()
+
+/** A page without a form, which is the same for every entry. */
+const without = (start: string, root: string) => {
+  const key = `${root}\n${start}`
+  const known = starts.get(key) ?? bundle(`${start}\n${none}`, root)
+  starts.set(key, known)
+  return known
+}
+
 /** The size of one entry, and what is wrong with it. */
 export const measure = async (name: string, { code, limit, uses }: Entry, root = here) => {
   const added = async (start: string) => {
-    const [without, withForm] = await Promise.all([bundle(`${start}\n${none}`, root), bundle(start + code, root)])
-    return { size: withForm.size - without.size, modules: withForm.modules }
+    const [bare, withForm] = await Promise.all([without(start, root), bundle(start + code, root)])
+    return { size: withForm.size - bare.size, modules: withForm.modules }
   }
   const [busy, empty] = await Promise.all([added(page + app), added(page)])
   const tooBig = (size: number, most: number, where: string) =>
