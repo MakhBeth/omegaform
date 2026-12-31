@@ -69,8 +69,8 @@ const componentsFor = <const Name extends string, T, E, A, R, Reg>(
   parts: Parts,
   options: FormOptions<T, E, A, R>
 ) => {
-  const made = formFor(name, schema, options, parts.classes)
-  const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
+  const made = formFor(name, schema, options, { wrapper: parts.wrapper, classes: parts.classes })
+  const { Input, draw } = inputFor<Name, E, Reg>(name, registry)
   return {
     /** The schema given to `make`, for `OmegaForm.read`. */
     schema,

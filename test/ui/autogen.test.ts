@@ -1104,6 +1104,6 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       views.clear()
       yield* play.type(named("f42"), "y")
       yield* play.expect(named("f42")).toHaveValue("y")
-      assert.strictEqual(views.get("TeamFormControl"), 1)
+      assert.strictEqual(views.get("OmegaFormControl"), 1)
     }))
 })

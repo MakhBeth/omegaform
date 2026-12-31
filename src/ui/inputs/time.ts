@@ -3,8 +3,8 @@ import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { parseTime } from "../../core/time.ts"
 import { marked } from "../classes.ts"
+import { typing } from "../field.ts"
 import { renderer } from "../renderer.ts"
-import { typing } from "./text.ts"
 
 const Edit = UiSchema.TaggedEnum({ Typed: { text: Schema.String }, Blurred: {} })
 

@@ -12,7 +12,7 @@ type Name = `f${Digit}` | `f${Exclude<Digit, 0>}${Digit}`
 let decodes = 0
 let views = new Map<string, number>()
 const count = () => {
-  const counted = { decodes, views, controls: views.get("HundredControl") ?? 0 }
+  const counted = { decodes, views, controls: views.get("OmegaFormControl") ?? 0 }
   decodes = 0
   views = new Map()
   return counted
@@ -148,7 +148,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting), { buildPerTest: true })("a for
   it.effect("draws again a field whose options come from another one", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(RangePage, {})
-      const drawn = () => count().views.get("RangeControl") ?? 0
+      const drawn = () => count().views.get("OmegaFormControl") ?? 0
       drawn()
       yield* play.type(textbox("Start"), "x")
       yield* play.expect(textbox("End after x")).toExist()

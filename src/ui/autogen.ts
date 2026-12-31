@@ -9,7 +9,7 @@ import { indexPath } from "../core/state.ts"
 import { type Classes, marked } from "./classes.ts"
 import { FormMessage, type Made, Report } from "./form.ts"
 import type { inputFor } from "./input.ts"
-import { detect } from "./inputs/index.ts"
+import { detect } from "./inputs/detect.ts"
 import { addId, rowPartsFor } from "./rows.ts"
 import { sectionPartsFor } from "./sections.ts"
 
@@ -47,7 +47,7 @@ export interface AutoGenOptions<E, M, R> {
 export const autoGenFor = <const Name extends string, T, E, A, R>(
   name: Name,
   { Form, i18nNamespace, readField, root }: Made<Name, T, E, A, R>,
-  drawInput: ReturnType<typeof inputFor<Name, T, E, A, R, unknown>>["draw"],
+  drawInput: ReturnType<typeof inputFor<Name, E, unknown>>["draw"],
   classes: Classes
 ) => {
   const warned = new Set<string>()

@@ -1,4 +1,4 @@
-import { Array as Arr, Console, Effect, Equal, Option, pipe, Predicate, Result, Schema } from "effect"
+import { Array as Arr, Console, Effect, Equal, Option, pipe, Predicate, Result, Schema, type Types } from "effect"
 import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
@@ -46,8 +46,17 @@ import {
   withoutUnfilled
 } from "../core/unfilled.ts"
 import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
-import { type Classes, marked, replaceable } from "./classes.ts"
-import { controlAttrs, fieldReaderFor, guides, messagesByPath, RowsToAdd, type Shared, type Texts } from "./field.ts"
+import { marked, replaceable } from "./classes.ts"
+import {
+  controlAttrs,
+  fieldReaderFor,
+  guides,
+  type Look,
+  messagesByPath,
+  RowsToAdd,
+  type Shared,
+  type Texts
+} from "./field.ts"
 import { focusInvalidList, focusRow, type ListParts, rowPartsFor, RowTarget } from "./rows.ts"
 import { LeavingKey } from "./unsaved.ts"
 
@@ -121,6 +130,22 @@ export type FieldPart = {
   readonly errorId: string
   readonly input: View.Part<"input", []>
 }
+
+export const FieldsTypeId = "~OmegaForm/Fields" as const
+
+/**
+ * The fields of a form, as its inputs need them: a form itself has them, and so has the form in its view. A page finds
+ * the form by itself, so this names it only for the types.
+ */
+export interface Fields<in out Name extends string, in out E> {
+  readonly [FieldsTypeId]: {
+    readonly name: Name
+    readonly _Name?: Types.Invariant<Name>
+    readonly _E?: Types.Invariant<E>
+  }
+}
+
+export const nameIn = <const Name extends string, E>(name: Name): Fields<Name, E> => ({ [FieldsTypeId]: { name } })
 
 /** Parts are functions that take one of your elements and return it wired up: `submit(h.button).children("Save")`. */
 export type FormParts<T, E> = {
@@ -291,6 +316,29 @@ const mayLeaveOut = (collected: ReadonlyArray<Report>) => {
   return generated.length > 0 && generated.every(({ omit = [], pick }) => pick !== undefined || omit.length > 0)
 }
 
+const FormKey = Component.sharedKey({
+  name: "OmegaForm",
+  // SAFETY: only the form makes the value, and nothing reads it from outside the page.
+  schema: Schema.Any as Schema.Codec<Shared>,
+  message: FormMessage,
+  receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
+  reports: Report
+})
+
+export type Key<Name extends string> = Component.SharedKey<
+  Name,
+  Shared,
+  Component.Shared.Receives<typeof FormKey>,
+  Component.Shared.Report<typeof FormKey>
+>
+
+/**
+ * What the components in a form read it by. All forms share one key, so an input is one component and not one per form:
+ * it finds the nearest form above it. The types keep the forms apart by their names.
+ */
+// SAFETY: a name exists only in the types.
+export const keyOf = <Name extends string>(): Key<Name> => FormKey as never
+
 const Root = Html.ref("OmegaForm", "form")
 
 /** Until the code runs the browser submits the form itself, and its default, GET, writes the values in the address. */
@@ -459,8 +507,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
   name: Name,
   schema: Schema.Codec<T, E>,
   options: FormOptions<T, E, A, R>,
-  classes: Classes
+  look: Look
 ) => {
+  const { classes } = look
   const { followInitial = false, provided, save } = options
   const baseTrans = resolveTrans(options.trans)
   const root = describe(schema)
@@ -544,7 +593,9 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       summary: summaryOf(collected),
       start: starts,
       labels: Object.fromEntries(generatedIn(collected).flatMap(({ labels }) => Object.entries(labels))),
-      isOut: isOutIn(collected)
+      isOut: isOutIn(collected),
+      readField,
+      look
     }
   }
 
@@ -610,6 +661,8 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
     message: FormMessage,
     events: Events,
     shares: {
+      key: keyOf<Name>(),
+      schema: FormKey.sharesSchema,
       value: ({ collected, model, props, reads }): Shared => share(model, collected, props, reads),
       receives: ["ChangedField", "LeftField", "AddedRow", "RemovedRow", "AddedStruct", "RemovedStruct"],
       collects: { schema: Report }
@@ -808,7 +861,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           .run(FocusRejected.make({ summary }).pipe(Command.map(() => FormMessage.MovedFocus())))
       }
     },
-    parts: (p, model): FormParts<T, E> => {
+    parts: (p, model): FormParts<T, E> & Fields<Name, E> => {
       const { saving, session } = model
       const form = share(model, p.collected, p.props, p.reads)
       const { rowKeys } = session.state
@@ -825,6 +878,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         removed: (path) => FormMessage.RemovedRow({ path })
       }, form.summary ?? p.id("rows"))
       return {
+        ...nameIn<Name, E>(name),
         root: postedByDefault(
           p.part("form", (b) => {
             const form = b.ref(Root).attr("novalidate", "").on("submit", FormMessage.SubmittedForm())

@@ -5,7 +5,8 @@ import { get, segments } from "../core/path.ts"
 import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
 import type { FieldError } from "../core/validate.ts"
-import type { Attrs } from "./renderer.ts"
+import type { Classes } from "./classes.ts"
+import type { Attrs, Wrapper } from "./renderer.ts"
 
 export interface Texts {
   readonly trans?: TransInput | undefined
@@ -49,6 +50,14 @@ export interface Shared {
   readonly labels: Readonly<Record<string, string | undefined>>
   /** Whether every `AutoGen` of the form leaves a name out. `false` without any. */
   readonly isOut: (name: string, node: Node) => boolean
+  readonly readField: ReadField
+  readonly look: Look
+}
+
+/** How the fields of a form look. */
+export interface Look {
+  readonly wrapper: Wrapper
+  readonly classes: Classes
 }
 
 export interface FieldView {
@@ -110,6 +119,9 @@ export const controlAttrs = (
   "aria-invalid": invalid ? "true" : undefined,
   "aria-describedby": joinIds(hint && ids.hintId, invalid && ids.errorId, tip && ids.tipId)
 })
+
+/** For a text that isn't prose. */
+export const typing = { autocapitalize: "none", autocorrect: "off", spellcheck: "false" }
 
 const reserved = new Set(["id", "name", "value"])
 

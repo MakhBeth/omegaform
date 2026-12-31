@@ -196,7 +196,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       const play = yield* HtmlPlay.make(teamPage(people("Ada", "Bob", "Cy")), {})
       controls.clear()
       yield* play.type(named("people.1.age"), "4")
-      assert.strictEqual(controls.get("TeamFormControl"), 1)
+      assert.strictEqual(controls.get("OmegaFormControl"), 1)
     }))
 
   it.effect("start from a list that is null, missing or can't be empty", () =>

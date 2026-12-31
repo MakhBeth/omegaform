@@ -11,6 +11,17 @@ export const OptionProps = Schema.Struct({
   remove: Schema.String
 })
 
+export const NumericProps = Schema.Struct({
+  min: Schema.UndefinedOr(Schema.Finite),
+  max: Schema.UndefinedOr(Schema.Finite),
+  step: Schema.Finite,
+  largeStep: Schema.Finite,
+  integer: Schema.Boolean,
+  decimalSeparator: Schema.String,
+  increase: Schema.String,
+  decrease: Schema.String
+})
+
 export const ChoiceTextsProps = Schema.Struct({
   clear: Schema.String,
   noMatch: Schema.String,
