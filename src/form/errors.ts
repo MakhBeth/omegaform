@@ -7,9 +7,11 @@ import { rowNumbers } from "../core/form/rows.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 import { nameOf } from "../core/path.ts"
 import { marked } from "./classes.ts"
+import type { Drawn } from "./input-types.ts"
 import { type Brings, FormKey, pathIn, type Report, Root, type Shared } from "./form.ts"
 import { labelOf } from "./input.ts"
 import { Container, FocusControl, SummaryMessage, type SummaryView, summaryWith } from "./summary.ts"
+import type { Fields } from "./types.ts"
 
 /** The summary opens with an animation, and moves meanwhile. */
 const opening = (root: Element) =>
@@ -120,5 +122,22 @@ const Errors = Html.component({
   }
 })
 
-/** Draws what is wrong with links to the fields: `errors(h)`, or with a view of your own. */
-export const errors = <M>(h: Html.H<M>, view?: SummaryView) => Errors(h, { props: { view } })
+/**
+ * Says what is wrong, with links to the fields. Draw it always: it holds nothing until there are errors, and a refused
+ * submit then leads people to it.
+ *
+ * **Example** (A summary of your own)
+ *
+ * ```ts
+ * Feedback.errors(form, {
+ *   view: (h, { entries }) =>
+ *     h.ul(entries.map(({ label, message, path }) => h.li.key(path).children(label, " ", message)))
+ * })
+ * ```
+ */
+export const errors = <Name extends string, E, T>(
+  _form: Fields<Name, E, T>,
+  { view }: { readonly view?: SummaryView | undefined } = {}
+): Drawn<Name> =>
+  // SAFETY: the elements are the ones of any view, and it finds the form above it, which the types name.
+  Errors(Html.tags as never, { props: { view } }) as never

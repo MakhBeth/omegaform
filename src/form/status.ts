@@ -4,6 +4,8 @@ import { Html } from "effect/ui/html"
 import { justRemoved } from "../core/form/rows.ts"
 import { marked } from "./classes.ts"
 import { FormKey } from "./form.ts"
+import type { Drawn } from "./input-types.ts"
+import type { Fields } from "./types.ts"
 
 // Screen readers don't reliably announce that a button is loading.
 const Status = Html.component({
@@ -30,4 +32,7 @@ const Status = Html.component({
   }
 })
 
-export const status = <M>(h: Html.H<M>) => Status(h, {})
+/** Tells screen readers that the form saves, or that a row is gone. Draw it always: they hear what changes in it. */
+export const status = <Name extends string, E, T>(_form: Fields<Name, E, T>): Drawn<Name> =>
+  // SAFETY: the elements are the ones of any view, and it finds the form above it, which the types name.
+  Status(Html.tags as never, {}) as never

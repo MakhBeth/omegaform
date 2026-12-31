@@ -484,7 +484,7 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
         callWith(kitOf(kind), [form, path, options]),
       // SAFETY: the types of `AutoGen` have the ones of this form.
       AutoGen: (_: {}, options?: never) => fields(form as never, options),
-      Errors: (h: never) => errors(h, view),
+      Errors: (h: never) => errors(h, { view }),
       Status: status
     }
   }

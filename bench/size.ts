@@ -43,6 +43,7 @@ interface Entry {
 /** A form of the modules. `top` is code beside it, at the top of the module. */
 const modules = (body: string, top = "") => `
 import { pipe } from "effect"
+import * as Feedback from "#src/Feedback.ts"
 import * as Field from "#src/Field.ts"
 import * as Form from "#src/Form.ts"
 import * as Input from "#src/Input.ts"
@@ -110,6 +111,11 @@ export const entries = {
     uses: [],
     limit: [6240, 15940],
     code: modules(`Input.text(form, "name"), Field.make(form, "email").input(h.input)`)
+  },
+  "a text, a summary and a status": {
+    uses: ["summary", "status"],
+    limit: [7590, 18000],
+    code: modules(`Feedback.errors(form), Input.text(form, "name"), Feedback.status(form)`)
   },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {
@@ -215,7 +221,7 @@ export const entries = {
     uses: ["summary"],
     limit: [7430, 17840],
     code: small(
-      `${text}, errors(h)`,
+      `${text}, errors(form)`,
       `import { errors } from "#src/form/errors.ts"`
     )
   },
@@ -223,7 +229,7 @@ export const entries = {
     uses: ["status"],
     limit: [6220, 15950],
     code: small(
-      `${text}, status(h)`,
+      `${text}, status(form)`,
       `import { status } from "#src/form/status.ts"`
     )
   },
