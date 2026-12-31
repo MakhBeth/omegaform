@@ -1,4 +1,3 @@
-/** What is around a checkbox: its label comes after it, on the same line. */
 import { marked } from "./classes.ts"
 import { lineOf, nameOf, type Wrap, wrap } from "./input.ts"
 

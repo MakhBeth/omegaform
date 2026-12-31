@@ -10,7 +10,6 @@ import { typing } from "./attrs.ts"
 import { callWith, type Draw, type Kit } from "./input.ts"
 import { keeps, keptOf, type } from "./typed.ts"
 
-/** Remembers that people left the time, until they type again. */
 const left = /* @__PURE__ */ within<{ readonly path: string; readonly isChecked: boolean }>((
   model,
   { isChecked, path },

@@ -1,4 +1,3 @@
-/** Back to where the form started or last saved, or to an empty one. */
 import { start } from "../core/form/draft.ts"
 import { again } from "../core/form/starts.ts"
 import { ask, type Inside, type Step } from "./form.ts"

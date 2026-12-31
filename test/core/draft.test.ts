@@ -5,8 +5,6 @@ import { get } from "../../src/core/path.ts"
 import { core } from "./core.ts"
 import { pendingDate, pendingNumber, pendingTime } from "./page.ts"
 
-/** What a draft holds, for any core. */
-
 const { clear, initDraft, issuesFor, write } = core
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))

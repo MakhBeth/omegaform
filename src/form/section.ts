@@ -1,7 +1,7 @@
-/** A struct that can be missing, with the buttons that add it and take it away. */
 import { Predicate } from "effect"
 import type { Renderer } from "effect/ui"
 import { write } from "../core/form/draft.ts"
+import { moveKept } from "../core/form/rows.ts"
 import { contains, get, type Path } from "../core/path.ts"
 import type { Missable } from "../core/shape.ts"
 import { ask, changed, type Inside, pathIn, type Step, within } from "./form.ts"
@@ -16,13 +16,7 @@ const addSection: Step<{ readonly path: string }, Renderer.Refs> = within((model
 
 /** What the form kept about it goes too: when it comes back, nobody has written in it. */
 const removeSection: Step<{ readonly path: string }, Renderer.Refs> = within((model, { path }, form) => {
-  const stays = (one: string) => !contains(path, one)
-  const at = Object.fromEntries(
-    Object.entries(model.at).map(([name, held]) => [
-      name,
-      Object.fromEntries(Object.entries(held).filter(([one]) => one === "" || stays(one)))
-    ])
-  )
+  const at = moveKept(model.at, (one) => one === "" || !contains(path, one) ? [one] : [])
   return {
     model: changed(form, { ...model, at }, write(form.ast, model.draft, path, undefined, form.choose), path),
     run: [FocusRow.make({ path, mark: "section-add", inside: false })]

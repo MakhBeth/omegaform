@@ -1,4 +1,3 @@
-/** What a form draws for a schema by itself: its fields, sections and lists, with the rows and branches it has now. */
 import { Array as Arr, Order, Predicate, SchemaAST as AST } from "effect"
 import { child, contains, get, nameOf, segments } from "../path.ts"
 import { canGo } from "./draft.ts"
@@ -11,11 +10,10 @@ export interface Selection {
   readonly omit?: ReadonlyArray<string> | undefined
 }
 
-export interface OutlineOptions extends Selection {
+interface OutlineOptions extends Selection {
   readonly order?: ReadonlyArray<string> | undefined
   /** The names with a function in `draw`. */
   readonly drawn: ReadonlySet<string>
-  /** Whether one input can draw it. */
   readonly drawable: (ast: AST.AST) => boolean
 }
 
@@ -38,7 +36,7 @@ export type Block =
   | At & { readonly type: "absent" }
   | At & { readonly type: "list"; readonly rows: ReadonlyArray<OutlineRow> }
 
-export interface OutlineRow {
+interface OutlineRow {
   readonly path: string
   readonly index: number
   /** The row is a value of its own, such as a link. */
@@ -48,19 +46,16 @@ export interface OutlineRow {
 
 type Blocks = ReadonlyArray<Block>
 
-/** A part of the schema, where the draft has it. */
 interface Place {
   readonly ast: AST.AST
   readonly path: string
   /** The same with the index of each row, which leads to its value. */
   readonly now: string
-  /** The structs it is in. */
   readonly around: ReadonlySet<AST.Objects>
 }
 
 const rowsIn = ({ list }: Kind): ReadonlyArray<AST.AST> => list === undefined ? [] : [...list.elements, ...list.rest]
 
-/** Whether the names in `keys` lead somewhere in `ast`, on any branch and through its rows. */
 const reaches = (ast: AST.AST, keys: ReadonlyArray<string>): boolean => {
   const [key, ...rest] = keys
   if (key === undefined) return true
@@ -88,7 +83,6 @@ const isTagged = ({ isUnion, leaves, steps, structs }: Kind): boolean => {
     && structs.every((struct) => tagsOf(struct).length > 0) && new Set(tags).size === tags.length
 }
 
-/** The blocks a form draws, with the rows and the branches its draft has now. */
 export const outline = (ast: AST.AST, model: Model, options: OutlineOptions): Blocks => {
   const { drawn, order = [] } = options
   const drawable = (ast: AST.AST): boolean => !isMixed(kindOf(ast)) && options.drawable(ast)

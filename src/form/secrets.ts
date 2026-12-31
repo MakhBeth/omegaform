@@ -1,4 +1,3 @@
-/** Secrets in a form: people edit the text, and `Submitted` gives a `Redacted`. */
 import { Schema } from "effect"
 import { checkFor } from "../core/form/check.ts"
 import { hiding, opened, unwrapped } from "../core/form/secrets.ts"

@@ -1,4 +1,3 @@
-/** The same rules, on forms from the small modules. */
 import { branchInputInMatch } from "../../src/oxlint/rules/branch-input-in-match.ts"
 import { errorsBeforeButtons } from "../../src/oxlint/rules/errors-before-buttons.ts"
 import { lazyKitInRenderer } from "../../src/oxlint/rules/lazy-kit-in-renderer.ts"
@@ -26,7 +25,6 @@ const made = `const A = Form.make("A", S).pipe(Form.withMessages(Messages.englis
 const saving = `const A = Form.make("A", S).pipe(Form.withMessages(Messages.english), Form.withSave(save))`
 
 interface Around {
-  /** The top of the module. */
   readonly top?: string
   readonly parts?: string
 }

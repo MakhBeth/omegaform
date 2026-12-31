@@ -1,4 +1,3 @@
-/** Whether the values are right, for a page that shows more or less by it. */
 import { Result } from "effect"
 import type { Inside } from "./form.ts"
 import type { InView } from "./types.ts"

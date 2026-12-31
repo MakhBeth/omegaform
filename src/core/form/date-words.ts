@@ -1,4 +1,3 @@
-/** What only a date can have wrong, and the text of a date as `Date` reads it the same everywhere. */
 import { Exit, Predicate, Schema, type SchemaAST as AST, SchemaGetter, SchemaTransformation } from "effect"
 import { type DatePart, dateProblem, DateParts, hasTime, readDate, writeDate } from "../date.ts"
 import { hiddenIn, isDate } from "./draft.ts"
@@ -24,7 +23,7 @@ const passesTextOn = ({ transformation }: AST.Link): boolean => {
   return Exit.isSuccess(exit) && exit.value === sample
 }
 
-/** Whether the text is the one of `Schema.DateFromString`. One with a format of its own is its schema's. */
+/** A date with a format of its own is its schema's. */
 export const isIso = (leaf: ReadonlyArray<AST.AST>): boolean => {
   const startOf = ({ encoding }: AST.AST) =>
     encoding?.findLastIndex(({ transformation }) => transformation === SchemaTransformation.dateFromString) ?? -1
@@ -36,7 +35,6 @@ export const isIso = (leaf: ReadonlyArray<AST.AST>): boolean => {
     && leaf.every((step) => isOwn(step, "Redacted") || (step.encoding ?? []).slice(startOf(step) + 1).every(passesTextOn))
 }
 
-/** Text on a date as the text `Date` reads the same everywhere, or as half a date when the day doesn't exist. */
 export const readDay = (value: unknown, { leaves: [leaf = []] }: Kind): unknown => {
   if (!Predicate.isString(value) || !isIso(leaf)) return value
   const parts = readDate(value)
@@ -46,7 +44,7 @@ export const readDay = (value: unknown, { leaves: [leaf = []] }: Kind): unknown 
 
 const isParts = Schema.is(DateParts)
 
-/** What to show of a date. What was typed stays while it says the value: `05` isn't rewritten as `5`. */
+/** What was typed stays while it says the value: `05` isn't rewritten as `5`. */
 export const shownDate = (value: unknown, typed: unknown): DateParts => {
   if (isHalfDate(value)) return value.parts
   if (!Predicate.isString(value)) return { day: "", month: "", year: "" }

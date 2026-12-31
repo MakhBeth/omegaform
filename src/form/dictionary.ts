@@ -1,4 +1,3 @@
-/** Texts by key. */
 import type { Schema } from "effect"
 import { dual } from "effect/Function"
 import * as Pipeable from "effect/Pipeable"
@@ -8,14 +7,11 @@ import type { Spec } from "./form.ts"
 
 /** What texts that change are read from. */
 export interface Now {
-  /** The `trans` in the props of the form. */
   readonly trans: TransInput | undefined
   readonly reads: {}
 }
 
-/** Texts that change while a form is open. */
 export interface Live {
-  /** What the form takes and reads for them. */
   readonly props: Schema.Struct.Fields
   readonly reads: {}
   readonly at: (now: Now) => Trans

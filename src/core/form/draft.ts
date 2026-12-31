@@ -1,4 +1,3 @@
-/** The values of a form while people edit them. What isn't there yet comes from the schema. */
 import { Effect, Equal, Exit, Option, Predicate, Schema, SchemaAST as AST } from "effect"
 import { get, has, parentOf, remove, segments, set } from "../path.ts"
 import { endOf, fieldsOf, isOwn, type Kind, kindOf, placesAt, rowIn, tagsOf, valuesOf } from "./read.ts"
@@ -6,7 +5,6 @@ import { endOf, fieldsOf, isOwn, type Kind, kindOf, placesAt, rowIn, tagsOf, val
 type Fields = Readonly<Record<string, unknown>>
 type Building = ReadonlyArray<AST.Objects>
 
-/** What a key gets that stays out of the draft. */
 const absent: unique symbol = Symbol("absent")
 
 const holderOf = (ast: AST.AST) => Schema.Struct({ value: Schema.make<Schema.Codec<unknown, unknown>>(ast) })
@@ -17,7 +15,7 @@ const valueIn = (exit: Exit.Exit<unknown, unknown>): Fields | undefined =>
 const decodedMissing = (ast: AST.AST) =>
   kindOf(ast).optional ? valueIn(Schema.decodeUnknownExit(holderOf(ast))({})) : undefined
 
-/** The default the schema declares, on the side a form edits. One that needs a service counts as none. */
+/** A default that needs a service counts as none. */
 const declaredDefault = (ast: AST.AST): Fields | undefined => {
   const encoded = (value: unknown) => valueIn(Schema.encodeUnknownExit(holderOf(ast))(value))
   const constructed = ast.context?.constructorDefault
@@ -54,7 +52,6 @@ export const hiddenIn = (ast: AST.AST): ReadonlyArray<AST.AST> =>
     ? ast.types.filter((type) => !AST.isNull(type) && !AST.isUndefined(type))
     : []
 
-/** Also of a date that is written as text. */
 export const isDate = (ast: AST.AST): boolean =>
   hiddenIn(ast).some(isDate) || [ast, ...(ast.encoding ?? []).map(({ to }) => to)].some((step) => isOwn(step, "Date"))
 
@@ -70,7 +67,7 @@ export const fresh = (ast: AST.AST, building: Building = []): unknown => {
   return struct === undefined ? {} : building.includes(struct) ? absent : fill(ast, {}, building)
 }
 
-/** `value` with everything it lacks, at any depth. The same one when it lacks nothing. */
+/** Gives `value` itself back when it lacks nothing. */
 export const fill = (ast: AST.AST, value: unknown, building: Building = []): unknown => {
   const kind = kindOf(ast)
   const { list } = kind
@@ -130,14 +127,13 @@ export const emptied = (ast: AST.AST, draft: unknown, path: string, isChoice: bo
   return [...new Set([...places.some(isText) ? [""] : [], ...places.filter((place) => !isText(place)).map(emptyValue)])]
 }
 
-/** Picks one of several ways to say that a field is empty. A module does it: few forms have such a union. */
+/** A module does it: few forms have a union whose branches say "empty" in different ways. */
 export type Choose = (ast: AST.AST, drafts: ReadonlyArray<unknown>, path: string) => unknown
 
 const stop: Choose = (_, __, path) => {
   throw new Error(`OmegaForm: "${path}" needs Form.withUnions`)
 }
 
-/** Empties a field the way the schema says it. */
 export const empty = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean, choose = stop): unknown => {
   const values = emptied(ast, draft, path, isChoice)
   const drafts = (values.length === 0 ? [absent] : values).map((value) => {
@@ -148,7 +144,7 @@ export const empty = (ast: AST.AST, draft: unknown, path: string, isChoice: bool
   return drafts.length === 1 ? drafts[0] : choose(ast, drafts, path)
 }
 
-/** Writes a value at `path`. `""`, `null` and `undefined` empty the field. */
+/** `""`, `null` and `undefined` empty the field. */
 export const write = (ast: AST.AST, draft: unknown, path: string, value: unknown, choose?: Choose): unknown => {
   if (isNothing(value)) return empty(ast, draft, path, value === "", choose)
   const [place] = placesAt(ast, path, draft)

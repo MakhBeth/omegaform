@@ -1,4 +1,3 @@
-/** What a file does with the small modules, such as `@omega-effect/form/Input`. */
 import type { ESTree } from "@oxlint/plugins"
 import { Function, Predicate } from "effect"
 import { blockOf, calledName, descendants, isInside, memberKey, type Node, programOf, taken } from "./ast.ts"
@@ -9,7 +8,6 @@ export interface Part {
   readonly name: string
   readonly form: Node | undefined
   readonly path: Node | undefined
-  /** The nearest first, as those win. */
   readonly options: ReadonlyArray<Node>
   /** The functions of `Form` that changed a form, such as `withSave`. */
   readonly given: ReadonlyArray<string>
@@ -80,7 +78,7 @@ const partOf = (module: string, name: string): Part => ({
 const memberOf = (part: Part | undefined, key: string | undefined): Part | undefined =>
   part?.module === "AutoGen" && part.name === "withInputs" && key !== undefined ? partOf("AutoGen", key) : undefined
 
-const isPath = (node: Node): boolean =>
+export const isText = (node: Node): boolean =>
   node.type === "TemplateLiteral" || (node.type === "Literal" && Predicate.isString(node.value))
 
 const isOptions = (node: Node): boolean =>
@@ -88,7 +86,7 @@ const isOptions = (node: Node): boolean =>
   || (node.type === "Identifier" && declarationOf(node)?.declarator.init?.type === "ObjectExpression")
 
 const withArgument = (part: Part, argument: Node): Part => {
-  if (isPath(argument)) return { ...part, path: argument }
+  if (isText(argument)) return { ...part, path: argument }
   if (isOptions(argument)) return { ...part, options: [argument, ...part.options] }
   return part.form === undefined ? { ...part, form: argument } : { ...part, path: argument }
 }
@@ -160,6 +158,5 @@ export const isRenderer = (call: ESTree.CallExpression): boolean => {
   return part?.module === "Input" && part.name === "make"
 }
 
-/** The options written in a call that gives an input some. */
 export const inputOptionsIn = (call: ESTree.CallExpression): Node | undefined =>
   partAt(call.callee)?.module === "Input" ? call.arguments.findLast(({ type }) => type === "ObjectExpression") : undefined

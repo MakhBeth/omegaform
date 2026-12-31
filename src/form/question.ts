@@ -1,4 +1,3 @@
-/** The question before people leave with changes: what a form tells the `Leaving` above it. */
 import { Equal, Schema } from "effect"
 import { ask, fromSpec, type Spec, type Step } from "./form.ts"
 import { toStart } from "./reset.ts"

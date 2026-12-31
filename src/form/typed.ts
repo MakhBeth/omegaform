@@ -5,7 +5,6 @@ import type { Field } from "./input.ts"
 /** What the inputs keep that show something else than the value: the text, that people left it, and what was said. */
 export const keeps = ["typed", "left", "said"]
 
-/** What of it there is about a field. */
 export const keptOf = ({ kept }: Field) => {
   const [typed, left, said] = kept ?? []
   return { typed, isLeft: left === true, said }

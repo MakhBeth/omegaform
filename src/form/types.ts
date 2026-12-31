@@ -1,4 +1,3 @@
-/** What the parts of a form are to a page. Only types, apart from the name a form has in them. */
 import type { Types } from "effect"
 import type { Command, Component, View } from "effect/ui"
 import type { Posted } from "../core/form/posted.ts"
@@ -37,7 +36,6 @@ export type ListParts<Path extends string = string> = {
   readonly add: Replaceable<"button">
 }
 
-/** The parts of a struct that can be missing. */
 export type SectionParts = {
   /** Whether it is there. Render `root` when it is, and `add` when it isn't. */
   readonly exists: boolean
@@ -229,21 +227,23 @@ export interface InView<Name extends string, E, T> extends Fields<Name, E, T> {
   readonly root: unknown
 }
 
+export type Drawing<Name extends string, Given, A, View, R> = Component.Headless<
+  Given,
+  Event<A>,
+  View,
+  R,
+  Component.Shared.Receives<Key<Name>>,
+  Component.Shared<Name>,
+  Component.Shared.Value<Key<Name>>,
+  Component.Shared.Report<Key<Name>>
+>
+
 /**
  * A form of a `T`, edited as an `E`: a component for your view, which also says what its fields are. `Submitted` has an
  * `A`: the `T`, or what saving it answered.
  */
 export interface Form<Name extends string, T, E, A = T, R = never, Given = Props<E>> extends
-  Component.Headless<
-    Given,
-    Event<A>,
-    View<Name, T, E>,
-    R,
-    Component.Shared.Receives<Key<Name>>,
-    Component.Shared<Name>,
-    Component.Shared.Value<Key<Name>>,
-    Component.Shared.Report<Key<Name>>
-  >,
+  Drawing<Name, Given, A, View<Name, T, E>, R>,
   Fields<Name, E, T>
 {
   readonly form: Spec
@@ -253,31 +253,24 @@ interface Any {
   readonly form: Spec
 }
 
-/** The form of a type, which may not have its texts yet. */
 type Whole<F> = F extends Untold<infer Inner> ? Inner : F
 
-/** What the schema of a form makes. */
 export type ValueOf<F> = Whole<F> extends Fields<infer _Name, infer _E, infer T> ? T : never
 
-/** The starting values of a form. */
 export type InitialOf<F> = Whole<F> extends Fields<infer _Name, infer E, infer _T> ? Initial<E> : never
 
-/** What a form gives with `Submitted`. */
 export type AnswerOf<F> = Whole<F> extends Form<infer _Name, infer _T, infer _E, infer A, infer _R, infer _Props> ? A
   : never
 
-/** The form with more props. */
 export type WithProps<F extends Any, More> = F extends Untold<infer Inner extends Any> ? Untold<WithProps<Inner, More>>
   : F extends Form<infer Name, infer T, infer E, infer A, infer R, infer Props> ? Form<Name, T, E, A, R, Props & More>
   : F
 
-/** The form with one more thing it needs above it. */
 export type Needing<F, R> = [R] extends [never] ? F
   : F extends Form<infer Name, infer T, infer E, infer A, infer Before, infer Props>
     ? Form<Name, T, E, A, Before | R, Props>
   : F
 
-/** The form whose `Submitted` has what saving answered. */
 export type Saved<F extends Any, A, R> = F extends Untold<infer Inner extends Any> ? Untold<Saved<Inner, A, R>>
   : F extends Form<infer Name, infer T, infer E, infer _A, infer Before, infer Props>
     ? Form<Name, T, E, A, Before | R, Props>

@@ -1,4 +1,3 @@
-/** Writes a field from elsewhere on the page. */
 import { isNowhere } from "../core/form/row-edits.ts"
 import type { At, Path } from "../core/path.ts"
 import type { Initial } from "../core/shape.ts"

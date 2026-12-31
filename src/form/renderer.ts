@@ -1,4 +1,3 @@
-/** A renderer of your own gets everything there is to know about its field. */
 import { SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import { everyWord } from "../core/form/all.ts"
@@ -24,7 +23,6 @@ import { numericOf } from "./numeric.ts"
 import { leavingFirst } from "./press.ts"
 import { unions } from "./unions.ts"
 
-/** The three names of the inputs of a date. */
 const datesOf = ({ text }: Field): DateParts => ({
   day: text("form.day") ?? "day",
   month: text("form.month") ?? "month",
@@ -33,7 +31,7 @@ const datesOf = ({ text }: Field): DateParts => ({
 
 const isNumeric = ({ kind }: Field) => kind?.leaves.slice(0, 1).some((leaf) => AST.isNumber(endOf(leaf))) === true
 
-/** What the schema says about a field. About a choice of branch, that is what the union around it says. */
+/** About a choice of branch, that is what the union around it says. */
 export const metaAt = (form: Spec, model: Model, path: string): FieldMeta | undefined => {
   const [place] = placesAt(form.ast, path, model.draft)
   const meta = place && metaOf(place)
@@ -89,7 +87,6 @@ export const drawnWhole = (kindName: string, renderer: AnyRenderer): Draw => {
   }
 }
 
-/** What the values of any input need. */
 export const brings: Brings = (form, from, page) =>
   leavingFirst(days(unions(items(form, from, page)), from, page))
 

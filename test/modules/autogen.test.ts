@@ -23,7 +23,6 @@ const own = AutoGen.withInputs({
   radio: Input.select
 })
 
-// Before any form is on a page.
 const title = AutoGen.input("title", { label: "Name of the team" })
 const ownTitle = own.input("title", { label: "Name of the team" })
 

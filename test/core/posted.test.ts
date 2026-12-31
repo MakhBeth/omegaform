@@ -23,7 +23,6 @@ type Result<S> =
 interface Subject<S> {
   readonly read: (form: Reading, data: PostedEntries, options?: { readonly initial?: unknown }) => Result<S>
   readonly draftIn: (read: Result<S>) => unknown
-  /** The keys of the rows in each list at the root. */
   readonly keysIn: (read: Result<S>) => unknown
   readonly issuesIn: (read: Result<S>) => ReadonlyArray<ValidationIssue>
 }

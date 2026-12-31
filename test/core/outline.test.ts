@@ -37,7 +37,6 @@ export interface Options extends Selection {
 
 interface Subject {
   readonly blocksOf: (schema: Schema.Top, options?: Options) => ReadonlyArray<Block>
-  /** Whether each name of a schema stays off the page. */
   readonly leftOut: (schema: Schema.Top, selection: Selection, names: ReadonlyArray<string>) => ReadonlyArray<boolean>
 }
 

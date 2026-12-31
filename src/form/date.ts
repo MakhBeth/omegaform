@@ -1,4 +1,3 @@
-/** A date in three parts. One that is incomplete or doesn't exist stays as typed, and the schema refuses it. */
 import { dateParts, dateWords, shownDate } from "../core/form/date-words.ts"
 import { wholeDays } from "../core/form/days.ts"
 import { HalfDate, withoutHalf } from "../core/form/half.ts"

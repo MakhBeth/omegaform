@@ -1,4 +1,3 @@
-/** Fields that nobody can see and nobody gave a value: what is in them, the form made up. */
 import { Equal, SchemaAST as AST } from "effect"
 import { child, contains, get, has, isIndex, nameOf, segments } from "../path.ts"
 import { isDate, isNothing, structOf } from "./draft.ts"
@@ -13,7 +12,6 @@ const isMadeUp = ({ leaves: [leaf = []], list }: Kind, value: unknown): boolean 
   return (value === "" && AST.isString(end) && !leaf.some(isDate)) || (value === false && AST.isBoolean(end))
 }
 
-/** The fields whose name `isOut` picks, with a value the form made up. */
 export const madeUpIn = (
   root: AST.AST,
   draft: unknown,
@@ -41,7 +39,6 @@ export const madeUpIn = (
   return visit(root, draft, "", false)
 }
 
-/** Where a row was at the start. A new one was nowhere. */
 const atStart = (model: Model, path: string): string =>
   segments(path).reduce(({ before, now }, key) => {
     const { from, keys } = keysOf(model, now)
@@ -49,13 +46,12 @@ const atStart = (model: Model, path: string): string =>
     return { now: child(now, key), before: child(before, String(row === undefined ? key : from?.indexOf(row) ?? row)) }
   }, { now: "", before: "" }).before
 
-/** Remembers what was emptied: what comes back there starts its fields again. */
+/** What comes back there starts its fields again. */
 export const remembering = (settle: Rules["settle"]): Rules["settle"] & {} => (ast, model, next, path) => {
   const { at, draft } = settle?.(ast, model, next, path) ?? { at: model.at, draft: next }
   return isNothing(get(draft, path)) ? { draft, at: { ...at, gone: { ...at["gone"], [path]: true } } } : { at, draft }
 }
 
-/** Whether somebody gave the value at `path`: the page in `initial`, people, or a save before. */
 export const isGiven = ({ at, baseline, draft, ...model }: Model, initial: unknown, path: string): boolean => {
   if (model.edited.includes(path)) return true
   if (model.edited.some((one) => contains(one, path) && one in (at["gone"] ?? {}))) return false

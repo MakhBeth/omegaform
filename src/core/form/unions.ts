@@ -6,7 +6,7 @@ import { type Choose, emptied, empty, isNothing } from "./draft.ts"
 import type { Rules } from "./model.ts"
 import { answerOf, kindAt, tagsOf } from "./read.ts"
 
-/** How much a schema has against a value. What is about its kind, and not a check it fails, counts a bit more. */
+/** What is about its kind, and not a check it fails, counts a bit more. */
 const costOf = (issue: SchemaIssue.Issue): number => {
   if ("issue" in issue) return costOf(issue.issue)
   if (!("issues" in issue) || issue.issues.length === 0) return Predicate.isTagged(issue, "InvalidValue") ? 1 : 1.001
@@ -19,7 +19,6 @@ const costIn = (ast: AST.AST, draft: unknown): number => {
   return answer === undefined ? Number.NaN : Result.isFailure(answer) ? costOf(answer.failure.issue) : 0
 }
 
-/** The first way the schema accepts, or the one it has least against. */
 export const choose: Choose = (ast, drafts) => {
   const costs = drafts.map((draft) => costIn(ast, draft))
   return drafts[costs.indexOf(Math.min(...costs))] ?? drafts[0]
@@ -43,6 +42,6 @@ export const tagging = <T>(ast: AST.AST, check: Check<T>): Check<T> => (draft, i
     all.map((found): Found => {
       const kind = Predicate.isTagged(found.issues.at(-1), "AnyOf") ? kindAt(ast, found.path, draft) : undefined
       const isTag = kind?.isUnion === true && kind.leaves.length === 0
-        && kind.structs.some((struct) => tagsOf(struct).length > 0)
+        && kind.structs.flatMap(tagsOf).length > 0
       return isTag ? { ...found, path: child(found.path, "_tag") } : found
     }))

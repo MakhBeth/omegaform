@@ -23,7 +23,6 @@ const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
 
 const form = <T, E>(schema: Schema.Codec<T, E>) => ({
-  /** Where an error shows. */
   paths: (state: State) => shown(schema, state),
   start: (initial?: unknown) => init(schema, initial),
   change: (state: State, path: string, value: unknown) => change(schema, state, path, value),

@@ -1,4 +1,3 @@
-/** A form that leaves out the rows nobody filled in when it is submitted. */
 import { Predicate, Result } from "effect"
 import { dual } from "effect/Function"
 import { type BlankRows, type Filled, keepOnly, onPage, withoutBlank } from "../core/form/blank.ts"

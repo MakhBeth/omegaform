@@ -1,4 +1,3 @@
-/** Texts that change while a form is open: from a provider of the app, and from the props of the form. */
 import { Equal, Schema } from "effect"
 import type { Component } from "effect/ui"
 import { resolveTrans, type TransInput } from "../core/trans.ts"
@@ -8,7 +7,6 @@ import { telling } from "./messages.ts"
 
 const none: TransInput = {}
 
-/** The texts of a form as they are now. */
 const tell: Live["tell"] = (form, { live, "~OmegaForm/Messages": trans }) => {
   const base = telling(form, trans)
   if (live === undefined) return base

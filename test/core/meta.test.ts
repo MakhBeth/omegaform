@@ -13,7 +13,6 @@ type Node = Readonly<Record<string, unknown>>
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
-/** What a form knows about the place at `path`. */
 const at = (schema: Schema.Top, path: string, draft?: unknown): Node | undefined => {
   const { form } = withSecrets(Form.fromSpec(Form.make("Example", schema as Schema.Codec<unknown, unknown>).form))
   const [place] = placesAt(form.ast, path, draft)
@@ -258,7 +257,7 @@ describe("fields", () => {
 })
 
 describe("secrets around unions", () => {
-  it("count as optional when the value inside is", () => {
+  it("tells an optional secret from an optional value inside a secret", () => {
     const schema = Schema.Struct({
       inside: Schema.Redacted(Schema.NullOr(Schema.String)),
       both: Schema.NullOr(Schema.Redacted(Schema.NullOr(Schema.String))),
@@ -267,8 +266,8 @@ describe("secrets around unions", () => {
       pin: Schema.NullOr(Schema.Redacted(Schema.Literals(["1", "2"])))
     })
     const secret = {}
-    expectAt(schema, "other", { type: "string", secret, nullable: "undefined" })
-    expectAt(schema, "inside", { type: "string", secret, nullable: "null" })
+    expectAt(schema, "other", { type: "string", secret, nullable: "null" })
+    expectAt(schema, "inside", { type: "string", secret, nullable: false })
     expectAt(schema, "both", { type: "string", secret, nullable: "null" })
     expectAt(schema, "raw", { type: "string", secret: {}, nullable: "null" })
     expectAt(schema, "pin", { type: "select", options: ["1", "2"], secret, nullable: "null" })

@@ -1,4 +1,3 @@
-/** What is wrong at a path, in no language: the key of a text and its params, or what the schema itself says. */
 import { Predicate, SchemaAST as AST, type SchemaIssue } from "effect"
 import { get } from "../path.ts"
 import { isErrorKey, type Params } from "../trans.ts"
@@ -6,7 +5,7 @@ import type { Found } from "./check.ts"
 import { kindAt } from "./read.ts"
 import { type Facts, lengthIn, type Said, say, type Words } from "./words.ts"
 
-/** What the schema says where an issue is. The issues that only lead to one inside say nothing. */
+/** The issues that only lead to one inside say nothing. */
 const annotationsOf = (issue: SchemaIssue.Issue): unknown =>
   "filter" in issue
     ? issue.filter.annotations
@@ -14,7 +13,7 @@ const annotationsOf = (issue: SchemaIssue.Issue): unknown =>
       ? undefined
       : get(issue, "annotations") ?? get(issue, "ast.annotations")
 
-/** A message the schema writes, the outermost first. The text a filter returns has its `key` on the filter. */
+/** The text a filter returns has its `key` on the filter. */
 const written = (issues: ReadonlyArray<SchemaIssue.Issue>): Said | undefined => {
   let around: unknown
   for (const issue of issues) {
@@ -45,7 +44,6 @@ const otherwise = ({ last }: Facts): Said => {
   return say(isEmpty ? "validation.empty" : "validation.not_a_valid")
 }
 
-/** What is wrong at a path, in no language. */
 export const issueOf = ({ held, isSecret, issues, path, said }: Found, ast: AST.AST, draft: unknown, read?: Words["read"]): Said => {
   const facts: Facts = {
     last: issues.at(-1),

@@ -1,4 +1,3 @@
-// What a submit hands out and what the page can tell about it, in a form of modules and in `OmegaForm`.
 import { inspect } from "node:util"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Layer, Logger, Redacted, Result, Schema } from "effect"

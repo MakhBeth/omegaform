@@ -7,8 +7,6 @@ import { Locator, TestHost } from "effect/ui/testing"
 import * as Input from "../../src/Input.ts"
 import { make } from "./forms.ts"
 
-// The three ways to call an input, for any form.
-
 const Supplier = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(2)),
   email: Schema.String.check(Schema.isMinLength(2)),
@@ -26,7 +24,6 @@ const rating = Input.make<number>((h, field) =>
   )
 )
 
-// At the top of the module, before any form is on a page.
 const text = Input.text(SupplierForm, { validateOnBlur: true, attrs: { class: "wide", "data-from": "first" } })
 const requiredText = Input.withDefaults(text, { required: true, attrs: { "data-from": "second" } })
 const score = rating(SupplierForm)
@@ -34,7 +31,6 @@ const email = Input.email("email", { label: "E-mail" })
 
 const Clicked = UiSchema.TaggedEnum({ Clicked: {} })
 
-/** A component of its own, further down than the view of the form. */
 const Deeper = Html.component({ name: "Deeper", model: Schema.Null, message: Clicked }).make({
   init: () => null,
   update: ($) => $.model,

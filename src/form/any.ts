@@ -1,4 +1,3 @@
-/** An input that looks at the schema to choose how a field is drawn, or at the name of a kind. */
 import { SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import type { FieldMeta } from "../core/meta.ts"
@@ -19,13 +18,12 @@ import { branching, isNeeded } from "./branch.ts"
 import { checkboxKit } from "./checkbox.ts"
 import { choiceKit } from "./choice.ts"
 import { dateKit } from "./date.ts"
-import { emailKit } from "./email.ts"
 import type { Model, Spec } from "./form.ts"
 import { type Draw, type Field, type Kit, type Mark, passwordKit, textKit } from "./input.ts"
 import { numberKit } from "./number.ts"
 import { rangeKit } from "./range.ts"
 import { around, brings, drawnWhole, metaAt } from "./renderer.ts"
-import { colorKit, searchKit, telKit, textareaKit, urlKit } from "./texts.ts"
+import { colorKit, emailKit, searchKit, telKit, textareaKit, urlKit } from "./texts.ts"
 import { timeKit } from "./time.ts"
 import { keeps } from "./typed.ts"
 
@@ -39,7 +37,6 @@ const sizeOf = (kind: Kind | undefined): string | undefined => {
 const sized = (draw: Draw): Draw => (h, field) =>
   draw(h, { ...field, control: (builder) => field.control(builder.attrs({ size: sizeOf(field.kind) })) })
 
-/** The choices of the built-in ones, which know nothing of what else an app may ask. */
 const choosing = (renderer: AnyRenderer): Draw => (h, field) => {
   const [,, ...more] = field.more ?? []
   return choiceKit(renderer).draw(h, { ...field, ...branching(field), more })
@@ -78,7 +75,6 @@ const builtins = (): Readonly<Record<keyof Builtins, Draw>> => ({
 /** Text with a format of its own is text, and nobody can write a `Date` itself. */
 const dates = { iso: "date", string: "string", Date: "unknown" } as const
 
-/** The kind that draws a field when nobody gives one. */
 const chosenOf = (kind: Kind | undefined, meta: FieldMeta | undefined): keyof Builtins => {
   if (meta === undefined) {
     const [row] = kind?.list?.rest ?? []
@@ -102,7 +98,6 @@ export const chosenAt = (form: Spec, model: Model, path: string) => {
   return meta?.type === "date" && meta.encoded !== "iso" ? "unknown" : chosenOf(place && kindOf(place), meta)
 }
 
-/** Whether one input can draw all of it. */
 export const isDrawable = memoize((ast: AST.AST): boolean => chosenOf(kindOf(ast), metaOf(ast)) !== "unknown")
 
 /** What a post has to say of these kinds, also when an app draws them itself. */

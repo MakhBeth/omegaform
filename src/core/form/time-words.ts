@@ -1,4 +1,3 @@
-/** What only a time can have wrong. */
 import { Schema } from "effect"
 import { HalfTime } from "./half.ts"
 import { say, type Words } from "./words.ts"

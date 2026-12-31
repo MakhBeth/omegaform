@@ -1,3 +1,4 @@
+import type { Attrs } from "../form/attrs.ts"
 import { type Redacted, Schema } from "effect"
 import { UiSchema, type View } from "effect/ui"
 import type { Html } from "effect/ui/html"
@@ -16,7 +17,6 @@ export const InputMessage = UiSchema.TaggedEnum({
 })
 export type InputMessage = typeof InputMessage.Type
 export type Drawn = View.Content<InputMessage>
-export type Attrs = Readonly<Record<string, string | undefined>>
 
 type InputType =
   | "text"

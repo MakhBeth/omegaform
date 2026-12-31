@@ -1,4 +1,3 @@
-/** What the browser posts when it submits a form by itself, read with the schema and the check of that form. */
 import { Array as Arr, Equal, Match, Predicate, Result, Schema, type SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import { type DateParts, readDate, writeDate } from "../date.ts"
@@ -27,7 +26,6 @@ import { choose, tagging } from "./unions.ts"
  */
 export interface Posted {
   readonly draft: unknown
-  /** What the page was drawn with. */
   readonly baseline: unknown
   readonly errors: ReadonlyArray<ValidationIssue>
   /**
@@ -46,7 +44,6 @@ export type Read<T> =
 /** A `FormData` or a `URLSearchParams`. */
 export type PostedEntries = Iterable<readonly [name: string, value: string | File]>
 
-/** What it asks the form that was posted. */
 export interface Asked extends Pick<Rules, "ast" | "check"> {
   readonly open?: <V>(initial: V) => V
   readonly filled?: (draft: unknown) => Filled
@@ -79,7 +76,7 @@ const sentIn = (entries: PostedEntries): Sent => {
   return root
 }
 
-/** A part of the schema. `leaf` is there when one input edits all of it. */
+/** `leaf` is there when one input edits all of it. */
 interface Place {
   readonly ast: AST.AST
   readonly kind: Kind
@@ -96,7 +93,7 @@ const tagIn = memoize(({ kind: { structs } }: Place): { readonly tag: Place | un
   return { tag: tag && withOptions(placeOf(tag), structs.flatMap(tagsOf)) }
 })
 
-/** The field `key` of a part that holds `held`. A field of several branches offers what each of them does. */
+/** A field of several branches offers what each of them does. */
 const placeIn = (place: Place, key: string, held: unknown): Place | undefined => {
   if (key === "_tag" && place.kind.isUnion) return tagIn(place).tag
   const all = placesAt(place.ast, key, held).map(placeOf)
@@ -111,7 +108,6 @@ const rowOf = ({ kind: { list } }: Place): FieldMeta | undefined => {
   return row && placeOf(row).leaf
 }
 
-/** What a union takes that isn't one of its structs, such as a text. */
 const otherOf = ({ ast, kind }: Place): FieldMeta | undefined =>
   kind.isUnion && kind.leaves.length > 0 ? leafOf(ast) : undefined
 
@@ -197,7 +193,7 @@ const readItems = (item: FieldMeta, held: unknown, values: ReadonlyArray<string 
   return items.length === 0 ? undefined : [...chosen]
 }
 
-/** The field `key` of a part, without the rows after the next one: nobody drew those. */
+/** Without the rows after the next one: nobody drew those. */
 const fieldAt = (place: Place, held: unknown, key: string): Place | undefined => {
   const { list } = place.kind
   const isFar = list !== undefined
@@ -205,7 +201,7 @@ const fieldAt = (place: Place, held: unknown, key: string): Place | undefined =>
   return isFar ? undefined : placeIn(place, key, held)
 }
 
-/** Whether the page drew a part, which holds `held`: the post has its name, also with nothing in it. */
+/** The post has the name of a part the page drew, also with nothing in it. */
 const isAnswered = (place: Place, held: unknown, sent: Sent): boolean => {
   const { leaf } = place
   const { inside, values } = sent
@@ -219,7 +215,6 @@ const isAnswered = (place: Place, held: unknown, sent: Sent): boolean => {
   })
 }
 
-/** Whether people wrote or chose something in a part, or in a field inside it. */
 const hasContent = (place: Place, sent: Sent): boolean => {
   if (sent.values.some((value) => isFile(value) ? !isNoFile(value) : value !== "")) return true
   if (place.leaf !== undefined) {
@@ -326,7 +321,6 @@ interface Kept {
 const takesText = (leaf: FieldMeta, value: unknown) =>
   !Predicate.isString(value) || Schema.is(Schema.toEncoded(Schema.make(leaf.ast)))(value)
 
-/** Whether an input can draw it, as what people wrote or as what it holds. */
 const fits = (leaf: FieldMeta, value: unknown): boolean => {
   if (leaf.type === "unknown") return takesText(leaf, value)
   if (leaf.type === "select") return leaf.options.some((option) => option === value)
@@ -383,7 +377,6 @@ const isAlwaysSent = (ast: AST.AST) => {
   return place.kind.list === undefined || row?.type === "select" || row?.type === "boolean"
 }
 
-/** Every error of a draft, on the paths of the page. */
 export const errorsOf = <T>({ ast, check }: Rules & { readonly check: Rules["check"] }, draft: unknown) =>
   // SAFETY: the check of a form gives what its schema makes.
   Result.mapError(

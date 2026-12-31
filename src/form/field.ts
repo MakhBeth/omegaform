@@ -1,4 +1,3 @@
-/** The parts of a text field you draw yourself, and the branch a union is on. */
 import { Predicate } from "effect"
 import { isRequired, kindAt, kindOf, placesAt, tagsOf } from "../core/form/read.ts"
 import { type At, child, get, type Path } from "../core/path.ts"

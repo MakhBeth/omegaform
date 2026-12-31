@@ -1,4 +1,3 @@
-/** Another branch of a union keeps the fields it can hold, and starts the rest again. */
 import { Predicate, SchemaAST as AST } from "effect"
 import { child, get, has, parentOf, remove, segments, set } from "../path.ts"
 import { dayIn } from "./days.ts"
@@ -23,7 +22,7 @@ const holdsLeaf = (leaf: ReadonlyArray<AST.AST>, value: unknown, wasText: () => 
   return Predicate.isString(value) || Predicate.isTagged(value, "PendingTime") || (Predicate.isTagged(value, "PendingDate") && wasText())
 }
 
-/** Whether the whole of `value` fits the schema. The fields it lacks don't count. */
+/** The fields `value` lacks don't count. */
 export const holds = (ast: AST.AST, value: unknown, path: string, wasText: WasText): boolean => {
   const kind = kindOf(ast)
   const { leaves, list, nothing, structs } = kind
@@ -63,12 +62,10 @@ const isLeaf = (kind: Kind | undefined, is: (leaf: ReadonlyArray<AST.AST>) => bo
   kind?.leaves.slice(0, 1).some(is) === true
 const isDay = (kind: Kind | undefined) => isLeaf(kind, (leaf) => leaf.some(isDate))
 
-/** Writes the `_tag` at `path`, and refits the union around it. */
 export const writeBranch = (ast: AST.AST, before: unknown, path: string, value: unknown): unknown => {
   const union = parentOf(path)
   const kind = kindAt(ast, union, before)
   const isNothing = value === undefined || value === null
-  // No branch, in a union that can do without one.
   if (isNothing && kind?.isUnion === true && (kind.optional || kind.nothing.length > 0)) {
     return write(ast, before, union, undefined, choose)
   }

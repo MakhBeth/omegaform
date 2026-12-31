@@ -1,4 +1,3 @@
-/** What only a list of rows can have wrong: how many there are. */
 import { Predicate } from "effect"
 import { lengthIn, say, type Words } from "./words.ts"
 

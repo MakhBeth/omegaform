@@ -1,4 +1,3 @@
-/** Secrets. People edit the text, the schema makes a `Redacted` of it, and nothing says what is in there. */
 import { Predicate, Redacted, Result, Schema, SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import { get, segments, set } from "../path.ts"
@@ -12,20 +11,24 @@ export const labelOf = (ast: AST.AST): string | undefined => {
   return Predicate.isString(label) ? label : undefined
 }
 
+/** Inside a `Schema.Redacted`, `null` and `undefined` aren't the empty value of the field: that is `""`. */
+const closed = (ast: AST.AST): AST.AST => {
+  if (AST.isNull(ast) || AST.isUndefined(ast)) return Schema.declare(Schema.is(Schema.make(ast))).ast
+  return AST.isUnion(ast) && ast.encoding === undefined ? within(ast, closed) : ast
+}
+
 /** `Schema.Redacted` takes a value that is wrapped already. This one wraps it, as `Schema.RedactedFromValue` does. */
-const wrapping = (ast: AST.Declaration, inside: AST.AST): AST.AST => {
-  const { annotations = {}, checks, context } = ast
-  const from = Schema.RedactedFromValue(Schema.make<Any>(opened(inside)), { label: labelOf(ast) })
-  const checked = Schema.make<typeof from>((checks === undefined ? from : from.check(...checks)).ast)
+const wrapping = (ast: AST.Declaration): AST.AST => {
+  const { annotations, checks, context, typeParameters: [inside = AST.never] } = ast
+  const from = Schema.RedactedFromValue(Schema.make<Any>(closed(opened(inside))), { label: labelOf(ast) })
+  const checked = checks === undefined ? from : from.check(...checks)
   // SAFETY: what the key says was said about this value.
   const named = checked.annotate({ ...annotations }).annotateKey({ ...context?.annotations } as {})
   const made = context?.constructorDefault
-  // SAFETY: the default was made for this schema, whose type stays the same.
-  const whole = made === undefined ? named : named.pipe(Schema.withConstructorDefault(made as never))
+  const whole = made === undefined ? named : Schema.withConstructorDefault(made)(named)
   return AST.isOptional(ast) ? Schema.optionalKey(whole).ast : whole.ast
 }
 
-/** The schema whose encoded side has the values of its secrets, as people edit them. */
 export const opened: (ast: AST.AST) => AST.AST = memoize((ast) => {
   const links = ast.encoding ?? []
   const last = links.at(-1)
@@ -38,32 +41,34 @@ export const opened: (ast: AST.AST) => AST.AST = memoize((ast) => {
       AST.toType(ast)
     )
   }
-  const [inside] = isOwn(ast, "Redacted") ? ast.typeParameters : []
-  if (isOwn(ast, "Redacted") && inside !== undefined) return wrapping(ast, inside)
-  return within(ast)
+  return isOwn(ast, "Redacted") ? wrapping(ast) : within(ast, opened)
 })
 
-/** The same schema when it has no secret, so what is remembered about it stays. */
-const within = (ast: AST.AST): AST.AST => {
+const isSame = (before: ReadonlyArray<AST.AST>, after: ReadonlyArray<AST.AST>) =>
+  before.every((type, index) => type === after[index])
+
+/** Gives `ast` itself back when nothing in it changes, so what is remembered about it stays. */
+const within = (ast: AST.AST, change: (ast: AST.AST) => AST.AST): AST.AST => {
   const { annotations, checks, context } = ast
   const rest = [annotations, checks, undefined, context] as const
-  if (AST.isSuspend(ast)) return new AST.Suspend(() => opened(ast.thunk()), ...rest)
+  if (AST.isSuspend(ast)) return new AST.Suspend(() => change(ast.thunk()), ...rest)
   if (AST.isUnion(ast)) {
-    const types = ast.types.map(opened)
-    return types.every((type, index) => type === ast.types[index]) ? ast : new AST.Union(types, ast.options, ...rest)
+    const types = ast.types.map(change)
+    return isSame(ast.types, types) ? ast : new AST.Union(types, ast.options, ...rest)
   }
   if (AST.isArrays(ast)) {
-    const [elements, more] = [ast.elements.map(opened), ast.rest.map(opened)]
-    const isSame = [...elements, ...more].every((type, index) => type === [...ast.elements, ...ast.rest][index])
-    return isSame ? ast : new AST.Arrays(ast.isMutable, elements, more, ...rest)
+    const [elements, more] = [ast.elements.map(change), ast.rest.map(change)]
+    return isSame(ast.elements, elements) && isSame(ast.rest, more)
+      ? ast
+      : new AST.Arrays(ast.isMutable, elements, more, ...rest)
   }
   if (!AST.isObjects(ast)) return ast
-  const fields = ast.propertySignatures.map(({ name, type }) => new AST.PropertySignature(name, opened(type)))
-  const isSame = fields.every(({ type }, index) => type === ast.propertySignatures[index]?.type)
-  return isSame ? ast : new AST.Objects(fields, ast.indexSignatures, ...rest)
+  const fields = ast.propertySignatures.map(({ name, type }) => new AST.PropertySignature(name, change(type)))
+  return fields.every(({ type }, index) => type === ast.propertySignatures[index]?.type)
+    ? ast
+    : new AST.Objects(fields, ast.indexSignatures, ...rest)
 }
 
-/** `value` with the text of each secret in place of its `Redacted`. */
 export const unwrapped = (value: unknown): unknown => {
   if (Redacted.isRedacted(value)) return unwrapped(Redacted.value(value))
   const isPlain = Array.isArray(value)
@@ -75,7 +80,6 @@ export const unwrapped = (value: unknown): unknown => {
   }, value)
 }
 
-/** Whether a value, once decoded, is a secret. */
 export const hides = memoize((ast: AST.AST): boolean =>
   isOwn(ast, "Redacted")
   || (ast.encoding ?? []).some(({ to }) => hides(to))

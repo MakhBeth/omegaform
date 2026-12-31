@@ -7,7 +7,7 @@ export const startsIn = ({ at }: Model): number => Number(at["starts"]?.[""] ?? 
 /** Where the values it starts from come from. Without it, from the page. */
 export type Origin = "empty" | "saved"
 
-/** A form that starts again from `draft`. What is being saved goes on. */
+/** What is being saved goes on. */
 export const again = (
   model: Model,
   draft: unknown,

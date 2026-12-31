@@ -23,7 +23,6 @@ export const pendingDate = (parts: typeof HalfDate.Type["parts"]) => HalfDate.ma
 
 type AnySchema = Schema.Top
 
-/** The state of a form, with what the page gave it. */
 export interface State extends Model {
   readonly initial: unknown
 }
@@ -54,7 +53,6 @@ export const init = (schema: AnySchema, initial?: unknown): State => {
   return { ...form.begin({ initial }, form), initial }
 }
 
-/** What a control does with a new value, and when people leave it. */
 const controlAt = (path: string) => {
   const own = branching({ path, target: path } as Parameters<typeof branching>[0])
   return {
@@ -85,7 +83,6 @@ export const rows = (state: State, list: string) =>
     path: child(list, String(index))
   }))
 
-/** The path an input in a row has, with the key of each row. */
 export const rowPath = (state: State, path: string): string =>
   segments(path).reduce(({ made, now }, segment) => {
     const key = isIndex(segment) ? keysOf(state, now).keys[Number(segment)] : undefined
@@ -97,13 +94,11 @@ export const indexPath = (state: State, path: string): string | undefined => pat
 export const reset = (state: State): State => after(state, toStart(state, undefined, undefined as never).model)
 export const clear = (schema: AnySchema, state: State): State => run(schema, state, { step: toEmpty, value: undefined })
 
-/** A submit of values that are right. */
 export const submit = (schema: AnySchema, state: State): State => {
   const form = checking(schema)
   return after(state, form.submit(state, undefined, { ...form, check: Result.succeed }).model)
 }
 
-/** A submit, and the value it hands out. */
 export const trySubmit = (schema: AnySchema, state: State) => {
   const form = checking(schema)
   const { model, submitted } = form.submit(state, undefined, form)
@@ -112,13 +107,11 @@ export const trySubmit = (schema: AnySchema, state: State) => {
 
 const pathsOf = (found: ReadonlyArray<Found>) => [...new Set(found.map(({ path }) => path))]
 
-/** Where an error shows. */
 export const shown = (schema: AnySchema, state: State): ReadonlyArray<string> => {
   const form = checking(schema)
   return pathsOf(form.found(state, form))
 }
 
-/** Where an error shows once the server refused these. */
 export const refused = (schema: AnySchema, state: State, paths: ReadonlyArray<string>): ReadonlyArray<string> => {
   const { form } = whole(schema)
   const said = Object.fromEntries(paths.map((path) => [path, [{ path, message: "refused" }]]))

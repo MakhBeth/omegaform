@@ -1,4 +1,3 @@
-/** What a control for numbers shows: its limits, and the texts around it. */
 import { numbersOf } from "../core/form/limits.ts"
 import { limitsOf } from "../core/number.ts"
 import type { NumberOptions, Numeric } from "../ui/renderer.ts"

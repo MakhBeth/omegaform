@@ -1,4 +1,3 @@
-/** What only an email address can have wrong. */
 import { Predicate } from "effect"
 import { noteOf } from "./read.ts"
 import { lengthIn, say, type Words } from "./words.ts"

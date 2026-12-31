@@ -3,8 +3,6 @@ import { Result, Schema } from "effect"
 import { core } from "./core.ts"
 import { change, init, removeRow, rows } from "./page.ts"
 
-/** What an emptied field holds, for any core. */
-
 const { clear, issuesFor, write } = core
 
 type AnySchema = Schema.Codec<unknown, unknown>

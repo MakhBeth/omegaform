@@ -1,4 +1,3 @@
-/** How a form looks: the classes of its parts, and what is around each control. */
 import { dual } from "effect/Function"
 import type { Wrapper } from "../ui/renderer.ts"
 import { type Classes, replaceable } from "./classes.ts"

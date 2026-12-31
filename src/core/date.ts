@@ -6,7 +6,7 @@ export const DateParts = Schema.Struct({ day: Schema.String, month: Schema.Strin
 export type DateParts = typeof DateParts.Type
 export type DatePart = keyof DateParts
 
-export interface DateProblem {
+interface DateProblem {
   readonly key: "validation.date.missing" | "validation.date.day" | "validation.date.month" | "validation.date.year"
   readonly params?: Params
   /** The parts to fix. */

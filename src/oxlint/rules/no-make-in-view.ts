@@ -1,7 +1,6 @@
 import type { ESTree, Rule } from "@oxlint/plugins"
-import { Predicate } from "effect"
 import { ancestors, calledName, callsIn, chainStart, effectImports, isFunction, type Node, property } from "../ast.ts"
-import { partAt } from "../modules.ts"
+import { isText, partAt } from "../modules.ts"
 
 export const noMakeInView: Rule = {
   meta: {
@@ -39,9 +38,6 @@ const madeIn = (call: ESTree.CallExpression): boolean =>
       return part?.module === "Form" && part.name === "make"
     })
   )
-
-const isText = (node: Node): boolean =>
-  node.type === "TemplateLiteral" || (node.type === "Literal" && Predicate.isString(node.value))
 
 const isView = (node: Node): boolean => {
   if (!isFunction(node)) return false

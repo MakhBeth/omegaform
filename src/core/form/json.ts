@@ -1,4 +1,3 @@
-/** The state of a form as JSON, so the browser goes on from what the server drew. */
 import { Predicate, Schema, SchemaTransformation } from "effect"
 import { child } from "../path.ts"
 
@@ -31,7 +30,6 @@ const fromJson = (json: unknown): unknown => {
   return text === "" ? undefined : text.startsWith("n") ? BigInt(text.slice(1)) : new Date(text)
 }
 
-/** Any state of plain values. */
 export const plain = <T>() =>
   Schema.declare((_): _ is T => true, {
     toCodecJson: () =>

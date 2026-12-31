@@ -1,11 +1,9 @@
-/** The rows of a list keep their key when others go, and what the form keeps by path moves along with them. */
 import { Array as Arr, Predicate, type SchemaAST as AST } from "effect"
 import { child, contains, get, has, isIndex, segments } from "../path.ts"
 import type { Find, Model } from "./model.ts"
 import { kindAt } from "./read.ts"
 
-/** The keys of the rows in a list, which stay with their row when others go. */
-export interface Keys {
+interface Keys {
   readonly keys: ReadonlyArray<number>
   readonly next: number
   /** Those of the rows the form started from. Without it, a key is the index the row had. */
@@ -46,7 +44,6 @@ const listsIn = (value: unknown, path = ""): ReadonlyArray<string> => [
 ]
 
 export interface Changed {
-  /** Where something changed. Without it, anywhere. */
   readonly around?: string
   readonly isSame?: (now: unknown, then: unknown) => boolean
 }
@@ -69,7 +66,15 @@ export const rekeyed = (
     return keep(model, list, { keys, next: held.next + count, from: keys })
   }, after)
 
-/** Moves everything the form keeps by path, now that the row at `index` is out of `list`. */
+/** What the modules keep by path, with each path moved, or left out. */
+export const moveKept = (at: Model["at"], moved: (path: string) => ReadonlyArray<string>): Model["at"] =>
+  Object.fromEntries(
+    Object.entries(at).map(([name, held]) => [
+      name,
+      Object.fromEntries(Object.entries(held).flatMap(([path, value]) => moved(path).map((to) => [to, value])))
+    ])
+  )
+
 export const without = (model: Model, list: string, index: number): Model => {
   const moved = (path: string): ReadonlyArray<string> => {
     if (path === list || !contains(list, path)) return [path]
@@ -78,16 +83,10 @@ export const without = (model: Model, list: string, index: number): Model => {
     return [[...segments(list), Number(row) > index ? Number(row) - 1 : row, ...inside].join(".")]
   }
   const { keys, ...held } = keysOf(model, list)
-  const at = Object.fromEntries(
-    Object.entries(model.at).map(([name, held]) => [
-      name,
-      Object.fromEntries(Object.entries(held).flatMap(([path, value]) => moved(path).map((to) => [to, value])))
-    ])
-  )
   return keep(
     {
       ...model,
-      at,
+      at: moveKept(model.at, moved),
       edited: model.edited.flatMap(moved),
       shown: model.shown.flatMap(moved)
     },
@@ -104,7 +103,6 @@ export const rowNumbers = (ast: AST.AST, draft: unknown, path: string): string =
   ).join(".")
 }
 
-/** The last row taken out. */
 export interface Removed {
   /** The state it was said in. An edit and a submit change these, and then it is old news. */
   readonly draft: unknown
@@ -117,7 +115,6 @@ export interface Removed {
 // SAFETY: only the rows write here.
 export const removedIn = ({ at }: Model) => at["removed"]?.[""] as Removed | undefined
 
-/** The last row taken out, until anything else happens. */
 export const justRemoved = (model: Model): Removed | undefined => {
   const removed = removedIn(model)
   return removed?.draft === model.draft && removed?.shown === model.shown ? removed : undefined

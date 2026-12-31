@@ -13,8 +13,6 @@ import * as Messages from "../../src/Messages.ts"
 import { OmegaForm } from "../../src/index.ts"
 import { make } from "./forms.ts"
 
-/** What a form is given besides its schema: ids, texts, and a place on the page. */
-
 const Contact = Schema.Struct({
   name: Schema.NonEmptyString,
   news: Schema.Boolean,
@@ -80,7 +78,6 @@ const german = Messages.make({ "general.fields.name": "Name (de)" })
 
 const Switched = UiSchema.TaggedEnum({ Switched: { code: Schema.String } })
 
-/** What an app has for the language people chose. */
 const Language = Html.component({
   name: "Language",
   model: Schema.Struct({ code: Schema.String }),

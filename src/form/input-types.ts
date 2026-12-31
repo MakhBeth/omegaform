@@ -1,4 +1,3 @@
-/** What the inputs take and give. Only types. */
 import type { DateTime } from "effect"
 import type * as Pipeable from "effect/Pipeable"
 import type { Component, View as UiView } from "effect/ui"
@@ -30,7 +29,6 @@ export interface InputOptions {
   readonly tip?: string
 }
 
-/** What an input draws: it needs its form above it. */
 export type Drawn<Name extends string> = UiView.Content<never, Component.Shared<Name>>
 
 /** What every input takes, besides the options of its own. */
@@ -41,7 +39,6 @@ export interface Options<Attributes = ControlAttributes> extends InputOptions {
 /** `Options` for many fields. A label belongs to one. */
 export type Defaults<O> = Omit<O, "label">
 
-/** The paths of `P` with a value this input can edit. */
 type Editable<E, P extends string, V, O = never> = Usable<E, P, { readonly own: Renderer<V> }, "own", O>
 
 type IsAny<T> = 0 extends 1 & T ? true : false
@@ -71,7 +68,6 @@ interface Edits<in out V> {
   readonly "~Edits"?: (value: V) => V
 }
 
-/** An input that knows its form. */
 export interface Bound<Name extends string, E, V, O, T = unknown, Out = never>
   extends HasDefaults<Defaults<O>>, Pipeable.Pipeable
 {
@@ -92,7 +88,6 @@ export interface Input<V, O = Options, Out = never> extends HasDefaults<Defaults
   ): Drawn<Name>
 }
 
-/** A `Bound` with options to choose from. */
 export interface BoundChoice<Name extends string, E, O, V = Choice>
   extends HasDefaults<Defaults<O>>, Pipeable.Pipeable
 {
@@ -116,10 +111,8 @@ export interface ChoiceInput<O = Options, V = Choice> extends HasDefaults<Defaul
   ): Drawn<Name>
 }
 
-/** The paths of `P` with a value that some input can edit. */
 type Drawable<E, P extends string, O = never> = Usable<E, P, Builtins, never, O>
 
-/** An `AnyInput` that knows its form. */
 export interface BoundAny<Name extends string, E> extends HasDefaults<Defaults<Options>>, Pipeable.Pipeable {
   <const P extends Path<E>, const C extends AnyOptions = never>(
     path: P & Drawable<E, P, C[number]["value"]>,
@@ -145,7 +138,6 @@ export interface AnyInput extends HasDefaults<Defaults<Options>> {
   ): Drawn<Name>
 }
 
-/** What can be given to at least one input. */
 type AnyDefaults = Defaults<Options<TextareaAttributes> & NumberOptions>
 
 /**
@@ -154,7 +146,6 @@ type AnyDefaults = Defaults<Options<TextareaAttributes> & NumberOptions>
  */
 type DefaultsOf<I> = unknown extends I ? AnyDefaults : I extends HasDefaults<infer D> ? D : never
 
-/** Takes only an input with these options. */
 type Accepts<I, D> = [Exclude<keyof D, keyof DefaultsOf<I>>] extends [never]
   ? [D] extends [DefaultsOf<I>] ? unknown : { readonly "~WrongDefaults": D }
   : { readonly "~NoSuchOption": Exclude<keyof D, keyof DefaultsOf<I>> }
@@ -164,9 +155,8 @@ export interface WithDefaults {
   <const D extends AnyDefaults>(defaults: D): <I>(self: I & Accepts<I, D>) => I & Pipeable.Pipeable
 }
 
-/** Text. A date has an input of its own. */
+/** A date has an input of its own. */
 export type TextInput = Input<string, Options, Days>
 export type TextareaInput = Input<string, Options<TextareaAttributes>, Days>
 export type NumberInput = Input<number, Options & NumberOptions>
-/** An input that offers several options at once. */
 export type ManyInput = ChoiceInput<Options, ReadonlyArray<Choice>>

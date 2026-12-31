@@ -141,7 +141,7 @@ export const localNames = (pattern: Node): ReadonlyArray<string> => {
   return [...whole, ...named.map(({ local }) => local)]
 }
 
-export const isRead = (node: Node): boolean => {
+const isRead = (node: Node): boolean => {
   const { parent } = node
   if (parent?.type === "MemberExpression") return parent.object === node || parent.computed
   if (parent?.type === "Property") return parent.value === node && parent.parent.type !== "ObjectPattern"

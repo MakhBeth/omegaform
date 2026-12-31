@@ -13,7 +13,6 @@ const Pet = Schema.Union([
 ])
 const OwnerForm = make("OwnerForm", Schema.Struct({ name: Schema.NonEmptyString, nick: Schema.NonEmptyString, pet: Schema.NullOr(Pet) }))
 
-// Before any form is on a page.
 const nameOf = Field.make("name")
 
 const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Unknown }).make({

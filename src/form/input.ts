@@ -1,4 +1,3 @@
-/** What every input shares: its field, the label, hint, error and tip around its control, and the three calls. */
 import { Pipeable, Predicate, Schema, SchemaAST as AST } from "effect"
 import type { View as UiView } from "effect/ui"
 import type * as Public from "./input-types.ts"
@@ -27,12 +26,9 @@ interface About {
   readonly path: string
   /** The same with the keys of the rows around it, for what it sends: a row that moved is still the same row. */
   readonly target: string
-  /** What the schema has there. */
   readonly kind: Kind | undefined
   readonly value: unknown
-  /** What the state of the form has about this field under each name its kit `keeps`. */
   readonly kept: ReadonlyArray<unknown> | undefined
-  /** What its kit reads from the rest of the form. */
   readonly more: ReadonlyArray<unknown> | undefined
   readonly busy: boolean
   /** Of the control. Its label has the same with `-label`, and what it `says` with the name of each. */
@@ -46,18 +42,13 @@ export interface Field<V = unknown> extends Omit<About, "value"> {
   readonly value: V
   readonly attrs: Attrs
   readonly classes: Classes
-  /** The options of this input. */
   readonly given: Options
   /** `undefined` empties the field. */
   readonly change: (value: V | undefined) => Message
   readonly ask: typeof ask
-  /** People left it. */
   readonly blur: () => Message | undefined
-  /** A text of the form, by key. */
   readonly text: (key: string, params?: Params) => string | undefined
-  /** The control of the field, with everything that ties it to its label, hint and error. */
   readonly control: <B extends { readonly attrs: (attrs: Attrs) => B }>(builder: B) => B
-  /** The label, hint, error and tip around it. */
   readonly wrap: (
     control: UiView.Content<Message>,
     options?: { readonly labelBeside?: boolean }
@@ -66,19 +57,16 @@ export interface Field<V = unknown> extends Omit<About, "value"> {
 
 type H = Html.H<Message>
 
-/** Draws the control of a field. */
 export type Draw = (h: H, field: Field) => UiView.Content<Message>
 
 export type Mark = "secret" | "time"
 
 export type DrawWith = (kit: Kit, h: H, field: Field) => UiView.Content<Message>
 
-/** An input: what it draws, and the words only its values need. */
 export interface Kit {
   readonly draw: Draw
   readonly words?: Words
   readonly rows?: "all" | "outer"
-  /** What is around the control, when it isn't what a text has. */
   readonly wrap?: Wrap
   /** What a post has to say about its text. */
   readonly mark?: Mark
@@ -264,7 +252,6 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>, componentOf = i
 const isText = (kind: Kind | undefined) =>
   kind === undefined || kind.leaves.some((leaf) => AST.isString(endOf(leaf)) && !leaf.some(isDate))
 
-/** What every text control does with its text. */
 export const typed = ({ change, form, kind, path, value }: Field) => {
   if (!isText(kind)) stop(form, `"${path}" needs its own input`)
   return {

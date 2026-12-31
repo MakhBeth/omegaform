@@ -1,4 +1,3 @@
-/** What is wrong at a path, in no language. Only types. */
 import type { ErrorKey, Params, ValidationKey } from "./trans.ts"
 
 /** A message about one path of the draft. The empty path is a general error, about no field in particular. */

@@ -34,16 +34,17 @@ const features = {
 type Feature = keyof typeof features
 
 interface Entry {
-  /** The features it uses. */
   readonly uses: ReadonlyArray<Feature>
-  /** What it may add to a page with components, and to an empty one. */
   readonly limit: readonly [number, number]
   readonly code: string
 }
 
-/** A form of the modules. `top` is code beside it, at the top of the module. */
-const modules = (body: string, top = "") => `
-import { pipe } from "effect"
+const english = `Form.withMessages(Form.make("Example", schema), Messages.english)`
+const text = `Input.text(form, "name")`
+const rows = `Rows.make(form, "people").rows.map((row) => row.root(h.div))`
+
+/** A form of the modules, drawn with `children`. `top` is code beside it, at the top of the module. */
+const modules = (children: string, { form = english, top = "" } = {}) => `
 import * as AutoGen from "#src/AutoGen.ts"
 import * as Feedback from "#src/Feedback.ts"
 import * as Field from "#src/Field.ts"
@@ -53,36 +54,13 @@ import * as Leaving from "#src/Leaving.ts"
 import * as Messages from "#src/Messages.ts"
 import * as Posted from "#src/Posted.ts"
 import * as Rows from "#src/Rows.ts"
-const Example = Form.withMessages(Form.make("Example", schema), Messages.english)
+const Example = ${form}
 ${top}
-export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
+export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${children}) }))`
 
-/** The same from the module of each part. `on` changes the form, and `top` imports what it takes. */
-const small = (body: string, top = "", on = "Messages.withMessages(Form.make(\"Example\", schema), Messages.english)") => `
-import * as Form from "#src/form/form.ts"
-import * as Input from "#src/form/input.ts"
-import * as Messages from "#src/form/messages.ts"
-${top}
-const Example = ${on}
-export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
+/** A text input in a form with one more `change`. */
+const changed = (change: string) => modules(text, { form: `${change}(${english})` })
 
-const smallModules = `
-import { branch } from "#src/form/branch.ts"
-import { date } from "#src/form/date.ts"
-import * as Field from "#src/form/field.ts"
-import * as Look from "#src/form/look.ts"
-import { number } from "#src/form/number.ts"
-import { withQuestion } from "#src/form/question.ts"
-import { range } from "#src/form/range.ts"
-import * as Rows from "#src/form/rows.ts"
-import * as Save from "#src/form/save.ts"
-import * as Texts from "#src/form/texts.ts"
-import { time } from "#src/form/time.ts"`
-
-const saved = `Save.withSave(Messages.withMessages(Form.make("Example", schema), Messages.english), () => null)`
-const text = `Input.text(form, "name")`
-
-/** The values of a form without one: `found` has what is wrong with them. */
 const draft = (shown: string, top = "") => `
 import * as Draft from "#src/Draft.ts"
 ${top}
@@ -99,47 +77,92 @@ export const run = page((h) => Example.Form(h, { view: ({ root, submit }) => roo
 
 export const entries = {
   "a form without fields": { uses: [], limit: [3980, 13700], code: modules("") },
-  "one text input": { uses: [], limit: [6000, 15750], code: modules(`Input.text(form, "name")`) },
+  "one text input": { uses: [], limit: [6000, 15750], code: modules(text) },
+  "one text input, own words": {
+    uses: [],
+    limit: [5940, 15640],
+    code: modules(text, {
+      form: `Form.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`
+    })
+  },
   "one bound text input": {
     uses: [],
     limit: [6000, 15770],
-    code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
+    code: modules(`text("name")`, { top: `const text = Input.text(Example, { required: true })` })
   },
   "one number input": { uses: ["number"], limit: [7860, 17620], code: modules(`Input.number(form, "age")`) },
-  "a text and rows": {
-    uses: ["rows"],
-    limit: [7640, 17450],
-    code: modules(`Input.text(form, "name"), Rows.make(form, "people").rows.map((row) => row.root(h.div))`)
+  "three texts, saved": {
+    uses: ["save"],
+    limit: [6690, 16450],
+    code: modules(`${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`, {
+      form: `Form.withSave(${english}, () => null)`
+    })
   },
   "a text and a field of your own": {
     uses: [],
     limit: [6290, 15990],
-    code: modules(`Input.text(form, "name"), Field.make(form, "email").input(h.input)`)
+    code: modules(`${text}, Field.make(form, "email").input(h.input)`)
   },
-  "a text, a summary and a status": {
-    uses: ["summary", "status"],
-    limit: [7690, 18110],
-    code: modules(`Feedback.errors(form), Input.text(form, "name"), Feedback.status(form)`)
+  "a text and a date": { uses: ["dates"], limit: [8170, 17930], code: modules(`${text}, Input.date(form, "email")`) },
+  "a text and a time": { uses: [], limit: [6810, 16530], code: modules(`${text}, Input.time(form, "email")`) },
+  "a text and a select": {
+    uses: ["select"],
+    limit: [7890, 18300],
+    code: modules(`${text}, Input.select(form, "email", { options: [{ value: "a", label: "A" }] })`)
+  },
+  "a text and checkboxes": {
+    uses: [],
+    limit: [7740, 18150],
+    code: modules(`${text}, Input.checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`)
+  },
+  "a text and a secret": {
+    uses: [],
+    limit: [7570, 17330],
+    code: modules(`${text}, Input.password(form, "email")`, { form: `Form.withSecrets(${english})` })
+  },
+  "a text and rows": { uses: ["rows"], limit: [7640, 17450], code: modules(`${text}, ${rows}`) },
+  "a text and rows, without the blank ones": {
+    uses: ["rows", "save"],
+    limit: [8830, 18620],
+    code: modules(`${text}, ${rows}`, { form: `Form.withoutUnfilledRows(${english})` })
+  },
+  "a text and a summary": { uses: ["summary"], limit: [7470, 17900], code: modules(`${text}, Feedback.errors(form)`) },
+  "a text and a status": { uses: ["status"], limit: [6240, 15970], code: modules(`${text}, Feedback.status(form)`) },
+  "a text, drawn by a server": { uses: [], limit: [6320, 16050], code: changed("Form.withHydration") },
+  "a text that follows a changed initial": { uses: [], limit: [7480, 17200], code: changed("Form.withFollowInitial") },
+  "a text in a form that takes posts": { uses: ["posts"], limit: [10230, 20020], code: changed("Form.withPosts") },
+  "a text, and a server that reads posts": {
+    uses: ["posts"],
+    limit: [14950, 24740],
+    code: modules(text, {
+      top: "const Sent = Form.withPosts(Example)\nexport const read = (entries) => Posted.read(Sent, entries)"
+    })
+  },
+  "a text in a form that asks before leaving": {
+    uses: [],
+    limit: [6610, 16390],
+    code: changed("Leaving.withQuestion")
+  },
+  "a text, and a question before leaving": {
+    uses: ["leaving"],
+    limit: [10110, 20510],
+    code: modules(`Leaving.make(h, { view: ({ asking }) => h.div(${text}, asking ? "Leave?" : null) })`, {
+      top: "export const Asking = Leaving.withQuestion(Example)"
+    })
   },
   "fields drawn by themselves": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen"],
     limit: [31590, 42250],
     code: modules("AutoGen.fields(form)")
   },
-  "a text, and a question before leaving": {
-    uses: ["leaving"],
-    limit: [10110, 20510],
+  "many inputs and rows, saved": {
+    uses: ["number", "dates", "choices", "rows", "save"],
+    limit: [15690, 26130],
     code: modules(
-      `Leaving.make(h, { view: ({ asking }) => h.div(Input.text(form, "name"), asking ? "Leave?" : null) })`,
-      "export const Asking = Leaving.withQuestion(Example)"
-    )
-  },
-  "a text, and a server that reads posts": {
-    uses: ["posts"],
-    limit: [14950, 24740],
-    code: modules(
-      `Input.text(form, "name")`,
-      "const Sent = Form.withPosts(Example)\nexport const read = (entries) => Posted.read(Sent, entries)"
+      `${text}, Input.number(form, "age"), Input.date(form, "email"), Input.branch(form, "message"),
+        Input.range(form, "age"), Input.textarea(form, "message"), Field.make(form, "name").input(h.input),
+        ${rows}, form.submit(h.button)`,
+      { form: `Form.withClasses(Form.withSave(${english}, () => null), { input: "wide" })` }
     )
   },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
@@ -147,127 +170,6 @@ export const entries = {
     uses: [],
     limit: [8740, 10240],
     code: draft("found.map((issue) => Messages.format(Messages.everything, issue))", `import * as Messages from "#src/Messages.ts"`)
-  },
-  "small: a text, own words": {
-    uses: [],
-    limit: [5940, 15640],
-    code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
-  },
-  "small: a text, in English": { uses: [], limit: [6000, 15750], code: small(text) },
-  "small: three texts, saved": {
-    uses: ["save"],
-    limit: [6690, 16450],
-    code: small(
-      `${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`,
-      smallModules,
-      saved
-    )
-  },
-  "small: a number too": { uses: ["number"], limit: [8030, 17770], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: ["dates"], limit: [8170, 17930], code: small(`${text}, date(form, "email")`, smallModules) },
-  "small: rows too": {
-    uses: ["rows"],
-    limit: [7630, 17430],
-    code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
-  },
-  "small: rows, without the blank ones": {
-    uses: ["rows", "save"],
-    limit: [8830, 18620],
-    code: small(
-      `${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`,
-      `${smallModules}\nimport { withoutUnfilledRows } from "#src/form/blank.ts"`,
-      `withoutUnfilledRows(Messages.withMessages(Form.make("Example", schema), Messages.english))`
-    )
-  },
-  "small: a time too": { uses: [], limit: [6810, 16530], code: small(`${text}, time(form, "email")`, smallModules) },
-  "small: asks before leaving": {
-    uses: [],
-    limit: [6610, 16390],
-    code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
-  },
-  "small: a secret too": {
-    uses: [],
-    limit: [7570, 17330],
-    code: small(
-      `${text}, Input.password(form, "email")`,
-      `import { withSecrets } from "#src/form/secrets.ts"`,
-      `withSecrets(Messages.withMessages(Form.make("Example", schema), Messages.english))`
-    )
-  },
-  "small: drawn by a server": {
-    uses: [],
-    limit: [6320, 16050],
-    code: small(
-      text,
-      `import { withHydration } from "#src/form/hydration.ts"`,
-      `withHydration(Messages.withMessages(Form.make("Example", schema), Messages.english))`
-    )
-  },
-  "small: takes posts": {
-    uses: ["posts"],
-    limit: [10230, 20020],
-    code: small(
-      text,
-      `import { withPosts } from "#src/form/posted.ts"`,
-      `withPosts(Messages.withMessages(Form.make("Example", schema), Messages.english))`
-    )
-  },
-  "small: follows a changed initial": {
-    uses: [],
-    limit: [7480, 17200],
-    code: small(
-      text,
-      `import { withFollowInitial } from "#src/form/follow.ts"`,
-      `withFollowInitial(Messages.withMessages(Form.make("Example", schema), Messages.english))`
-    )
-  },
-  "small: fields drawn by themselves": {
-    uses: ["number", "dates", "select", "choices", "rows", "autogen"],
-    limit: [31840, 42440],
-    code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
-  },
-  "small: a select too": {
-    uses: ["select"],
-    limit: [7890, 18300],
-    code: small(
-      `${text}, select(form, "email", { options: [{ value: "a", label: "A" }] })`,
-      `import { select } from "#src/form/select.ts"`
-    )
-  },
-  "small: checkboxes too": {
-    uses: [],
-    limit: [7740, 18150],
-    code: small(
-      `${text}, checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`,
-      `import { checkboxes } from "#src/form/checkboxes.ts"`
-    )
-  },
-  "small: a summary too": {
-    uses: ["summary"],
-    limit: [7470, 17900],
-    code: small(
-      `${text}, errors(form)`,
-      `import { errors } from "#src/form/errors.ts"`
-    )
-  },
-  "small: a status too": {
-    uses: ["status"],
-    limit: [6240, 15970],
-    code: small(
-      `${text}, status(form)`,
-      `import { status } from "#src/form/status.ts"`
-    )
-  },
-  "small: all so far, saved": {
-    uses: ["number", "dates", "choices", "rows", "save"],
-    limit: [15690, 26130],
-    code: small(
-      `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
-        range(form, "age"), Texts.textarea(form, "message"), Field.make(form, "name").input(h.input),
-        Rows.make(form, "people").rows.map((row) => row.root(h.div)), form.submit(h.button)`,
-      smallModules,
-      `Look.withClasses(${saved}, { input: "wide" })`
-    )
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
@@ -286,20 +188,13 @@ export const unused = {
   "a bound input": bound,
   "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
   "one extended before it has a form": `const wide = Input.withDefaults(Input.text, { attrs: { class: "wide" } })`,
+  "a number and a date": `const age = Input.number("age")\nconst day = Input.date(Example, { hint: "Today" })`,
   "a field defined once": `const email = Input.email("email", { label: "E-mail" })`,
   "an input of the app": `const own = Input.make((h, field) => field.wrap(h.input))`,
   // A bundler can't see through these: they need the mark that Effect's own packages use too.
   "fields with other inputs": `const Own = /* @__PURE__ */ AutoGen.withInputs({ text: Input.text })`,
   "an input of the app, bound": `const own = Input.make((h, field) => field.wrap(h.input))\nconst bound = /* @__PURE__ */ own(Example)`,
   "one extended in a pipe": `${bound}\nconst wide = /* @__PURE__ */ text.pipe(Input.withDefaults({ required: true }))`
-}
-
-/** The same next to a small form, with the inputs that bring their own words. */
-export const unusedSmall = {
-  "a bound input": bound,
-  "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
-  "a number and a date": `${smallModules}\nconst age = number("age")\nconst day = date(Example, { hint: "Today" })`,
-  "an input of the app": `import { make } from "#src/form/renderer.ts"\nconst own = make((h, field) => field.wrap(h.input))`
 }
 
 const page = `
@@ -405,21 +300,14 @@ const bundleNow = async (code: string, root: string) => {
 }
 
 /** What `code` at the top of a module adds to a page that never uses it, in characters. */
-export const addedUnused = async (
-  code: string,
-  root = here,
-  form: (body: string, top?: string) => string = modules
-) => {
+export const addedUnused = async (code: string, root = here) => {
   // Its imports come first, and the form it may name is there by the time it runs.
-  const [without, withIt] = await Promise.all([bundle(page + form(""), root), bundle(`${page + form("")}\n${code}`, root)])
+  const [without, withIt] = await Promise.all([bundle(page + modules(""), root), bundle(`${page + modules("")}\n${code}`, root)])
   return withIt.length - without.length
 }
 
-export const addedUnusedSmall = (code: string) => addedUnused(code, here, small)
-
 const starts = new Map<string, ReturnType<typeof bundle>>()
 
-/** A page without a form, which is the same for every entry. */
 const without = (start: string, root: string) => {
   const key = `${root}\n${start}`
   const known = starts.get(key) ?? bundle(`${start}\n${none}`, root)
@@ -427,7 +315,6 @@ const without = (start: string, root: string) => {
   return known
 }
 
-/** The size of one entry, and what is wrong with it. */
 export const measure = async (name: string, { code, limit, uses }: Entry, root = here) => {
   const added = async (start: string) => {
     const [bare, withForm] = await Promise.all([without(start, root), bundle(start + code, root)])
@@ -457,12 +344,9 @@ export const measure = async (name: string, { code, limit, uses }: Entry, root =
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const results = await Promise.all(Object.entries(entries).map(([name, entry]) => measure(name, entry)))
-  console.log(`${"".padEnd(26)}page with components  empty page`)
-  for (const { name, sizes } of results) console.log(name.padEnd(26), ...sizes.map((size) => String(size).padStart(19)))
-  for (const [name, code] of Object.entries(unused)) console.log(`unused: ${name}`.padEnd(40), await addedUnused(code))
-  for (const [name, code] of Object.entries(unusedSmall)) {
-    console.log(`unused, small: ${name}`.padEnd(40), await addedUnusedSmall(code))
-  }
+  console.log(`${"".padEnd(42)}page with components  empty page`)
+  for (const { name, sizes } of results) console.log(name.padEnd(42), ...sizes.map((size) => String(size).padStart(19)))
+  for (const [name, code] of Object.entries(unused)) console.log(`unused: ${name}`.padEnd(42), await addedUnused(code))
   const problems = results.flatMap((result) => result.problems)
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) process.exitCode = 1

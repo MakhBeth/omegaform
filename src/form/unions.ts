@@ -1,4 +1,3 @@
-/** Unions whose branches say "empty" in different ways, and errors about which branch it is. */
 import { choose, settle, tagging } from "../core/form/unions.ts"
 import { fromSpec, type Spec } from "./form.ts"
 

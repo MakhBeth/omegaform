@@ -1,5 +1,5 @@
 /** `OmegaForm`: every module at once, for an app whose forms may use all of it. */
-import type { Schema } from "effect"
+import { Predicate, type Schema } from "effect"
 import type { Component, View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { At, Path } from "./core/path.ts"
@@ -17,7 +17,7 @@ import * as Form from "./form/form.ts"
 import { callWith, type Options as InputGiven } from "./form/input.ts"
 import type { InputOptions } from "./form/input-types.ts"
 import { make as messagesOf, type Messages as Texts, nested, orElse } from "./form/dictionary.ts"
-import { fromProps, fromShared } from "./form/language.ts"
+import { fromProps, fromShared, type Readable } from "./form/language.ts"
 import { withMessages } from "./form/messages.ts"
 import { withClasses, withWrapper } from "./form/look.ts"
 import { type PostedEntries, type Read, read as readPosted, withPosts } from "./form/posted.ts"
@@ -29,7 +29,7 @@ import { withSave } from "./form/save.ts"
 import { withSecrets } from "./form/secrets.ts"
 import { status } from "./form/status.ts"
 import type { SummaryView } from "./form/summary.ts"
-import type { Fields, FollowInitial, FormParts, FormProps, Key, SaveWith } from "./form/types.ts"
+import type { Drawing, Fields, FollowInitial, FormParts, FormProps, SaveWith } from "./form/types.ts"
 import { withUnions } from "./form/unions.ts"
 import { isValid } from "./form/valid.ts"
 import { writing } from "./form/write.ts"
@@ -46,12 +46,12 @@ import type {
   Usable,
   Wrapper
 } from "./ui/renderer.ts"
-import { type AnyTransFrom, isFrom, type TransFrom } from "./ui/trans-from.ts"
 
 export type { DateParts } from "./core/date.ts"
 export type { Posted, PostedEntries, Read } from "./form/posted.ts"
 export type { Choice, ChoiceOption, ChoiceTexts, FieldOption } from "./core/options.ts"
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
+export type { Attrs } from "./form/attrs.ts"
 export type { Classes } from "./form/classes.ts"
 export type { Summary, SummaryView } from "./form/summary.ts"
 export { Rejected } from "./form/rejected.ts"
@@ -59,7 +59,6 @@ export { Leaving, type LeavingParts } from "./form/leaving.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
   AnyRenderer,
-  Attrs,
   Builtins,
   ControlAttributes,
   Field,
@@ -72,6 +71,20 @@ export type {
   Wrapper,
   WrapperField
 } from "./ui/renderer.ts"
+
+/** Where the texts come from: `from` is a provider of the app, and `texts` gets what it shares. */
+interface TransFrom<P extends Component.Shared.Provider> {
+  readonly from: P & Readable<P>
+  readonly texts: (shared: Component.Shared.Value<P>) => TransInput | undefined
+}
+
+interface AnyTransFrom {
+  readonly from: Component.Shared.Provider
+  readonly texts: (shared: never) => TransInput | undefined
+}
+
+const isFrom = (trans: TransInput | AnyTransFrom | undefined): trans is AnyTransFrom =>
+  Predicate.isObject(trans) && "from" in trans && "texts" in trans && Predicate.isFunction(trans.texts)
 
 /** `attrs` are extra attributes for the control. `undefined` removes one. */
 interface Untyped extends InputOptions {
@@ -99,18 +112,8 @@ interface Setup {
 
 type InForm<Name extends string> = Component.Shared<Name>
 
-/** A form that `make` gives: a component for your view. */
 type FormOf<Name extends string, T, E, A, R> =
-  & Component.Headless<
-    FormProps<E>,
-    { readonly _tag: "Submitted"; readonly value: A },
-    FormParts<T, E> & Fields<Name, E>,
-    R,
-    Component.Shared.Receives<Key<Name>>,
-    Component.Shared<Name>,
-    Component.Shared.Value<Key<Name>>,
-    Component.Shared.Report<Key<Name>>
-  >
+  & Drawing<Name, FormProps<E>, A, FormParts<T, E> & Fields<Name, E>, R>
   & Fields<Name, E>
 
 interface Input<Name extends string, E, Reg> {
@@ -503,7 +506,6 @@ type AnyOptions = LookOptions & {
   readonly trans?: TransInput | AnyTransFrom
 }
 
-/** The texts of a provider, and those fixed before it. */
 const providedBy = (
   { from, texts }: AnyTransFrom,
   before: TransInput | undefined,
@@ -555,23 +557,7 @@ interface Drawn<T, E> {
 }
 
 /**
- * Reads what the browser posts when it submits a form by itself, before the page's code has loaded or without
- * JavaScript. It checks the values as a submit on the page does.
- *
- * `state` draws the form again, with what people typed and the errors: pass it to `Form` as `from`. In it these are
- * empty: a file, a `Schema.Redacted`, a `Schema.RedactedFromValue`, and what people typed in a password input.
- *
- * Anyone can post any field of the schema, also one the page doesn't draw. Names outside the schema are ignored.
- *
- * @example
- * ```ts
- * const posted = OmegaForm.read(ContactForm, await request.formData())
- * if (posted.ok) {
- *   // Save `posted.value`, then redirect with a 303.
- * } else {
- *   // Draw the page again, with `props: { from: posted.state }` on `ContactForm.Form`.
- * }
- * ```
+ * What the browser posted, checked as `Posted.read` does. `state` draws the form again: pass it to `Form` as `from`.
  */
 export const read = <T, E>(
   { Form }: Drawn<T, E>,

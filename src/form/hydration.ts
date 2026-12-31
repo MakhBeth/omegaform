@@ -1,4 +1,3 @@
-/** A form the server draws goes on in the browser with all its values, also a date, half a number or `undefined`. */
 import { plain } from "../core/form/json.ts"
 import { fromSpec, type Model, type Spec } from "./form.ts"
 

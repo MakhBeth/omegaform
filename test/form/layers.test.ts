@@ -83,10 +83,10 @@ const above = {
     "form/numeric",
     "form/typed"
   ],
-  "form/range": ["core/form/number-words", "form/choice", "form/input", "form/numeric"],
-  "form/texts": ["form/attrs", "form/classes", "form/input"],
+  "form/range": ["core/form/number-words", "form/attrs", "form/classes", "form/input", "form/numeric"],
+  "form/texts": ["core/form/email-words", "form/attrs", "form/classes", "form/input"],
   "form/parts-at": ["form/form"],
-  "form/section": ["core/form/draft", "form/form", "form/parts-at", "form/rows"],
+  "form/section": ["core/form/draft", "core/form/rows", "form/form", "form/parts-at", "form/rows"],
   "form/field": ["core/form/read", "form/form", "form/input", "form/parts-at"],
   "form/date": [
     "core/form/date-words",
@@ -97,7 +97,6 @@ const above = {
     "form/input",
     "form/typed"
   ],
-  "form/email": ["core/form/email-words", "form/attrs", "form/input"],
   "form/time": [
     "core/form/half",
     "core/form/time-words",
@@ -185,7 +184,6 @@ const above = {
     "form/checkbox",
     "form/choice",
     "form/date",
-    "form/email",
     "form/input",
     "form/number",
     "form/range",
@@ -195,12 +193,8 @@ const above = {
     "form/typed"
   ],
   "form/beside": ["form/classes", "form/input"],
-  "form/checkbox": ["form/beside", "core/form/choice-words", "form/choice", "form/input"],
-  "form/select": ["form/choice"],
-  "form/radio": ["form/choice"],
-  "form/checkboxes": ["form/choice"],
-  "form/multiple": ["form/choice"],
-  "form/autocomplete": ["form/choice", "form/press"],
+  "form/checkbox": ["core/form/choice-words", "form/attrs", "form/beside", "form/classes", "form/input"],
+  "form/choice-inputs": ["form/choice", "form/press"],
   "form/press": ["form/form"],
   "form/save": [
     "form/press",

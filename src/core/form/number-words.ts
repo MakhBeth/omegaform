@@ -1,4 +1,3 @@
-/** What only a number can have wrong. */
 import { Predicate, Schema, SchemaAST as AST } from "effect"
 import { HalfNumber } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"

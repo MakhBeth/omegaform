@@ -19,7 +19,6 @@ import { LeavingKey, type Unsaved } from "./unsaved.ts"
 
 export { changed, type Model, pathIn }
 
-/** What a step answers: the next state, and what to do then. */
 export interface Next<R = never> {
   readonly model: Model
   readonly run?: ReadonlyArray<Command.Command<Message | Component.Noop, R>>
@@ -36,7 +35,6 @@ export interface Spec extends Rules {
   readonly submit: Step<undefined>
   /** Takes the secrets out of what the form starts from. A form without it has none. */
   readonly open?: <V>(initial: V) => V
-  /** The state it starts with. */
   readonly begin: (props: Page["props"], form: Spec) => Model
   readonly props?: Schema.Struct.Fields
   /** How the state goes from the server to the browser. Without it, only what JSON says as it is. */
@@ -52,36 +50,27 @@ export interface Spec extends Rules {
     readonly focus: () => ReadonlyArray<Command.Command<Component.Noop>>
   }
   readonly classes?: Classes
-  /** Gives a part of the page its class. */
   readonly dress?: Dress
-  /** The values as a page reads them. */
   readonly values?: Reads
   /** What else the component reads, and the form with what comes from there and from its props. */
   readonly reads?: {}
   readonly live?: (form: Spec, props: {}, reads: {}) => Spec
-  /** Draws what is around a control in another way. */
   readonly wrap?: Wrap
   /** The id of the control at a path, when the app says it. */
   readonly idOf?: (path: string) => string
-  /** Draws an input, with what the form adds to it. */
   readonly draw?: DrawWith
-  /** Does more in each step. */
   readonly through?: <V, R>(step: Step<V, R>) => Step<V, R>
-  /** What to do when the props change. */
   readonly onProps?: (props: Page["props"], previous: Page["props"]) => Message | undefined
-  /** What to do when the submit button is clicked, before the submit. */
   readonly onPress?: (click: { readonly pointerType: string }) => Message | undefined
-  /** What to do when the focus leaves a control, and `within` when it stays in the form. */
+  /** `within` when the focus stays in the form. */
   readonly onLeave?: (left: { readonly within: boolean }) => Message | undefined
   /** Whether `Posted.read` can read what the browser posts. */
   readonly takesPosts?: true
-  /** What is wrong and shows. */
   readonly found: (model: Model, form: Spec) => ReadonlyArray<Found>
   /** The draft without the rows a submit leaves out. */
   readonly filled?: Fill
   /** Whether a field that isn't on the page has no value. */
   readonly lacks?: (model: Model) => boolean
-  /** What it says about it, with the words of the input at that path. */
   readonly say?: (found: Found, model: Model, form: Spec, words?: Words) => string | undefined
   readonly texts?: (key: string, params?: Params, words?: Words) => string | undefined
 }
@@ -89,16 +78,13 @@ export interface Spec extends Rules {
 /** What an input or a summary brings along, as a `with…` function would add it. */
 export type Brings = (form: Spec, from: Report, page: Page) => Spec
 
-/** All that is on the page of a form. */
 export interface Page {
   readonly parts: ReadonlyArray<Report>
   readonly props: { readonly initial?: unknown }
 }
 
-/** The id of an element of a component. */
 export type IdOf = (name: string) => string
 
-/** What an input or a summary says about itself to its form. */
 export interface Report {
   /** Empty for a summary. */
   readonly path: string
@@ -110,10 +96,8 @@ export interface Report {
     readonly words?: Words
     /** The row numbers a summary adds to a label given to the input. */
     readonly rows?: "all" | "outer"
-    /** Whether a part that draws fields by itself leaves out the one with that name. */
     readonly leavesOut?: (selection: Selection) => (name: string, ast: AST.AST) => boolean
   }
-  /** What a part that draws fields by itself leaves out, and its labels. */
   readonly generated?: Generated
   /** Where it draws another input, for which its own `rows` count. */
   readonly around?: string
@@ -142,14 +126,12 @@ export type Message = typeof Message.Type
 export const ask = <V, R>(step: Step<V, R>, value: V): Message => Message.make({ step: step as never, value })
 
 export interface Shared {
-  /** The inputs on the page, and the summary. */
   readonly parts: ReadonlyArray<Report>
   readonly model: Model
   readonly form: Spec
   readonly found: ReadonlyArray<Found>
 }
 
-/** What the small form gives the parts of other modules. */
 export interface Inside extends Omit<Shared, "parts"> {
   readonly page: Pick<Component.PartsHelper<Message, unknown, Html.Elements>, "part" | "id">
 }
@@ -192,7 +174,6 @@ export const change = /* @__PURE__ */ within<{ readonly path: string; readonly v
   })
 )
 
-/** People left a control that is checked at once. */
 export const leave = /* @__PURE__ */ within<{ readonly path: string }>((model, { path }, form) => ({
   model: model.edited.includes(path)
     ? { ...model, checked: true, shown: pathsOf(wrongIn(form, model.draft, [...model.shown, path])) }
@@ -228,11 +209,9 @@ const FocusList = withElement("OmegaForm.focusList", Root, (form) => {
 /** What the parts on the page bring can change what a submit does. */
 export const submitNow: Step<undefined> = (model, _, form, props) => form.submit(model, undefined, form, props)
 
-/** Leads people to what is wrong. */
 export const toWrong = ({ summary }: Spec) =>
   summary?.focus() ?? [FocusList.make(), FormFocusInvalid.make({ ref: Root })]
 
-/** The submit of a form that only checks its values. */
 const submitted: Step<undefined> = (model, _, form) =>
   Result.match(form.check(model.draft, true), {
     onSuccess: (value): Next => ({
@@ -318,7 +297,6 @@ const component = (form: Spec) =>
         root: postedByDefault(p.part("form", (b) =>
           b.ref(Root).attr("novalidate", "").on("submit", ask(submitNow, undefined))
             .on("focusout", (left) => form.onLeave?.(left)))),
-        /** For the parts of other modules. */
         page: p,
         model,
         form: used,
@@ -343,7 +321,6 @@ export interface Untold<out F> extends Pipeable.Pipeable {
   readonly "~Told"?: F
 }
 
-/** The form with its texts. */
 export type Told<F> = F extends Untold<infer Form> ? Form : F
 
 // SAFETY: the types of step 1, over the small form.

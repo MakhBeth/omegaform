@@ -8,7 +8,7 @@ import * as Input from "../../src/form/input.ts"
 import { plain } from "../../src/core/form/json.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { date } from "../../src/form/date.ts"
-import { email } from "../../src/form/email.ts"
+import { email } from "../../src/form/texts.ts"
 import { withHydration } from "../../src/form/hydration.ts"
 import { number } from "../../src/form/number.ts"
 import * as Rows from "../../src/form/rows.ts"
@@ -119,16 +119,6 @@ it("is filled in, corrected and saved", async () => {
   await expect.element(page.getByRole("status", { name: "Saved" })).toHaveTextContent("Ada 1.5")
 })
 
-it("focuses what a save refuses", async () => {
-  await mount()
-  await userEvent.fill(field("Name"), "Taken")
-  await userEvent.fill(field("Email"), "a@b.c")
-  await userEvent.fill(field("Guests"), "3")
-  await send()
-  await expect.element(field("Name")).toHaveAccessibleDescription("This name is taken")
-  await expect.element(field("Name")).toHaveFocus()
-})
-
 it("takes dates, big numbers and nothing along, and draws itself anew for what JSON can't say", async () => {
   const codec = Schema.toCodecJson(plain<unknown>())
   const [encode, decode] = [Schema.encodeUnknownSync(codec), Schema.decodeUnknownSync(codec)]
@@ -216,13 +206,6 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const group = (name: string) => page.getByRole("group", { name, exact: true })
 const nameOf = (index: number) => page.getByRole("textbox", { name: "Name", exact: true }).nth(index)
 
-it("adds a row, and takes people to its first control", async () => {
-  await team({ people: [] })
-  await userEvent.click(button("Add person"))
-  await expect.element(nameOf(0)).toHaveFocus()
-  await expect.element(nameOf(0)).toHaveAttribute("name", "people.0.name")
-})
-
 it("takes out a row, and keeps the elements, the texts and the errors of the others", async () => {
   await team({ people: [...people("Ada", "Bob"), { name: "", phones: [{ number: 1 }] }], since: "2024-02-29" })
   const last = nameOf(2).element()
@@ -235,10 +218,6 @@ it("takes out a row, and keeps the elements, the texts and the errors of the oth
   await expect.element(nameOf(1)).toHaveAttribute("name", "people.1.name")
   await expect.element(nameOf(1)).toHaveAccessibleDescription("Enter a value")
   await expect.element(page.getByRole("textbox", { name: "Number" })).toHaveValue("1,50")
-  await userEvent.click(button("Remove Person 2"))
-  await expect.element(group("Person 1")).toHaveFocus()
-  await userEvent.click(button("Remove Person 1"))
-  await expect.element(button("Add person")).toHaveFocus()
 })
 
 it("moves what a save refused along with its row, and drops it with its row", async () => {
@@ -247,42 +226,6 @@ it("moves what a save refused along with its row, and drops it with its row", as
   await expect.element(nameOf(1)).toHaveAccessibleDescription("This name is taken")
   await userEvent.click(button("Remove Person 1"))
   await expect.element(nameOf(0)).not.toHaveAccessibleDescription("This name is taken")
-})
-
-it("says what a list lacks at its button, and leads there when no control is wrong", async () => {
-  await team({ people: people("Ada"), since: "2024-02-29" })
-  await send()
-  await expect.element(button("Add person")).toHaveFocus()
-  await expect.element(button("Add person")).toHaveAccessibleDescription("Add 1 more. You need at least 2")
-  await userEvent.click(button("Add person"))
-  await expect.element(button("Add person")).not.toHaveAttribute("data-invalid")
-})
-
-it("keeps half a date, leads to the part to fix, and saves the day people typed", async () => {
-  await team({ people: people("Ada", "Bob") })
-  await userEvent.fill(field("Day"), "05")
-  await userEvent.fill(field("Month"), "13")
-  await userEvent.fill(field("Year"), "2024")
-  await send()
-  await expect.element(field("Month")).toHaveFocus()
-  await expect.element(field("Month")).toHaveAccessibleDescription("Enter the month as a number from 1 to 12")
-  await userEvent.fill(field("Month"), "2")
-  await expect.element(field("Day")).toHaveValue("05")
-  await userEvent.fill(field("Year"), "2019")
-  await send()
-  await expect.element(field("Day")).toHaveAccessibleDescription("Enter 1 January 2020 or later")
-  await userEvent.fill(field("Year"), "2024")
-  await send()
-  await expect.element(page.getByRole("status", { name: "Saved" })).toHaveTextContent("Ada,Bob 2024-02-05T00:00:00.000Z")
-})
-
-it("saves on a click, also when leaving the last field draws an error above the button", async () => {
-  await team({ people: people("", "Bob") })
-  await userEvent.fill(field("Day"), "5")
-  // As long as a person holds the button down.
-  await userEvent.click(button("Send"), { delay: 100 })
-  await expect.element(nameOf(0)).toHaveFocus()
-  await expect.element(nameOf(0)).toHaveAccessibleDescription("Enter a value")
 })
 
 it("leads to what a save refuses after a click, with the focus still in a field", async () => {

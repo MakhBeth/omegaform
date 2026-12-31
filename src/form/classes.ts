@@ -66,7 +66,6 @@ export const marked = (classes: Classes, mark: Mark, key: keyof Classes = mark) 
   class: classes[key]
 })
 
-/** Gives a part the class of its mark. */
 export type Dress = <Tag extends string, R>(part: View.Part<Tag, [], R>, mark: Mark) => View.Part<Tag, [], R>
 
 /** A part adds its class to the element's: only from outside can the element's replace the shared one. */

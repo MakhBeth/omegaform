@@ -9,8 +9,6 @@ import * as signup from "../../stories/modules/signup.ts"
 import * as supplierTogether from "../../stories/modules/supplier-together.ts"
 import * as supplier from "../../stories/modules/supplier.ts"
 
-/** The forms the docs show, which act the same from the small modules and from `OmegaForm`. */
-
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const button = (name: string) => HtmlLocator.role("button", { name })
 const radio = (name: string) => HtmlLocator.role("radio", { name })

@@ -1,4 +1,3 @@
-/** Rows nobody filled in: which ones they are, and a form without them. */
 import { Equal, Predicate, Result, Schema, SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import { child, get, nameOf, remove, segments, set } from "../path.ts"
@@ -25,7 +24,7 @@ const inside = (ast: AST.AST, name: string, value: unknown): AST.AST | undefined
 
 const hasFields = ({ leaves, structs }: Kind) => structs.length > 0 && leaves.length === 0
 
-/** Whether it offers only choices: an empty text can be one of them. */
+/** An empty text can be one of the choices. */
 const isChoice = (kind: Kind) =>
   valuesOf(kind).length > 0 && !kind.leaves.some((leaf) => AST.isString(endOf(leaf)))
 
@@ -69,7 +68,6 @@ interface Visited {
   readonly isEmptied?: boolean
 }
 
-/** A draft without the rows a submit leaves out. */
 export type Fill = (draft: unknown) => Filled
 
 /** Leaves out the rows of fields nobody filled in. The positions of a tuple always stay. */
@@ -106,7 +104,6 @@ export const withoutBlank = (root: AST.AST, draft: unknown, lists: BlankRows): F
   return { draft: isEmptied === true ? cleared(root, draft, "") : value, kept: new Map(rows) }
 }
 
-/** Whether a path of the page is in no row left out. */
 export const isKept = (kept: KeptRows, path: string): boolean =>
   segments(path).every((segment, depth, keys) =>
     kept.get(keys.slice(0, depth).join("."))?.includes(Number(segment)) ?? true

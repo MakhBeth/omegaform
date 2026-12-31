@@ -1,4 +1,3 @@
-/** What screen readers hear about a form: that it saves, and that a row is gone. */
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
 import { justRemoved } from "../core/form/rows.ts"

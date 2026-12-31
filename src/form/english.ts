@@ -1,4 +1,3 @@
-/** Everything a form can say, in English. */
 import { againTexts, every } from "../core/form/all.ts"
 import { mergeTrans, resolveTrans, type Trans } from "../core/trans.ts"
 import { make, type Messages } from "./dictionary.ts"

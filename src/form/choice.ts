@@ -1,4 +1,3 @@
-/** What inputs share that offer something to choose from: the options given, or the ones the schema lists. */
 import { memoize } from "effect/Function"
 import { choiceWords } from "../core/form/choice-words.ts"
 import { listedIn, onTheList } from "../core/form/choices.ts"
@@ -19,21 +18,18 @@ interface Given extends Options {
   readonly options?: ReadonlyArray<ChoiceOption<unknown>>
 }
 
-/** Draws a field with a renderer that takes what every form gives. */
 export const drawnBy = ({ render }: AnyRenderer) => (h: Parameters<Draw>[0], field: Field & Partial<Extra>) => {
   const all = { labelId: `${field.id}-label`, clear: () => field.change(undefined), ...field }
   // SAFETY: a renderer hands the messages of its field back, and the form reads only those.
   return render(h as never, all as never) as never
 }
 
-/** What there is to choose from, and the names of the buttons around it. */
 export const choicesOf = ({ given, label, more, text, value }: Field) => {
-  // SAFETY: the types of these inputs take `options`.
-  const { options } = given as Given
   // SAFETY: `offered` made it.
   const [empty, ...values] = more as Offered
   return {
-    options: optionsFor(values, options, value, text) ?? [],
+    // SAFETY: the types of these inputs take `options`.
+    options: optionsFor(values, (given as Given).options, value, text) ?? [],
     texts: textsFor(label, text),
     canClear: value !== "" || empty !== ""
   }
@@ -55,9 +51,8 @@ export type Offered = readonly [empty: unknown, ...values: ReadonlyArray<unknown
 /** A field of a union may be in several of its branches. */
 export const offered = (form: Spec, { draft }: Model, path: string): Offered => {
   if (segments(path).at(-1) === "_tag") stop(form, `"${path}" is the choice of a union. Use Input.branch`)
-  const { ast } = form
-  const values = placesAt(ast, path, draft).flatMap((place) => listedIn(kindOf(place)) ?? [])
-  return [emptied(ast, draft, path, false)[0], ...new Set(values)]
+  const values = placesAt(form.ast, path, draft).flatMap((place) => listedIn(kindOf(place)) ?? [])
+  return [emptied(form.ast, draft, path, false)[0], ...new Set(values)]
 }
 
 export const choiceKit = memoize((renderer: AnyRenderer): Kit => ({

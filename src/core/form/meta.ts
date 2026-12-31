@@ -1,4 +1,3 @@
-/** What the schema says about one field, for a control of your own. */
 import { SchemaAST as AST } from "effect"
 import type { FieldMeta } from "../meta.ts"
 import { isIso } from "./date-words.ts"
@@ -19,25 +18,29 @@ const secretIn = (steps: ReadonlyArray<AST.AST>): FieldMeta["secret"] => {
   return { label: labelOf(secret) }
 }
 
-/** What takes any value comes before a literal: that is what people edit. */
-const drawnFirst = (kind: Kind): Kind => {
-  const open = kind.leaves.find((leaf) => valuesIn(endOf(leaf)).length === 0)
-  return open === undefined ? kind : { ...kind, leaves: [open, ...kind.leaves.filter((leaf) => leaf !== open)] }
+/** The `null` of a secret that holds one. It has no annotations, unlike a declaration of Effect. */
+const isEmptyInside = (leaf: ReadonlyArray<AST.AST>) => {
+  const end = endOf(leaf)
+  return AST.isDeclaration(end) && end.annotations === undefined && secretIn(leaf) !== undefined
 }
 
-/** `undefined` for a struct, a list or a union of them. */
+/** What takes any value comes before a literal: that is what people edit. */
+const drawnFirst = (kind: Kind): Kind => {
+  const leaves = kind.leaves.filter((leaf) => !isEmptyInside(leaf))
+  const open = leaves.find((leaf) => valuesIn(endOf(leaf)).length === 0)
+  return { ...kind, leaves: open === undefined ? leaves : [open, ...leaves.filter((leaf) => leaf !== open)] }
+}
+
 export const metaOf = (ast: AST.AST): FieldMeta | undefined => {
   const { list, structs } = kindOf(ast)
   return structs.length > 0 || list !== undefined ? undefined : leafOf(ast)
 }
 
-/** Which of the two an emptied field holds. */
 export const nullableOf = ({ nothing }: Kind): FieldMeta["nullable"] => {
   if (nothing.length === 0) return false
   return nothing[0] === null ? "null" : "undefined"
 }
 
-/** What it takes besides structs and lists. */
 export const leafOf = (ast: AST.AST): FieldMeta => {
   const kind = drawnFirst(kindOf(ast))
   const { optional, steps } = kind

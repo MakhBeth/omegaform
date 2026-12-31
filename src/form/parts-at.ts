@@ -1,4 +1,3 @@
-/** The three ways of calling a function of a form and a path, as the inputs have them. */
 import { Predicate } from "effect"
 import type { Inside } from "./form.ts"
 

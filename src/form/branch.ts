@@ -1,4 +1,3 @@
-/** Which branch of a union the form is on. */
 import { writeBranch } from "../core/form/branch.ts"
 import { choiceWords } from "../core/form/choice-words.ts"
 import { emptied } from "../core/form/draft.ts"

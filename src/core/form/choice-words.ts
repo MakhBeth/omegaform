@@ -1,4 +1,3 @@
-/** The words of inputs that offer something to choose from. */
 import { Predicate, SchemaAST as AST } from "effect"
 import { tagsOf } from "./read.ts"
 import { lengthIn, say, type Words } from "./words.ts"

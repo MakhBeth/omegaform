@@ -1,4 +1,3 @@
-/** Attributes that several controls set or ask about. */
 export type Attrs = Readonly<Record<string, string | undefined>>
 
 /** For a text that isn't prose. */

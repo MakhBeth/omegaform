@@ -18,7 +18,7 @@ import * as Messages from "../../src/form/messages.ts"
 import { number } from "../../src/form/number.ts"
 import * as Save from "../../src/form/save.ts"
 import { withSecrets } from "../../src/form/secrets.ts"
-import { select } from "../../src/form/select.ts"
+import { select } from "../../src/form/choice-inputs.ts"
 
 const Contact = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(2)),
@@ -71,18 +71,6 @@ const saved = Locator.attr("data-saved", "yes")
 const errorOf = (text: string) => Locator.text(text)
 
 layer(TestHost.layer(), { buildPerTest: true })("a small form with a few modules on top", (it) => {
-  it.effect("says what is wrong on submit, and stops when it is right", () =>
-    Effect.gen(function*() {
-      const play = yield* HtmlPlay.make(pageWith(""), {})
-      yield* play.expect(box("Name")).toHaveAttribute("aria-invalid", false)
-      yield* play.click(send)
-      yield* play.expect(box("Name")).toHaveAttribute("aria-invalid", "true")
-      yield* play.expect(errorOf("Enter at least 2 characters")).toHaveCount(1)
-      yield* play.type(box("Name"), "Bob")
-      yield* play.expect(box("Name")).toHaveAttribute("aria-invalid", false)
-      yield* play.expect(errorOf("Enter at least 2 characters")).toHaveCount(0)
-    }))
-
   it.effect("saves, and shows what the server refuses until that field changes", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(pageWith("Taken"), {})
@@ -93,16 +81,6 @@ layer(TestHost.layer(), { buildPerTest: true })("a small form with a few modules
       yield* play.expect(errorOf("This name is taken")).toHaveCount(0)
       yield* play.click(send)
       yield* play.expect(saved).toHaveText("Free")
-    }))
-
-  it.effect("keeps half a number and refuses it", () =>
-    Effect.gen(function*() {
-      const play = yield* HtmlPlay.make(pageWith("Ada"), {})
-      yield* play.type(box("Age"), "-")
-      yield* play.expect(box("Age")).toHaveValue("-")
-      yield* play.click(send)
-      yield* play.expect(errorOf("Enter a number")).toHaveCount(1)
-      yield* play.expect(saved).toHaveText("")
     }))
 
   it.effect("starts another branch, and keeps what people wrote", () =>

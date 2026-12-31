@@ -12,7 +12,6 @@ import { formatIssue } from "./core.ts"
 interface Left {
   readonly saved: unknown
   readonly page: unknown
-  /** The keys of the rows in each list. */
   readonly keys: Readonly<Record<string, ReadonlyArray<string | number>>>
   /** The lists that are empty on purpose. */
   readonly blanks: ReadonlyArray<string>

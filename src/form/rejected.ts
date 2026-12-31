@@ -1,4 +1,3 @@
-/** What the server says is wrong. */
 import { Schema } from "effect"
 import { isErrorKey } from "../core/trans.ts"
 

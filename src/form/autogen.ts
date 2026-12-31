@@ -1,4 +1,3 @@
-/** Draws the fields of a schema by itself, with its sections, lists and unions. */
 import { Array as Arr, Console, Effect, Match, Predicate, Result, Schema, type SchemaAST as AST } from "effect"
 import { Command, Component, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -52,11 +51,8 @@ export interface AutoGenOptions<E, M, R> {
   readonly draw?: { readonly [K in NamedPath<E>]?: (path: PathAt<E, K>) => Drawn<M, R> }
 }
 
-// Fields left out
-
 type Labels = ReadonlyMap<string, string | undefined>
 
-/** What one of them says to its form. */
 export interface Generated extends Selection {
   readonly labels: Labels
 }
@@ -96,7 +92,6 @@ const marksOf = (paths: ReadonlyArray<string>) => Object.fromEntries(paths.map((
 /** A submit stops at a field that people can't see and that has no value. */
 const brings: Brings = (form, _, { parts, props }) => {
   const missingIn = missingWith(parts, props)
-  /** Those the last submit stopped at. */
   const reported = (model: Model) => {
     const known = model.at["missing"]
     return known === undefined ? none : missingIn(form, model).filter((path) => path in known)
@@ -152,15 +147,12 @@ const brings: Brings = (form, _, { parts, props }) => {
 export const branchLabelOf = ({ texts }: Spec, path: string, union: Kind | undefined): string =>
   texts?.(`general.fields.${nameOf(path)}`) ?? noteOf(union?.steps ?? [], "title") ?? "Type"
 
-// Drawing
-
 type Around = Parameters<typeof callWith>[2]
 
 /** A summary adds the rows around a field to the label it got here. */
 interface Kits {
   readonly all: Kit
   readonly outer: Kit
-  /** What draws them, when it isn't the input itself. */
   readonly drawn: Around | undefined
 }
 
@@ -217,7 +209,6 @@ type InForm = Component.Shared.Of<Form>
 type Content = View.Content<Message, InForm>
 type Custom = ReadonlyMap<string, (path: string) => Content>
 
-/** Draws the blocks of a form. */
 const drawingOf = (h: Html.H<Message>, { inside, summary, titleId }: {
   readonly inside: Inside
   readonly summary: string
@@ -332,7 +323,6 @@ const fieldsWith = (kit: Kit, drawn?: Around) => {
   }
 }
 
-/** Draws every field of a form, or those you pick. */
 export interface FieldsInput {
   <Name extends string, T, E, M = never, D = never>(
     form: Public.Fields<Name, E, T>,
@@ -340,7 +330,6 @@ export interface FieldsInput {
   ): View.Content<M, D | Component.Shared<Name>>
 }
 
-/** The fields, each drawn by the same kit. */
 export const fieldsOf = (kit: Kit, drawn?: Around): FieldsInput => {
   const draw = fieldsWith(kit, drawn)
   // SAFETY: the types say what each function in `draw` gets, and what comes back.
@@ -367,13 +356,11 @@ const kit = /* @__PURE__ */ (() => kitsFor({})(undefined)!)()
  */
 export const fields = /* @__PURE__ */ fieldsOf(kit)
 
-/** One input, drawn as the schema says. It is called as any other input. */
 /* @__NO_SIDE_EFFECTS__ */
 export const input: AnyInput = (...args: ReadonlyArray<unknown>) => callWith(kit, args)
 
 type Takes<V> = Input<V, never, never>
 
-/** The two that draw what the schema says. */
 export interface Drawing {
   readonly fields: FieldsInput
   readonly input: AnyInput
@@ -388,7 +375,6 @@ export interface Inputs {
   readonly checkbox?: Takes<boolean>
   /** One of a list, and the branch of a union. */
   readonly radio?: Takes<Choice> | ChoiceInput<never>
-  /** Several of a list. */
   readonly checkboxes?: Takes<ReadonlyArray<Choice>> | ChoiceInput<never, ReadonlyArray<Choice>>
 }
 
@@ -404,7 +390,6 @@ const names = new Map<ReturnType<typeof chosenAt>, keyof Inputs>([
 
 type Draws = (...args: ReadonlyArray<unknown>) => View.Content<never, InForm>
 
-/** The kit of the inputs an app gives, each for what the schema would pick. */
 interface PickedKit extends Kit {
   readonly inputs: Inputs
 }

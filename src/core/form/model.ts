@@ -1,4 +1,3 @@
-/** The state of a form, and what an edit does to it. */
 import { Result, type SchemaAST as AST } from "effect"
 import type { Check, Found } from "./check.ts"
 import type { Choose } from "./draft.ts"
@@ -6,22 +5,18 @@ import { contains } from "../path.ts"
 
 export interface Model {
   readonly draft: unknown
-  /** What the form started from, or saved last. */
   readonly baseline: unknown
   readonly submitted: boolean
   /** Paths changed since the last submit. */
   readonly edited: ReadonlyArray<string>
-  /** Paths whose errors show. */
   readonly shown: ReadonlyArray<string>
   /** Whether this very draft was checked. */
   readonly checked?: boolean
-  /** While it saves. */
   readonly busy: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
   readonly at: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
 
-/** What a form checks its values with. */
 export interface Rules {
   readonly ast: AST.AST
   readonly check: Check<unknown>
@@ -30,7 +25,6 @@ export interface Rules {
   readonly settle?: (ast: AST.AST, model: Model, next: unknown, path: string) => Pick<Model, "at" | "draft">
 }
 
-/** Reads the values of a draft in another way. */
 export type Reads = (draft: unknown) => unknown
 
 export const begin = (draft: unknown): Model => ({
@@ -68,14 +62,12 @@ export const changed = (rules: Rules, model: Model, next: unknown, path: string)
   }
 }
 
-/** Whether a path changed since the last submit, or something around it or inside. */
 export const isEdited = ({ edited }: Model, path: string): boolean =>
   edited.some((one) => contains(one, path) || (path !== "" && contains(path, one)))
 
 /** The path of a value, from the path of an input: `people.#3.name` has the key of its row. */
 const indexed = (path: string): string => path.replaceAll("#", "")
 
-/** Finds where a path leads now, and `undefined` when its row is gone. */
 export type Find = (model: Model, path: string) => string | undefined
 
 /**

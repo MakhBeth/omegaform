@@ -1,4 +1,3 @@
-/** What a form says about what is wrong. An input brings the words that only its values need. */
 import { dual } from "effect/Function"
 import { type Params, resolveTrans, type Trans } from "../core/trans.ts"
 import { make, type Messages } from "./dictionary.ts"
@@ -20,7 +19,6 @@ export const english: Messages = /* @__PURE__ */ make({
   "validation.string.maxLength": ({ maxLength }) => `Enter ${maxLength} characters or fewer`
 })
 
-/** A form that says what is wrong with these texts, and with those its inputs bring. */
 export const telling = (form: Spec, trans: Trans): Spec => {
   const texts = (key: string, params?: Params, words?: Words) =>
     trans(key, params) ?? (words && resolveTrans(words.texts)(key, params))

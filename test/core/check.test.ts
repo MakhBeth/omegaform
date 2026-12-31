@@ -5,8 +5,6 @@ import type { Messages, Trans } from "../../src/core/trans.ts"
 import { core, formatIssue } from "./core.ts"
 import { pendingDate, pendingNumber, pendingTime } from "./page.ts"
 
-/** What a check says, for any core. */
-
 const { initDraft, issuesFor, validatorFor, write } = core
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))

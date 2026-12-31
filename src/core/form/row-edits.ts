@@ -1,4 +1,3 @@
-/** Adds and takes out rows, in the state of a form or of a draft without one. */
 import { Predicate, type SchemaAST as AST } from "effect"
 import { child, get, has, isIndex, remove, segments, set } from "../path.ts"
 import { fresh, start, write } from "./draft.ts"
@@ -14,13 +13,11 @@ export const isNowhere = (ast: AST.AST, draft: unknown, path: string): boolean =
       && Number(key) >= (kindAt(ast, list, draft)?.list?.elements.length ?? 0)
   })
 
-/** Rows that come or go leave what people wrote in the others. */
 const edited = (rules: Rules, model: Model, draft: unknown, list: string): Model => ({
   ...changed(rules, model, draft, list),
-  edited: [...new Set([...model.edited, list])]
+  edited: [...model.edited.filter((path) => path !== list), list]
 })
 
-/** Adds a row at the end: `value` with what the schema gives the rest, or an empty one. */
 export const addRow = (rules: Rules, model: Model, list: string, value?: unknown): Model => {
   const { keys, next, ...held } = keysOf(model, list)
   const kind = kindAt(rules.ast, list, model.draft)
@@ -31,7 +28,7 @@ export const addRow = (rules: Rules, model: Model, list: string, value?: unknown
   return keep(edited(rules, model, draft, list), list, { ...held, keys: [...keys, next], next: next + 1 })
 }
 
-/** Takes out a row. An optional list left without rows is emptied. */
+/** An optional list left without rows is emptied. */
 export const removeRow = (rules: Rules, model: Model, list: string, index: number): Model => {
   const rows = get(model.draft, list)
   if (!Array.isArray(rows) || !Number.isInteger(index) || index < 0 || index >= rows.length) return model

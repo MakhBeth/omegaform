@@ -12,7 +12,6 @@ const NameForm = make("NameForm", Schema.Struct({ name: Schema.String })).pipe(L
 
 const Message = UiSchema.TaggedEnum({ AskedToClose: {}, Closed: {}, Stayed: {} })
 
-/** A dialog with a form in it. */
 const Page = Html.component({
   name: "Page",
   props: Schema.Struct({ asks: Schema.Boolean }),

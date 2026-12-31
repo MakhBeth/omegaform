@@ -1,10 +1,8 @@
-/** What a schema offers to choose from. */
 import { Result, SchemaAST as AST } from "effect"
 import { around, get } from "../path.ts"
 import type { Check, Found } from "./check.ts"
 import { endOf, type Kind, kindAt, kindOf, valuesOf } from "./read.ts"
 
-/** What people can choose, in the field itself or in the rows of its list. */
 export const listedIn = (kind: Kind | undefined): ReadonlyArray<unknown> | undefined => {
   if (kind === undefined) return undefined
   const [row] = kind.list?.rest ?? []

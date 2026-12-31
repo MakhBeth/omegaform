@@ -26,11 +26,9 @@ const decimals = (value: number): number => Math.min(formatNumber(value, ".").sp
 // Rounded to the decimals of its terms, so that 0.1 + 0.2 is 0.3.
 const sum = (a: number, b: number): number => Number((a + b).toFixed(Math.max(decimals(a), decimals(b))))
 
-/** A number a control can show. */
 export const finiteIn = (value: unknown): number | undefined =>
   Predicate.isNumber(value) && Number.isFinite(value) ? value : undefined
 
-/** The checks of a schema on a number. */
 export interface Checks {
   readonly integer: boolean
   readonly minimum?: number | undefined

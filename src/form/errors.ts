@@ -1,4 +1,3 @@
-/** A summary of what is wrong. When it is on the page, a refused submit leads people to it. */
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer } from "effect/ui"
 import { Html } from "effect/ui/html"

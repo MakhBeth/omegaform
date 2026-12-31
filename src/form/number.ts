@@ -1,7 +1,3 @@
-/**
- * A number as people type it, with buttons and keys that step it. Half a number stays as it is, and the schema refuses
- * it.
- */
 import { Predicate } from "effect"
 import { HalfNumber } from "../core/form/half.ts"
 import { isHalfNumber, numberWords } from "../core/form/number-words.ts"

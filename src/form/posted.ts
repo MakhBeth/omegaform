@@ -1,4 +1,3 @@
-/** A form that also works without JavaScript: the browser posts it, and the server reads it and draws it again. */
 import { Predicate, Result, Schema } from "effect"
 import { View } from "effect/ui"
 import type { ValidationIssue } from "../core/issue.ts"
@@ -19,11 +18,9 @@ import type { DrawWith, Field, Mark } from "./input.ts"
 
 export type { Posted, PostedEntries, Read }
 
-/** What the state keeps of a post, by path. */
 interface Left {
   /** Said in place of what the schema says now: the page doesn't get back what was wrong, such as a password. */
   readonly instead: ReadonlyArray<ValidationIssue>
-  /** Said as well. */
   readonly rejected: ReadonlyArray<ValidationIssue>
 }
 
@@ -33,28 +30,22 @@ const leftIn = (model: Model): ReadonlyArray<readonly [path: string, left: Left]
     isEdited(model, path) ? [] : [[path, left as Left] as const]
   )
 
-/** With a text for the form whose own texts have none. */
 const saidOf = (issue: ValidationIssue) =>
   issue.key === "validation.again" ? { key: issue.key, message: againTexts[issue.key] } : issue
 
 const same = (one: ValidationIssue, other: ValidationIssue) => JSON.stringify(one) === JSON.stringify(other)
 
-/** The state of a page that draws a post again. */
 const drawnAgain = (form: Spec, model: Model, posted: Posted): Model => {
   const { baseline, draft, errors, kept, rejected = [] } = posted
   const now = Result.match(errorsOf(form, draft), { onSuccess: () => [], onFailure: (all) => all })
-  const other = errors.filter((error) => !now.some((one) => same(one, error)))
-  const left = new Map<string, Left>()
-  for (const error of other) {
-    const before = left.get(error.path)
-    left.set(error.path, { rejected: [], instead: [...before?.instead ?? [], error] })
-  }
-  for (const error of rejected) {
-    const path = kept === undefined ? error.path : onPagePath(kept, error.path)
-    const before = left.get(path)
-    // SAFETY: what a server says has a text, and maybe the key of one.
-    const issue = { ...error, path } as ValidationIssue
-    left.set(path, { instead: before?.instead ?? [], rejected: [...before?.rejected ?? [], issue] })
+  const instead = errors.filter((error) => !now.some((one) => same(one, error)))
+  const refused = rejected.map((error) => ({
+    ...error,
+    path: kept === undefined ? error.path : onPagePath(kept, error.path)
+  }))
+  const leftAt = (at: string): Left => {
+    const isHere = ({ path }: ValidationIssue) => path === at
+    return { instead: instead.filter(isHere), rejected: refused.filter(isHere) }
   }
   const paths = errors.map(({ path }) => path)
   // The page may draw a list as one field: what is wrong with an item is then wrong with the list.
@@ -70,7 +61,7 @@ const drawnAgain = (form: Spec, model: Model, posted: Posted): Model => {
     submitted: true,
     checked: true,
     shown: [...new Set([...paths, ...lists])],
-    at: { ...model.at, posted: Object.fromEntries(left) }
+    at: { ...model.at, posted: Object.fromEntries([...instead, ...refused].map(({ path }) => [path, leftAt(path)])) }
   }
 }
 

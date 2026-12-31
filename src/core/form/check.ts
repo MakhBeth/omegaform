@@ -1,18 +1,14 @@
-/** Every check is the schema's. This finds where each thing is wrong, and leaves the words to `Messages`. */
 import { Predicate, Result, Schema, type SchemaAST as AST, type SchemaIssue } from "effect"
 import { child, parentOf } from "../path.ts"
 import { kindAt } from "./read.ts"
 import type { Said } from "./words.ts"
 
-/** What is wrong at a path: the schema's issues around it, from the outside in. */
 export interface Found {
   readonly path: string
   readonly issues: ReadonlyArray<SchemaIssue.Issue>
-  /** What to say, from someone else than the schema. */
   readonly said?: Said
   /** The value it is about, when the draft has another one there. */
   readonly held?: unknown
-  /** Nothing may say what is there. */
   readonly isSecret?: boolean
 }
 

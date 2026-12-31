@@ -1,4 +1,3 @@
-/** A day that doesn't exist is no value: `Date` turns 31 February into 2 March, and a form never saves another day. */
 import { Predicate, type SchemaAST as AST } from "effect"
 import { isDate } from "./draft.ts"
 import { HalfDate } from "./half.ts"
@@ -18,7 +17,6 @@ export const dayIn = (text: string): unknown => {
     : HalfDate.make({ parts: { day: `${Number(day)}`, month: `${Number(month)}`, year } })
 }
 
-/** `value` with each of its days as `dayIn` reads it. */
 export const wholeDays = (ast: AST.AST, value: unknown): unknown =>
   mapLeaves(ast, value, (held, { leaves }) =>
     Predicate.isString(held) && leaves.some((leaf) => leaf.some(isDate)) ? dayIn(held) : held)

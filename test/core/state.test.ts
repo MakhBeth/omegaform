@@ -196,7 +196,6 @@ describe("server errors", () => {
   ] as const
   const rejected = [first, second, name, general]
 
-  /** The errors of the server that still show. */
   const rejections = <E extends { readonly path: string }>(
     state: State,
     errors: ReadonlyArray<E>,

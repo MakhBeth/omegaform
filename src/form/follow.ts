@@ -1,4 +1,3 @@
-/** A form that takes a changed `initial`, once nothing is unsaved and nobody is writing. */
 import { Effect, Equal, Option, Predicate, Result } from "effect"
 import { dual } from "effect/Function"
 import { Command, Component, Renderer } from "effect/ui"
@@ -9,7 +8,6 @@ import { toEmpty } from "./reset.ts"
 import type { AnswerOf, InitialOf, ValueOf } from "./types.ts"
 
 interface Waiting {
-  /** An `initial` the form hasn't taken yet. */
   readonly newer?: "before the save" | "while saving" | undefined
   /** People are in a control whose text they changed. */
   readonly typing?: boolean

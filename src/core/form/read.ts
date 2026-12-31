@@ -1,9 +1,7 @@
-/** What a form reads of a schema: one way through it, for every module. */
 import { Predicate, Result, Schema, SchemaAST as AST } from "effect"
 import { memoize } from "effect/Function"
 import { get, isIndex, segments } from "../path.ts"
 
-/** What a value takes when it is one, followed down to the side a form edits. */
 export interface Kind {
   /** From the property as declared to the value a form edits, as far as all its members share the way. */
   readonly steps: ReadonlyArray<AST.AST>
@@ -12,7 +10,6 @@ export interface Kind {
   readonly nothing: ReadonlyArray<null | undefined>
   readonly structs: ReadonlyArray<AST.Objects>
   readonly list: AST.Arrays | undefined
-  /** Everything else, each with its own steps. */
   readonly leaves: ReadonlyArray<ReadonlyArray<AST.AST>>
   readonly isUnion: boolean
 }
@@ -81,14 +78,13 @@ export const isRequired = memoize((declared: AST.AST): boolean => {
   return endOf(leaf).checks?.some(({ annotations }) => Number(get(annotations, "representation.payload.minLength")) > 0) === true
 })
 
-/** The values of a literal or an enum. */
 export const valuesIn = (ast: AST.AST): ReadonlyArray<AST.LiteralValue> =>
   AST.isLiteral(ast) ? [ast.literal] : AST.isEnum(ast) ? ast.enums.map(([, value]) => value) : []
 
 export const valuesOf = ({ leaves }: Kind): ReadonlyArray<AST.LiteralValue> =>
   leaves.flatMap((leaf) => valuesIn(endOf(leaf)))
 
-/** What the schema writes about a value, from the outside in. What is on the key describes this field, so it wins. */
+/** What is on the key describes this field, so it wins. */
 export const noteOf = (steps: ReadonlyArray<AST.AST>, name: "title" | "format"): string | undefined => {
   for (const { annotations, checks, context } of steps) {
     const found = context?.annotations?.[name] ?? checks?.at(-1)?.annotations?.[name] ?? annotations?.[name]
@@ -112,18 +108,16 @@ export const rowIn = ({ elements, rest }: AST.Arrays, index: number): AST.AST | 
 export const isMixed = ({ list }: Kind): boolean =>
   list !== undefined && list.elements.some((element) => element !== list.rest[0])
 
-/** Whether it is this one of Effect's own classes. */
 export const isOwn = (ast: AST.AST, name: "Date" | "Redacted"): ast is AST.Declaration =>
   AST.isDeclaration(ast) && get(ast.annotations, "representation.id") === `effect/schema/${name}`
 
-/** The structs `value` may be: the one its `_tag` names, or all of them. */
 export const structsFor = ({ structs }: Kind, value: unknown): ReadonlyArray<AST.Objects> => {
   const tag = get(value, "_tag")
   const named = tag === undefined ? [] : structs.filter((struct) => tagsOf(struct).some((known) => known === tag))
   return named.length > 0 ? named : structs
 }
 
-/** What the schema has at `path`: one place, or one for each branch that `draft` may be on. */
+/** One place for each branch that `draft` may be on. */
 export const placesAt = (ast: AST.AST, path: string, draft: unknown): ReadonlyArray<AST.AST> => {
   let [places, value] = [[ast], draft]
   for (const key of segments(path)) {

@@ -1,4 +1,3 @@
-/** The view of a summary of errors, with links to the fields to fix. */
 import { Array as Arr, Effect, Option, pipe, Schema } from "effect"
 import { Command, Component, Renderer, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"

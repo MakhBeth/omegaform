@@ -1,7 +1,8 @@
 import { Schema } from "effect"
 import type { Html } from "effect/ui/html"
 import { type Choice, isValue } from "../core/options.ts"
-import type { Attrs, Field } from "./renderer.ts"
+import type { Attrs } from "../form/attrs.ts"
+import type { Field } from "./renderer.ts"
 
 export const OptionProps = Schema.Struct({
   value: Schema.declare((value): value is Choice => isValue(value)),

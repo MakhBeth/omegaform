@@ -51,7 +51,6 @@ type Holding<E, P extends string, V> = P extends Path.Path<E>
   ? [V] extends [Path.At<E, P> | null | undefined] ? unknown : { readonly "~WrongValueAt": P }
   : { readonly "~NoSuchField": P }
 
-/** Takes only a draft with a list at `P`. */
 type Listing<E, P extends string> = P extends Path.Path<E>
   ? [P & Listed<E, P>] extends [never] ? { readonly "~NoListAt": P } : unknown
   : { readonly "~NoSuchField": P }
@@ -74,7 +73,7 @@ const rulesOf = <T, E>({ ast }: Schema.Codec<T, E>): Rules => ({
 })
 
 const startOf = <T, E>(schema: Schema.Codec<T, E>, initial?: Initial<E>): Model => {
-  const { ast } = rulesOf(schema)
+  const ast = opened(schema.ast)
   return begin(wholeDays(ast, Values.start(ast, unwrapped(initial))))
 }
 
@@ -82,9 +81,7 @@ const written = <V>(rules: Rules, model: Model, path: string, value: V): Model =
   const { ast } = rules
   if (Rows.isNowhere(ast, model.draft, path)) return model
   const isTag = Path.segments(path).at(-1) === "_tag"
-  const draft = isTag
-    ? writeBranch(ast, model.draft, path, value)
-    : Values.write(ast, model.draft, path, value, choose)
+  const draft = (isTag ? writeBranch : Values.write)(ast, model.draft, path, value, choose)
   return changed(rules, model, wholeDays(ast, draft), path)
 }
 

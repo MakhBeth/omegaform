@@ -1,4 +1,3 @@
-/** Saving. The form is busy until the command answers, and what the server refuses shows on its field. */
 import { Effect, Option } from "effect"
 import { dual } from "effect/Function"
 import { Command, Component, Renderer } from "effect/ui"

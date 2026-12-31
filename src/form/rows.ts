@@ -1,4 +1,3 @@
-/** Lists people add rows to and take rows from. */
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { keysOf, type Removed, removedIn } from "../core/form/rows.ts"
@@ -65,7 +64,6 @@ const takeOut: Step<string, Renderer.Refs> = (model, given, form) => {
 
 export const dressOf = ({ form }: Inside): Dress => form.dress ?? ((part) => part)
 
-/** The buttons that change what is on the page. */
 export const buttonsFor = (inside: Inside) => (
   mark: "row-add" | "row-remove" | "section-add" | "section-remove",
   message: Message,

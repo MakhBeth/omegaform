@@ -14,7 +14,6 @@ const Team = Schema.Struct({
 })
 const TeamForm = make("TeamForm", Team)
 
-// Before any form is on a page.
 const people = Rows.make("people")
 const address = Rows.optional("address")
 

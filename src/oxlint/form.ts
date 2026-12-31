@@ -152,11 +152,8 @@ const given = (call: ESTree.CallExpression): ReadonlyArray<Node> =>
       : [argument]
   )
 
-/** What differs between the two ways to write a form. */
 interface Way {
-  /** Where to look for what the form draws. */
   readonly scope: Node
-  /** What a call draws of this form. */
   readonly drawing: (call: ESTree.CallExpression) => (Drawing & { readonly component: Component | "Rows" }) | undefined
   readonly lists: ReadonlyArray<List>
   readonly saves: boolean
@@ -236,7 +233,7 @@ const modularWay = (call: ESTree.CallExpression, h: string, parts: Taken): Way =
   }
 }
 
-export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
+const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
   const view = viewOf(call)
   const h = nameOf(call.arguments[0])
   if (view === undefined || h === undefined) return undefined
@@ -283,7 +280,7 @@ export const formAt = (call: ESTree.CallExpression): DrawnForm | undefined => {
 }
 
 /** `A.Input(…)`, or `Field(…)` after `const { Input: Field } = form.make(…)`, inside a form or not. */
-export const isInput = (call: ESTree.CallExpression): boolean =>
+const isInput = (call: ESTree.CallExpression): boolean =>
   drawnBy(call)?.component === "Input" && nameOf(call.arguments[0]) !== undefined
   && call.arguments[1] !== undefined && call.arguments[1].type !== "ObjectExpression"
 
@@ -291,7 +288,6 @@ export const isInput = (call: ESTree.CallExpression): boolean =>
 export const optionOf = ({ options }: Drawing, name: string): Node | undefined =>
   options.map((given) => property(given, name)).find((value) => value !== undefined)
 
-/** The value of an attribute in the `attrs` of an input. */
 export const attributeOf = (call: ESTree.CallExpression, name: string): Node | undefined => {
   const isSet = call.arguments.some((argument) => property(property(argument, "attrs"), name) !== undefined)
   // Last, because it goes through the whole file.
