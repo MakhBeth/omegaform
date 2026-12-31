@@ -31,7 +31,7 @@ import type { SummaryView } from "./form/summary.ts"
 import type { Fields, FollowInitial, FormParts, FormProps, Key, SaveWith } from "./form/types.ts"
 import { withUnions } from "./form/unions.ts"
 import { isValid } from "./form/valid.ts"
-import { write } from "./form/write.ts"
+import { writing } from "./form/write.ts"
 import type {
   AnyOptions as AnyChoices,
   AnyRenderer,
@@ -487,7 +487,7 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
     return {
       schema,
       Form: withParts(form),
-      write,
+      write: writing,
       Input: (_: {}, path: string, { kind, ...options }: InputGiven & { readonly kind?: string } = {}) =>
         callWith(kitOf(kind), [form, path, options]),
       AutoGen: (_: {}, options?: never) => fields(typed, options),

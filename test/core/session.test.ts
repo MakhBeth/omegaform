@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Redacted, Schema } from "effect"
 import { items } from "../../src/form/choice.ts"
 import * as Form from "../../src/form/form.ts"
-import { write } from "../../src/form/write.ts"
+import { writing as write } from "../../src/form/write.ts"
 import {
   addRow,
   change,

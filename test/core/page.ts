@@ -15,7 +15,7 @@ import { toEmpty, toStart } from "../../src/form/reset.ts"
 import { answered, withSave } from "../../src/form/save.ts"
 import { withSecrets } from "../../src/form/secrets.ts"
 import { withUnions } from "../../src/form/unions.ts"
-import { write } from "../../src/form/write.ts"
+import { writing as write } from "../../src/form/write.ts"
 
 export const pendingNumber = (text: string) => HalfNumber.make({ text })
 export const pendingTime = (text: string) => HalfTime.make({ text })

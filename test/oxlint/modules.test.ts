@@ -336,7 +336,7 @@ tester.run("no-write-from-subscription", noWriteFromSubscription, {
     {
       code: code("", `Html.component(page).make({
         subscriptions: () => prices.pipe(Stream.map((price) => Message.Changed({ price }))),
-        update: { Changed: ($, { price }) => $.send(A, Form.write("price", price)) }
+        update: { Changed: ($, { price }) => $.send(A, Form.write(A, "price", price)) }
       })`),
       errors: [{ messageId: "live" }]
     }

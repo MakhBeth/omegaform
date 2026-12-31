@@ -220,3 +220,25 @@ layer(TestHost.layer(), { buildPerTest: true })("a form inside another form", (i
       yield* play.expect(Locator.inside(outer, textbox("Name"))).toHaveValue("")
     }))
 })
+
+const Named = UiSchema.TaggedEnum({ Named: { name: Schema.String } })
+const WrittenForm = make("ContactForm", Contact)
+const Suggest = Html.component({ name: "Suggest", model: Schema.Null, message: Named }).make({
+  init: () => null,
+  update: ($, { name }) => $.send(WrittenForm, Form.write(WrittenForm, "name", name)),
+  view: (h) => h.button.on("click", Named.Named({ name: "Ada" })).children("Suggest")
+})
+
+layer(TestHost.layer(), { buildPerTest: true })("write", (it) => {
+  it.effect("fills in a field from another component", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(
+        pageOf((h) =>
+          WrittenForm(h, { view: ({ root }) => root(h.form).children(Input.text(WrittenForm, "name"), Suggest(h, {})) })
+        ),
+        {}
+      )
+      yield* play.click(button("Suggest"))
+      yield* play.expect(textbox("Name")).toHaveValue("Ada")
+    }))
+})

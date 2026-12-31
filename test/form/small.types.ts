@@ -70,6 +70,12 @@ export const SavedTeam = TeamForm.pipe(
 const Late = Public.withMessages(Public.withSave(Untold, () => SaveTeam.make()), Messages.english)
 const [Posting, Asking] = [Public.withPosts(TeamForm), withQuestion(TeamForm)]
 
+Public.write(TeamForm, "name", "Ada")
+// @ts-expect-error a text
+Public.write(TeamForm, "name", 3)
+// @ts-expect-error no such field
+Public.write(TeamForm, "nope", "Ada")
+
 Public.withFollowInitial(TeamForm, () => undefined)
 // @ts-expect-error not a field of the form
 Public.withFollowInitial(TeamForm, () => ({ name: 1 }))
