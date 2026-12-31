@@ -1,6 +1,5 @@
-import type { ESTree, Rule } from "@oxlint/plugins"
-import { property } from "../ast.ts"
-import { formVisitor } from "../form.ts"
+import type { Rule } from "@oxlint/plugins"
+import { type Drawing, formVisitor, optionOf } from "../form.ts"
 
 export const noBlurValidationEverywhere: Rule = {
   meta: {
@@ -18,7 +17,7 @@ export const noBlurValidationEverywhere: Rule = {
     })
 }
 
-const validatesOnBlur = (input: ESTree.CallExpression): boolean => {
-  const value = property(input.arguments[2], "validateOnBlur")
+const validatesOnBlur = (input: Drawing): boolean => {
+  const value = optionOf(input, "validateOnBlur")
   return value?.type === "Literal" && value.value === true
 }
