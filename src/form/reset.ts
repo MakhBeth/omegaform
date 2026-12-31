@@ -5,7 +5,7 @@ import { ask, type Inside, type Step } from "./form.ts"
 
 export const toStart: Step<unknown> = (model) => ({ model: again(model, model.baseline) })
 
-const toEmpty: Step<unknown> = (model, _, { ast }) => ({ model: again(model, start(ast), { "": "empty" }) })
+export const toEmpty: Step<unknown> = (model, _, { ast }) => ({ model: again(model, start(ast), { "": "empty" }) })
 
 const button = (step: Step<unknown>) => ({ page }: Pick<Inside, "page">) =>
   page.part("button", (b) => b.attr("type", "button").on("click", ask(step, undefined)))

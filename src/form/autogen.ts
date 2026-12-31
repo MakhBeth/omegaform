@@ -171,14 +171,14 @@ const sectionOf = (inside: Inside, given: string) => {
   const path = pathIn(model, given)
   const [titleId, removeId] = [page.id("section-title", given), page.id("section-remove", given)]
   return {
-    add: button("section-add", ask(addSection, { path: given }), { "data-path": path }),
+    add: button("section-add", ask(addSection, { path: given, byPage: true }), { "data-path": path }),
     root: dress(
       page.part((b) => b.attrs({ "data-omega-form": "section", tabindex: "-1", "data-path": path })),
       "section"
     ),
     title: dress(page.part((b) => b.attrs({ "data-omega-form": "section-title", id: titleId })), "section-title"),
     // Its own text, then the title of the section.
-    remove: button("section-remove", ask(removeSection, { path: given }), {
+    remove: button("section-remove", ask(removeSection, { path: given, byPage: true }), {
       id: removeId,
       "aria-labelledby": `${removeId} ${titleId}`
     })

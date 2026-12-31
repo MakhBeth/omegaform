@@ -11,6 +11,7 @@ import { everything } from "../../../src/form/english.ts"
 import { errors } from "../../../src/form/errors.ts"
 import * as Field from "../../../src/form/field.ts"
 import * as Form from "../../../src/form/form.ts"
+import { withFollowInitial } from "../../../src/form/follow.ts"
 import * as Input from "../../../src/form/input.ts"
 import { Leaving } from "../../../src/form/leaving.ts"
 import { withClasses, withWrapper } from "../../../src/form/look.ts"
@@ -31,6 +32,7 @@ import { renderer, type Wrapper } from "../../../src/ui/renderer.ts"
 interface Options {
   readonly save?: never
   readonly i18nNamespace?: string
+  readonly followInitial?: boolean | (() => undefined)
   readonly omitUnfilledRows?: "all" | ReadonlyArray<string>
 }
 
@@ -71,7 +73,7 @@ const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) 
   const kits = kitsFor(inputs)
   const { fields } = withInputs(inputs)
   return (name: string, schema: Schema.Codec<unknown, unknown>, options: Options = {}) => {
-    const { i18nNamespace, omitUnfilledRows, save } = options
+    const { followInitial = false, i18nNamespace, omitUnfilledRows, save } = options
     const last = everything["~OmegaForm/Messages"]
     let form = Form.fromSpec(withLanguage(Form.make(name, schema).form, { last, namespace: i18nNamespace, trans }))
     form = withUnions(withQuestion(withSecrets(form)))
@@ -80,6 +82,7 @@ const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) 
     if (classes !== undefined) form = withClasses(form, classes)
     if (wrapper !== undefined) form = withWrapper(form, wrapper)
     form = withPosts(form)
+    if (followInitial !== false) form = withFollowInitial(form, followInitial === true ? undefined : followInitial)
     const warned = new Set<string>()
     const kitOf = (kind: string | undefined) => {
       const kit = kits(kind)

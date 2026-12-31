@@ -220,6 +220,7 @@ const above = {
     "form/attrs",
     "form/form"
   ],
+  "form/follow": ["core/form/starts", "form/form", "form/reset"],
   "form/hydration": ["core/form/json", "form/form"],
   "form/reset": ["core/form/draft", "core/form/starts", "form/form"],
   "form/question": ["form/form", "form/reset"],

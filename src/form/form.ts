@@ -61,6 +61,12 @@ export interface Spec extends Rules {
   readonly wrap?: Wrap
   /** Draws an input, with what the form adds to it. */
   readonly draw?: DrawWith
+  /** Does more in each step. */
+  readonly through?: <V, R>(step: Step<V, R>) => Step<V, R>
+  /** What to do when the props change. */
+  readonly onProps?: (props: Page["props"], previous: Page["props"]) => Message | undefined
+  /** What to do when the focus leaves a control, and `within` when it stays in the form. */
+  readonly onLeave?: (left: { readonly within: boolean }) => Message | undefined
   /** Whether `Posted.read` can read what the browser posts. */
   readonly takesPosts?: true
   /** What is wrong and shows. */
@@ -264,6 +270,7 @@ const component = (form: Spec) =>
     },
     restore: false
   }).make({
+    onPropsChange: form.onProps,
     init: ($) => {
       if (form.say === undefined) stop(form, "it has no texts. Add Form.withMessages")
       return form.begin($.props, form)
@@ -272,7 +279,7 @@ const component = (form: Spec) =>
       // SAFETY: a step comes with the value it takes.
       const value = message.value as never
       const now = using(lively(form, $), { parts: $.collected, props: $.props })
-      const { model, run = [], submitted } = message.step($.model, value, now, $.props)
+      const { model, run = [], submitted } = (now.through?.(message.step) ?? message.step)($.model, value, now, $.props)
       const next = $.set(model).run(...run)
       return submitted === undefined ? next : next.emit(Submitted.make(submitted))
     },
@@ -293,7 +300,8 @@ const component = (form: Spec) =>
           }))
       return {
         root: postedByDefault(p.part("form", (b) =>
-          b.ref(Root).attr("novalidate", "").on("submit", ask(submitNow, undefined)))),
+          b.ref(Root).attr("novalidate", "").on("submit", ask(submitNow, undefined))
+            .on("focusout", (left) => form.onLeave?.(left)))),
         /** For the parts of other modules. */
         page: p,
         model,
