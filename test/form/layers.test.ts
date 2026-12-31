@@ -6,14 +6,14 @@ const small = {
   "core/form/read": [],
   "core/form/draft": ["core/form/read"],
   "core/form/check": ["core/form/read"],
-  "core/form/json": [],
   "core/form/model": ["core/form/draft"],
   "form/unsaved": [],
-  "form/form": ["core/form/check", "core/form/draft", "core/form/json", "core/form/model", "form/unsaved"],
+  "form/form": ["core/form/check", "core/form/draft", "core/form/model", "form/unsaved"],
   "form/input": ["core/form/draft", "core/form/read", "form/form"]
 } satisfies Readonly<Record<string, ReadonlyArray<string>>>
 
 const above = {
+  "core/form/json": [],
   "core/form/words": [],
   "core/form/limits": [],
   "core/form/half": ["core/form/draft"],
@@ -52,6 +52,7 @@ const above = {
   "form/save": ["form/form"],
   "form/rejected": [],
   "form/write": ["form/form"],
+  "form/hydration": ["core/form/json", "form/form"],
   "form/reset": ["core/form/draft", "core/form/model", "form/form"],
   "form/question": ["form/form", "form/reset"],
   "form/leaving": ["form/unsaved"],

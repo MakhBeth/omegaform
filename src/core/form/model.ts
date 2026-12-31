@@ -16,8 +16,6 @@ export interface Model {
   readonly unclear: ReadonlyArray<string>
   /** While it saves. */
   readonly busy: boolean
-  /** A pointer pressed the submit button, and its submit is still to come. */
-  readonly pressed: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
   readonly at: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
@@ -36,7 +34,6 @@ export const begin = (draft: unknown): Model => ({
   shown: [],
   unclear: [],
   busy: false,
-  pressed: false,
   at: {}
 })
 

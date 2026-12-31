@@ -9,6 +9,7 @@ import { plain } from "../../src/core/form/json.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { date } from "../../src/form/date.ts"
 import { email } from "../../src/form/email.ts"
+import { withHydration } from "../../src/form/hydration.ts"
 import { number } from "../../src/form/number.ts"
 import * as Rows from "../../src/form/rows.ts"
 import * as Save from "../../src/form/save.ts"
@@ -26,10 +27,10 @@ const saveIt = (value: typeof Contact.Type) =>
       ? Effect.fail({ errors: [{ path: "name", message: "This name is taken" }] })
       : Effect.succeed(`${value.name} ${value.guests}`)) as never).make()
 
-const ContactForm = Save.withSave(
+const ContactForm = withHydration(Save.withSave(
   Messages.withMessages(Form.make("ContactForm", Contact), Messages.english),
   saveIt as never
-)
+))
 
 const Message = UiSchema.TaggedEnum({ Saved: { text: Schema.String } })
 

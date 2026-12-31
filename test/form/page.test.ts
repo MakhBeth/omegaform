@@ -1,6 +1,6 @@
 import { inspect } from "node:util"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Redacted, Schema } from "effect"
+import { Effect, Logger, Redacted, Schema } from "effect"
 import { Command } from "effect/ui"
 import { Html, HtmlServer } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -9,6 +9,7 @@ import { branch } from "../../src/form/branch.ts"
 import { start } from "../../src/core/form/draft.ts"
 import * as Form from "../../src/form/form.ts"
 import * as Input from "../../src/form/input.ts"
+import { withHydration } from "../../src/form/hydration.ts"
 import { Leaving } from "../../src/form/leaving.ts"
 import * as Messages from "../../src/form/messages.ts"
 import { number } from "../../src/form/number.ts"
@@ -230,5 +231,42 @@ layer(TestHost.layer(), { buildPerTest: true })("a form with secrets", (it) => {
       yield* play.type(box("Pin"), "12")
       yield* play.click(send)
       assert.deepStrictEqual(sent, [{ password: Redacted.make("hunter2", { label: "password" }), pin: Redacted.make(12) }])
+    }))
+})
+
+describe("a form that the server draws", () => {
+  const Any = Schema.Struct({ name: Schema.String, nick: Schema.UndefinedOr(Schema.String) })
+  const sent = (nick: string | undefined, hydrated: boolean) => {
+    const base = Messages.withMessages(Form.make("SentForm", Any), Messages.english)
+    const Sent = hydrated ? withHydration(base) : base
+    const Page = Html.component({ name: "SentPage", model: Schema.Null, message: Schema.Never }).make({
+      init: () => null,
+      update: ($) => $.model,
+      view: (h) => Sent(h, { props: { initial: { name: "Ada", nick } }, view: (form) => form.root(h.form) })
+    })
+    const said: Array<unknown> = []
+    // Effect warns about a state it can't send, and the browser then draws the form from the start.
+    const logger = Logger.make(({ message }) => void said.push(message))
+    return HtmlServer.renderToHtml(Page, {}).pipe(
+      Effect.map(({ state }) => ({ said: inspect(said), state: JSON.stringify(state) })),
+      Effect.provide(Logger.layer([logger]))
+    )
+  }
+
+  it.effect("sends texts as they are", () =>
+    Effect.gen(function*() {
+      const { said, state } = yield* sent("Countess", false)
+      assert.strictEqual(said, "[]")
+      assert.include(state, `"nick":"Countess"`)
+    }))
+
+  it.effect("says which module sends a value that JSON doesn't have", () =>
+    Effect.gen(function*() {
+      const { said, state } = yield* sent(undefined, false)
+      assert.include(said, "Add Form.withHydration")
+      assert.notInclude(state, "Ada")
+      const whole = yield* sent(undefined, true)
+      assert.strictEqual(whole.said, "[]")
+      assert.include(whole.state, "Ada")
     }))
 })

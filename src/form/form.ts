@@ -6,7 +6,6 @@ import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "../Form.ts"
 import { type Check, checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
-import { plain } from "../core/form/json.ts"
 import { begin, changed, indexed, type Model, pathsOf, wrongIn } from "../core/form/model.ts"
 import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
@@ -33,6 +32,8 @@ export interface Spec {
   /** Takes the secrets out of what the form starts from. A form without it has none. */
   readonly open?: <V>(initial: V) => V
   readonly props?: Schema.Struct.Fields
+  /** How the state goes from the server to the browser. Without it, only what JSON says as it is. */
+  readonly state?: Schema.Codec<Model>
   /** What a `Leaving` above it hears, and what happens when people leave their changes. */
   readonly leaving?: {
     readonly report: (model: Model, props: {}, id: (name: string) => string) => Unsaved
@@ -115,16 +116,11 @@ const FocusList = withElement("OmegaForm.focusList", Root, (form) => {
   if (first("[aria-invalid=true]") === null) first("[data-invalid]")?.focus()
 })
 
-const pressed: Step<undefined> = (model) => ({ model: { ...model, pressed: true } })
-
-/** After a press the field is left first: it may still have something to say. */
-const submitting: Step<undefined> = (model, _, form) =>
-  model.pressed
-    ? {
-        model: { ...model, pressed: false },
-        run: [FocusPressed.make().pipe(Command.map(() => ask(form.submit, undefined)))]
-      }
-    : form.submit(model, undefined, form)
+/** The field is left before the submit: it may still have something to say. */
+const pressed: Step<undefined> = (model, _, form) => ({
+  model,
+  run: [FocusPressed.make().pipe(Command.map(() => ask(form.submit, undefined)))]
+})
 
 /** The submit of a form that only checks its values. */
 const submitted: Step<undefined> = (model, _, { check }) =>
@@ -146,12 +142,15 @@ const postedByDefault = <R>(part: View.Part<"form", [], R>) =>
 
 const Submitted = Schema.TaggedStruct("Submitted", { value: Schema.Unknown })
 
+const asJson = /* @__PURE__ */ Schema.Json.annotate({ message: "Add Form.withHydration" })
+
 const component = (form: Spec) =>
   Html.component({
     // SAFETY: a name exists only in the types, where `make` has it.
     name: form.name as "OmegaForm",
     props: Schema.Struct({ initial: Schema.optional(Schema.Unknown), ...form.props }),
-    model: plain<Model>(),
+    // SAFETY: only the way to the browser asks this schema, and it refuses what would arrive as something else.
+    model: form.state ?? (asJson as never),
     message: Message,
     events: Submitted,
     shares: {
@@ -183,7 +182,7 @@ const component = (form: Spec) =>
       return submitted === undefined ? next : next.emit(Submitted.make(submitted))
     },
     parts: (p, model) => ({
-      root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(submitting, undefined)))),
+      root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(form.submit, undefined)))),
       /** For the parts of other modules. */
       page: p,
       model,
@@ -201,7 +200,9 @@ const component = (form: Spec) =>
           // A field that is left can draw an error above the button and move it from under the pointer, and the click
           // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
           .on("mousedown", () => undefined, { preventDefault: "always" })
-          .on("click", ({ pointerType }) => pointerType === "" ? undefined : ask(pressed, undefined)))
+          .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
+            preventDefault: "always"
+          }))
     })
   })
 

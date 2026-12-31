@@ -99,44 +99,53 @@ export const entries = {
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5920, 15690],
+    limit: [5690, 15450],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [6000, 15770], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [5770, 15530], code: small(text) },
   "small: three texts, saved": {
     uses: [],
-    limit: [6530, 16310],
+    limit: [6290, 16070],
     code: small(
       `${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`,
       smallModules,
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [6910, 16680], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [7690, 17470], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: [], limit: [6660, 16420], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [7440, 17170], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: [],
-    limit: [7330, 17150],
+    limit: [7110, 16910],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
   },
-  "small: a time too": { uses: [], limit: [6590, 16370], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: a time too": { uses: [], limit: [6370, 16130], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
-    limit: [6180, 15970],
+    limit: [5940, 15710],
     code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
   },
   "small: a secret too": {
     uses: [],
-    limit: [7560, 17330],
+    limit: [7350, 17090],
     code: small(
       `${text}, Input.password(form, "email")`,
       `import { withSecrets } from "#src/form/secrets.ts"`,
       `withSecrets(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
+  "small: drawn by a server": {
+    uses: [],
+    limit: [6070, 15820],
+    code: small(
+      text,
+      `import { withHydration } from "#src/form/hydration.ts"`,
+      `withHydration(Messages.withMessages(Form.make("Example", schema), Messages.english))`
+    )
+  },
   "small: all so far, saved": {
     uses: [],
-    limit: [11070, 20870],
+    limit: [10790, 20630],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
         Rows.make(form, "people").rows.map((row) => row.root(h.div)), form.submit(h.button)`,
