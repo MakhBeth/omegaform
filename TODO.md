@@ -8,7 +8,7 @@ Updated on 2026-12-26. The [UX principles](README.md#ux-principles) guide the ch
 ## Where to pick up
 
 - All core tasks are on `main`. To verify the current branch, run `pnpm verify`.
-- The public API of the core lives in `src/core/index.ts`.
+- The public modules are the files right under `src`, such as `src/Form.ts`. `src/init.ts` makes `OmegaForm` of them.
 - Review of the `core` branch, 2026-12-17: final reviewer (5 fixes, plus `__proto__`); Codex (15 findings, 11 fixed, 2 withdrawn after decision 6; F12 and F14a rejected, Codex did not review them); Poteto (PASS WITH FOLLOW UPS); chicazzotelhachiesto (removed 6 additions that came from Codex findings). Codex log: `/tmp/codex-review-chat-1797530007-66178.md`.
 - Review of the `feat/form-minimo` branch, 2026-12-18: Codex, 3 rounds, 10 findings: 6 fixed, 1 withdrawn (F2), 1 partially fixed (F7, see phase 2 limits), 2 about secrets (F1 and F10) dropped with decision 6. Log: `/tmp/codex-review-chat-1797615169-30484.md`.
 - Review of the `feat/oxlint-plugin` branch, 2026-12-25: final reviewer (3 fixes), chicazzotelhachiesto (2 of 11 additions removed), Poteto (PASS WITH FOLLOW UPS, all done), Codex (10 findings: 8 fixed, 2 withdrawn). Davide had `errors-before-buttons` accept `Errors` before the first field too. Codex log: `/tmp/codex-review-chat-1798230803-49497.md`.
