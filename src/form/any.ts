@@ -6,7 +6,7 @@ import { listedIn } from "../core/form/choices.ts"
 import { isDate } from "../core/form/draft.ts"
 import { longest } from "../core/form/limits.ts"
 import { metaOf } from "../core/form/meta.ts"
-import { endOf, type Kind, kindOf } from "../core/form/read.ts"
+import { endOf, type Kind, kindOf, placesAt } from "../core/form/read.ts"
 import { everyWord } from "../core/form/all.ts"
 import { autocompleteInput, autocompleteMultipleInput } from "../ui/inputs/autocomplete.ts"
 import { checkboxesInput } from "../ui/inputs/checkboxes.ts"
@@ -19,10 +19,11 @@ import { checkboxKit } from "./checkbox.ts"
 import { choiceKit } from "./choice.ts"
 import { dateKit } from "./date.ts"
 import { emailKit } from "./email.ts"
+import type { Model, Spec } from "./form.ts"
 import { type Draw, type Field, type Kit, type Mark, passwordKit, textKit } from "./input.ts"
 import { numberKit } from "./number.ts"
 import { rangeKit } from "./range.ts"
-import { around, brings, drawnWhole } from "./renderer.ts"
+import { around, brings, drawnWhole, metaAt } from "./renderer.ts"
 import { colorKit, searchKit, telKit, textareaKit, urlKit } from "./texts.ts"
 import { timeKit } from "./time.ts"
 
@@ -90,6 +91,13 @@ const chosenFor = ({ kind, more }: Field) => {
   // SAFETY: `around` made it.
   const [, meta] = more as ReturnType<typeof around>
   return chosenOf(kind, meta)
+}
+
+/** The kind that draws the field at a path. Text with days in it isn't plain text, so nothing of an app takes it. */
+export const chosenAt = (form: Spec, model: Model, path: string) => {
+  const [place] = placesAt(form.ast, path, model.draft)
+  const meta = metaAt(form, model, path)
+  return meta?.type === "date" && meta.encoded !== "iso" ? "unknown" : chosenOf(place && kindOf(place), meta)
 }
 
 /** Whether one input can draw all of it. */

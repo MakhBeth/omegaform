@@ -108,6 +108,8 @@ export interface Report {
   }
   /** What a part that draws fields by itself leaves out, and its labels. */
   readonly generated?: Generated
+  /** Where it draws another input, for which its own `rows` count. */
+  readonly around?: string
 }
 
 interface Given {

@@ -70,7 +70,7 @@ const entriesOf = ({ form, found, model, parts }: Shared, id: string) => {
     const label = input === undefined ? labels.get(nameOf(path)) : input.label
     const name = label ?? labelOf(form, path, kind)
     const rows = rowNumbers(ast, model.draft, path)
-    const added = input?.label === undefined ? "all" : input.kit.rows
+    const added = input?.label === undefined ? "all" : (parts.find(({ around = "" }) => pathIn(model, around) === path) ?? input).kit.rows
     const row = added === "all" ? rows : added === undefined ? "" : rows.split(".").slice(0, -1).join(".")
     return [{
       path,

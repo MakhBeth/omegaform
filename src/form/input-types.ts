@@ -6,9 +6,11 @@ import type { Choice } from "../core/options.ts"
 import type { At, Path } from "../core/path.ts"
 import type {
   AnyOptions,
+  Builtins,
   ChoiceOptions,
   ControlAttributes,
   NumberOptions,
+  NumberOptionsAt,
   Renderer,
   TextareaAttributes,
   Usable
@@ -64,6 +66,11 @@ interface HasDefaults<in D> {
   readonly "~Defaults"?: (defaults: D) => void
 }
 
+interface Edits<in out V> {
+  /** Only in the types: which values it edits. */
+  readonly "~Edits"?: (value: V) => V
+}
+
 /** An input that knows its form. */
 export interface Bound<Name extends string, E, V, O, T = unknown, Out = never>
   extends HasDefaults<Defaults<O>>, Pipeable.Pipeable
@@ -72,7 +79,7 @@ export interface Bound<Name extends string, E, V, O, T = unknown, Out = never>
 }
 
 /** A control that edits a `V`, for any form. It leaves an `Out` to an input of its own. */
-export interface Input<V, O = Options, Out = never> extends HasDefaults<Defaults<O>> {
+export interface Input<V, O = Options, Out = never> extends HasDefaults<Defaults<O>>, Edits<V> {
   <Name extends string, E, T>(form: Fields<Name, E, T>, defaults?: Defaults<O>): Bound<Name, E, V, O, T, Out>
   <const P extends string>(
     path: P,
@@ -96,7 +103,7 @@ export interface BoundChoice<Name extends string, E, O, V = Choice>
 }
 
 /** An input that offers options: the ones given, or the ones the schema lists. */
-export interface ChoiceInput<O = Options, V = Choice> extends HasDefaults<Defaults<O>> {
+export interface ChoiceInput<O = Options, V = Choice> extends HasDefaults<Defaults<O>>, Edits<V> {
   <Name extends string, E>(form: Fields<Name, E>, defaults?: Defaults<O>): BoundChoice<Name, E, O, V>
   <const P extends string, const C extends AnyOptions = never>(
     path: P,
@@ -106,6 +113,35 @@ export interface ChoiceInput<O = Options, V = Choice> extends HasDefaults<Defaul
     form: Fields<Name, E>,
     path: P & Editable<E, P, V, C[number]["value"]>,
     options?: O & ChoiceOptions<C>
+  ): Drawn<Name>
+}
+
+/** The paths of `P` with a value that some input can edit. */
+type Drawable<E, P extends string, O = never> = Usable<E, P, Builtins, never, O>
+
+/** An `AnyInput` that knows its form. */
+export interface BoundAny<Name extends string, E> extends HasDefaults<Defaults<Options>>, Pipeable.Pipeable {
+  <const P extends Path<E>, const C extends AnyOptions = never>(
+    path: P & Drawable<E, P, C[number]["value"]>,
+    options?: Options & NumberOptionsAt<E, P> & ChoiceOptions<C>
+  ): Drawn<Name>
+}
+
+/** An input for every value that one control can edit. */
+export interface AnyInput extends HasDefaults<Defaults<Options>> {
+  <Name extends string, E>(form: Fields<Name, E>, defaults?: Defaults<Options>): BoundAny<Name, E>
+  <const P extends string, const C extends AnyOptions = never>(
+    path: P,
+    options?: Options & ChoiceOptions<C>
+  ): <Name extends string, E>(
+    form: Fields<Name, E> & (P extends Path<E>
+      ? [Drawable<E, P, C[number]["value"]>] extends [never] ? { readonly "~WrongValueAt": P } : unknown
+      : { readonly "~NoSuchField": P })
+  ) => Drawn<Name>
+  <Name extends string, E, const P extends Path<E>, const C extends AnyOptions = never>(
+    form: Fields<Name, E>,
+    path: P & Drawable<E, P, C[number]["value"]>,
+    options?: Options & NumberOptionsAt<E, P> & ChoiceOptions<C>
   ): Drawn<Name>
 }
 

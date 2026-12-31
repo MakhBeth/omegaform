@@ -120,7 +120,7 @@ const wrap: Wrap = (h, { classes, form, id, label, required, says }, control, is
   )
 }
 
-const kitProps = {
+export const kitProps = {
   kit: Schema.declare((_): _ is Kit => true),
   options: Schema.declare((_): _ is Options => true)
 }
@@ -237,13 +237,14 @@ const over = (defaults: Options = {}, given: Options = {}): Options => ({
   attrs: { ...defaults.attrs, ...given.attrs }
 })
 
-export const callWith = (kit: Kit, args: ReadonlyArray<unknown>): never => {
+/** `component` draws the field, when it isn't the input itself. */
+export const callWith = (kit: Kit, args: ReadonlyArray<unknown>, component = Input): never => {
   // SAFETY: the types of `Input` say what comes at each place, and what comes back.
   const [first, second, third] = args as ReadonlyArray<never>
   const drawn = (field: string, options: Options = {}) => {
     const path = kit.at?.(field) ?? field
     // SAFETY: the elements are the ones of any view.
-    return Input(Html.tags as never, {
+    return component(Html.tags as never, {
       key: path,
       props: { path, kit, options }
     })

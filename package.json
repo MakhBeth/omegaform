@@ -34,6 +34,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./AutoGen": "./src/AutoGen.ts",
     "./Draft": "./src/Draft.ts",
     "./Feedback": "./src/Feedback.ts",
     "./Field": "./src/Field.ts",
@@ -53,6 +54,10 @@
       ".": {
         "types": "./dist/package/index.d.ts",
         "default": "./dist/package/index.js"
+      },
+      "./AutoGen": {
+        "types": "./dist/package/AutoGen.d.ts",
+        "default": "./dist/package/AutoGen.js"
       },
       "./Draft": {
         "types": "./dist/package/Draft.d.ts",

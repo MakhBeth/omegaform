@@ -6,7 +6,7 @@ import type { At, Path } from "./core/path.ts"
 import type { Initial, RowsIn } from "./core/shape.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
 import { kitsFor } from "./form/any.ts"
-import { type AutoGenOptions, withInputs } from "./form/autogen.ts"
+import { type AutoGenOptions, fieldsOf } from "./form/autogen.ts"
 import { withoutUnfilledRows } from "./form/blank.ts"
 import type { Classes } from "./form/classes.ts"
 import { everything } from "./form/english.ts"
@@ -444,7 +444,7 @@ const last = /* @__PURE__ */ (() => everything["~OmegaForm/Messages"])()
 
 const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapper }: Setup): Make<Reg> => {
   const kits = kitsFor(registry)
-  const { fields } = withInputs(registry)
+  const fields = fieldsOf(kits(undefined)!)
   const make = <T, E, A, R>(
     name: string,
     schema: Schema.Codec<T, E>,

@@ -43,6 +43,7 @@ interface Entry {
 /** A form of the modules. `top` is code beside it, at the top of the module. */
 const modules = (body: string, top = "") => `
 import { pipe } from "effect"
+import * as AutoGen from "#src/AutoGen.ts"
 import * as Feedback from "#src/Feedback.ts"
 import * as Field from "#src/Field.ts"
 import * as Form from "#src/Form.ts"
@@ -109,13 +110,18 @@ export const entries = {
   },
   "a text and a field of your own": {
     uses: [],
-    limit: [6240, 15940],
+    limit: [6260, 15960],
     code: modules(`Input.text(form, "name"), Field.make(form, "email").input(h.input)`)
   },
   "a text, a summary and a status": {
     uses: ["summary", "status"],
-    limit: [7590, 18000],
+    limit: [7620, 18030],
     code: modules(`Feedback.errors(form), Input.text(form, "name"), Feedback.status(form)`)
+  },
+  "fields drawn by themselves": {
+    uses: ["number", "dates", "select", "choices", "rows", "autogen"],
+    limit: [31420, 42050],
+    code: modules("AutoGen.fields(form)")
   },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {
@@ -246,7 +252,7 @@ export const entries = {
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
-    limit: [39340, 50030],
+    limit: [39340, 50040],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>
@@ -256,6 +262,7 @@ const bound = `const text = Input.text(Example, { required: true })`
 /** Inputs that nobody draws. Next to a form without fields, each must add nothing at all. */
 export const unused = {
   "rows bound at the top": `const people = Rows.make("people")\nconst home = Rows.optional("home")`,
+  "a generated field": `const name = AutoGen.input("name")`,
   "a field without a form yet": `const name = Field.make("name")`,
   "a bound input": bound,
   "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
@@ -263,6 +270,7 @@ export const unused = {
   "a field defined once": `const email = Input.email("email", { label: "E-mail" })`,
   "an input of the app": `const own = Input.make((h, field) => field.wrap(h.input))`,
   // A bundler can't see through these: they need the mark that Effect's own packages use too.
+  "fields with other inputs": `const Own = /* @__PURE__ */ AutoGen.withInputs({ text: Input.text })`,
   "an input of the app, bound": `const own = Input.make((h, field) => field.wrap(h.input))\nconst bound = /* @__PURE__ */ own(Example)`,
   "one extended in a pipe": `${bound}\nconst wide = /* @__PURE__ */ text.pipe(Input.withDefaults({ required: true }))`
 }

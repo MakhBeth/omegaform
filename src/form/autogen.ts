@@ -7,10 +7,10 @@ import { isGiven, madeUpIn, remembering } from "../core/form/missing.ts"
 import { pathsOf } from "../core/form/model.ts"
 import { type Block, leavesOut, outline, type Selection } from "../core/form/outline.ts"
 import { type Kind, kindAt, noteOf } from "../core/form/read.ts"
+import type { Choice } from "../core/options.ts"
 import { contains, get, isRowKey, type NamedPath, nameOf, parentOf, type PathAt, segments } from "../core/path.ts"
 import type * as Public from "./types.ts"
-import type { AnyRenderer } from "../ui/renderer.ts"
-import { isDrawable, kitsFor } from "./any.ts"
+import { chosenAt, isDrawable, kitsFor } from "./any.ts"
 import { marked } from "./classes.ts"
 import {
   type Brings,
@@ -26,7 +26,8 @@ import {
   toWrong,
   using
 } from "./form.ts"
-import { callWith, type Kit, labelOf } from "./input.ts"
+import type { AnyInput, ChoiceInput, Input } from "./input-types.ts"
+import { callWith, type Kit, kitProps, labelOf } from "./input.ts"
 import { partsOf as rowsOf } from "./rows.ts"
 import { sectionOf } from "./section.ts"
 
@@ -146,10 +147,14 @@ export const branchLabelOf = ({ texts }: Spec, path: string, union: Kind | undef
 
 // Drawing
 
+type Around = Parameters<typeof callWith>[2]
+
 /** A summary adds the rows around a field to the label it got here. */
 interface Kits {
   readonly all: Kit
   readonly outer: Kit
+  /** What draws them, when it isn't the input itself. */
+  readonly drawn: Around | undefined
 }
 
 const Generator = Html.component({
@@ -203,7 +208,7 @@ const drawingOf = (h: Html.H<Message>, { inside, summary, titleId }: {
   readonly inside: Inside
   readonly summary: string
   readonly titleId: (path: string) => string
-}, { all, outer }: Kits, labels: Labels, custom: Custom) => {
+}, { all, drawn, outer }: Kits, labels: Labels, custom: Custom) => {
   const { form, model } = inside
   const { ast } = form
   const removeText = form.texts?.("form.remove_part") ?? "Remove"
@@ -212,7 +217,8 @@ const drawingOf = (h: Html.H<Message>, { inside, summary, titleId }: {
   const titleOf = (path: string) => noteOf(kindOfField(path)?.steps ?? [], "title")
   const labelAt = (path: string) => labels.get(nameOf(path)) ?? labelOf(form, at(path), kindOfField(path))
   // SAFETY: an input is the content of any view.
-  const input = (kit: Kit, path: string, label: string | undefined): Content => callWith(kit, [form, path, { label }])
+  const input = (kit: Kit, path: string, label: string | undefined): Content =>
+    callWith(kit, [form, path, { label }], drawn)
 
   const tagLabel = (path: string): string => {
     const union = parentOf(path)
@@ -284,8 +290,8 @@ type AnyOptions = Selection & {
   readonly draw?: Readonly<Record<string, ((path: string) => Content) | undefined>>
 }
 
-const fieldsWith = (kit: Kit) => {
-  const kits: Kits = { all: { ...kit, rows: "all" }, outer: { ...kit, rows: "outer" } }
+const fieldsWith = (kit: Kit, drawn?: Around) => {
+  const kits: Kits = { all: { ...kit, rows: "all" }, outer: { ...kit, rows: "outer" }, drawn }
   return ({ draw = {}, labelMap = {}, omit, order, pick }: AnyOptions = {}): Content => {
     const custom: Custom = new Map(
       Object.entries(draw).flatMap(([name, own]) => Predicate.isFunction(own) ? [[name, own]] : [])
@@ -312,30 +318,132 @@ const fieldsWith = (kit: Kit) => {
   }
 }
 
-type Fields = <Name extends string, T, E, M = never, D = never>(
-  form: Public.Form<Name, T, E>,
-  options?: AutoGenOptions<E, M, D>
-) => View.Content<M, D | InForm>
-
-/** Draws the fields with inputs of your own for some kinds, and the built-in ones for the others. */
-/* @__NO_SIDE_EFFECTS__ */
-export const withInputs = (inputs: Readonly<Record<string, AnyRenderer>>) => {
-  // SAFETY: nobody can give `undefined` a renderer, so there is always a kit for it.
-  const kit = kitsFor(inputs)(undefined)!
-  const draw = fieldsWith(kit)
-  // SAFETY: the types of `Fields` say what each function in `draw` gets, and what comes back.
-  const fields: Fields = (_form, options) => draw(options as never) as never
-  return {
-    fields,
-    /** One input, drawn as the schema says. */
-    input: (...args: ReadonlyArray<unknown>) => callWith(kit, args)
-  }
+/** Draws every field of a form, or those you pick. */
+export interface FieldsInput {
+  <Name extends string, T, E, M = never, D = never>(
+    form: Public.Fields<Name, E, T>,
+    options?: AutoGenOptions<E, M, D | Component.Shared<Name>>
+  ): View.Content<M, D | Component.Shared<Name>>
 }
 
-const builtin = /* @__PURE__ */ withInputs({})
+/** The fields, each drawn by the same kit. */
+export const fieldsOf = (kit: Kit, drawn?: Around): FieldsInput => {
+  const draw = fieldsWith(kit, drawn)
+  // SAFETY: the types say what each function in `draw` gets, and what comes back.
+  return (_form, options) => draw(options as never) as never
+}
 
-/** Every field of a form, or those you pick: `fields(form, { omit: ["id"] })`. */
-export const fields = /* @__PURE__ */ (() => builtin.fields)()
+const kit = /* @__PURE__ */ (() => kitsFor({})(undefined)!)()
 
-/** One input, drawn as the schema says: `input(form, "name")`. */
-export const input = /* @__PURE__ */ (() => builtin.input)()
+/**
+ * Every field of a form, drawn as the schema says, with its sections, lists and unions. In a form with lists, also put
+ * `Feedback.status`.
+ *
+ * A field left out by `omit` or `pick` is still saved. If it needs a value and nobody gives one, it stops the submit.
+ *
+ * **Example** (Most of it by itself)
+ *
+ * ```ts
+ * AutoGen.fields(form, {
+ *   omit: ["id"],
+ *   labelMap: { "people.name": "Full name" },
+ *   draw: { notes: (path) => Input.textarea(form, path) }
+ * })
+ * ```
+ */
+export const fields = /* @__PURE__ */ fieldsOf(kit)
+
+/** One input, drawn as the schema says. It is called as any other input. */
+/* @__NO_SIDE_EFFECTS__ */
+export const input: AnyInput = (...args: ReadonlyArray<unknown>) => callWith(kit, args)
+
+type Takes<V> = Input<V, never, never>
+
+/** The two that draw what the schema says. */
+export interface Drawing {
+  readonly fields: FieldsInput
+  readonly input: AnyInput
+}
+
+/** The inputs that take the place of those the schema picks. The names are the ones in `Input`. */
+export interface Inputs {
+  readonly text?: Takes<string>
+  readonly email?: Takes<string>
+  readonly number?: Takes<number>
+  readonly date?: Takes<string>
+  readonly checkbox?: Takes<boolean>
+  /** One of a list, and the branch of a union. */
+  readonly radio?: Takes<Choice> | ChoiceInput<never>
+  /** Several of a list. */
+  readonly checkboxes?: Takes<ReadonlyArray<Choice>> | ChoiceInput<never, ReadonlyArray<Choice>>
+}
+
+const names = new Map<ReturnType<typeof chosenAt>, keyof Inputs>([
+  ["string", "text"],
+  ["email", "email"],
+  ["number", "number"],
+  ["date", "date"],
+  ["boolean", "checkbox"],
+  ["radio", "radio"],
+  ["checkboxes", "checkboxes"]
+])
+
+type Draws = (...args: ReadonlyArray<unknown>) => View.Content<never, InForm>
+
+/** The kit of the inputs an app gives, each for what the schema would pick. */
+interface PickedKit extends Kit {
+  readonly inputs: Inputs
+}
+
+const Picked = Html.component({
+  name: "OmegaFormPicked",
+  props: Schema.Struct({ ...kitProps, kit: Schema.declare((_): _ is PickedKit => true), path: Schema.String }),
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: {
+    form: {
+      provider: FormKey,
+      report: (_model, { kit, path }, id): Report => ({ path: "", around: path, id: id("picked"), kit })
+    }
+  }
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { kit: { inputs }, options, path } = h.props
+    const { form, model } = h.reads.form
+    const at = pathIn(model, path)
+    // Its row is gone, and so will the field be on the next draw.
+    if (at === undefined) return h.span()
+    const name = names.get(chosenAt(form, model, at))
+    // SAFETY: the types of `Inputs` say that it takes such a field.
+    const own: Draws = ((name && inputs[name]) ?? input) as never
+    return own(form, path, options)
+  }
+})
+
+/**
+ * The same two with other inputs, such as those of your design system. The schema still says which one a field gets.
+ *
+ * **Example** (A list to open instead of radio buttons)
+ *
+ * ```ts
+ * export const Own = AutoGen.withInputs({
+ *   text: Input.withDefaults(Input.text, { attrs: { class: "wide" } }),
+ *   radio: Input.select
+ * })
+ *
+ * // In a view.
+ * Own.fields(form)
+ * ```
+ */
+/* @__NO_SIDE_EFFECTS__ */
+export const withInputs = (inputs: Inputs): Drawing => {
+  const picking: PickedKit = { ...kit, inputs }
+  // SAFETY: it takes the props of an input, and its kit is always `picking`.
+  const drawn: Around = Picked as never
+  return {
+    fields: fieldsOf(picking, drawn),
+    input: (...args: ReadonlyArray<unknown>) => callWith(picking, args, drawn)
+  }
+}
