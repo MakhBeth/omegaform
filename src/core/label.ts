@@ -1,6 +1,6 @@
 import type { Node } from "./meta.ts"
 import { isIndex, segments } from "./path.ts"
-import type { Trans } from "./validate.ts"
+import type { Trans } from "./trans.ts"
 
 /** `firstName` becomes `First name`. */
 const readable = (name: string): string =>

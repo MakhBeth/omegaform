@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { fieldLabel, typeLabel } from "../../src/core/label.ts"
 import { describe as describeSchema, lookup } from "../../src/core/meta.ts"
-import type { Trans } from "../../src/core/validate.ts"
+import type { Trans } from "../../src/core/trans.ts"
 
 const translations = (texts: Readonly<Record<string, string>>): Trans => (key) => texts[key]
 

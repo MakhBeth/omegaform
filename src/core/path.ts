@@ -93,6 +93,9 @@ export const nameOf = (path: string): string =>
 
 export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
+/** The path of what holds the value at `path`. */
+export const parentOf = (path: string): string => segments(path).slice(0, -1).join(".")
+
 export const contains = (around: string, path: string): boolean =>
   around === "" || path === around || path.startsWith(`${around}.`)
 

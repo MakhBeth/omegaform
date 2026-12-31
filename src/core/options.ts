@@ -1,4 +1,4 @@
-import { Array as Arr, HashSet, Match, Predicate } from "effect"
+import { Predicate } from "effect"
 import type { Node } from "./meta.ts"
 import type { Trans } from "./trans.ts"
 
@@ -43,8 +43,8 @@ const listed = (node: Node | undefined): ReadonlyArray<unknown> | undefined => {
 }
 
 // Two values may read the same, such as 1 and "1".
-const freeKey = (taken: HashSet.HashSet<string>, key: string): string =>
-  HashSet.has(taken, key) ? freeKey(taken, `${key}'`) : key
+const freeKey = (taken: ReadonlySet<string>, key: string): string =>
+  taken.has(key) ? freeKey(taken, `${key}'`) : key
 
 /** `undefined` for a field nobody chooses from. */
 export const optionsFor = (
@@ -53,13 +53,11 @@ export const optionsFor = (
   held: unknown,
   trans: Trans | undefined
 ): ReadonlyArray<FieldOption> | undefined => {
-  const labelOf = (value: unknown) =>
-    Match.value(value).pipe(
-      Match.when(true, () => trans?.("form.yes") ?? "Yes"),
-      Match.when(false, () => trans?.("form.no") ?? "No"),
-      Match.when("", () => trans?.("form.empty") ?? "Empty"),
-      Match.orElse(String)
-    )
+  const labelOf = (value: unknown) => {
+    if (value === true) return trans?.("form.yes") ?? "Yes"
+    if (value === false) return trans?.("form.no") ?? "No"
+    return value === "" ? trans?.("form.empty") ?? "Empty" : String(value)
+  }
   const declared = listed(node)
   const offered = given ?? declared?.map((value) => ({ value, label: labelOf(value) }))
   if (offered === undefined) return undefined
@@ -70,17 +68,15 @@ export const optionsFor = (
   )
   const all = [...offered, ...others.map((value: unknown) => ({ value, label: labelOf(value) }))]
   // The empty key is no choice.
-  const none = { values: HashSet.empty<ChoiceValue>(), keys: HashSet.make("") }
-  const [, options] = Arr.mapAccum(all, none, (taken, { label, value }) => {
+  const [values, keys] = [new Set<ChoiceValue>(), new Set([""])]
+  return all.flatMap(({ label, value }) => {
     // Two lists joined in a union may share a value.
-    if (!isValue(value) || HashSet.has(taken.values, value)) return [taken, []]
-    const key = freeKey(taken.keys, String(value))
-    return [
-      { values: HashSet.add(taken.values, value), keys: HashSet.add(taken.keys, key) },
-      [{ value, key, label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
-    ]
+    if (!isValue(value) || values.has(value)) return []
+    const key = freeKey(keys, String(value))
+    values.add(value)
+    keys.add(key)
+    return [{ value, key, label, remove: trans?.("form.remove", { label }) ?? `Remove ${label}` }]
   })
-  return Arr.flatten(options)
 }
 
 export const textsFor = (label: string, trans: Trans | undefined): ChoiceTexts => ({

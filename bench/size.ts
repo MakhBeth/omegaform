@@ -52,17 +52,17 @@ const Example = OmegaForm.make("Example", schema, { save: () => null })
 export const run = page((h) => Example.Form(h, { view: ({ root, submit }) => root(h.form).children(Example.Input(h, "name"), submit(h.button)) }))`
 
 export const entries = {
-  "a form without fields": { uses: [], limit: [18900, 30000], code: modules("") },
-  "one text input": { uses: ["text"], limit: [24050, 35150], code: modules(`Input.text(form, "name")`) },
+  "a form without fields": { uses: [], limit: [19000, 30100], code: modules("") },
+  "one text input": { uses: ["text"], limit: [21640, 32700], code: modules(`Input.text(form, "name")`) },
   "one bound text input": {
     uses: ["text"],
-    limit: [24060, 35160],
+    limit: [21650, 32710],
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
-  "one number input": { uses: ["number"], limit: [25000, 36050], code: modules(`Input.number(form, "age")`) },
+  "one number input": { uses: ["number"], limit: [22530, 33600], code: modules(`Input.number(form, "age")`) },
   "OmegaForm with one field": {
     uses: ["text", "number", "select", "dates", "choices", "autogen", "summary", "status", "shared"],
-    limit: [41100, 52150],
+    limit: [39040, 50100],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

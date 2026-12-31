@@ -15,7 +15,8 @@ import {
   visibleErrors
 } from "../../src/core/session.ts"
 import { unfilled } from "../../src/core/state.ts"
-import { type FieldError, validatorFor } from "../../src/core/validate.ts"
+import type { FieldError } from "../../src/core/check.ts"
+import { validatorFor } from "../../src/core/messages.ts"
 
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })

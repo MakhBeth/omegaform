@@ -49,7 +49,7 @@ For the full component, see [stories/intro/invite.ts](stories/intro/invite.ts).
 
 OmegaForm brings the full Effect model into your forms, and `effect` is its only runtime dependency. The schema is the single source of truth. Paths and decoded values are type-safe from end to end. Errors are typed, and you save with Effect commands. "If you can express it in a Schema, it can become a form" is the dream.
 
-The [core](src/core/index.ts) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
+The [core](src/core) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
 
 - **Efficient by design.** You don't have to wire up a form again on every screen. The API is intentionally small: bind fields by path or use `AutoGen`, and let the library handle the rest. People have less boilerplate to read and maintain. Coding agents generate far fewer tokens and lines of code (see the [benchmark](#ai-agent-and-code-benchmark)).
 - **Predictable, tested UX and accessibility.** OmegaForm includes established UX patterns for forms: visible labels, ARIA attributes, focus management, validation on submit, error summaries and saving states. Browser tests verify them. AI output varies from one run to the next, so you don't have to rely on it for subtle details of interaction and accessibility. Every form behaves the same way.

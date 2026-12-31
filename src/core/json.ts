@@ -1,4 +1,4 @@
-import { Match, Option, Predicate, Record, Schema } from "effect"
+import { Option, Predicate, Schema } from "effect"
 
 const Special = Schema.Struct({ "~": Schema.Literals(["undefined", "bigint", "date"]), text: Schema.String })
 
@@ -12,6 +12,9 @@ const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => 
   return prototype === Object.prototype || prototype === null
 }
 
+const eachIn = <A, B>(fields: Readonly<Record<string, A>>, f: (value: A) => B): Record<string, B> =>
+  Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, f(value)]))
+
 /** A value of a draft as JSON, or none for one JSON can't say, such as a file. */
 export const toJson = (value: unknown): Option.Option<Schema.Json> => {
   if (value === null || Predicate.isString(value) || Predicate.isBoolean(value)) return Option.some(value)
@@ -23,19 +26,15 @@ export const toJson = (value: unknown): Option.Option<Schema.Json> => {
     return Number.isNaN(value.getTime()) ? Option.none() : special("date", value.toISOString())
   }
   if (Array.isArray(value)) return Option.all(Array.from(value, toJson))
-  return isPlain(value) ? Option.all(Record.map(value, toJson)) : Option.none()
+  return isPlain(value) ? Option.all(eachIn(value, toJson)) : Option.none()
 }
 
 export const fromJson = (json: Schema.Json): unknown => {
   if (isSpecial(json)) {
-    return Match.value(json["~"]).pipe(
-      Match.when("undefined", () => undefined),
-      Match.when("bigint", () => BigInt(json.text)),
-      Match.when("date", () => new Date(json.text)),
-      Match.exhaustive
-    )
+    if (json["~"] === "date") return new Date(json.text)
+    return json["~"] === "bigint" ? BigInt(json.text) : undefined
   }
   if (Array.isArray(json)) return json.map(fromJson)
   // SAFETY: an object in JSON, and no array, has a JSON value under every key.
-  return Predicate.isObject(json) ? Record.map(json as Readonly<Record<string, Schema.Json>>, fromJson) : json
+  return Predicate.isObject(json) ? eachIn(json as Readonly<Record<string, Schema.Json>>, fromJson) : json
 }

@@ -1,10 +1,10 @@
 import { Schema } from "effect"
+import type { FieldError } from "../core/check.ts"
 import { fieldLabel } from "../core/label.ts"
 import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
 import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
-import type { FieldError } from "../core/validate.ts"
 import type { Classes } from "./classes.ts"
 import type { Attrs, Wrapper } from "./renderer.ts"
 

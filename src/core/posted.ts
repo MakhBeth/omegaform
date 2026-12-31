@@ -1,7 +1,9 @@
 import { Array as Arr, Equal, Match, Predicate, Result, Schema } from "effect"
 import { memoize } from "effect/Function"
+import { issuesFor, type ValidationIssue } from "./check.ts"
 import { type DateParts, pendingDate, pendingTime, readDate, writeDate } from "./date.ts"
 import { fits, initDraft, pendingNumber, write } from "./draft.ts"
+import type { ServerError } from "./messages.ts"
 import {
   type ArrayNode,
   describe,
@@ -20,7 +22,6 @@ import type { Initial } from "./shape.ts"
 import { indexPath, init, replace, submit, unfilled } from "./state.ts"
 import { parseTime } from "./time.ts"
 import { errorsOnPage, isKept, type KeptRows, type UnfilledRows, withoutUnfilled } from "./unfilled.ts"
-import { issuesFor, type ServerError, type ValidationIssue } from "./validate.ts"
 
 /**
  * The form as it was sent, for drawing it again: pass it to `Form` as `from`. The passwords and files of the post come

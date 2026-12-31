@@ -4,7 +4,7 @@ import { describe as nodeOf } from "../../src/core/meta.ts"
 import { startSession } from "../../src/core/session.ts"
 import { addRow, rows } from "../../src/core/state.ts"
 import { errorsOnPage, keepOnly, type UnfilledRows, withoutUnfilled } from "../../src/core/unfilled.ts"
-import { validatorFor } from "../../src/core/validate.ts"
+import { validatorFor } from "../../src/core/messages.ts"
 
 /** What is saved, and what stays on the page. */
 const leaveOut = (schema: Schema.Codec<unknown, unknown>, initial: unknown, lists: UnfilledRows = "all") => {

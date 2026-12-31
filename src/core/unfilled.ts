@@ -1,11 +1,11 @@
 import { Equal, Predicate, Result, Schema } from "effect"
 import { memoize } from "effect/Function"
+import { issuesFor } from "./check.ts"
 import { clear, initDraft } from "./draft.ts"
 import { lookup, type Node } from "./meta.ts"
 import { isMixed } from "./outline.ts"
 import { around, child, get, nameOf, segments, set } from "./path.ts"
 import { type FormState, rowPath } from "./state.ts"
-import { issuesFor } from "./validate.ts"
 
 /** The lists that lose their blank rows: all of them, or those named, such as `people.phones`. */
 export type UnfilledRows = "all" | ReadonlyArray<string>

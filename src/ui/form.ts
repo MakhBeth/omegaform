@@ -2,7 +2,9 @@ import { Array as Arr, Console, Effect, Equal, Option, pipe, Predicate, Result, 
 import { Command, Component, Renderer, UiSchema, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
+import { issuesFor, type ValidationIssue } from "../core/check.ts"
 import { tagAt, withoutPending } from "../core/draft.ts"
+import { formatIssue } from "../core/messages.ts"
 import { describe, lookup, type Node as MetaNode } from "../core/meta.ts"
 import { leavesOut } from "../core/outline.ts"
 import type { Posted } from "../core/posted.ts"
@@ -45,7 +47,6 @@ import {
   type UnfilledRows,
   withoutUnfilled
 } from "../core/unfilled.ts"
-import { formatIssue, issuesFor, type ValidationIssue } from "../core/validate.ts"
 import { marked, replaceable } from "./classes.ts"
 import {
   controlAttrs,

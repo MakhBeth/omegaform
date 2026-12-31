@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import type { Html } from "effect/ui/html"
-import { emptyValue } from "../core/draft.ts"
+import { emptiesToText } from "../core/draft.ts"
 import { type Choice, isValue } from "../core/options.ts"
 import type { Attrs, Field } from "./renderer.ts"
 
@@ -37,4 +37,4 @@ export const sentWith = <M>(h: Html.H<M>, attrs: Attrs, selected: ReadonlyArray<
 
 /** `undefined` when an option stands for empty text, where clearing would choose it again. */
 export const clearName = ({ meta, texts, value }: Pick<Field<Choice>, "meta" | "texts" | "value">): string | undefined =>
-  isValue(value) && value === "" && emptyValue(meta) === "" ? undefined : texts.clear
+  isValue(value) && value === "" && meta !== undefined && emptiesToText(meta) ? undefined : texts.clear

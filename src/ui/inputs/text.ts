@@ -9,12 +9,16 @@ const textOf = ({ value }: Field<string>) => Predicate.isString(value) ? value :
 const sizeOf = ({ meta }: Field<string>) =>
   meta?.type === "string" && meta.maxLength !== undefined && meta.maxLength < 20 ? `${meta.maxLength}` : undefined
 
+/** An emptied text says nothing, also where a branch of a union has `""` as a choice. */
+const typed = (field: Field<string>) => ({ value }: { readonly value: string }) =>
+  value === "" ? field.clear() : field.change(value)
+
 const inputOf = (type: string, attributes: Attrs) =>
   renderer<string>((h, field) =>
     field.wrap(
       field.control(h.input.attrs({ ...marked(field.classes, "input"), type, size: sizeOf(field), ...attributes }))
         .value(textOf(field))
-        .on("input", ({ value }) => field.change(value))
+        .on("input", typed(field))
         .on("blur", field.blur())
     )
   )
@@ -27,7 +31,7 @@ export const textareaInput = renderer<string>((h, field) =>
   field.wrap(
     field.control(h.textarea.attrs({ ...marked(field.classes, "input"), ...typing }))
       .value(textOf(field))
-      .on("input", ({ value }) => field.change(value))
+      .on("input", typed(field))
       .on("blur", field.blur())
   )
 )

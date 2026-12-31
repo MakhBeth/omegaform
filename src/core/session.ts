@@ -1,4 +1,5 @@
 import { Effect, Option, Predicate, Result, Schema, SchemaIssue, SchemaTransformation } from "effect"
+import type { FieldError } from "./check.ts"
 import { fromJson, toJson } from "./json.ts"
 import type { Node } from "./meta.ts"
 import { contains, segments } from "./path.ts"
@@ -14,7 +15,6 @@ import {
   reset,
   submit
 } from "./state.ts"
-import type { FieldError } from "./validate.ts"
 
 export interface Session<E extends { readonly path: string } = FieldError> {
   readonly state: FormState

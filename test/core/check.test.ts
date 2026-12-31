@@ -3,8 +3,9 @@ import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
 import { pendingDate, pendingTime } from "../../src/core/date.ts"
 import { initDraft, pendingNumber, write } from "../../src/core/draft.ts"
 import { describe as describeSchema } from "../../src/core/meta.ts"
-import type { Messages } from "../../src/core/trans.ts"
-import { type FieldError, formatIssue, issuesFor, validatorFor, type Trans } from "../../src/core/validate.ts"
+import { type FieldError, issuesFor } from "../../src/core/check.ts"
+import { formatIssue, validatorFor } from "../../src/core/messages.ts"
+import type { Messages, Trans } from "../../src/core/trans.ts"
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
