@@ -138,11 +138,12 @@ export const FieldsTypeId = "~OmegaForm/Fields" as const
  * The fields of a form, as its inputs need them: a form itself has them, and so has the form in its view. A page finds
  * the form by itself, so this names it only for the types.
  */
-export interface Fields<in out Name extends string, in out E> {
+export interface Fields<in out Name extends string, in out E, out T = unknown> {
   readonly [FieldsTypeId]: {
     readonly name: Name
     readonly _Name?: Types.Invariant<Name>
     readonly _E?: Types.Invariant<E>
+    readonly _T?: Types.Covariant<T>
   }
 }
 

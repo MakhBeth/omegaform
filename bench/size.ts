@@ -46,6 +46,25 @@ const Example = Form.make("Example", schema)
 ${top}
 export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
 
+/** The small form that everything else will be built on. `on` changes the form, and `top` imports what it takes. */
+const small = (body: string, top = "", on = "Messages.withMessages(Form.make(\"Example\", schema), Messages.english)") => `
+import * as Form from "#src/form/form.ts"
+import * as Input from "#src/form/input.ts"
+import * as Messages from "#src/form/messages.ts"
+${top}
+const Example = ${on}
+export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
+
+const smallModules = `
+import { branch } from "#src/form/branch.ts"
+import { date } from "#src/form/date.ts"
+import { number } from "#src/form/number.ts"
+import * as Rows from "#src/form/rows.ts"
+import * as Save from "#src/form/save.ts"`
+
+const saved = `Save.withSave(Messages.withMessages(Form.make("Example", schema), Messages.english), () => null)`
+const text = `Input.text(form, "name")`
+
 /** The values of a form without one: `found` has what is wrong with them. */
 const draft = (shown: string, top = "") => `
 import * as Draft from "#src/Draft.ts"
@@ -76,6 +95,38 @@ export const entries = {
     limit: [8670, 9890],
     code: draft("found.map((issue) => Messages.format(Messages.english, issue))", `import * as Messages from "#src/Messages.ts"`)
   },
+  "small: a text, own words": {
+    uses: [],
+    limit: [5840, 16200],
+    code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
+  },
+  "small: a text, in English": { uses: [], limit: [5940, 16310], code: small(text) },
+  "small: three texts, saved": {
+    uses: [],
+    limit: [6540, 16960],
+    code: small(
+      `${text}, Input.text(form, "email"), Input.text(form, "message"), Save.submit(form)(h.button)`,
+      smallModules,
+      saved
+    )
+  },
+  "small: a number too": { uses: [], limit: [6790, 17220], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [7610, 18010], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: rows too": {
+    uses: [],
+    limit: [7280, 17670],
+    code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
+  },
+  "small: all so far, saved": {
+    uses: [],
+    limit: [11050, 21540],
+    code: small(
+      `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
+        Rows.make(form, "people").rows.map((row) => row.root(h.div)), Save.submit(form)(h.button)`,
+      smallModules,
+      saved
+    )
+  },
   "OmegaForm with one field": {
     uses: ["text", "number", "select", "dates", "choices", "autogen", "summary", "status", "shared"],
     limit: [39040, 50100],
@@ -95,6 +146,14 @@ export const unused = {
   // A bundler can't see through these: they need the mark that Effect's own packages use too.
   "an input of the app, bound": `const own = Input.make((h, field) => field.wrap(h.input))\nconst bound = /* @__PURE__ */ own(Example)`,
   "one extended in a pipe": `${bound}\nconst wide = /* @__PURE__ */ text.pipe(Input.withDefaults({ required: true }))`
+}
+
+/** The same next to a small form, with the inputs that bring their own words. */
+export const unusedSmall = {
+  "a bound input": bound,
+  "an extended one": `${bound}\nconst wide = Input.withDefaults(text, { attrs: { class: "wide" } })`,
+  "a number and a date": `${smallModules}\nconst age = number("age")\nconst day = date(Example, { hint: "Today" })`,
+  "an input of the app": `const own = Input.make((h, field) => field.wrap(h.input))`
 }
 
 const page = `
@@ -194,10 +253,17 @@ const bundle = async (code: string, root: string) => {
 }
 
 /** What `code` at the top of a module adds to a page that never uses it, in characters. */
-export const addedUnused = async (code: string, root = here) => {
-  const [without, withIt] = await Promise.all([bundle(page + modules(""), root), bundle(page + modules("", code), root)])
+export const addedUnused = async (
+  code: string,
+  root = here,
+  form: (body: string, top?: string) => string = modules
+) => {
+  // Its imports come first, and the form it may name is there by the time it runs.
+  const [without, withIt] = await Promise.all([bundle(page + form(""), root), bundle(`${page + form("")}\n${code}`, root)])
   return withIt.length - without.length
 }
+
+export const addedUnusedSmall = (code: string) => addedUnused(code, here, small)
 
 /** The size of one entry, and what is wrong with it. */
 export const measure = async (name: string, { code, limit, uses }: Entry, root = here) => {
@@ -232,6 +298,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`${"".padEnd(26)}page with components  empty page`)
   for (const { name, sizes } of results) console.log(name.padEnd(26), ...sizes.map((size) => String(size).padStart(19)))
   for (const [name, code] of Object.entries(unused)) console.log(`unused: ${name}`.padEnd(40), await addedUnused(code))
+  for (const [name, code] of Object.entries(unusedSmall)) {
+    console.log(`unused, small: ${name}`.padEnd(40), await addedUnusedSmall(code))
+  }
   const problems = results.flatMap((result) => result.problems)
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) process.exitCode = 1

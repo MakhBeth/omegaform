@@ -185,3 +185,36 @@ export const large = () => {
   // @ts-expect-error a number
   text("size000")
 }
+
+const Dated = Form.make(
+  "Dated",
+  Schema.Struct({
+    name: Schema.String,
+    day: Schema.DateFromString,
+    maybe: Schema.optional(Schema.NullOr(Schema.DateFromString)),
+    at: Schema.DateTimeUtcFromString,
+    link: Schema.URLFromString,
+    visits: Schema.Array(Schema.Struct({ on: Schema.DateFromString }))
+  })
+)
+// An input of your own may know its days.
+const calendar = Input.make<string>((h) => h.span(""))
+
+export const dates = () => {
+  const text = Input.text(Dated)
+  text("name")
+  text("link")
+  calendar(Dated, "day")
+  // @ts-expect-error a date isn't plain text
+  text("day")
+  // @ts-expect-error a date, when there is one
+  text("maybe")
+  // @ts-expect-error a moment
+  Input.text(Dated, "at")
+  // @ts-expect-error in a row too
+  Input.email(Dated, `visits.${index}.on`)
+  // @ts-expect-error a date in this form
+  Input.text("day")(Dated)
+  // @ts-expect-error with other defaults too
+  Input.withDefaults(text, { required: true })("day")
+}

@@ -21,7 +21,7 @@ export type { Fields } from "./ui/form.ts"
 export type Event<T> = { readonly _tag: "Submitted"; readonly value: T }
 
 /** What the view of a form gets: the form's elements, its state and its fields. */
-export interface View<Name extends string, T, E> extends FormParts<T, E>, Fields<Name, E> {}
+export interface View<Name extends string, T, E> extends FormParts<T, E>, Fields<Name, E, T> {}
 
 /** A form of a `T`, edited as an `E`: a component for your view, which also says what its fields are. */
 export interface Form<Name extends string, T, E> extends
@@ -35,7 +35,7 @@ export interface Form<Name extends string, T, E> extends
     Component.Shared.Value<Key<Name>>,
     Component.Shared.Report<Key<Name>>
   >,
-  Fields<Name, E>
+  Fields<Name, E, T>
 {}
 
 /**

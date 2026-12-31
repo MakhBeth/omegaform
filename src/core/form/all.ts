@@ -1,0 +1,42 @@
+/** The words of every input at once, and with them the check of a draft without a form. */
+import { Result, type Schema, type SchemaAST as AST } from "effect"
+import type { ValidationIssue } from "../check.ts"
+import { checkFor, type Found } from "./check.ts"
+import { choiceWords } from "./choice-words.ts"
+import { dateWords, readDay } from "./date-words.ts"
+import { issueOf } from "./issue.ts"
+import { numberWords } from "./number-words.ts"
+import { rowsWords } from "./rows-words.ts"
+import { mapLeaves } from "./walk.ts"
+import type { Words } from "./words.ts"
+
+// `rowsWords` last: a list of options says something else about its length.
+export const every: ReadonlyArray<Words> = [dateWords, numberWords, choiceWords, rowsWords]
+
+const readFirst = (words: ReadonlyArray<Words>): Words["read"] => (facts) => {
+  for (const { read } of words) {
+    const said = read(facts)
+    if (said !== undefined) return said
+  }
+  return undefined
+}
+
+/** An issue as `Draft.check` gives it. The length of a list has two texts: for options, and for rows. */
+const wholeIssue = (found: Found, ast: AST.AST, draft: unknown): ValidationIssue => {
+  const said = issueOf(found, ast, draft, readFirst(every.slice(0, -1)))
+  const rows = issueOf(found, ast, draft, rowsWords.read)
+  // SAFETY: a key of our own never has a message, and one of the schema has `.errors.` in it.
+  const issue = { path: found.path, ...said } as ValidationIssue
+  if ("message" in issue || "message" in rows || !rows.key.startsWith("validation.rows")) return issue
+  // SAFETY: only `rowsWords` has these keys.
+  return { ...issue, rows } as ValidationIssue
+}
+
+/** Checks a draft that no form holds. A form itself never lets such a day in. */
+export const issuesFor = <T, E>(schema: Schema.Codec<T, E>) => {
+  const check = checkFor(schema)
+  return (given: unknown): Result.Result<T, ReadonlyArray<ValidationIssue>> => {
+    const draft = mapLeaves(schema.ast, given, readDay)
+    return Result.mapError(check(draft), (all) => all.map((found) => wholeIssue(found, schema.ast, draft)))
+  }
+}

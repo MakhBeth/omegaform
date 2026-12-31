@@ -17,12 +17,12 @@
  * email(form)
  * ```
  */
-import { Predicate } from "effect"
+import { type DateTime, Predicate } from "effect"
 import * as Pipeable from "effect/Pipeable"
 import type { Component, View as UiView } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type { Choice } from "./core/options.ts"
-import type { Path } from "./core/path.ts"
+import type { At, Path } from "./core/path.ts"
 import type { Fields } from "./Form.ts"
 import { drawFrom, type InputOptions } from "./ui/input.ts"
 import { numberInput } from "./ui/inputs/number.ts"
@@ -55,9 +55,21 @@ export type Defaults<O> = Omit<O, "label">
 /** The paths of `P` with a value this input can edit. */
 type Editable<E, P extends string, V, O = never> = Usable<E, P, { readonly own: Renderer<V> }, "own", O>
 
+type IsAny<T> = 0 extends 1 & T ? true : false
+
+/** `P`, unless the schema makes an `Out` of the value there. */
+type Unless<T, P extends string, Out> = [Out] extends [never] ? P
+  : IsAny<At<T, P>> extends true ? P
+  : [Extract<At<T, P>, Out>] extends [never] ? P
+  : { readonly "~HasItsOwnInput": "A date isn't plain text. Use Input.date" }
+
+/** What a schema writes as text, while people don't write it as they like. */
+type Days = Date | DateTime.DateTime
+
 /** Takes only a form with such a field at `P`. Otherwise the error says which path it is about. */
-type With<E, P extends string, V, O = never> = P extends Path<E>
-  ? [Editable<E, P, V, O>] extends [never] ? { readonly "~WrongValueAt": P } : unknown
+type With<E, P extends string, V, O = never, T = unknown, Out = never> = P extends Path<E>
+  ? [Editable<E, P, V, O>] extends [never] ? { readonly "~WrongValueAt": P }
+  : Unless<T, P, Out> extends string ? unknown : Unless<T, P, Out>
   : { readonly "~NoSuchField": P }
 
 interface HasDefaults<in D> {
@@ -66,20 +78,22 @@ interface HasDefaults<in D> {
 }
 
 /** An input that knows its form. */
-export interface Bound<Name extends string, E, V, O> extends HasDefaults<Defaults<O>>, Pipeable.Pipeable {
-  <const P extends Path<E>>(path: P & Editable<E, P, V>, options?: O): Drawn<Name>
+export interface Bound<Name extends string, E, V, O, T = unknown, Out = never>
+  extends HasDefaults<Defaults<O>>, Pipeable.Pipeable
+{
+  <const P extends Path<E>>(path: P & Editable<E, P, V> & Unless<T, P, Out>, options?: O): Drawn<Name>
 }
 
-/** A control that edits a `V`, for any form. */
-export interface Input<V, O = Options> extends HasDefaults<Defaults<O>> {
-  <Name extends string, E>(form: Fields<Name, E>, defaults?: Defaults<O>): Bound<Name, E, V, O>
+/** A control that edits a `V`, for any form. It leaves an `Out` to an input of its own. */
+export interface Input<V, O = Options, Out = never> extends HasDefaults<Defaults<O>> {
+  <Name extends string, E, T>(form: Fields<Name, E, T>, defaults?: Defaults<O>): Bound<Name, E, V, O, T, Out>
   <const P extends string>(
     path: P,
     options?: O
-  ): <Name extends string, E>(form: Fields<Name, E> & With<E, P, V>) => Drawn<Name>
-  <Name extends string, E, const P extends Path<E>>(
-    form: Fields<Name, E>,
-    path: P & Editable<E, P, V>,
+  ): <Name extends string, E, T>(form: Fields<Name, E, T> & With<E, P, V, never, T, Out>) => Drawn<Name>
+  <Name extends string, E, T, const P extends Path<E>>(
+    form: Fields<Name, E, T>,
+    path: P & Editable<E, P, V> & Unless<T, P, Out>,
     options?: O
   ): Drawn<Name>
 }
@@ -155,15 +169,15 @@ const selectKind = kindOf("select", selectInput)
 
 /** @category inputs */
 /* @__NO_SIDE_EFFECTS__ */
-export const text: Input<string> = (...args: ReadonlyArray<unknown>) => call(textKind, args)
+export const text: Input<string, Options, Days> = (...args: ReadonlyArray<unknown>) => call(textKind, args)
 
 /** @category inputs */
 /* @__NO_SIDE_EFFECTS__ */
-export const email: Input<string> = (...args: ReadonlyArray<unknown>) => call(emailKind, args)
+export const email: Input<string, Options, Days> = (...args: ReadonlyArray<unknown>) => call(emailKind, args)
 
 /** @category inputs */
 /* @__NO_SIDE_EFFECTS__ */
-export const textarea: Input<string, Options<TextareaAttributes>> = (...args: ReadonlyArray<unknown>) =>
+export const textarea: Input<string, Options<TextareaAttributes>, Days> = (...args: ReadonlyArray<unknown>) =>
   call(textareaKind, args)
 
 /** @category inputs */

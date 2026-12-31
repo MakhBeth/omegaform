@@ -84,7 +84,8 @@ export type Messages = {
   readonly [K in MessageKey]?:
     keyof MessageParams[K] extends never
       ? string
-      : string | ((params: MessageParams[K]) => string)
+      // `undefined` leaves the text to the messages after these.
+      : string | ((params: MessageParams[K]) => string | undefined)
 } & {
   readonly [key: `${string}.fields.${string}`]: string | undefined
 } & {
@@ -112,8 +113,8 @@ export function resolveTrans(input: TransInput | undefined): Trans | undefined {
     const entry: unknown = Object.hasOwn(input, key) ? input[key as keyof Messages] : undefined
     if (Predicate.isString(entry)) return entry
     if (Predicate.isFunction(entry)) {
-      // SAFETY: `Messages` only permits functions taking the key's params object and returning `string`.
-      return (entry as (params: Params) => string)(params ?? {})
+      // SAFETY: `Messages` only permits functions taking the key's params object and returning text or `undefined`.
+      return (entry as (params: Params) => string | undefined)(params ?? {})
     }
     return undefined
   }
