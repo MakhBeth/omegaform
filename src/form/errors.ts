@@ -72,12 +72,20 @@ const Errors = Html.component({
   init: () => null,
   update: ($, { id }) => $.run(FocusControl.make({ id })),
   view: (h) => {
-    const { form, found } = h.reads.form
+    const { form, found, model } = h.reads.form
     const classes = form.classes ?? {}
     const id = h.id("summary")
     // `tabindex` also when empty: removing it from the focused summary would drop the focus.
     const container = h.div.ref(Container)
-      .attrs({ ...marked(classes, "summary"), id, tabindex: "-1", role: "alert", "aria-live": "polite" })
+      .attrs({
+        ...marked(classes, "summary"),
+        id,
+        tabindex: "-1",
+        role: "alert",
+        "aria-live": "polite",
+        // Without code nothing else takes people to it.
+        autofocus: "posted" in model.at && found.length > 0 ? "" : undefined
+      })
     if (found.length === 0) return container
     return container.children((h.props.view ?? summaryWith(classes))(h, {
       title: form.texts?.("form.includes_error") ?? "The form includes errors",

@@ -2,6 +2,7 @@
 import { Result, type SchemaAST as AST } from "effect"
 import type { Check, Found } from "./check.ts"
 import type { Choose } from "./draft.ts"
+import { contains } from "../path.ts"
 
 export interface Model {
   readonly draft: unknown
@@ -66,6 +67,10 @@ export const changed = (rules: Rules, model: Model, next: unknown, path: string)
     shown: pathsOf(wrongIn(rules, settled.draft, model.shown))
   }
 }
+
+/** Whether a path changed since the last submit, or something around it or inside. */
+export const isEdited = ({ edited }: Model, path: string): boolean =>
+  edited.some((one) => contains(one, path) || (path !== "" && contains(path, one)))
 
 /** The path of a value, from the path of an input: `people.#3.name` has the key of its row. */
 const indexed = (path: string): string => path.replaceAll("#", "")

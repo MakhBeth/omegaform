@@ -46,7 +46,7 @@ const otherwise = ({ last }: Facts): Said => {
 }
 
 /** What is wrong at a path, in no language. */
-export const issueOf = ({ held, isSecret, issues, path }: Found, ast: AST.AST, draft: unknown, read?: Words["read"]): Said => {
+export const issueOf = ({ held, isSecret, issues, path, said }: Found, ast: AST.AST, draft: unknown, read?: Words["read"]): Said => {
   const facts: Facts = {
     last: issues.at(-1),
     filter: issues.find((issue) => "filter" in issue),
@@ -55,5 +55,5 @@ export const issueOf = ({ held, isSecret, issues, path }: Found, ast: AST.AST, d
     // An error on the tag of a union is about the union.
     kind: kindAt(ast, path.replace(/\.?_tag$/, ""), draft)
   }
-  return written(issues) ?? read?.(facts) ?? lengthText(facts) ?? otherwise(facts)
+  return said ?? written(issues) ?? read?.(facts) ?? lengthText(facts) ?? otherwise(facts)
 }

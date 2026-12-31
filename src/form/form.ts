@@ -4,6 +4,7 @@ import { Command, Component, Renderer, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "../Form.ts"
+import type { Fill } from "../core/form/blank.ts"
 import { checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
 import { begin, changed, type Model, pathIn, pathsOf, type Reads, type Rules, wrongIn } from "../core/form/model.ts"
@@ -12,7 +13,7 @@ import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Classes, Dress } from "./classes.ts"
 import type { Generated } from "./autogen.ts"
-import type { Wrap } from "./input.ts"
+import type { DrawWith, Wrap } from "./input.ts"
 import { LeavingKey, type Unsaved } from "./unsaved.ts"
 
 export { changed, type Model, pathIn }
@@ -33,6 +34,8 @@ export interface Spec extends Rules {
   readonly submit: Step<undefined>
   /** Takes the secrets out of what the form starts from. A form without it has none. */
   readonly open?: <V>(initial: V) => V
+  /** The state it starts with. */
+  readonly begin: (props: Page["props"], form: Spec) => Model
   readonly props?: Schema.Struct.Fields
   /** How the state goes from the server to the browser. Without it, only what JSON says as it is. */
   readonly state?: Schema.Codec<Model>
@@ -56,10 +59,14 @@ export interface Spec extends Rules {
   readonly live?: (form: Spec, props: {}, reads: {}) => Spec
   /** Draws what is around a control in another way. */
   readonly wrap?: Wrap
+  /** Draws an input, with what the form adds to it. */
+  readonly draw?: DrawWith
+  /** Whether `Posted.read` can read what the browser posts. */
+  readonly takesPosts?: true
   /** What is wrong and shows. */
   readonly found: (model: Model, form: Spec) => ReadonlyArray<Found>
-  /** Whether a path is in a row that a submit leaves out. */
-  readonly isBlank?: (model: Model, path: string) => boolean
+  /** The draft without the rows a submit leaves out. */
+  readonly filled?: Fill
   /** Whether a field that isn't on the page has no value. */
   readonly lacks?: (model: Model) => boolean
   /** What it says about it, with the words of the input at that path. */
@@ -259,8 +266,7 @@ const component = (form: Spec) =>
   }).make({
     init: ($) => {
       if (form.say === undefined) stop(form, "it has no texts. Add Form.withMessages")
-      const { initial } = $.props
-      return begin(start(form.ast, form.open?.(initial) ?? initial))
+      return form.begin($.props, form)
     },
     update: ($, message) => {
       // SAFETY: a step comes with the value it takes.
@@ -329,6 +335,7 @@ const madeOf = <T, E>(name: string, schema: Schema.Codec<T, E>): Form =>
     name,
     ast: schema.ast,
     check: checkFor(schema),
+    begin: ({ initial }, { ast, open }) => begin(start(ast, open?.(initial) ?? initial)),
     submit: submitted,
     found: ({ draft, shown }, form) => wrongIn(form, draft, shown)
   })

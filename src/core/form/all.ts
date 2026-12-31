@@ -25,11 +25,14 @@ const readFirst = (words: ReadonlyArray<Words>): Words["read"] => (facts) => {
   return undefined
 }
 
+/** Said about a password or a file that a post had, and the page that draws it again doesn't. */
+export const againTexts = { "validation.again": "Enter it again" }
+
 /** Reads the issues of any value. Their texts are in `Messages.everything`. */
 export const everyWord: Words = { read: readFirst(every.slice(0, -1)), texts: {} }
 
 /** An issue as `Draft.check` gives it. The length of a list has two texts: for options, and for rows. */
-const wholeIssue = (found: Found, ast: AST.AST, draft: unknown): ValidationIssue => {
+export const wholeIssue = (found: Found, ast: AST.AST, draft: unknown): ValidationIssue => {
   const said = issueOf(found, ast, draft, everyWord.read)
   const rows = issueOf(found, ast, draft, rowsWords.read)
   // SAFETY: a key of our own never has a message, and one of the schema has `.errors.` in it.

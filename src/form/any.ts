@@ -19,7 +19,7 @@ import { checkboxKit } from "./checkbox.ts"
 import { choiceKit } from "./choice.ts"
 import { dateKit } from "./date.ts"
 import { emailKit } from "./email.ts"
-import { type Draw, type Field, type Kit, passwordKit, textKit } from "./input.ts"
+import { type Draw, type Field, type Kit, type Mark, passwordKit, textKit } from "./input.ts"
 import { numberKit } from "./number.ts"
 import { rangeKit } from "./range.ts"
 import { around, brings, drawnWhole } from "./renderer.ts"
@@ -95,12 +95,22 @@ const chosenFor = ({ kind, more }: Field) => {
 /** Whether one input can draw all of it. */
 export const isDrawable = memoize((ast: AST.AST): boolean => chosenOf(kindOf(ast), metaOf(ast)) !== "unknown")
 
+/** What a post has to say of these kinds, also when an app draws them itself. */
+const marks = new Map<string, Mark>([["password", "secret"], ["time", "time"]])
+
 /** The kits of an app: its own renderers, and the built-in ones for every other kind. */
 export const kitsFor = (own: Readonly<Record<string, AnyRenderer>>) => {
   const drawn = new Map<string, Draw>(Object.entries(builtins()))
   for (const [kind, renderer] of Object.entries(own)) drawn.set(kind, drawnWhole(kind, renderer))
-  const kitFor = (draw: Draw): Kit => ({ draw, words: everyWord, brings, more: around, required: isNeeded })
-  const kits = new Map([...drawn].map(([kind, draw]) => [kind, kitFor(draw)]))
+  const kitFor = (draw: Draw, mark?: Mark): Kit => ({
+    ...(mark && { mark }),
+    draw,
+    words: everyWord,
+    brings,
+    more: around,
+    required: isNeeded
+  })
+  const kits = new Map([...drawn].map(([kind, draw]) => [kind, kitFor(draw, marks.get(kind))]))
   const chosen = kitFor((h, field) => drawn.get(chosenFor(field))!(h, field))
   /** `undefined` for a kind nobody registered. */
   return (kind: string | undefined): Kit | undefined => kind === undefined ? chosen : kits.get(kind)

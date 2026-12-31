@@ -103,10 +103,10 @@ export const entries = {
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5920, 15680],
+    limit: [5940, 15700],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [5990, 15760], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [6000, 15780], code: small(text) },
   "small: three texts, saved": {
     uses: [],
     limit: [6550, 16320],
@@ -116,31 +116,31 @@ export const entries = {
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [7990, 17760], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [8140, 17850], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: [], limit: [8010, 17780], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [8170, 17890], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: [],
-    limit: [7560, 17340],
+    limit: [7580, 17360],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
   },
   "small: rows, without the blank ones": {
     uses: [],
-    limit: [8770, 18560],
+    limit: [8750, 18550],
     code: small(
       `${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`,
       `${smallModules}\nimport { withoutUnfilledRows } from "#src/form/blank.ts"`,
       `withoutUnfilledRows(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
-  "small: a time too": { uses: [], limit: [6780, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: a time too": { uses: [], limit: [6800, 16540], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
-    limit: [6200, 15980],
+    limit: [6220, 16000],
     code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
   },
   "small: a secret too": {
     uses: [],
-    limit: [7570, 17320],
+    limit: [7600, 17350],
     code: small(
       `${text}, Input.password(form, "email")`,
       `import { withSecrets } from "#src/form/secrets.ts"`,
@@ -149,21 +149,30 @@ export const entries = {
   },
   "small: drawn by a server": {
     uses: [],
-    limit: [6300, 16050],
+    limit: [6320, 16070],
     code: small(
       text,
       `import { withHydration } from "#src/form/hydration.ts"`,
       `withHydration(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
+  "small: takes posts": {
+    uses: [],
+    limit: [10260, 20040],
+    code: small(
+      text,
+      `import { withPosts } from "#src/form/posted.ts"`,
+      `withPosts(Messages.withMessages(Form.make("Example", schema), Messages.english))`
+    )
+  },
   "small: fields drawn by themselves": {
     uses: ["select", "choices"],
-    limit: [30820, 41390],
+    limit: [30970, 41540],
     code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
   },
   "small: a select too": {
     uses: ["select"],
-    limit: [7860, 18200],
+    limit: [7880, 18230],
     code: small(
       `${text}, select(form, "email", { options: [{ value: "a", label: "A" }] })`,
       `import { select } from "#src/form/select.ts"`
@@ -171,7 +180,7 @@ export const entries = {
   },
   "small: checkboxes too": {
     uses: [],
-    limit: [7730, 18090],
+    limit: [7750, 18120],
     code: small(
       `${text}, checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`,
       `import { checkboxes } from "#src/form/checkboxes.ts"`
@@ -179,7 +188,7 @@ export const entries = {
   },
   "small: a summary too": {
     uses: [],
-    limit: [7240, 17600],
+    limit: [7280, 17640],
     code: small(
       `${text}, errors(h)`,
       `import { errors } from "#src/form/errors.ts"`
@@ -187,7 +196,7 @@ export const entries = {
   },
   "small: a status too": {
     uses: [],
-    limit: [6230, 15960],
+    limit: [6250, 15980],
     code: small(
       `${text}, status(h)`,
       `import { status } from "#src/form/status.ts"`
@@ -195,7 +204,7 @@ export const entries = {
   },
   "small: all so far, saved": {
     uses: ["select"],
-    limit: [15070, 25570],
+    limit: [15120, 25590],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
         range(form, "age"), Texts.textarea(form, "message"), Field.make(form, "name").input(h.input),

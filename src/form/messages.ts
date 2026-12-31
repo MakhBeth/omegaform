@@ -24,7 +24,6 @@ export const telling = (form: Spec, trans: Trans): Spec => {
   return {
     ...form,
     say: (found, { draft }, { ast }, words) => {
-      if (found.message !== undefined) return found.message
       const said = issueOf(found, ast, draft, words?.read)
       const text = said.key === undefined ? undefined : texts(said.key, said.params, words)
       return text ?? ("message" in said ? said.message : said.key)

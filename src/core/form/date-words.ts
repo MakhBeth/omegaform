@@ -74,10 +74,10 @@ const dayOf = (limit: unknown) => {
 
 export const dateWords: Words = {
   read: ({ filter, held, kind }) => {
-    // A page can also start with a day that doesn't exist.
+    // A page can also start with a day that doesn't exist. Text that is no date at all isn't half of one.
     const isText = Predicate.isString(held) && kind?.leaves.some((leaf) => leaf.some(isDate)) === true
     const parts = isHalfDate(held) ? held.parts : isText ? readDate(held) : undefined
-    const problem = parts && dateProblem(parts)
+    const problem = parts && (isHalfDate(held) || parts.year !== "") ? dateProblem(parts) : undefined
     if (problem !== undefined) return say(problem.key, problem.params)
     const limit = filter && limitIn(filter)
     if (filter === undefined || limit === undefined || !limit.isDate) return undefined

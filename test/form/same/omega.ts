@@ -14,6 +14,7 @@ import * as Form from "../../../src/form/form.ts"
 import * as Input from "../../../src/form/input.ts"
 import { Leaving } from "../../../src/form/leaving.ts"
 import { withClasses, withWrapper } from "../../../src/form/look.ts"
+import { type PostedEntries, read, withPosts } from "../../../src/form/posted.ts"
 import { withQuestion } from "../../../src/form/question.ts"
 import { Rejected } from "../../../src/form/rejected.ts"
 import { clear, reset } from "../../../src/form/reset.ts"
@@ -78,6 +79,7 @@ const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) 
     if (save !== undefined) form = withSave(form, save)
     if (classes !== undefined) form = withClasses(form, classes)
     if (wrapper !== undefined) form = withWrapper(form, wrapper)
+    form = withPosts(form)
     const warned = new Set<string>()
     const kitOf = (kind: string | undefined) => {
       const kit = kits(kind)
@@ -106,7 +108,8 @@ const small = {
   renderer,
   make: makeWith({}),
   Leaving,
-  Rejected
+  Rejected,
+  read: (made: { readonly Form: never }, data: PostedEntries, options?: never) => read(made.Form, data, options)
 }
 
 // Only what these tests call.

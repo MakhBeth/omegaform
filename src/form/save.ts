@@ -1,7 +1,8 @@
 /** Saving. The form is busy until the command answers, and what the server refuses shows on its field. */
 import { Effect, Option } from "effect"
 import { Command, Component, Renderer } from "effect/ui"
-import { contains } from "../core/path.ts"
+import { isEdited } from "../core/form/model.ts"
+import type { Said } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Found } from "../core/form/check.ts"
 import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
@@ -15,17 +16,11 @@ interface Rejection {
 }
 
 /** What the server refused, but not on a field that changed since. */
-const refusals = ({ at, edited }: Model, { texts }: Spec): ReadonlyArray<Found> =>
-  Object.entries(at["refused"] ?? {}).flatMap(([path, all]) => {
-    const isChanged = edited.some((one) => contains(one, path) || (path !== "" && contains(path, one)))
-    if (isChanged) return []
+const refusals = (model: Model): ReadonlyArray<Found> =>
+  Object.entries(model.at["refused"] ?? {}).flatMap(([path, all]) =>
     // SAFETY: only `failed` writes here.
-    return (all as ReadonlyArray<Rejection>).map(({ key, message, params }) => ({
-      path,
-      message: (key === undefined ? undefined : texts?.(key, params)) ?? message,
-      issues: []
-    }))
-  })
+    isEdited(model, path) ? [] : (all as ReadonlyArray<Said>).map((said) => ({ path, issues: [], said }))
+  )
 
 /** What the state keeps while it saves: `sent`, and after a refusal: `refused`. A reset forgets both. */
 const keeping = (model: Model, busy: boolean, kept: Model["at"]): Model => {
@@ -107,6 +102,6 @@ export const withSave = <F extends { readonly form: Spec }>({ form }: F, save: S
         run: [FocusSubmit.make().pipe(Command.map((): Message => ask(send, submitted.value)))]
       }
     },
-    found: (model, spec) => [...form.found(model, spec), ...refusals(model, spec)]
+    found: (model, spec) => [...form.found(model, spec), ...refusals(model)]
   }) as never
 }

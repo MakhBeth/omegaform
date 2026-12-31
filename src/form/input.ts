@@ -69,11 +69,17 @@ type H = Html.H<Message>
 /** Draws the control of a field. */
 export type Draw = (h: H, field: Field) => UiView.Content<Message>
 
+export type Mark = "secret" | "time"
+
+export type DrawWith = (kit: Kit, h: H, field: Field) => UiView.Content<Message>
+
 /** An input: what it draws, and the words only its values need. */
 export interface Kit {
   readonly draw: Draw
   readonly words?: Words
   readonly rows?: "all" | "outer"
+  /** What a post has to say about its text. */
+  readonly mark?: Mark
   /** What its values need of the form, such as a day that exists. */
   readonly brings?: Brings
   /** Whether the field needs an answer, when the schema at its path can't say. */
@@ -157,7 +163,7 @@ const Control = Html.component({
       control: (builder) => builder.attrs(attrs),
       wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? wrap)(h, field, control, labelBeside)
     }
-    return kit.draw(h, field)
+    return form.draw?.(kit, h, field) ?? kit.draw(h, field)
   }
 })
 
@@ -280,7 +286,7 @@ export const textKit: Kit = { draw: /* @__PURE__ */ drawText("text", typing) }
 /* @__NO_SIDE_EFFECTS__ */
 export const text: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(textKit, args)
 
-export const passwordKit: Kit = { draw: /* @__PURE__ */ drawText("password", typing) }
+export const passwordKit: Kit = { draw: /* @__PURE__ */ drawText("password", typing), mark: "secret" }
 
 /* @__NO_SIDE_EFFECTS__ */
 export const password: typeof Public.text = (...args: ReadonlyArray<unknown>) => callWith(passwordKit, args)

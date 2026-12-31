@@ -75,10 +75,28 @@ export const unwrapped = (value: unknown): unknown => {
   }, value)
 }
 
-const hides = memoize((ast: AST.AST): boolean =>
+/** Whether a value, once decoded, is a secret. */
+export const hides = memoize((ast: AST.AST): boolean =>
   isOwn(ast, "Redacted")
   || (ast.encoding ?? []).some(({ to }) => hides(to))
   || (AST.isUnion(ast) && ast.types.some(hides)))
+
+/** Whether a secret is anywhere in a value, also where a form has no name for it, such as in a record. */
+export const hidesAny = memoize((ast: AST.AST): boolean => {
+  const seen = new Set<AST.AST>()
+  const visit = (ast: AST.AST): boolean => {
+    if (seen.has(ast)) return false
+    seen.add(ast)
+    const isSecret: boolean = isOwn(ast, "Redacted")
+    if (isSecret || (ast.encoding ?? []).some(({ to }) => visit(to))) return true
+    if (AST.isSuspend(ast)) return visit(ast.thunk())
+    if (AST.isUnion(ast)) return ast.types.some(visit)
+    if (AST.isArrays(ast)) return [...ast.elements, ...ast.rest].some(visit)
+    if (AST.isDeclaration(ast)) return ast.typeParameters.some(visit)
+    return AST.isObjects(ast) && [...ast.propertySignatures, ...ast.indexSignatures].some(({ type }) => visit(type))
+  }
+  return visit(ast)
+})
 
 /** A form has no rows where the value may be a struct as well, so secrets in such a list have no path of their own. */
 const hidesRows = (ast: AST.AST): boolean =>

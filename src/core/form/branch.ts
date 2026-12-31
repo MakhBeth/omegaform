@@ -24,7 +24,7 @@ const holdsLeaf = (leaf: ReadonlyArray<AST.AST>, value: unknown, wasText: () => 
 }
 
 /** Whether the whole of `value` fits the schema. The fields it lacks don't count. */
-const holds = (ast: AST.AST, value: unknown, path: string, wasText: WasText): boolean => {
+export const holds = (ast: AST.AST, value: unknown, path: string, wasText: WasText): boolean => {
   const kind = kindOf(ast)
   const { leaves, list, nothing, structs } = kind
   if (value === null || value === undefined) return nothing.includes(value)

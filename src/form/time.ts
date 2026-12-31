@@ -47,7 +47,7 @@ const drawTime: Draw = (h, { ask, classes, control, given, kept, target: path, v
 
 const times: Brings = (form) => ({ ...form, values: withoutHalf })
 
-export const timeKit: Kit = { draw: drawTime, words: timeWords, brings: times }
+export const timeKit: Kit = { draw: drawTime, words: timeWords, brings: times, mark: "time" }
 
 /* @__NO_SIDE_EFFECTS__ */
 export const time: Public.Input<string> = (...args: ReadonlyArray<unknown>) => callWith(timeKit, args)

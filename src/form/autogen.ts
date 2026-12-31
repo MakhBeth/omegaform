@@ -2,6 +2,7 @@
 import { Array as Arr, Console, Effect, Match, Predicate, Result, Schema, type SchemaAST as AST } from "effect"
 import { Command, Component, type Renderer, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { isKept } from "../core/form/blank.ts"
 import { write } from "../core/form/draft.ts"
 import { isGiven, madeUpIn } from "../core/form/missing.ts"
 import { pathsOf } from "../core/form/model.ts"
@@ -82,10 +83,11 @@ const missingWith = (parts: ReadonlyArray<Report>, props: { readonly initial?: u
   const isOut = (name: string, ast: AST.AST) => outs.every((leaves) => leaves(name, ast))
   // Otherwise every edit of a valid form would walk the whole draft for nothing.
   if (!all.every(({ omit = none, pick }) => pick !== undefined || omit.length > 0)) return () => none
-  return ({ ast, isBlank }: Spec, model: Model): ReadonlyArray<string> => {
+  return ({ ast, filled }: Spec, model: Model): ReadonlyArray<string> => {
+    const kept = filled?.(model.draft).kept ?? new Map()
     const drawn = parts.flatMap(({ path }) => path === "" ? [] : pathIn(model, path) ?? [])
     return madeUpIn(ast, model.draft, isOut).filter((path) =>
-      !drawn.some((one) => contains(one, path)) && isBlank?.(model, path) !== true
+      !drawn.some((one) => contains(one, path)) && isKept(kept, path)
       && !isGiven(ast, model, props.initial, path)
     )
   }
@@ -135,7 +137,7 @@ const brings: Brings = (form, _, { parts, props }) => {
       const more = reported(model).filter((path) => !found.some((one) => one.path === path))
       return [...found, ...more.map((path) => ({ path, issues: [] }))]
     },
-    lacks: (model) => missingIn(form, model).length > 0
+    lacks: (model) => form.lacks?.(model) === true || missingIn(form, model).length > 0
   }
 }
 

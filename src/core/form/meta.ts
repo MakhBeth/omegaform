@@ -27,9 +27,14 @@ const drawnFirst = (kind: Kind): Kind => {
 
 /** `undefined` for a struct, a list or a union of them. */
 export const metaOf = (ast: AST.AST): FieldMeta | undefined => {
+  const { list, structs } = kindOf(ast)
+  return structs.length > 0 || list !== undefined ? undefined : leafOf(ast)
+}
+
+/** What it takes besides structs and lists. */
+export const leafOf = (ast: AST.AST): FieldMeta => {
   const kind = drawnFirst(kindOf(ast))
-  const { list, nothing, optional, steps, structs } = kind
-  if (structs.length > 0 || list !== undefined) return undefined
+  const { nothing, optional, steps } = kind
   const { leaves } = kind
   const [leaf = []] = leaves
   const end = endOf(leaf)

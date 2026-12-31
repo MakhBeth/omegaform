@@ -69,6 +69,9 @@ interface Visited {
   readonly isEmptied?: boolean
 }
 
+/** A draft without the rows a submit leaves out. */
+export type Fill = (draft: unknown) => Filled
+
 /** Leaves out the rows of fields nobody filled in. The positions of a tuple always stay. */
 export const withoutBlank = (root: AST.AST, draft: unknown, lists: BlankRows): Filled => {
   const visit = (ast: AST.AST, value: unknown, path: string): Visited => {
@@ -109,12 +112,13 @@ export const isKept = (kept: KeptRows, path: string): boolean =>
     kept.get(keys.slice(0, depth).join("."))?.includes(Number(segment)) ?? true
   )
 
+/** The path on the page of one in the draft without the rows left out. */
+export const onPagePath = (kept: KeptRows, path: string): string =>
+  segments(path).reduce((page, segment) => child(page, String(kept.get(page)?.[Number(segment)] ?? segment)), "")
+
 /** An error keeps the number its row has on the page, and what it counts are the rows that stay. */
 export const onPage = ({ draft, kept }: Filled, found: Found): Found => {
-  const path = segments(found.path).reduce(
-    (page, segment) => child(page, String(kept.get(page)?.[Number(segment)] ?? segment)),
-    ""
-  )
+  const path = onPagePath(kept, found.path)
   return kept.has(path) ? { ...found, path, held: get(draft, found.path) } : { ...found, path }
 }
 
