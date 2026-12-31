@@ -81,14 +81,14 @@ const Example = OmegaForm.make("Example", schema, { save: () => null })
 export const run = page((h) => Example.Form(h, { view: ({ root, submit }) => root(h.form).children(Example.Input(h, "name"), submit(h.button)) }))`
 
 export const entries = {
-  "a form without fields": { uses: [], limit: [19000, 30100], code: modules("") },
-  "one text input": { uses: ["text"], limit: [21640, 32700], code: modules(`Input.text(form, "name")`) },
+  "a form without fields": { uses: [], limit: [19100, 30150], code: modules("") },
+  "one text input": { uses: ["text"], limit: [21740, 32800], code: modules(`Input.text(form, "name")`) },
   "one bound text input": {
     uses: ["text"],
-    limit: [21650, 32710],
+    limit: [21750, 32820],
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
-  "one number input": { uses: ["number"], limit: [22530, 33600], code: modules(`Input.number(form, "age")`) },
+  "one number input": { uses: ["number"], limit: [22640, 33710], code: modules(`Input.number(form, "age")`) },
   "a draft, checked": { uses: [], limit: [7900, 9120], code: draft("found.length") },
   "a draft, in English": {
     uses: [],
@@ -129,7 +129,7 @@ export const entries = {
   },
   "OmegaForm with one field": {
     uses: ["text", "number", "select", "dates", "choices", "autogen", "summary", "status", "shared"],
-    limit: [39040, 50100],
+    limit: [39130, 50200],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

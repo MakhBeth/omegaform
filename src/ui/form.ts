@@ -243,6 +243,7 @@ export const FormMessage = UiSchema.TaggedEnum({
   RemovedRow: { path: Schema.String },
   AddedStruct: { path: Schema.String },
   RemovedStruct: { path: Schema.String },
+  PressedSubmit: {},
   SubmittedForm: {},
   ChangedInitial: {},
   LostFocus: {},
@@ -261,6 +262,8 @@ const FormModel = Schema.Struct({
   /** Kept here, since the browser goes on from the state of the server without its `from`. */
   isPosted: Schema.Boolean,
   saving: Schema.Boolean,
+  /** A pointer pressed the submit button, and its submit is still to come. */
+  pressed: Schema.Boolean,
   /** What is being saved. A reset or a clear drops it: the answer is about a draft that is gone. */
   sent: Schema.UndefinedOr(Schema.declare((_): _ is FormState => true)),
   rejected: Errors,
@@ -465,6 +468,10 @@ const IsGone = Command.make("OmegaForm.isGone", {}, () =>
 // The browser drops the focus of a field it disables.
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   withFocus(({ button, lost, stranded }) => lost || stranded ? Effect.sync(() => button.focus()) : Effect.void))
+
+// As after any click, without a ring around it.
+const FocusPressed = Command.make("OmegaForm.focusPressed", {}, () =>
+  withFocus(({ button }) => Effect.sync(() => button.focus({ focusVisible: false }))))
 
 // Unless people moved on while it saved.
 const FocusRejected = Command.make(
@@ -694,6 +701,7 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
       session: $.props.from?.session ?? startSession<ValidationIssue>(root, $.props.initial),
       isPosted: $.props.from !== undefined,
       saving: false,
+      pressed: false,
       sent: undefined,
       rejected: rejectedIn($.props.from),
       refused: false,
@@ -757,7 +765,13 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
         return $.evolve({ session, missing: stillMissing($.model, session, $.collected), removed: undefined })
           .run(FocusRow.make({ path, to: "section-add" }))
       },
+      PressedSubmit: ($) => $.evolve({ pressed: true }),
       SubmittedForm: ($) => {
+        // After a press the field is left first: it may still have something to say.
+        if ($.model.pressed) {
+          return $.evolve({ pressed: false })
+            .run(FocusPressed.make().pipe(Command.map(() => FormMessage.SubmittedForm())))
+        }
         if ($.model.saving) return $.model
         if (lists) {
           // A default may have changed since this draft was last checked, even by another form.
@@ -874,7 +888,11 @@ export const formFor = <const Name extends string, T, E, A = T, R = never>(
           type: "submit",
           "aria-disabled": saving ? "true" : undefined,
           "data-loading": saving ? "" : undefined
-        }))
+        })
+          // A field that is left can draw an error above the button and move it from under the pointer, and the click
+          // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
+          .on("mousedown", () => undefined, { preventDefault: "always" })
+          .on("click", ({ pointerType }) => pointerType === "" ? undefined : FormMessage.PressedSubmit()))
       const rowParts = rowPartsFor(p, form, classes, {
         added: (path) => FormMessage.AddedRow({ path }),
         removed: (path) => FormMessage.RemovedRow({ path })
