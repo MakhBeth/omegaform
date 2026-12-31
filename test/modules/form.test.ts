@@ -1,8 +1,7 @@
-import { inspect } from "node:util"
-import { assert, describe, it, layer } from "@effect/vitest"
+import { layer } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { UiSchema, type View } from "effect/ui"
-import { Html, HtmlServer } from "effect/ui/html"
+import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as AutoGen from "../../src/AutoGen.ts"
@@ -159,46 +158,58 @@ const omega = OmegaForm.init()
 const OuterOmega = omega.make("Outer", Contact)
 const InnerOmega = omega.make("Inner", Contact)
 
-describe("a form inside another form", () => {
+layer(TestHost.layer(), { buildPerTest: true })("a form inside another form", (it) => {
   type OuterView = Form.View<"Outer", typeof Contact.Type, typeof Contact.Encoded>
   const inside = <R>(draw: (h: Html.H<unknown>, outer: OuterView) => View.Content<unknown, R>) =>
     pageOf((h) =>
       Outer(h, {
         view: (outer) =>
-          h.div(Inner(h, { view: (inner) => inner.root(h.form).children(Input.checkbox(inner, "news"), draw(h, outer)) }))
+          h.div(
+            Inner(h, { view: (inner) => inner.root(h.form).children(draw(h, outer)) }),
+            h.output(outer.values.name)
+          )
       })
     )
-  const wrong = {
-    Input: ['"name"', inside((_, outer) => Input.text(outer, "name"))],
-    "an input bound at the top": ['"name"', inside(() => Input.text(Outer)("name"))],
-    "an input that got its path first": ['"name"', inside((_, outer) => Input.text("name")(outer))],
-    "Feedback.errors": ["Feedback.errors", inside((_, outer) => Feedback.errors(outer))],
-    "Feedback.status": ["Feedback.status", inside((_, outer) => Feedback.status(outer))],
-    "AutoGen.fields": ["AutoGen.fields", inside((_, outer) => AutoGen.fields(outer))],
-    "AutoGen.withInputs": ['"name"', inside((_, outer) => AutoGen.withInputs({ text: Input.text }).input(outer, "name"))]
-  } as const
-  const whyNot = ({ failures }: { readonly failures: ReadonlyArray<{}> }) => inspect(failures, { depth: 9 })
+  const drawn = {
+    "an input": inside((_, outer) => Input.text(outer, "name")),
+    "an input bound at the top": inside(() => Input.text(Outer)("name")),
+    "an input that got its path first": inside((_, outer) => Input.text("name")(outer)),
+    "AutoGen.fields": inside((_, outer) => AutoGen.fields(outer, { pick: ["name"] })),
+    "AutoGen.withInputs": inside((_, outer) => AutoGen.withInputs({ text: Input.text }).input(outer, "name")),
+    "an input of OmegaForm": pageOf((h) =>
+      OuterOmega.Form(h, {
+        view: (outer) =>
+          h.div(
+            InnerOmega.Form(h, { view: ({ root }) => root(h.form).children(OuterOmega.Input(h, "name")) }),
+            h.output(outer.values.name)
+          )
+      })
+    )
+  }
 
-  for (const [name, [what, Page]] of Object.entries(wrong)) {
-    it.effect(`stops at ${name} of the outer one`, () =>
+  for (const [name, Page] of Object.entries(drawn)) {
+    it.effect(`takes ${name} of the outer one`, () =>
       Effect.gen(function*() {
-        assert.include(whyNot(yield* HtmlServer.renderToHtml(Page, {})), `${what} belongs to Outer`)
+        const play = yield* HtmlPlay.make(Page, {})
+        yield* play.type(textbox("Name"), "Ada")
+        yield* play.expect(textbox("Name")).toHaveValue("Ada")
+        yield* play.expect(HtmlLocator.role("status")).toHaveText("Ada")
       }))
   }
 
-  it.effect("stops at an input of the outer one of OmegaForm", () =>
+  it.effect("takes a summary of the outer one", () =>
     Effect.gen(function*() {
-      const Page = pageOf((h) =>
-        OuterOmega.Form(h, {
-          view: () =>
-            h.div(InnerOmega.Form(h, { view: ({ root }) => root(h.form).children(OuterOmega.Input(h, "name")) }))
-        })
+      const play = yield* HtmlPlay.make(
+        inside((h, outer) => h.div(Feedback.errors(outer), Input.text(outer, "name", { validateOnBlur: true }))),
+        {}
       )
-      assert.include(whyNot(yield* HtmlServer.renderToHtml(Page, {})), '"name" belongs to Outer')
+      yield* play.focus(textbox("Name"))
+      yield* play.type(textbox("Name"), "Ada")
+      yield* play.type(textbox("Name"), "")
+      yield* play.blur(textbox("Name"))
+      yield* play.expect(HtmlLocator.role("link", { name: "Name" })).toHaveCount(1)
     }))
-})
 
-layer(TestHost.layer(), { buildPerTest: true })("a form inside another form", (it) => {
   it.effect("keeps its own values", () =>
     Effect.gen(function*() {
       const Page = pageOf((h) =>

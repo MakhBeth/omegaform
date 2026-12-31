@@ -126,7 +126,7 @@ export const get = (value: unknown, path: string): unknown => find(value, path)?
 const withEntry = (container: unknown, key: string, next: unknown): unknown => {
   if (Array.isArray(container) || (isIndex(key) && !Predicate.isObjectOrArray(container))) {
     // Neither a spread nor `with`: they would fill in the rows that are missing.
-    return Object.assign(Array.isArray(container) ? container.slice() : [], { [Number(key)]: next })
+    return Object.assign(Array.isArray(container) ? container.slice() : [], { [key]: next })
   }
   return { ...(Predicate.isObjectOrArray(container) ? container : undefined), [key]: next }
 }
@@ -147,14 +147,12 @@ export const set = (value: unknown, path: string, next: unknown): unknown => {
 
 /** Takes out a key, or a row with the ones after it moving up. */
 export const remove = (value: unknown, path: string): unknown => {
-  const keys = segments(path)
-  const key = keys.at(-1)
+  const key = segments(path).at(-1)
   if (key === undefined || !has(value, path)) return value
-  const parentPath = keys.slice(0, -1).join(".")
+  const parentPath = parentOf(path)
   const parent = get(value, parentPath)
-  // SAFETY: `has` found `key` in `parent`, so `parent` is an object or an array, and the first branch takes an array.
-  const next = Array.isArray(parent)
-    ? parent.filter((_, row) => row !== Number(key))
-    : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))
+  if (Array.isArray(parent)) return set(value, parentPath, parent.filter((_, row) => row !== Number(key)))
+  // SAFETY: `has` found `key` in `parent`, so `parent` is an object.
+  const { [key]: _, ...next } = parent as { readonly [name: string]: unknown }
   return set(value, parentPath, next)
 }

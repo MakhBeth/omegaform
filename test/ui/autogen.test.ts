@@ -331,10 +331,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
         assert.deepStrictEqual(play.root.emitted, [Emitted.Sent({ value: { address: other } })])
       }
       const maybe = Schema.NullOr(Home)
-      const nullable = [
-        maybe.pipe(Schema.withDecodingDefaultKey(given)),
-        maybe.pipe(Schema.withDecodingDefault(given))
-      ]
+      const nullable = [maybe.pipe(Schema.withDecodingDefaultKey(given)), maybe.pipe(Schema.withDecodingDefault(given))]
       for (const address of nullable) {
         const play = yield* drawAll(Schema.Struct({ address }))
         yield* play.click(button("Remove Address"))
@@ -802,9 +799,7 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
 
   it.effect("forgets the error on a field left out when its struct or its branch goes", () =>
     Effect.gen(function*() {
-      const Place = Schema.Struct({
-        address: Schema.NullOr(Schema.Struct({ id: Schema.String, zip: Schema.String }))
-      })
+      const Place = Schema.Struct({ address: Schema.NullOr(Schema.Struct({ id: Schema.String, zip: Schema.String })) })
       const play = yield* HtmlPlay.make(
         pageOf(Place, (h, { AutoGen }) => AutoGen(h, { omit: ["address.id"] })),
         {}
@@ -1109,6 +1104,6 @@ layer(Layer.mergeAll(TestHost.layer(), Counting, Wait.layer), { buildPerTest: tr
       views.clear()
       yield* play.type(named("f42"), "y")
       yield* play.expect(named("f42")).toHaveValue("y")
-      assert.strictEqual(views.get("OmegaFormControl"), 1)
+      assert.strictEqual(views.get("TeamFormControl"), 1)
     }))
 })

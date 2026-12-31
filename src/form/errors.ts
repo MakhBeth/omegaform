@@ -8,7 +8,7 @@ import { rowsWords } from "../core/form/rows-words.ts"
 import { nameOf } from "../core/path.ts"
 import { marked } from "./classes.ts"
 import type { Drawn } from "./input-types.ts"
-import { type Brings, FormKey, mustBe, nameOfForm, pathIn, type Report, Root, type Shared } from "./form.ts"
+import { type Brings, type IdOf, pathIn, perForm, Root, type Shared } from "./form.ts"
 import { labelOf } from "./input.ts"
 import { Container, FocusControl, SummaryMessage, type SummaryView, summaryWith } from "./summary.ts"
 import type { Fields } from "./types.ts"
@@ -86,42 +86,43 @@ const generalOf = ({ form, found, model }: Shared) =>
   new Set(found.flatMap((one) => one.path === "" ? [form.say?.(one, model, form) ?? ""] : []))
 
 // On the page also when empty: screen readers announce only what appears in an element already there.
-const Errors = Html.component({
-  name: "OmegaFormErrors",
-  props: Schema.Struct({ of: Schema.String, view: Schema.UndefinedOr(Schema.declare((_): _ is SummaryView => true)) }),
-  model: Schema.Null,
-  message: SummaryMessage,
-  reads: {
-    form: { provider: FormKey, report: (_model, _props, id): Report => ({ path: "", id: id("summary"), kit: { brings } }) }
-  }
-}).make({
-  init: () => null,
-  update: ($, { id }) => $.run(FocusControl.make({ id })),
-  view: (h) => {
-    const { form, found, model } = h.reads.form
-    mustBe(form, h.props.of, "Feedback.errors")
-    const classes = form.classes ?? {}
-    const id = h.id("summary")
-    // `tabindex` also when empty: removing it from the focused summary would drop the focus.
-    const container = h.div.ref(Container)
-      .attrs({
-        ...marked(classes, "summary"),
-        id,
-        tabindex: "-1",
-        role: "alert",
-        "aria-live": "polite",
-        // Without code nothing else takes people to it.
-        autofocus: "posted" in model.at && found.length > 0 ? "" : undefined
-      })
-    if (found.length === 0) return container
-    return container.children((h.props.view ?? summaryWith(classes))(h, {
-      title: form.texts?.("form.includes_error") ?? "The form includes errors",
-      general: [...generalOf(h.reads.form)],
-      entries: entriesOf(h.reads.form, id),
-      focus: (id) => SummaryMessage.ClickedField({ id })
-    }))
-  }
-})
+const summaryOf = /* @__PURE__ */ perForm((key) =>
+  Html.component({
+    name: `${key.name}Errors`,
+    props: Schema.Struct({ view: Schema.UndefinedOr(Schema.declare((_): _ is SummaryView => true)) }),
+    model: Schema.Null,
+    message: SummaryMessage,
+    reads: {
+      form: { provider: key, report: (_model: null, _props: {}, id: IdOf) => ({ path: "", id: id("summary"), kit: { brings } }) }
+    }
+  }).make({
+    init: () => null,
+    update: ($, { id }) => $.run(FocusControl.make({ id })),
+    view: (h) => {
+      const { form, found, model } = h.reads.form
+      const classes = form.classes ?? {}
+      const id = h.id("summary")
+      // `tabindex` also when empty: removing it from the focused summary would drop the focus.
+      const container = h.div.ref(Container)
+        .attrs({
+          ...marked(classes, "summary"),
+          id,
+          tabindex: "-1",
+          role: "alert",
+          "aria-live": "polite",
+          // Without code nothing else takes people to it.
+          autofocus: "posted" in model.at && found.length > 0 ? "" : undefined
+        })
+      if (found.length === 0) return container
+      return container.children((h.props.view ?? summaryWith(classes))(h, {
+        title: form.texts?.("form.includes_error") ?? "The form includes errors",
+        general: [...generalOf(h.reads.form)],
+        entries: entriesOf(h.reads.form, id),
+        focus: (id) => SummaryMessage.ClickedField({ id })
+      }))
+    }
+  })
+)
 
 /**
  * Says what is wrong, with links to the fields. Draw it always: it holds nothing until there are errors, and a refused
@@ -141,4 +142,4 @@ export const errors = <Name extends string, E, T>(
   { view }: { readonly view?: SummaryView | undefined } = {}
 ): Drawn<Name> =>
   // SAFETY: the elements are the ones of any view, and it finds the form above it, which the types name.
-  Errors(Html.tags as never, { props: { of: nameOfForm(form), view } }) as never
+  summaryOf(form)(Html.tags as never, { props: { view } }) as never

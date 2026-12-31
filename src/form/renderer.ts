@@ -57,6 +57,7 @@ export const drawnWhole = (kindName: string, renderer: AnyRenderer): Draw => {
     const { attrs, change, id, more, says, value } = field
     // SAFETY: `around` made it.
     const [start, meta, ...choices] = more as ReturnType<typeof around>
+    const { options, ...choice } = choicesOf({ ...field, more: choices })
     const pending = (isHalfNumber(value) && isNumeric(field)) || isHalfTime(value) ? value : undefined
     const all = {
       ...field,
@@ -79,7 +80,9 @@ export const drawnWhole = (kindName: string, renderer: AnyRenderer): Draw => {
       pendingDate: (parts: DateParts) => change(HalfDate.make({ parts })),
       dateLabels: datesOf(field),
       numeric: isNumeric(field) ? numericOf(field) : undefined,
-      ...choicesOf({ ...field, more: choices })
+      ...choice,
+      // What is held is one more option, and no option where there are none.
+      options: choices.length > 1 || "options" in field.given ? options : []
     }
     // SAFETY: `drawnBy` hands all of it to the renderer, whose type says what is there.
     return draw(h, all as never)

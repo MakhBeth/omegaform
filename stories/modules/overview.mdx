@@ -117,9 +117,9 @@ The label, the hint and the error get the same id, with `-label`, `-hint` and `-
 ## When something is missing
 
 - **It doesn't compile:** a wrong path, a value of another type, an option that the input doesn't have, a form without texts, or an input outside its form.
-- **It stops with an error that says what to add:** a schema with a secret without `Form.withSecrets`, a form inside a `Leaving` without `Leaving.withQuestion`, and an input of one form that you draw inside another form.
+- **It stops with an error that says what to add:** a schema with a secret without `Form.withSecrets` and a form inside a `Leaving` without `Leaving.withQuestion`.
 
-An input always belongs to the nearest form above it. If you draw one form inside another, you can't put an input of the outer form in the inner one.
+An input always belongs to the form it was made with. If you draw one form inside another, an input of the outer form still works in the inner one.
 
 ## The values without a page
 

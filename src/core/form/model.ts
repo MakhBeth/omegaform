@@ -13,8 +13,8 @@ export interface Model {
   readonly edited: ReadonlyArray<string>
   /** Paths whose errors show. */
   readonly shown: ReadonlyArray<string>
-  /** Whether it was checked before a submit, when people left a control. */
-  readonly checked?: true
+  /** Whether this very draft was checked. */
+  readonly checked?: boolean
   /** While it saves. */
   readonly busy: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
@@ -61,6 +61,7 @@ export const changed = (rules: Rules, model: Model, next: unknown, path: string)
   const settled = { ...model, draft: next, ...rules.settle?.(rules.ast, model, next, path) }
   return {
     ...settled,
+    checked: model.shown.length > 0,
     // Nobody has written in a field that started again with what is around it.
     edited: [...model.edited.filter((one) => !contains(path, one)), path],
     shown: pathsOf(wrongIn(rules, settled.draft, model.shown))

@@ -7,8 +7,6 @@ import { Locator, TestHost } from "effect/ui/testing"
 import type { ControlAttributes } from "../../src/init.ts"
 import { OmegaForm } from "../../src/index.ts"
 
-/** Dates and times of the forms of `OmegaForm`. */
-
 const form = OmegaForm.init()
 
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })

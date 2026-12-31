@@ -15,12 +15,11 @@ import { marked } from "./classes.ts"
 import {
   type Brings,
   type Form,
-  FormKey,
   type Inside,
   type Message,
+  type IdOf,
   type Model,
-  mustBe,
-  nameOfForm,
+  perForm,
   type Next,
   pathIn,
   type Report,
@@ -115,7 +114,13 @@ const brings: Brings = (form, _, { parts, props }) => {
     }
     const shown = Result.match(form.check(model.draft), { onSuccess: () => none, onFailure: pathsOf })
     const next: Next = {
-      model: { ...model, submitted: true, shown, at: { ...at, ...(gone && { gone }), missing: marksOf(missing) } },
+      model: {
+        ...model,
+        submitted: true,
+        checked: true,
+        shown,
+        at: { ...at, ...(gone && { gone }), missing: marksOf(missing) }
+      },
       run: [
         ...toWrong(now),
         LogMissing.make({ form: form.name, names: Arr.dedupe(missing.map(nameOf)) })
@@ -159,37 +164,42 @@ interface Kits {
   readonly drawn: Around | undefined
 }
 
-const Generator = Html.component({
-  name: "OmegaFormAutoGen",
-  props: Schema.Struct({
-    of: Schema.String,
-    generated: Schema.declare((_): _ is Generated => true),
-    order: Schema.UndefinedOr(Schema.Array(Schema.String)),
-    /** The names in `draw`. The functions stay in `view`. */
-    drawn: Schema.Array(Schema.String)
-  }),
-  model: Schema.Null,
-  message: Schema.declare((_): _ is Message => true),
-  reads: {
-    form: {
-      provider: FormKey,
-      report: (_model, { generated }, id): Report => ({ path: "", id: id("rows"), kit: { brings, leavesOut }, generated })
+const generatorOf = /* @__PURE__ */ perForm((key) =>
+  Html.component({
+    name: `${key.name}AutoGen`,
+    props: Schema.Struct({
+      generated: Schema.declare((_): _ is Generated => true),
+      order: Schema.UndefinedOr(Schema.Array(Schema.String)),
+      /** The names in `draw`. The functions stay in `view`. */
+      drawn: Schema.Array(Schema.String)
+    }),
+    model: Schema.Null,
+    message: Schema.declare((_): _ is Message => true),
+    reads: {
+      form: {
+        provider: key,
+        report: (_model: null, { generated }: { readonly generated: Generated }, id: IdOf) => ({
+          path: "",
+          id: id("rows"),
+          kit: { brings, leavesOut },
+          generated
+        })
+      }
     }
-  }
-}).make({
-  init: () => null,
-  // SAFETY: its buttons only ask, they never submit.
-  update: ($, message) => $.send(FormKey, message as never),
-  parts: (p) => {
-    const { found, model, parts, ...shared } = p.reads.form
-    mustBe(shared.form, p.props.of, "AutoGen.fields")
-    const form = using(shared.form, { parts, props: {} })
-    // The summary links a list to the button that adds a row, and so does its title.
-    const summary = form.summary ?? { id: p.id("rows"), focus: () => [] }
-    const inside: Inside = { form: { ...form, summary }, found, model, page: p }
-    return { inside, summary: summary.id, titleId: (path: string) => p.id("list-title", path) }
-  }
-})
+  }).make({
+    init: () => null,
+    // SAFETY: its buttons only ask, they never submit.
+    update: ($, message) => $.send(key, message as never),
+    parts: (p) => {
+      const { found, model, parts, ...shared } = p.reads.form
+      const form = using(shared.form, { parts, props: {} })
+      // The summary links a list to the button that adds a row, and so does its title.
+      const summary = form.summary ?? { id: p.id("rows"), focus: () => [] }
+      const inside: Inside = { form: { ...form, summary }, found, model, page: p }
+      return { inside, summary: summary.id, titleId: (path: string) => p.id("list-title", path) }
+    }
+  })
+)
 
 const warned = new WeakMap<AST.AST, Set<string>>()
 
@@ -296,17 +306,17 @@ type AnyOptions = Selection & {
 
 const fieldsWith = (kit: Kit, drawn?: Around) => {
   const kits: Kits = { all: { ...kit, rows: "all" }, outer: { ...kit, rows: "outer" }, drawn }
-  return (of: string, { draw = {}, labelMap = {}, omit, order, pick }: AnyOptions = {}): Content => {
+  return (of: {}, { draw = {}, labelMap = {}, omit, order, pick }: AnyOptions = {}): Content => {
     const custom: Custom = new Map(
       Object.entries(draw).flatMap(([name, own]) => Predicate.isFunction(own) ? [[name, own]] : [])
     )
     const labels: Labels = new Map(Object.entries(labelMap))
     // SAFETY: the elements are the ones of any view.
     const h: Html.H<Message> = Html.tags as never
-    return Generator(h, {
+    return generatorOf(of)(h, {
       // Two of them need a key each, and it has to last while the options change: no two pick the same field.
       key: pick === undefined ? "" : `pick ${pick[0]}`,
-      props: { of, generated: { pick, omit, labels }, order, drawn: [...custom.keys()] },
+      props: { generated: { pick, omit, labels }, order, drawn: [...custom.keys()] },
       view: (parts) => {
         const { form, model } = parts.inside
         const blocks = outline(form.ast, model, {
@@ -334,7 +344,7 @@ export interface FieldsInput {
 export const fieldsOf = (kit: Kit, drawn?: Around): FieldsInput => {
   const draw = fieldsWith(kit, drawn)
   // SAFETY: the types say what each function in `draw` gets, and what comes back.
-  return (form, options) => draw(nameOfForm(form), options as never) as never
+  return (form, options) => draw(form, options as never) as never
 }
 
 const kit = /* @__PURE__ */ (() => kitsFor({})(undefined)!)()
@@ -399,38 +409,43 @@ interface PickedKit extends Kit {
   readonly inputs: Inputs
 }
 
-const Picked = Html.component({
-  name: "OmegaFormPicked",
-  props: Schema.Struct({
-    ...kitProps,
-    kit: Schema.declare((_): _ is PickedKit => true),
-    of: Schema.String,
-    path: Schema.String
-  }),
-  model: Schema.Null,
-  message: Schema.Never,
-  reads: {
-    form: {
-      provider: FormKey,
-      report: (_model, { kit, path }, id): Report => ({ path: "", around: path, id: id("picked"), kit })
+const pickedOf = /* @__PURE__ */ perForm((key) =>
+  Html.component({
+    name: `${key.name}Picked`,
+    props: Schema.Struct({
+      ...kitProps,
+      kit: Schema.declare((_): _ is PickedKit => true),
+      path: Schema.String
+    }),
+    model: Schema.Null,
+    message: Schema.Never,
+    reads: {
+      form: {
+        provider: key,
+        report: (_model: null, { kit, path }: { readonly kit: PickedKit; readonly path: string }, id: IdOf) => ({
+          path: "",
+          around: path,
+          id: id("picked"),
+          kit
+        })
+      }
     }
-  }
-}).make({
-  init: () => null,
-  update: ($) => $.model,
-  view: (h) => {
-    const { kit: { inputs }, of, options, path } = h.props
-    const { form, model } = h.reads.form
-    mustBe(form, of, `"${path}"`)
-    const at = pathIn(model, path)
-    // Its row is gone, and so will the field be on the next draw.
-    if (at === undefined) return h.span()
-    const name = names.get(chosenAt(form, model, at))
-    // SAFETY: the types of `Inputs` say that it takes such a field.
-    const own: Draws = ((name && inputs[name]) ?? input) as never
-    return own({ form }, path, options)
-  }
-})
+  }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => {
+      const { kit: { inputs }, options, path } = h.props
+      const { form, model } = h.reads.form
+      const at = pathIn(model, path)
+      // Its row is gone, and so will the field be on the next draw.
+      if (at === undefined) return h.span()
+      const name = names.get(chosenAt(form, model, at))
+      // SAFETY: the types of `Inputs` say that it takes such a field.
+      const own: Draws = ((name && inputs[name]) ?? input) as never
+      return own({ form }, path, options)
+    }
+  })
+)
 
 /**
  * The same two with other inputs, such as those of your design system. The schema still says which one a field gets.
@@ -451,7 +466,7 @@ const Picked = Html.component({
 export const withInputs = (inputs: Inputs): Drawing => {
   const picking: PickedKit = { ...kit, inputs }
   // SAFETY: it takes the props of an input, and its kit is always `picking`.
-  const drawn: Around = Picked as never
+  const drawn: Around = pickedOf as never
   return {
     fields: fieldsOf(picking, drawn),
     input: (...args: ReadonlyArray<unknown>) => callWith(picking, args, drawn)

@@ -21,6 +21,7 @@ import { fromProps, fromShared } from "./form/language.ts"
 import { withMessages } from "./form/messages.ts"
 import { withClasses, withWrapper } from "./form/look.ts"
 import { type PostedEntries, type Read, read as readPosted, withPosts } from "./form/posted.ts"
+import { leavingFirst } from "./form/press.ts"
 import { withQuestion } from "./form/question.ts"
 import { clear, reset } from "./form/reset.ts"
 import * as Rows from "./form/rows.ts"
@@ -461,10 +462,8 @@ const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapp
     ) as never
     form = withUnions(withQuestion(withSecrets(form)))
     if (omitUnfilledRows !== undefined) form = withoutUnfilledRows(form, omitUnfilledRows)
-    if (save !== undefined) {
-      // SAFETY: the types of `make` say that it takes what the schema makes.
-      form = withSave(form, save as never)
-    }
+    // SAFETY: the types of `make` say that it takes what the schema makes.
+    form = save === undefined ? Form.fromSpec(leavingFirst(form.form)) : withSave(form, save as never)
     form = withPosts(form)
     if (followInitial !== false) {
       // SAFETY: the types of `make` say what it takes.

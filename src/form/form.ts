@@ -2,6 +2,7 @@
 import { Effect, Equal, Option, type Pipeable, Result, Schema, type SchemaAST as AST } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { memoize } from "effect/Function"
 import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "./types.ts"
 import type { Fill } from "../core/form/blank.ts"
@@ -31,6 +32,7 @@ export type Step<V, R = never> = (model: Model, value: V, form: Spec, props?: {}
 /** A form as data. A `with…` function gives it back with one thing changed. */
 export interface Spec extends Rules {
   readonly name: string
+  readonly key: FormKey
   readonly submit: Step<undefined>
   /** Takes the secrets out of what the form starts from. A form without it has none. */
   readonly open?: <V>(initial: V) => V
@@ -41,7 +43,7 @@ export interface Spec extends Rules {
   readonly state?: Schema.Codec<Model>
   /** What a `Leaving` above it hears, and what happens when people leave their changes. */
   readonly leaving?: {
-    readonly report: (model: Model, props: {}, id: (name: string) => string) => Unsaved
+    readonly report: (model: Model, props: {}, id: IdOf) => Unsaved
     readonly onChange: () => Message
   }
   /** People land on it after a refused submit, and its entries take them to each field. */
@@ -92,6 +94,9 @@ export interface Page {
   readonly parts: ReadonlyArray<Report>
   readonly props: { readonly initial?: unknown }
 }
+
+/** The id of an element of a component. */
+export type IdOf = (name: string) => string
 
 /** What an input or a summary says about itself to its form. */
 export interface Report {
@@ -152,14 +157,27 @@ export interface Inside extends Omit<Shared, "parts"> {
 // SAFETY: only inputs report.
 const Reports = Schema.Any as Schema.Codec<Report>
 
-export const FormKey = Component.sharedKey({
-  name: "OmegaForm",
-  // SAFETY: only the form makes the value, and nothing reads it from outside the page.
-  schema: Schema.Any as Schema.Codec<Shared>,
-  message: Message,
-  receives: ["Asked"],
-  reports: Reports
-})
+// SAFETY: only the form makes the value, and nothing reads it from outside the page.
+const Shares = Schema.Any as Schema.Codec<Shared>
+
+export type FormKey = Component.SharedKey<"OmegaForm", Shared, Message, Report>
+
+const keyOf = (name: string): FormKey =>
+  Component.sharedKey({
+    // SAFETY: a name exists only in the types, where `make` has it.
+    name: name as "OmegaForm",
+    schema: Shares,
+    message: Message,
+    receives: ["Asked"],
+    reports: Reports
+  })
+
+/** Makes a component once for each form, so that inside another form it still reads its own. */
+export const perForm = <C extends {}>(make: (key: FormKey) => C) => {
+  const made = memoize(make)
+  // SAFETY: a form and the form in its view both have it, and the types of a page don't say so.
+  return (form: {}) => made((form as { readonly form: Spec }).form.key)
+}
 
 /** A step on a field, wherever its row is now. When the row is gone, so is what the step is about. */
 export const within = <V extends { readonly path: string }, R = never>(step: Step<V, R>): Step<V, R> =>
@@ -185,15 +203,6 @@ export const leave = /* @__PURE__ */ within<{ readonly path: string }>((model, {
 export const stop = ({ name }: Spec, why: string): never => {
   throw new Error(`OmegaForm ${name}: ${why}`)
 }
-
-/** All forms share one key, so a part finds the nearest form, also when it is of the one around that. */
-export const mustBe = (form: Spec, of: string, what: string) => {
-  if (form.name !== of) stop(form, `${what} belongs to ${of}`)
-}
-
-/** The name of a form, or of the form in its view. */
-// SAFETY: both have it, and the types of a page don't say so.
-export const nameOfForm = (form: {}) => (form as { readonly form: Spec }).form.name
 
 export const Root = Html.ref("OmegaForm", "form")
 
@@ -226,9 +235,12 @@ export const toWrong = ({ summary }: Spec) =>
 /** The submit of a form that only checks its values. */
 const submitted: Step<undefined> = (model, _, form) =>
   Result.match(form.check(model.draft, true), {
-    onSuccess: (value): Next => ({ model: { ...model, submitted: true, shown: [], edited: [] }, submitted: { value } }),
+    onSuccess: (value): Next => ({
+      model: { ...model, submitted: true, checked: true, shown: [], edited: [] },
+      submitted: { value }
+    }),
     onFailure: (found): Next => ({
-      model: { ...model, submitted: true, shown: pathsOf(found) },
+      model: { ...model, submitted: true, checked: true, shown: pathsOf(found) },
       run: toWrong(form)
     })
   })
@@ -255,12 +267,12 @@ const component = (form: Spec) =>
     message: Message,
     events: Submitted,
     shares: {
-      key: FormKey,
-      schema: FormKey.sharesSchema,
-      value: ({ collected, model, ...given }): Shared => {
-        const now = lively(form, given)
-        const used = using(now, { parts: collected, props: given.props })
-        return { parts: collected, model, form: now, found: used.found(model, used) }
+      key: form.key,
+      schema: Shares,
+      value: ($): Shared => {
+        const now = lively(form, $)
+        const used = using(now, { parts: $.collected, props: $.props })
+        return { parts: $.collected, model: $.model, form: now, found: used.found($.model, used) }
       },
       receives: ["Asked"],
       collects: { schema: Reports }
@@ -343,6 +355,7 @@ export const make = <const Name extends string, T, E>(
 const madeOf = <T, E>(name: string, schema: Schema.Codec<T, E>): Form =>
   fromSpec({
     name,
+    key: keyOf(name),
     ast: schema.ast,
     check: checkFor(schema),
     begin: ({ initial }, { ast, open }) => begin(start(ast, open?.(initial) ?? initial)),

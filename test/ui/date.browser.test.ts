@@ -4,8 +4,6 @@ import { afterEach, expect, it } from "vitest"
 import { cdp, page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
-/** Dates and times in a browser. */
-
 const form = OmegaForm.init()
 const BornForm = form.make("BornForm", Schema.Struct({ born: Schema.DateFromString }))
 
@@ -95,7 +93,7 @@ it("leaves the focus where people type", async () => {
   expect(document.activeElement).toBe(day.input)
 })
 
-const leads = (summary: boolean) =>
+for (const summary of [false, true]) {
   it(`leads to the part to fix ${summary ? "from the summary" : "after a failed submit"}`, async () => {
     await mount(pageOf({ summary }))
     const [day, month, year] = await parts()
@@ -105,7 +103,7 @@ const leads = (summary: boolean) =>
     if (summary) await page.getByRole("link").click()
     await expect.poll(() => document.activeElement).toBe(year.input)
   })
-leads(false)
+}
 
 it("Enter in a part submits", async () => {
   await mount(pageOf())
@@ -179,5 +177,3 @@ it("Enter submits a time, and not while it confirms a composition", async () => 
   await userEvent.keyboard("{Enter}")
   await expect.poll(() => sent).toEqual([{ at: "04:00" }])
 })
-
-leads(true)

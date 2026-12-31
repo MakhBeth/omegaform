@@ -36,9 +36,9 @@ export const removeRow = (rules: Rules, model: Model, list: string, index: numbe
   const rows = get(model.draft, list)
   if (!Array.isArray(rows) || !Number.isInteger(index) || index < 0 || index >= rows.length) return model
   const kind = kindAt(rules.ast, list, model.draft)
-  const isEmptied = rows.length === 1 && (kind?.optional === true || (kind?.nothing.length ?? 0) > 0)
+  const isEmptied = rows.length === 1 && kind !== undefined && (kind.optional || kind.nothing.length > 0)
   const draft = isEmptied
     ? write(rules.ast, model.draft, list, undefined, rules.choose)
     : remove(model.draft, child(list, String(index)))
-  return edited(rules, without(model, list, index), draft, list)
+  return { ...edited(rules, without(model, list, index), draft, list), checked: model.shown.length > 0 }
 }

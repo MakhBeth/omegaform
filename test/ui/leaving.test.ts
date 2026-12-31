@@ -6,8 +6,6 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { OmegaForm } from "../../src/index.ts"
 
-/** What a `Leaving` does around the forms of `OmegaForm`. */
-
 const textbox = (name: string) => HtmlLocator.role("textbox", { name })
 const button = (name: string) => HtmlLocator.role("button", { name })
 const [name, city] = [textbox("Name"), textbox("City")] as const
@@ -232,10 +230,7 @@ layer(layers, { buildPerTest: true })("Leaving", (it) => {
   const open = (props = { goesOnSave: false, closesOnSave: false }) =>
     Effect.suspend(() => {
       answer = Deferred.makeUnsafe()
-      return Effect.andThen(
-        Router.Router.use((router) => router.push(AppRoute.Edit())),
-        HtmlPlay.make(EditPage, props)
-      )
+      return Effect.andThen(Router.Router.use((router) => router.push(AppRoute.Edit())), HtmlPlay.make(EditPage, props))
     })
   const at = () => history.entries()[history.index()]
   const held = Router.Router.use((router) => Effect.sync(() => router.blocked()))

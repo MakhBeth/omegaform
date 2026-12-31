@@ -36,4 +36,4 @@ grep -q "OmegaForm.focusList" dist/assets/*.js
 if grep -q "OmegaForm.focusList" dist-rejected/rejected.js; then echo "Rejected brings the form in the bundle"; exit 1; fi
 # Inputs that nobody draws leave the bundle: see the marks in src/form/input.ts.
 ./node_modules/.bin/vite build -c unused.config.js
-if grep -q "OmegaFormControl" dist-unused/unused.js; then echo "Unused inputs stay in the bundle"; exit 1; fi
+if grep -q "aria-required" dist-unused/unused.js; then echo "Unused inputs stay in the bundle"; exit 1; fi

@@ -6,8 +6,6 @@ import { afterEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
-/** The same in a browser. */
-
 const Profile = Schema.Struct({ name: Schema.NonEmptyString, city: Schema.NonEmptyString })
 const ProfileForm = OmegaForm.init().make("ProfileForm", Profile)
 

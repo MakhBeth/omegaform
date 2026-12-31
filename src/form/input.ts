@@ -4,7 +4,7 @@ import type { View as UiView } from "effect/ui"
 import type * as Public from "./input-types.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
-import { ask, type Brings, change, FormKey, leave, type Message, type Model, pathIn, type Report, type Spec, stop } from "./form.ts"
+import { ask, type Brings, change, leave, type Message, type Model, pathIn, perForm, type Report, type Spec, stop } from "./form.ts"
 import { isDate } from "../core/form/draft.ts"
 import { endOf, isOwn, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
 import type { Words } from "../core/form/words.ts"
@@ -121,7 +121,7 @@ export const wrap: Wrap = (h, field, control) =>
   h.div.attrs(marked(field.classes, "field")).children(
     nameOf(h, field, field.required ? null : ` (${field.form.texts?.("form.optional") ?? "optional"})`),
     lineOf(h, field, "hint"),
-    control,
+    h.div.children(control),
     lineOf(h, field, "error"),
     lineOf(h, field, "tip")
   )
@@ -131,104 +131,106 @@ export const kitProps = {
   options: Schema.declare((_): _ is Options => true)
 }
 
-const Control = Html.component({
-  name: "OmegaFormControl",
-  props: Schema.Struct({ ...kitProps, about: Schema.declare((_): _ is About => true) }),
-  model: Schema.Null,
-  message: Schema.declare((_): _ is Message => true)
-}).make({
-  init: () => null,
-  // SAFETY: a control only asks, it never submits.
-  update: ($, message) => $.send(FormKey, message as never),
-  view: (h) => {
-    const { about, kit, options } = h.props
-    const { busy, form, id, path, required, says, target } = about
-    const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
-    const { "aria-describedby": more, id: _id, name: _name, value: _value, ...given }: Attrs = Object.fromEntries(own)
-    const attrs = {
-      id,
-      name: path,
-      disabled: busy ? "" : undefined,
-      "aria-required": required ? "true" : undefined,
-      "aria-invalid": says.error ? "true" : undefined,
-      "aria-describedby": Object.entries(says)
-        .flatMap(([name, text]) => text ? [`${id}-${name}`] : []).concat(more ?? []).join(" ") || undefined,
-      ...given
+const inputOf = /* @__PURE__ */ perForm((key) => {
+  const Control = Html.component({
+    name: `${key.name}Control`,
+    props: Schema.Struct({ ...kitProps, about: Schema.declare((_): _ is About => true) }),
+    model: Schema.Null,
+    message: Schema.declare((_): _ is Message => true)
+  }).make({
+    init: () => null,
+    // SAFETY: a control only asks, it never submits.
+    update: ($, message) => $.send(key, message as never),
+    view: (h) => {
+      const { about, kit, options } = h.props
+      const { busy, form, id, path, required, says, target } = about
+      const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
+      const { "aria-describedby": more, id: _id, name: _name, value: _value, ...given }: Attrs = Object.fromEntries(own)
+      const attrs = {
+        id,
+        name: path,
+        disabled: busy ? "" : undefined,
+        "aria-required": required ? "true" : undefined,
+        "aria-invalid": says.error ? "true" : undefined,
+        "aria-describedby": Object.entries(says)
+          .flatMap(([name, text]) => text ? [`${id}-${name}`] : []).concat(more ?? []).join(" ") || undefined,
+        ...given
+      }
+      const field: Field = {
+        ...about,
+        classes: form.classes ?? {},
+        given: options,
+        attrs,
+        change: (value) => ask(change, { path: target, value }),
+        ask,
+        text: (key, params) => form.texts?.(key, params, kit.words),
+        blur: () => options.validateOnBlur === true ? ask(leave, { path: target }) : undefined,
+        control: (builder) => builder.attrs(attrs),
+        wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? kit.wrap ?? wrap)(h, field, control, labelBeside)
+      }
+      return form.draw?.(kit, h, field) ?? kit.draw(h, field)
     }
-    const field: Field = {
-      ...about,
-      classes: form.classes ?? {},
-      given: options,
-      attrs,
-      change: (value) => ask(change, { path: target, value }),
-      ask,
-      text: (key, params) => form.texts?.(key, params, kit.words),
-      blur: () => options.validateOnBlur === true ? ask(leave, { path: target }) : undefined,
-      control: (builder) => builder.attrs(attrs),
-      wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? kit.wrap ?? wrap)(h, field, control, labelBeside)
-    }
-    return form.draw?.(kit, h, field) ?? kit.draw(h, field)
-  }
-})
+  })
 
-const Input = Html.component({
-  name: "OmegaFormInput",
-  props: Schema.Struct({ ...kitProps, of: Schema.String, path: Schema.String }),
-  model: Schema.Null,
-  message: Schema.Never,
-  reads: {
-    form: {
-      provider: FormKey,
-      report: (_model, { kit, options, path }, id): Report => ({
-        path,
-        label: options.label,
-        id: id("control"),
-        kit
+  return Html.component({
+    name: `${key.name}Input`,
+    props: Schema.Struct({ ...kitProps, path: Schema.String }),
+    model: Schema.Null,
+    message: Schema.Never,
+    reads: {
+      form: {
+        provider: key,
+        report: (_model, { kit, options, path }, id): Report => ({
+          path,
+          label: options.label,
+          id: id("control"),
+          kit
+        })
+      }
+    }
+  }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => {
+      const { kit, options } = h.props
+      const { form, found, model } = h.reads.form
+      const path = pathIn(model, h.props.path)
+      // Its row is gone, and so will the field be on the next draw.
+      if (path === undefined) return h.span()
+      const [place] = placesAt(form.ast, path, model.draft)
+      const kind = place && kindOf(place)
+      if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
+        stop(form, `"${path}" needs Form.withSecrets`)
+      }
+      const issue = found.find((one) => one.path === path)
+      return Control(h, {
+        props: {
+          kit,
+          options,
+          about: {
+            form,
+            path,
+            target: h.props.path,
+            kind,
+            value: get(model.draft, path),
+            kept: kit.keeps?.map((name) => model.at[name]?.[path]),
+            more: kit.more?.(form, model, path),
+            busy: model.busy,
+            id: h.id("control"),
+            label: options.label ?? labelOf(form, path, kind),
+            // The error is always on the page: screen readers announce what changes in an element already there.
+            says: {
+              hint: options.hint,
+              error: issue ? form.say?.(issue, model, form, kit.words) : "",
+              tip: options.tip
+            },
+            required: options.required ?? kit.required?.(form, model, path)
+              ?? (place !== undefined && isRequired(place))
+          }
+        }
       })
     }
-  }
-}).make({
-  init: () => null,
-  update: ($) => $.model,
-  view: (h) => {
-    const { kit, of, options } = h.props
-    const { form, found, model } = h.reads.form
-    if (form.name !== of) stop(form, `"${h.props.path}" belongs to ${of}`)
-    const path = pathIn(model, h.props.path)
-    // Its row is gone, and so will the field be on the next draw.
-    if (path === undefined) return h.span()
-    const [place] = placesAt(form.ast, path, model.draft)
-    const kind = place && kindOf(place)
-    if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
-      stop(form, `"${path}" needs Form.withSecrets`)
-    }
-    const issue = found.find((one) => one.path === path)
-    return Control(h, {
-      props: {
-        kit,
-        options,
-        about: {
-          form,
-          path,
-          target: h.props.path,
-          kind,
-          value: get(model.draft, path),
-          kept: kit.keeps?.map((name) => model.at[name]?.[path]),
-          more: kit.more?.(form, model, path),
-          busy: model.busy,
-          id: h.id("control"),
-          label: options.label ?? labelOf(form, path, kind),
-          // The error is always on the page: screen readers announce what changes in an element already there.
-          says: {
-            hint: options.hint,
-            error: issue ? form.say?.(issue, model, form, kit.words) : "",
-            tip: options.tip
-          },
-          required: options.required ?? kit.required?.(form, model, path) ?? (place !== undefined && isRequired(place))
-        }
-      }
-    })
-  }
+  })
 })
 
 /** One input: `text(form, "name")`, `text(form)("name")` or `text("name")(form)`. */
@@ -240,20 +242,17 @@ const over = (defaults: Options = {}, given: Options = {}): Options => ({
   attrs: { ...defaults.attrs, ...given.attrs }
 })
 
-/** `component` draws the field, when it isn't the input itself. */
-export const callWith = (kit: Kit, args: ReadonlyArray<unknown>, component = Input): never => {
+/** `componentOf` draws the field, when it isn't the input itself. */
+export const callWith = (kit: Kit, args: ReadonlyArray<unknown>, componentOf = inputOf): never => {
   // SAFETY: the types of `Input` say what comes at each place, and what comes back.
   const [first, second, third] = args as ReadonlyArray<never>
   const drawn = (field: string, options: Options = {}) => {
     const path = kit.at?.(field) ?? field
     // SAFETY: the elements are the ones of any view.
-    return component(Html.tags as never, {
-      key: path,
-      props: { path, kit, options, of: (first as { readonly form: Spec } | undefined)!.form.name }
-    })
+    return componentOf(first!)(Html.tags as never, { key: path, props: { path, kit, options } })
   }
   const input = Predicate.isString(first)
-    ? (form: {}) => callWith(kit, [form, first, second], component)
+    ? (form: {}) => callWith(kit, [form, first, second], componentOf)
     : Predicate.isString(second)
       ? drawn(second, third)
       : Object.assign((path: string, options?: Options) => drawn(path, over(second, options)), Pipeable.Prototype)

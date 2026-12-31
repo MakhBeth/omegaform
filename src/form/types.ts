@@ -210,9 +210,9 @@ export type FormParts<T, E> = {
 /** What the components in a form read it by. The types keep the forms apart by their names. */
 export type Key<Name extends string> = Component.SharedKey<
   Name,
-  Component.Shared.Value<typeof FormKey>,
-  Component.Shared.Receives<typeof FormKey>,
-  Component.Shared.Report<typeof FormKey>
+  Component.Shared.Value<FormKey>,
+  Component.Shared.Receives<FormKey>,
+  Component.Shared.Report<FormKey>
 >
 
 /** What a form tells the page: the value people submitted. */

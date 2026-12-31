@@ -6,8 +6,6 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
-/** One `Leaving` around a whole app. */
-
 // One `Leaving` around the pages of an app. The pages don't know about it.
 
 let answer = Deferred.makeUnsafe<void, OmegaForm.Rejected>()
@@ -163,8 +161,7 @@ beforeEach(async () => {
   const layers = Layer.merge(BrowserRouter.layerHash({ routes: AppRoute }), Save.layer)
   await Effect.runPromise(
     Effect.flatMap(Layer.build(layers), (built) =>
-      Effect.provide(BrowserHost.mountEffect(App, Router.props(AppRoute), container), built)
-    ).pipe(Scope.provide(scope))
+      Effect.provide(BrowserHost.mountEffect(App, Router.props(AppRoute), container), built)).pipe(Scope.provide(scope))
   )
 })
 

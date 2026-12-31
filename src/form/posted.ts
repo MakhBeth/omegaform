@@ -68,6 +68,7 @@ const drawnAgain = (form: Spec, model: Model, posted: Posted): Model => {
     draft,
     baseline,
     submitted: true,
+    checked: true,
     shown: [...new Set([...paths, ...lists])],
     at: { ...model.at, posted: Object.fromEntries(left) }
   }

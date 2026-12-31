@@ -204,7 +204,7 @@ describe("the page around a form without generated fields", () => {
 
   layer(TestHost.layer(), { buildPerTest: true })("knows from isValid", (it) => {
     for (const [name, make] of Object.entries(forms)) {
-      it.effect(`nothing before a submit, and then each change: ${name}`, () =>
+      it.effect(`nothing until the values are checked: ${name}`, () =>
         Effect.gen(function*() {
           const sent: Array<unknown> = []
           const play = yield* HtmlPlay.make(make("ok", sent), {})
@@ -218,6 +218,8 @@ describe("the page around a form without generated fields", () => {
           yield* play.type(b, "ok")
           yield* play.expect(valid).toHaveText("true")
           yield* play.type(b, "x")
+          yield* play.expect(valid).toHaveText("undefined")
+          yield* play.click(save)
           yield* play.expect(valid).toHaveText("false")
           yield* play.click(reset)
           yield* play.expect(valid).toHaveText("undefined")
@@ -247,6 +249,33 @@ describe("the page around a form without generated fields", () => {
         }))
     }
   })
+})
+
+layer(TestHost.layer())("a form with rows", (it) => {
+  it.effect("tells from isValid what the check says after the row with the only error is gone", () =>
+    Effect.gen(function*() {
+      const Name = Schema.String.check(Schema.isMinLength(2))
+      const Team = OmegaForm.make("TeamForm", Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Name })), code: Name }))
+      const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Team.Form(h, {
+            props: { initial: { people: [{ name: "" }], code: "ok" } },
+            view: ({ array, isValid, root, submit }) =>
+              root(h.form).children(
+                array("people").rows.map((row) => row.root(h.div).children(row.remove(h.button).children("Remove"))),
+                h.output(String(isValid)),
+                submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(save)
+      yield* play.expect(valid).toHaveText("false")
+      yield* play.click(HtmlLocator.role("button", { name: "Remove" }))
+      yield* play.expect(valid).toHaveText("true")
+    }))
 })
 
 describe("a form with a file, which the server draws", () => {
