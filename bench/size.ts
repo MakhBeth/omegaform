@@ -27,6 +27,7 @@ const features = {
   status: "form/status.ts",
   save: "form/save.ts",
   posts: "core/form/posted.ts",
+  leaving: "form/leaving.ts",
   shared: "init.ts"
 }
 
@@ -48,7 +49,9 @@ import * as Feedback from "#src/Feedback.ts"
 import * as Field from "#src/Field.ts"
 import * as Form from "#src/Form.ts"
 import * as Input from "#src/Input.ts"
+import * as Leaving from "#src/Leaving.ts"
 import * as Messages from "#src/Messages.ts"
+import * as Posted from "#src/Posted.ts"
 import * as Rows from "#src/Rows.ts"
 const Example = Form.withMessages(Form.make("Example", schema), Messages.english)
 ${top}
@@ -122,6 +125,22 @@ export const entries = {
     uses: ["number", "dates", "select", "choices", "rows", "autogen"],
     limit: [31420, 42050],
     code: modules("AutoGen.fields(form)")
+  },
+  "a text, and a question before leaving": {
+    uses: ["leaving"],
+    limit: [10100, 20490],
+    code: modules(
+      `Leaving.make(h, { view: ({ asking }) => h.div(Input.text(form, "name"), asking ? "Leave?" : null) })`,
+      "export const Asking = Leaving.withQuestion(Example)"
+    )
+  },
+  "a text, and a server that reads posts": {
+    uses: ["posts"],
+    limit: [14920, 24720],
+    code: modules(
+      `Input.text(form, "name")`,
+      "const Sent = Form.withPosts(Example)\nexport const read = (entries) => Posted.read(Sent, entries)"
+    )
   },
   "a draft, checked": { uses: [], limit: [8440, 9950], code: draft("found.length") },
   "a draft, in English": {

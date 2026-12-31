@@ -40,7 +40,9 @@
     "./Field": "./src/Field.ts",
     "./Form": "./src/Form.ts",
     "./Input": "./src/Input.ts",
+    "./Leaving": "./src/Leaving.ts",
     "./Messages": "./src/Messages.ts",
+    "./Posted": "./src/Posted.ts",
     "./Rows": "./src/Rows.ts",
     "./oxlint": "./src/oxlint/index.ts",
     "./omega-form.css": "./src/ui/omega-form.css"
@@ -79,9 +81,17 @@
         "types": "./dist/package/Input.d.ts",
         "default": "./dist/package/Input.js"
       },
+      "./Leaving": {
+        "types": "./dist/package/Leaving.d.ts",
+        "default": "./dist/package/Leaving.js"
+      },
       "./Messages": {
         "types": "./dist/package/Messages.d.ts",
         "default": "./dist/package/Messages.js"
+      },
+      "./Posted": {
+        "types": "./dist/package/Posted.d.ts",
+        "default": "./dist/package/Posted.js"
       },
       "./Rows": {
         "types": "./dist/package/Rows.d.ts",
