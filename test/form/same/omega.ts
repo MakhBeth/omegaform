@@ -13,6 +13,7 @@ import { Rejected } from "../../../src/form/rejected.ts"
 import { clear, reset } from "../../../src/form/reset.ts"
 import { withSave } from "../../../src/form/save.ts"
 import { time } from "../../../src/form/time.ts"
+import { withUnions } from "../../../src/form/unions.ts"
 import { write } from "../../../src/form/write.ts"
 
 interface Options {
@@ -38,7 +39,8 @@ const withParts = (form: Form.Form) =>
 const makeWith = (trans: Messages.Texts) =>
   (name: string, schema: Schema.Codec<unknown, unknown>, { save }: Options = {}) => {
     const messages = Messages.orElse(Messages.make(trans), Messages.english)
-    const form = withQuestion(Messages.withMessages(Form.make(name, schema), messages)) as unknown as Form.Form
+    const told = Messages.withMessages(Form.make(name, schema), messages)
+    const form = withUnions(withQuestion(told)) as unknown as Form.Form
     const inputOf = (path: string, kind: string | undefined) => {
       const isDay = kindAt(schema.ast, path, undefined)?.leaves.flat().some(isDate) === true
       return kind === "time" ? time : isDay || kind === "date" ? date : Input.text

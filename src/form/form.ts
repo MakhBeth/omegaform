@@ -1,12 +1,12 @@
 /** The smallest form: it starts from a schema, takes edits, and checks on submit. The rest a page names adds itself. */
-import { Effect, Equal, Option, Result, Schema, type SchemaAST as AST } from "effect"
+import { Effect, Equal, Option, Result, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "../Form.ts"
-import { type Check, checkFor, type Found } from "../core/form/check.ts"
+import { checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
-import { begin, changed, indexed, type Model, pathsOf, wrongIn } from "../core/form/model.ts"
+import { begin, changed, indexed, type Model, pathsOf, type Rules, wrongIn } from "../core/form/model.ts"
 import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import { LeavingKey, type Unsaved } from "./unsaved.ts"
@@ -24,10 +24,8 @@ export interface Next<R = never> {
 export type Step<V, R = never> = (model: Model, value: V, form: Spec, props?: {}) => Next<R>
 
 /** A form as data. A `with…` function gives it back with one thing changed. */
-export interface Spec {
+export interface Spec extends Rules {
   readonly name: string
-  readonly ast: AST.AST
-  readonly check: Check<unknown>
   readonly submit: Step<undefined>
   /** Takes the secrets out of what the form starts from. A form without it has none. */
   readonly open?: <V>(initial: V) => V
@@ -45,6 +43,21 @@ export interface Spec {
   readonly say?: (found: Found, model: Model, form: Spec, words?: Words) => string | undefined
   readonly texts?: (key: string, params?: Params, words?: Words) => string | undefined
 }
+
+/** What an input brings for its values, as a `with…` function would add it. */
+export type Brings = (form: Spec) => Spec
+
+/** What an input says about itself to its form. */
+export interface Report {
+  readonly path: string
+  readonly label: string | undefined
+  readonly id: string
+  readonly brings: Brings | undefined
+}
+
+/** A form with what the inputs on the page bring. */
+const using = (form: Spec, inputs: ReadonlyArray<Report>) =>
+  [...new Set(inputs.map(({ brings }) => brings))].reduce<Spec>((made, brings) => brings?.(made) ?? made, form)
 
 /** A submit is a step too: the one of the form. An enum of `UiSchema` would bring its matching along. */
 export const Message = Schema.TaggedStruct("Asked", {
@@ -67,17 +80,20 @@ export interface Inside extends Shared {
   readonly page: Pick<Component.PartsHelper<Message, unknown, Html.Elements>, "part" | "id">
 }
 
+// SAFETY: only inputs report.
+const Reports = Schema.Any as Schema.Codec<Report>
+
 export const FormKey = Component.sharedKey({
   name: "OmegaForm",
   // SAFETY: only the form makes the value, and nothing reads it from outside the page.
   schema: Schema.Any as Schema.Codec<Shared>,
   message: Message,
   receives: ["Asked"],
-  reports: Schema.Any
+  reports: Reports
 })
 
 export const change: Step<{ readonly path: string; readonly value: unknown }> = (model, { path, value }, form) => ({
-  model: changed(form, model, write(form.ast, model.draft, path, value), path)
+  model: changed(form, model, write(form.ast, model.draft, path, value, form.choose), path)
 })
 
 /** People left a control that is checked at once. */
@@ -156,9 +172,12 @@ const component = (form: Spec) =>
     shares: {
       key: FormKey,
       schema: FormKey.sharesSchema,
-      value: ({ model }): Shared => ({ model, form, found: form.found(model, form) }),
+      value: ({ collected, model }): Shared => {
+        const used = using(form, collected)
+        return { model, form: used, found: form.found(model, used) }
+      },
       receives: ["Asked"],
-      collects: { schema: Schema.Any }
+      collects: { schema: Reports }
     },
     reads: {
       leaving: {
@@ -177,33 +196,37 @@ const component = (form: Spec) =>
     },
     update: ($, message) => {
       // SAFETY: a step comes with the value it takes.
-      const { model, run = [], submitted } = message.step($.model, message.value as never, form, $.props)
+      const value = message.value as never
+      const { model, run = [], submitted } = message.step($.model, value, using(form, $.collected), $.props)
       const next = $.set(model).run(...run)
       return submitted === undefined ? next : next.emit(Submitted.make(submitted))
     },
-    parts: (p, model) => ({
-      root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(form.submit, undefined)))),
-      /** For the parts of other modules. */
-      page: p,
-      model,
-      form,
-      found: form.found(model, form),
-      values: model.draft,
-      isDirty: !Equal.equals(model.draft, model.baseline),
-      submitted: model.submitted,
-      submit: p.part("button", (b) =>
-        b.ref(SubmitButton).attrs({
-          type: "submit",
-          "aria-disabled": model.busy ? "true" : undefined,
-          "data-loading": model.busy ? "" : undefined
-        })
-          // A field that is left can draw an error above the button and move it from under the pointer, and the click
-          // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
-          .on("mousedown", () => undefined, { preventDefault: "always" })
-          .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
-            preventDefault: "always"
-          }))
-    })
+    parts: (p, model) => {
+      const used = using(form, p.collected)
+      return {
+        root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(form.submit, undefined)))),
+        /** For the parts of other modules. */
+        page: p,
+        model,
+        form: used,
+        found: form.found(model, used),
+        values: model.draft,
+        isDirty: !Equal.equals(model.draft, model.baseline),
+        submitted: model.submitted,
+        submit: p.part("button", (b) =>
+          b.ref(SubmitButton).attrs({
+            type: "submit",
+            "aria-disabled": model.busy ? "true" : undefined,
+            "data-loading": model.busy ? "" : undefined
+          })
+            // A field that is left can draw an error above the button and move it from under the pointer, and the click
+            // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
+            .on("mousedown", () => undefined, { preventDefault: "always" })
+            .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
+              preventDefault: "always"
+            }))
+      }
+    }
   })
 
 export const fromSpec = (form: Spec) => Object.assign(component(form), { form })

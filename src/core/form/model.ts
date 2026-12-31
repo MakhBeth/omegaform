@@ -1,7 +1,7 @@
 /** The state of a form, and what an edit does to it. */
 import { Result, type SchemaAST as AST } from "effect"
 import type { Check, Found } from "./check.ts"
-import { emptyAgain, unclearIn } from "./draft.ts"
+import type { Choose } from "./draft.ts"
 
 export interface Model {
   readonly draft: unknown
@@ -12,8 +12,6 @@ export interface Model {
   readonly edited: ReadonlyArray<string>
   /** Paths whose errors show. */
   readonly shown: ReadonlyArray<string>
-  /** Emptied fields that branches of a union say in different ways. */
-  readonly unclear: ReadonlyArray<string>
   /** While it saves. */
   readonly busy: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
@@ -24,6 +22,9 @@ export interface Model {
 export interface Rules {
   readonly ast: AST.AST
   readonly check: Check<unknown>
+  /** For a union whose branches say "empty" in different ways. */
+  readonly choose?: Choose
+  readonly settle?: (ast: AST.AST, model: Model, next: unknown, path: string) => Pick<Model, "at" | "draft">
 }
 
 export const begin = (draft: unknown): Model => ({
@@ -32,7 +33,6 @@ export const begin = (draft: unknown): Model => ({
   submitted: false,
   edited: [],
   shown: [],
-  unclear: [],
   busy: false,
   at: {}
 })
@@ -54,14 +54,11 @@ const withOne = (paths: ReadonlyArray<string>, path: string) => [...new Set([...
 /** After an edit. What was wrong and is right now stops showing; new errors wait for the next submit. */
 export const changed = (rules: Rules, model: Model, next: unknown, path: string): Model => {
   if (next === model.draft) return model
-  const unclear = unclearIn(rules.ast, next, withOne(model.unclear, path))
-  const draft = emptyAgain(rules.ast, next, unclear)
+  const settled = { ...model, draft: next, ...rules.settle?.(rules.ast, model, next, path) }
   return {
-    ...model,
-    draft,
-    unclear,
+    ...settled,
     edited: withOne(model.edited, path),
-    shown: pathsOf(wrongIn(rules, draft, model.shown))
+    shown: pathsOf(wrongIn(rules, settled.draft, model.shown))
   }
 }
 

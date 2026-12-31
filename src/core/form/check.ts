@@ -1,7 +1,7 @@
 /** Every check is the schema's. This finds where each thing is wrong, and leaves the words to `Messages`. */
 import { Predicate, Result, Schema, type SchemaAST as AST, type SchemaIssue } from "effect"
 import { child, parentOf } from "../path.ts"
-import { kindAt, tagsOf } from "./read.ts"
+import { kindAt } from "./read.ts"
 
 /** What is wrong at a path: the schema's issues around it, from the outside in. */
 export interface Found {
@@ -30,13 +30,9 @@ const find = (
   if ("issues" in issue && issue.issues.length > 0 && !(isUnion && issue.ast.annotations?.["message"] !== undefined)) {
     return issue.issues.flatMap((inner) => find(ast, draft, inner, path, isUnion ? [] : issues))
   }
-  // No branch applied, so what is wrong is the tag.
-  const kind = isUnion ? kindAt(ast, path, draft) : undefined
-  const isTag = kind?.isUnion === true && kind.leaves.length === 0
-    && kind.structs.some((struct) => tagsOf(struct).length > 0)
   // A row that isn't there: the list lacks it.
   const isRow = Predicate.isTagged(issue, "MissingKey") && (kindAt(ast, parentOf(path), draft)?.list?.rest.length ?? 0) > 0
-  return [{ path: isTag ? child(path, "_tag") : isRow ? parentOf(path) : path, issues }]
+  return [{ path: isRow ? parentOf(path) : path, issues }]
 }
 
 export type Check<T> = (draft: unknown) => Result.Result<T, ReadonlyArray<Found>>

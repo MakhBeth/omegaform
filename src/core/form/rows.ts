@@ -44,8 +44,7 @@ export const without = (model: Model, list: string, index: number): Model => {
       ...model,
       at,
       edited: model.edited.flatMap(moved),
-      shown: model.shown.flatMap(moved),
-      unclear: model.unclear.flatMap(moved)
+      shown: model.shown.flatMap(moved)
     },
     list,
     { keys: keys.filter((_, row) => row !== index), next }

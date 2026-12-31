@@ -11,6 +11,7 @@ import { rowsWords } from "./rows-words.ts"
 import { hiding, opened, unwrapped } from "./secrets.ts"
 import { mapLeaves } from "./walk.ts"
 import { timeWords } from "./time-words.ts"
+import { tagging } from "./unions.ts"
 import type { Words } from "./words.ts"
 
 // `rowsWords` last: a list of options says something else about its length.
@@ -38,7 +39,7 @@ const wholeIssue = (found: Found, ast: AST.AST, draft: unknown): ValidationIssue
 /** Checks a draft that no form holds. A form itself never lets such a day in. */
 export const issuesFor = <T, E>(schema: Schema.Codec<T, E>) => {
   const ast = opened(schema.ast)
-  const check = hiding(ast, checkFor(Schema.make<Schema.Codec<T, unknown>>(ast)))
+  const check = hiding(ast, tagging(ast, checkFor(Schema.make<Schema.Codec<T, unknown>>(ast))))
   return (given: unknown): Result.Result<T, ReadonlyArray<ValidationIssue>> => {
     const draft = mapLeaves(ast, unwrapped(given), readDay)
     return Result.mapError(check(draft), (all) => all.map((found) => wholeIssue(found, ast, draft)))

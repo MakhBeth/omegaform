@@ -6,7 +6,9 @@ import { Html, HtmlServer } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { branch } from "../../src/form/branch.ts"
-import { start } from "../../src/core/form/draft.ts"
+import { wholeDays } from "../../src/core/form/days.ts"
+import { start, write } from "../../src/core/form/draft.ts"
+import { date } from "../../src/form/date.ts"
 import * as Form from "../../src/form/form.ts"
 import * as Input from "../../src/form/input.ts"
 import { withHydration } from "../../src/form/hydration.ts"
@@ -135,16 +137,18 @@ describe("a part of the schema the page has no module for", () => {
       assert.include(said, `"day" isn't plain text`)
     }))
 
-  it.effect("knows a date behind a default too, and never starts with a day that doesn't exist", () =>
+  it.effect("knows a date behind a default too, and a day that doesn't exist", () =>
     Effect.gen(function*() {
       const first = Effect.succeed("2024-01-01")
       const day = Schema.NullOr(Schema.DateFromString).pipe(Schema.withDecodingDefaultKey(first))
       const Maybe = Schema.Struct({ day })
       assert.include(yield* drawn(Maybe, {}, "day"), `"day" isn't plain text`)
+      // The input for a date brings this to its form.
+      const whole = (day: string) => wholeDays(Maybe.ast, start(Maybe.ast, { day }))
       // Half a date, which the schema refuses.
       const parts = { day: "31", month: "2", year: "2024" }
-      assert.deepStrictEqual(start(Maybe.ast, { day: "2024-02-31" }), { day: { _tag: "PendingDate", parts } })
-      assert.deepStrictEqual(start(Day.ast, { day: "2024-1-5" }), { day: "2024-01-05" })
+      assert.deepStrictEqual(whole("2024-02-31"), { day: { _tag: "PendingDate", parts } })
+      assert.deepStrictEqual(whole("2024-1-5"), { day: "2024-01-05" })
     }))
 
   it.effect("stops a form without texts, whose errors would have no words", () =>
@@ -269,4 +273,53 @@ describe("a form that the server draws", () => {
       assert.strictEqual(whole.said, "[]")
       assert.include(whole.state, "Ada")
     }))
+})
+
+describe("what an input brings to its form", () => {
+  const note = Schema.String
+  const Told = Schema.Struct({
+    by: Schema.Union([
+      Schema.Struct({ _tag: Schema.Literal("Email"), note }),
+      Schema.Struct({ _tag: Schema.Literal("Phone"), note: Schema.NullOr(note) })
+    ]),
+    day: Schema.DateFromString
+  })
+  const playing = (draw: (form: never) => ReadonlyArray<never>) => {
+    const Any = Messages.withMessages(Form.make("AnyForm", Told), Messages.english)
+    const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+      init: () => null,
+      update: ($) => $.model,
+      view: (h) =>
+        Any(h, {
+          props: { initial: { by: { note: "hi" }, day: "2023-02-31" } },
+          view: (form) =>
+            form.root(h.form).children(...draw(form as never), form.submit(h.button).children("Send"))
+        })
+    })
+    return HtmlPlay.make(Page, {})
+  }
+
+  layer(TestHost.layer(), { buildPerTest: true })((it) => {
+    it.effect("a date brings the days that exist", () =>
+      Effect.gen(function*() {
+        const play = yield* playing((form) => [date(form, "day" as never) as never])
+        yield* play.click(send)
+        yield* play.expect(errorOf("Enter a day from 1 to 28")).toHaveCount(1)
+      }))
+
+    it.effect("the choice of a branch brings how each branch says empty", () =>
+      Effect.gen(function*() {
+        const play = yield* playing((form) => [
+          branch(form, "by"),
+          Input.text(form, "by.note" as never) as never
+        ])
+        yield* play.type(box("Note (optional)"), "")
+        yield* play.expect(box("Note (optional)")).toHaveValue("")
+        yield* play.expect(send).toHaveCount(1)
+      }))
+  })
+
+  it("and without that choice an emptied field names what to add", () => {
+    assert.throws(() => write(Told.ast, { by: { note: "hi" } }, "by.note", undefined), /"by.note".*Add Form.withUnions/)
+  })
 })

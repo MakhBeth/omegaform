@@ -1,7 +1,7 @@
 /** The values of a form while people edit them. What isn't there yet comes from the schema. */
-import { Effect, Equal, Exit, Option, Predicate, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
+import { Effect, Equal, Exit, Option, Predicate, Schema, SchemaAST as AST } from "effect"
 import { get, has, parentOf, remove, segments, set } from "../path.ts"
-import { answerOf, endOf, fieldsOf, isOwn, type Kind, kindOf, placesAt, rowIn, tagsOf, valuesOf } from "./read.ts"
+import { endOf, fieldsOf, isOwn, type Kind, kindOf, placesAt, rowIn, tagsOf, valuesOf } from "./read.ts"
 
 type Fields = Readonly<Record<string, unknown>>
 type Building = ReadonlyArray<AST.Objects>
@@ -58,25 +58,6 @@ export const hiddenIn = (ast: AST.AST): ReadonlyArray<AST.AST> =>
 export const isDate = (ast: AST.AST): boolean =>
   hiddenIn(ast).some(isDate) || [ast, ...(ast.encoding ?? []).map(({ to }) => to)].some((step) => isOwn(step, "Date"))
 
-/** A date that is incomplete or doesn't exist, in the parts people type. The schema refuses it. */
-export const HalfDate = Schema.TaggedStruct("PendingDate", {
-  parts: Schema.Struct({ day: Schema.String, month: Schema.String, year: Schema.String })
-})
-
-/**
- * A text that starts with a day, as `Date` reads it the same everywhere: it takes `2024-1-5` for the local midnight.
- * A day that doesn't exist becomes half a date, which the schema refuses: `Date` turns 31 February into 2 March. Other
- * texts are the schema's.
- */
-export const dayIn = (text: string): unknown => {
-  const [, year, month = "", day = "", time] = /^(\d{4})-(\d\d?)-(\d\d?)(?!\d)(.*)/.exec(text) ?? []
-  if (year === undefined) return text
-  const whole = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
-  return new Date(whole).getUTCDate() === Number(day)
-    ? `${whole}${time}`
-    : HalfDate.make({ parts: { day: `${Number(day)}`, month: `${Number(month)}`, year } })
-}
-
 export const fresh = (ast: AST.AST, building: Building = []): unknown => {
   const declared = declaredDefault(ast)
   if (declared !== undefined) return fill(ast, declared["value"], building)
@@ -92,9 +73,7 @@ export const fresh = (ast: AST.AST, building: Building = []): unknown => {
 /** `value` with everything it lacks, at any depth. The same one when it lacks nothing. */
 export const fill = (ast: AST.AST, value: unknown, building: Building = []): unknown => {
   const kind = kindOf(ast)
-  const { leaves, list } = kind
-  // A day that doesn't exist is no value: the form asks for it, and never saves another day.
-  if (Predicate.isString(value) && leaves.some((leaf) => leaf.some(isDate))) return dayIn(value)
+  const { list } = kind
   const struct = Predicate.isObject(value) ? structOf(kind, value) : undefined
   const parts: ReadonlyArray<readonly [name: string, type: AST.AST | undefined]> = struct !== undefined
     ? [...fieldsOf(struct)]
@@ -139,52 +118,36 @@ const emptyValue = (ast: AST.AST): unknown => {
   return optional ? absent : nothing.length > 0 ? undefined : emptyOf(kind)
 }
 
-/** How much a schema has against a value. What is about its kind, and not a check it fails, counts a bit more. */
-const costOf = (issue: SchemaIssue.Issue): number => {
-  if ("issue" in issue) return costOf(issue.issue)
-  if (!("issues" in issue) || issue.issues.length === 0) return Predicate.isTagged(issue, "InvalidValue") ? 1 : 1.001
-  const costs = issue.issues.map(costOf)
-  return Predicate.isTagged(issue, "AnyOf") ? Math.min(...costs) : costs.reduce((sum, cost) => sum + cost)
-}
+export const isNothing = (value: unknown) => value === "" || value === null || value === undefined
 
-const costIn = (ast: AST.AST, draft: unknown): number => {
-  const answer = answerOf(ast, draft)
-  return answer === undefined ? Number.NaN : Result.isFailure(answer) ? costOf(answer.failure.issue) : 0
-}
-
-const isNothing = (value: unknown) => value === "" || value === null || value === undefined
-
-const emptied = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean) => {
+export const emptied = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean) => {
   const places = placesAt(ast, path, draft)
   const isText = (place: AST.AST) => isChoice && valuesOf(kindOf(place)).includes("")
   // Somebody chose the empty option, so that is what the schema hears first.
   return [...new Set([...places.some(isText) ? [""] : [], ...places.filter((place) => !isText(place)).map(emptyValue)])]
 }
 
-/** Empties a field the way the schema says it. Where branches of a union differ, the first way the schema accepts. */
-const empty = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean): unknown => {
+/** Picks one of several ways to say that a field is empty. A module does it: few forms have such a union. */
+export type Choose = (ast: AST.AST, drafts: ReadonlyArray<unknown>, path: string) => unknown
+
+const stop: Choose = (_, __, path) => {
+  throw new Error(`OmegaForm: branches of a union empty "${path}" in different ways. Add Form.withUnions`)
+}
+
+/** Empties a field the way the schema says it. */
+export const empty = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean, choose = stop): unknown => {
   const values = emptied(ast, draft, path, isChoice)
   const drafts = (values.length === 0 ? [absent] : values).map((value) => {
     if (value !== absent) return put(ast, draft, path, value)
     // A row keeps its place so the following rows don't move.
     return Array.isArray(get(draft, parentOf(path))) ? put(ast, draft, path, undefined) : remove(draft, path)
   })
-  if (drafts.length === 1) return drafts[0]
-  const costs = drafts.map((one) => costIn(ast, one))
-  return drafts[costs.indexOf(Math.min(...costs))] ?? drafts[0]
+  return drafts.length === 1 ? drafts[0] : choose(ast, drafts, path)
 }
 
 /** Writes a value at `path`. `""`, `null` and `undefined` empty the field. */
-export const write = (ast: AST.AST, draft: unknown, path: string, value: unknown): unknown => {
-  if (isNothing(value)) return empty(ast, draft, path, value === "")
+export const write = (ast: AST.AST, draft: unknown, path: string, value: unknown, choose?: Choose): unknown => {
+  if (isNothing(value)) return empty(ast, draft, path, value === "", choose)
   const [place] = placesAt(ast, path, draft)
   return put(ast, draft, path, place === undefined ? value : fill(place, value))
 }
-
-/** Which of `paths` are empty in a way that only the rest of the draft can tell. */
-export const unclearIn = (ast: AST.AST, draft: unknown, paths: ReadonlyArray<string>): ReadonlyArray<string> =>
-  paths.filter((path) => isNothing(get(draft, path)) && emptied(ast, draft, path, get(draft, path) === "").length > 1)
-
-/** Says again that the fields at `paths` are empty: an edit elsewhere may have put a union on another branch. */
-export const emptyAgain = (ast: AST.AST, draft: unknown, paths: ReadonlyArray<string>): unknown =>
-  paths.reduce((made, path) => empty(ast, made, path, get(made, path) === ""), draft)

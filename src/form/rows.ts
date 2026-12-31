@@ -55,7 +55,7 @@ const takeOut: Step<string, Renderer.Refs> = (model, path, form) => {
   const left = keysOf(model, list).keys.length - 1
   // An optional list left without rows is emptied.
   const isEmptied = left === 0 && (kind?.optional === true || (kind?.nothing.length ?? 0) > 0)
-  const draft = isEmptied ? write(form.ast, model.draft, list, undefined) : remove(model.draft, path)
+  const draft = isEmptied ? write(form.ast, model.draft, list, undefined, form.choose) : remove(model.draft, path)
   return {
     model: changed(form, moved, draft, list),
     // The row that takes its place, or the one before, or the button that adds one.

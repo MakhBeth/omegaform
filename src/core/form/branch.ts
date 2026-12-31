@@ -1,9 +1,11 @@
 /** Another branch of a union keeps the fields it can hold, and starts the rest again. */
 import { Predicate, SchemaAST as AST } from "effect"
 import { child, get, has, parentOf, remove, segments, set } from "../path.ts"
-import { dayIn, fill, fresh, isDate, structOf, write } from "./draft.ts"
+import { dayIn } from "./days.ts"
+import { fill, fresh, isDate, structOf, write } from "./draft.ts"
 import { isHalf } from "./half.ts"
 import { endOf, fieldsOf, type Kind, kindAt, kindOf, rowIn, structsFor, valuesOf } from "./read.ts"
+import { choose } from "./unions.ts"
 
 /** Whether what a path holds was written in a field of text. */
 type WasText = (path: string) => boolean
@@ -68,9 +70,9 @@ export const writeBranch = (ast: AST.AST, before: unknown, path: string, value: 
   const isNothing = value === undefined || value === null
   // No branch, in a union that can do without one.
   if (isNothing && kind?.isUnion === true && (kind.optional || kind.nothing.length > 0)) {
-    return write(ast, before, union, undefined)
+    return write(ast, before, union, undefined, choose)
   }
-  const draft = write(ast, before, path, value)
+  const draft = write(ast, before, path, value, choose)
   const struct = kind && structOf(kind, get(draft, union))
   if (draft === before || kind === undefined || struct === undefined) return draft
   const wasText = (at: string) => {

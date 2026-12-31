@@ -1,9 +1,10 @@
 /** A date in three parts. One that is incomplete or doesn't exist stays as typed, and the schema refuses it. */
 import { dateParts, dateWords, shownDate } from "../core/form/date-words.ts"
+import { wholeDays } from "../core/form/days.ts"
 import { HalfDate } from "../core/form/half.ts"
 import { type DatePart, dateProblem, writeDate } from "../core/date.ts"
 import type * as Public from "../Input.ts"
-import type { Next, Step } from "./form.ts"
+import type { Brings, Next, Step } from "./form.ts"
 import { callWith, type Draw } from "./input.ts"
 import { type } from "./typed.ts"
 
@@ -78,6 +79,8 @@ const drawDate: Draw = (h, { ask, attrs, blur, model, path, text, wrap }) => {
   )
 }
 
+export const days: Brings = (form) => ({ ...form, check: (draft) => form.check(wholeDays(form.ast, draft)) })
+
 /* @__NO_SIDE_EFFECTS__ */
 export const date: Public.Input<string> = (...args: ReadonlyArray<unknown>) =>
-  callWith({ draw: drawDate, words: dateWords }, args)
+  callWith({ draw: drawDate, words: dateWords, brings: days }, args)

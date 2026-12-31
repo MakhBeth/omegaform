@@ -2,7 +2,7 @@
 import { Exit, Predicate, Schema, type SchemaAST as AST, SchemaGetter, SchemaTransformation } from "effect"
 import { type DatePart, dateProblem, DateParts, hasTime, readDate, writeDate } from "../date.ts"
 import { get } from "../path.ts"
-import { hiddenIn } from "./draft.ts"
+import { hiddenIn, isDate } from "./draft.ts"
 import { HalfDate } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"
 import type { Model } from "./model.ts"
@@ -76,8 +76,11 @@ const dayOf = (limit: unknown) => {
 }
 
 export const dateWords: Words = {
-  read: ({ filter, held }) => {
-    const problem = isHalfDate(held) ? dateProblem(held.parts) : undefined
+  read: ({ filter, held, kind }) => {
+    // A page can also start with a day that doesn't exist.
+    const isText = Predicate.isString(held) && kind?.leaves.some((leaf) => leaf.some(isDate)) === true
+    const parts = isHalfDate(held) ? held.parts : isText ? readDate(held) : undefined
+    const problem = parts && dateProblem(parts)
     if (problem !== undefined) return say(problem.key, problem.params)
     const limit = filter && limitIn(filter)
     if (filter === undefined || limit === undefined || !limit.isDate) return undefined

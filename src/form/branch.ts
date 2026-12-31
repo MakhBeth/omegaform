@@ -5,6 +5,7 @@ import { kindAt, tagsOf } from "../core/form/read.ts"
 import { child, parentOf } from "../core/path.ts"
 import { changed, type Step } from "./form.ts"
 import { callWith, type Draw } from "./input.ts"
+import { unions } from "./unions.ts"
 
 const toBranch: Step<{ readonly path: string; readonly value: unknown }> = (model, { path, value }, form) => ({
   model: changed(form, model, writeBranch(form.ast, model.draft, path, value), parentOf(path))
@@ -23,4 +24,4 @@ const drawBranch: Draw = (h, { ask, control, form, model, path, value, wrap }) =
 
 /* @__NO_SIDE_EFFECTS__ */
 export const branch = (...args: ReadonlyArray<unknown>) =>
-  callWith({ draw: drawBranch, words: choiceWords, at: (path) => child(path, "_tag") }, args)
+  callWith({ draw: drawBranch, words: choiceWords, brings: unions, at: (path) => child(path, "_tag") }, args)

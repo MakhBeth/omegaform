@@ -4,7 +4,7 @@ import type { View as UiView } from "effect/ui"
 import type * as Public from "../Input.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
-import { ask, change, FormKey, indexed, leave, type Message, type Shared, stop } from "./form.ts"
+import { ask, type Brings, change, FormKey, indexed, leave, type Message, type Report, type Shared, stop } from "./form.ts"
 import { isDate } from "../core/form/draft.ts"
 import { endOf, isOwn, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
 import type { Words } from "../core/form/words.ts"
@@ -49,6 +49,8 @@ export type Draw = (h: H, field: Field) => UiView.Content<Message>
 export interface Kit {
   readonly draw: Draw
   readonly words?: Words
+  /** What its values need of the form, such as a day that exists. */
+  readonly brings?: Brings
   /** Where the value of the field at a path is, when it isn't all of it. */
   readonly at?: (path: string) => string
 }
@@ -69,7 +71,7 @@ const Control = Html.component({
   model: Schema.Null,
   message: Schema.declare((_): _ is Message => true),
   reads: {
-    form: { provider: FormKey, report: (_model, { options, path }, id) => ({ path, label: options.label, id: id("control") }) }
+    form: { provider: FormKey, report: (_model, { kit, options, path }, id): Report => ({ path, label: options.label, id: id("control"), brings: kit.brings }) }
   }
 }).make({
   init: () => null,
