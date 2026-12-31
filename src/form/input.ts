@@ -287,6 +287,10 @@ export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
 
 export const textKit: Kit = { draw: /* @__PURE__ */ drawText("text", typing) }
 
+/**
+ * A text in one line. Use `Input.email` for an email address: this one takes such a field too, but it has no autofill,
+ * and only says "Enter a valid value" when the address is wrong.
+ */
 /* @__NO_SIDE_EFFECTS__ */
 export const text: Public.TextInput = (...args: ReadonlyArray<unknown>) => callWith(textKit, args)
 

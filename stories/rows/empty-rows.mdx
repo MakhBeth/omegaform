@@ -63,6 +63,19 @@ A row with one of these values isn't empty, so it stays. If something required i
 
 If your service rejects the rows, the returned page keeps the empty rows. It shows each error on the right row.
 
+## With the modules
+
+```ts
+const TeamForm = Form.make("TeamForm", Team).pipe(
+  Form.withMessages(Messages.english),
+  Form.withoutUnfilledRows(["people"])
+)
+```
+
+`Form.withoutUnfilledRows()` leaves out the empty rows of every list.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={RowsStories.Unfilled} />

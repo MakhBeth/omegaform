@@ -1,6 +1,7 @@
-import { layer } from "@effect/vitest"
+import { assert, describe, it as test, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
+import { HtmlServer } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as signupTogether from "../../stories/modules/signup-together.ts"
@@ -38,7 +39,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the forms of the docs", (it) =>
         const play = yield* HtmlPlay.make(SupplierPage, {})
         yield* play.type(textbox("Name").pipe(Locator.inside(first)), "Bob")
         yield* play.click(button("Save"))
-        // The name, the tier, the score, the phone of the first contact and the payout. The second contact is empty.
+        // The name, the tier, the score, the phone of the first contact and the holder. The second contact is empty.
         yield* play.expect(links).toHaveCount(5)
         yield* play.type(textbox("Phone").pipe(Locator.inside(first)), "555 0100")
         yield* play.type(HtmlLocator.role("textbox", { name: "Name" }).pipe(Locator.and(Locator.attr("name", "name"))), "Ada")
@@ -53,4 +54,27 @@ layer(TestHost.layer(), { buildPerTest: true })("the forms of the docs", (it) =>
         yield* play.expect(Locator.text("Saved: Ada, 4 stars, contacts: 1")).toHaveCount(1)
       }))
   }
+})
+
+/** `OmegaForm` always takes posts, and says which branch the page drew. The modules do with `Form.withPosts`. */
+const withoutPosts = (html: string) => html.replace(/<input type="hidden" name="[^"]*\.drawn"[^>]*>/g, "")
+
+describe("the two ways draw the same page", () => {
+  test.live("a small form", () =>
+    Effect.gen(function*() {
+      const [one, other] = [
+        yield* HtmlServer.renderToHtml(signup.SignupPage, {}),
+        yield* HtmlServer.renderToHtml(signupTogether.SignupPage, {})
+      ]
+      assert.strictEqual(one.html, withoutPosts(other.html))
+    }))
+
+  test.live("a large form", () =>
+    Effect.gen(function*() {
+      const [one, other] = [
+        yield* HtmlServer.renderToHtml(supplier.SupplierPage, {}),
+        yield* HtmlServer.renderToHtml(supplierTogether.SupplierPage, {})
+      ]
+      assert.strictEqual(one.html, withoutPosts(other.html))
+    }))
 })

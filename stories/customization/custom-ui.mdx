@@ -40,6 +40,28 @@ export const rating = OmegaForm.renderer<number>((h, f) =>
 - `f.labelId` gives a name to a group of controls, because a `<label>` can't do that
 - `f.change` writes the value to the form
 
+## With the modules
+
+`Input.make` takes the same function as `OmegaForm.renderer`, and gives you an input:
+
+```ts
+const rating = Input.make<number>((h, field) =>
+  field.wrap(
+    Stars(h, {
+      props: { value: field.value ?? 0, attrs: field.attrs, labelId: field.labelId },
+      onEmit: { Rated: ({ value }) => field.change(value) }
+    })
+  )
+)
+
+// In a view
+rating(form, "score", { hint: "From 1 to 5" })
+```
+
+Make it once, at the top of a module. For markup that no input fits, `Field.make(form, "name")` gives you the parts of a text field: its value, its label, its errors and its ids.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={CustomizationStories.CustomUi} />

@@ -35,6 +35,22 @@ priority: Schema.NonEmptyString.pipe(
 
 Most forms need neither button. People can press them by mistake and lose what they wrote.
 
+## With the modules
+
+`Form.clear` and `Form.reset` take the form in its view. A page that uses neither doesn't load them.
+
+```ts
+TicketForm(h, {
+  view: (form) =>
+    form.root(h.form).children(
+      // …
+      Form.clear(form)(h.button).children("Start a new ticket")
+    )
+})
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={FormStories.Clear} />

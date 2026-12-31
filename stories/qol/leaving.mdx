@@ -84,6 +84,21 @@ When people close the dialog, the page under it doesn't change. When they follow
 
 So if a page navigates on `Submitted`, you don't need to add anything. If a form has no `save`, `Leaving` can't know that its changes were saved, so save the form in `save`.
 
+## With the modules
+
+`Leaving.make` is the same component. A form tells it about its changes only if you add `Leaving.withQuestion`:
+
+```ts
+const ProfileForm = Form.make("ProfileForm", Profile).pipe(
+  Form.withMessages(Messages.english),
+  Leaving.withQuestion
+)
+```
+
+A form without it stops with an error when somebody draws it inside a `Leaving`, so nobody loses changes without a question. Add it to every form of an app that has a `Leaving` in its layout.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={QolStories.Leaving} />

@@ -25,6 +25,20 @@ const form = OmegaForm.init({
 
 If a message has parameters, you can write it as a function. TypeScript knows every key and the parameters of each message.
 
+## With the modules
+
+The first messages win, and the rest come from the English ones:
+
+```ts
+const copy = Messages.make({ "form.saving": "One moment…" })
+
+const SignupForm = Form.make("SignupForm", Signup).pipe(
+  Form.withMessages(Messages.orElse(copy, Messages.english))
+)
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={TranslationsStories.CustomCopy} />

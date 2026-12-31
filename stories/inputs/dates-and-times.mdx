@@ -72,6 +72,17 @@ If people write the time in another format, the form shows how it understood the
 
 If the text could mean more than one time, such as `9:5`, the form doesn't guess. The error asks for a time like 14:30.
 
+## With the modules
+
+```ts
+Input.date(form, "born", { hint: "As on your passport" })
+Input.time(form, "opens")
+```
+
+`Input.date` brings what a form needs for dates: the format, the three parts and their texts. You don't have to load anything else.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={InputsStories.DatesAndTimes} />

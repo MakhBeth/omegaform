@@ -27,6 +27,20 @@ You don't have to change your pages. If no component above a form shares the lan
 
 To change a single form, pass `trans` in the props of its `Form`. Its messages replace the shared ones, one message at a time.
 
+## With the modules
+
+```ts
+const messages = Messages.fromShared(Language, ({ code }) => code === "it" ? italian : undefined).pipe(
+  Messages.orElse(Messages.english)
+)
+
+const SignupForm = Form.make("SignupForm", Signup).pipe(Form.withMessages(messages))
+```
+
+As with `init`, the page doesn't compile if no component above the form shares the language.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={TranslationsStories.LiveSwitch} />

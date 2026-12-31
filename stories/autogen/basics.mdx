@@ -131,6 +131,39 @@ The parts that `AutoGen` adds are called `section`, `section-title`, `section-ad
 }
 ```
 
+## With the modules
+
+```ts
+SupplierForm(h, {
+  view: (form) =>
+    form.root(h.form).children(
+      AutoGen.fields(form, { omit: ["id"] }),
+      Feedback.errors(form),
+      form.submit(h.button).children("Save"),
+      Feedback.status(form)
+    )
+})
+```
+
+`AutoGen.fields` takes the same options: `pick`, `omit`, `order`, `labelMap` and `draw`. The schema can ask for any input, so this module loads all of them. Name the inputs yourself on a page that has to be small.
+
+`AutoGen.input(form, "name")` draws one field as the schema says.
+
+### Your own inputs
+
+`AutoGen.withInputs` gives you the same two functions, which draw your inputs instead. The keys are the names in `Input`:
+
+```ts
+export const Own = /* @__PURE__ */ AutoGen.withInputs({
+  text: /* @__PURE__ */ Input.withDefaults(Input.text, { attrs: { class: "wide" } }),
+  radio: Input.select
+})
+```
+
+Then call `Own.fields(form)`. A bundler can't tell that `withInputs` does nothing but return functions. With `/* @__PURE__ */`, it leaves them out of a page that doesn't use them. Don't take them apart with `const { fields } = …` at the top of the module: a bundler then keeps them.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={AutoGenStories.Backoffice} />

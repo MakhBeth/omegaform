@@ -52,6 +52,28 @@ If a group of forms needs more kinds, [extend the base](?path=/docs/omegaform-cu
 
 You can also replace a built-in input across the whole app, so that you don't have to ask for yours with `kind`. Pass the built-in key, such as `boolean: switchInput`, in `init`. See [Override kind](?path=/docs/omegaform-customization-override-kind--docs).
 
+## With the modules
+
+You don't register anything. An input of your own is a function, and you call it like any other:
+
+```ts
+// inputs.ts
+export const yesNo = Input.make<boolean>((h, field) =>
+  field.wrap(
+    field.control(h.input.attr("type", "checkbox"))
+      .checked(field.value === true)
+      .on("change", ({ checked }) => field.change(checked))
+  )
+)
+
+// In a view
+yesNo(form, "digest", { label: "Weekly digest" })
+```
+
+TypeScript accepts it only on a boolean. A page that doesn't use it doesn't load it.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={CustomizationStories.CustomKind} />

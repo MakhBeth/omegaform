@@ -1,0 +1,135 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Modules/Overview" />
+
+# Modules
+
+You can write a form in two ways. Both use the same code, look the same and act the same.
+
+- **The modules:** you import `Form`, `Input` and what else a page needs. The page loads only that. A form with one text field adds about 6 kB.
+- **`OmegaForm`:** one object with everything in it. It is shorter to write, picks the input from the schema, and adds about 40 kB.
+
+`OmegaForm` is made of the modules. You can use both in one app and move one form at a time.
+
+```ts
+import * as Form from "@omega-effect/form/Form"
+import * as Input from "@omega-effect/form/Input"
+import * as Messages from "@omega-effect/form/Messages"
+
+const NameForm = Form.make("NameForm", Schema.Struct({ name: Schema.NonEmptyString })).pipe(
+  Form.withMessages(Messages.english)
+)
+
+// In a view. `h` makes the elements of the page, and `root` turns your `<form>` into this form.
+NameForm(h, {
+  onEmit: { Submitted: ({ value }) => Message.Named({ name: value.name }) },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      Input.text(NameForm, "name"),
+      submit(h.button).children("Save")
+    )
+})
+```
+
+A form is a value. Each `Form.with…` function returns a new form that can do one thing more, and brings the code for it. This is how you build an `HttpClient` or a `Layer` in Effect.
+
+Look at [a small form](?path=/docs/omegaform-modules-a-small-form--docs) and [a large form](?path=/docs/omegaform-modules-a-large-form--docs) in both ways, or at [the two ways side by side](?path=/docs/omegaform-modules-side-by-side--docs).
+
+## What each module has
+
+<Markdown>{`
+| Module | What it gives |
+|---|---|
+| \`Form\` | \`make\`, and a \`with…\` function for each thing that a form can do besides |
+| \`Input\` | Every input, \`make\` for your own, and \`withDefaults\` |
+| \`Messages\` | The texts of a form: \`english\`, \`make\`, \`orElse\`, \`nested\`, \`fromShared\` |
+| \`Feedback\` | \`errors\`: the summary. \`status\`: what screen readers hear |
+| \`Rows\` | \`make\`: a list. \`optional\`: a struct that can be missing |
+| \`Field\` | \`make\`: the parts of a text field, for markup of your own. \`tag\`: the branch that a union is on |
+| \`AutoGen\` | \`fields\`: a form drawn from its schema. \`input\`: one field. \`withInputs\`: the same with your inputs |
+| \`Leaving\` | \`make\`: a question before people lose changes. \`withQuestion\`: a form that tells it |
+| \`Posted\` | \`read\`: a form that the browser sent by itself |
+| \`Draft\` | The values of a form without a page |
+`}</Markdown>
+
+## Say the form once
+
+You can call every input in three ways:
+
+```ts
+// The form and the path
+Input.text(SupplierForm, "name", { hint: "As on your invoice" })
+
+// The form first. Then the path is enough
+const text = Input.text(SupplierForm)
+text("name")
+
+// The path first, for a field that many forms have
+const email = Input.email("email", { label: "Work email" })
+email(SupplierForm)
+```
+
+`Rows.make`, `Rows.optional`, `Field.make`, `Field.tag` and `AutoGen.input` work in the same way.
+
+TypeScript checks the path and the type of the value in all three. It also stops you when a form has no such field.
+
+## Defaults of your own
+
+`Input.withDefaults` returns an input with other defaults. You can give that one defaults again:
+
+```ts
+const text = Input.text(SupplierForm, { validateOnBlur: true })
+const required = Input.withDefaults(text, { required: true })
+
+required("name", { hint: "As on your invoice" })
+```
+
+- What you write in the call wins over the last defaults, and those win over the ones before. `attrs` merge one by one.
+- `label` can't be a default, because it belongs to one field.
+- `text.pipe(Input.withDefaults({ required: true }))` does the same. Prefer the direct form at the top of a module: a bundler can leave it out of a page that doesn't use it, but it keeps a `.pipe`.
+- For all forms of an app: `const wide = Input.withDefaults(Input.text, { attrs: { class: "wide" } })`, then `wide(form, "name")`.
+
+## The form or its view
+
+Inputs and `Feedback` take the form itself or the form in its view:
+
+```ts
+SupplierForm(h, {
+  view: (form) => form.root(h.form).children(Input.text(form, "name"), Feedback.errors(form))
+})
+```
+
+Some parts exist only while the form is on the page, such as its rows. `Rows.make`, `Field.make`, `Field.tag`, `Form.isValid`, `Form.reset` and `Form.clear` therefore need the form in its view.
+
+## Ids of your own
+
+A control has an id that OmegaForm makes. If a link, a test or a script needs one that you know, name it:
+
+```ts
+const ContactForm = Form.make("ContactForm", Contact).pipe(
+  Form.withMessages(Messages.english),
+  Form.withIds((path) => `contact-${path}`)
+)
+```
+
+The label, the hint and the error get the same id, with `-label`, `-hint` and `-error`. If two forms are on a page, give them different ids.
+
+## When something is missing
+
+- **It doesn't compile:** a wrong path, a value of another type, an option that the input doesn't have, a form without texts, or an input outside its form.
+- **It stops with an error that says what to add:** a schema with a secret without `Form.withSecrets`, a form inside a `Leaving` without `Leaving.withQuestion`, and an input of one form that you draw inside another form.
+
+An input always belongs to the nearest form above it. If you draw one form inside another, you can't put an input of the outer form in the inner one.
+
+## The values without a page
+
+`Draft` holds the values of a form, checks them and finds what is wrong. It also works in a test or on a server:
+
+```ts
+const draft = Draft.make(Supplier, { name: "Ada" }).pipe(Draft.set("name", ""))
+
+const errors = Result.mapError(
+  Draft.check(draft),
+  (issues) => issues.map((issue) => Messages.format(Messages.everything, issue))
+)
+```

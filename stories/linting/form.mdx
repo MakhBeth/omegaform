@@ -4,7 +4,7 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Form
 
-These rules check `make` and what a form draws.
+These rules check `make` and what a form draws. The examples use `OmegaForm`. With [the modules](?path=/docs/omegaform-modules-overview--docs), the rules are the same, and their messages name `Feedback.errors` and `Feedback.status`.
 
 ## no-make-in-view
 
@@ -19,6 +19,16 @@ view: (h) => {
 
 // Right: at the top level of the module
 const SignupForm = OmegaForm.make("SignupForm", Signup)
+```
+
+The same goes for a form that you change in a view:
+
+```ts
+// Wrong
+view: (h) => SignupForm.pipe(Form.withIds(idOf))(h, { /* … */ })
+
+// Right: at the top level of the module
+const SignupForm = Form.make("SignupForm", Signup).pipe(Form.withMessages(Messages.english), Form.withIds(idOf))
 ```
 
 ## require-root-part

@@ -197,6 +197,34 @@ OmegaForm.init({
 })
 ```
 
+## With the modules
+
+`Rows.make` gives the same parts as `array`. It takes the form in its view, because only there are its rows:
+
+```ts
+TeamForm(h, {
+  view: (form) => {
+    const { root, submit } = form
+    const people = Rows.make(form, "people")
+    return root(h.form).children(
+      people.rows.map((person) =>
+        person.root(h.fieldset).children(
+          person.title(h.legend).children(`Person ${person.index + 1}`),
+          Input.text(form, `${person.path}.name`),
+          person.remove(h.button).children("Remove")
+        )
+      ),
+      people.error(h.p),
+      people.add(h.button).children("Add a person"),
+      submit(h.button).children("Save"),
+      Feedback.status(form)
+    )
+  }
+})
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={RowsStories.Team} />

@@ -36,6 +36,21 @@ To read that POST on the server, see [Without JavaScript](?path=/docs/omegaform-
 
 `nickname` is `Schema.NullOr(Schema.String)`, so its label says "(optional)". Required fields have no mark.
 
+## With the modules
+
+`Form.withSave` takes the same function. Use `Feedback.errors` and `Feedback.status` to show what the save says:
+
+```ts
+const SignupForm = Form.make("SignupForm", Signup).pipe(
+  Form.withMessages(Messages.english),
+  Form.withSave((signup) => SaveSignup.make({ signup }))
+)
+```
+
+If your server renders the page, add `Form.withHydration`. The browser then goes on with all the values of the form, also with a date or `undefined`, which JSON can't represent.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={FormStories.Ready} />

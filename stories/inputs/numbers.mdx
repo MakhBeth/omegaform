@@ -40,6 +40,18 @@ BookingForm.Input(h, "price", { step: 0.5 })
 
 To move or hide the buttons, see **Step buttons**.
 
+## With the modules
+
+```ts
+Input.number(form, "guests", { hint: "From 1 to 20" })
+Input.number(form, "price", { step: 0.5 })
+Input.range(form, "volume")
+```
+
+`min`, `max` and `step` exist only on `Input.number` and `Input.range`, and TypeScript accepts both only on a number.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={InputsStories.Numbers} />

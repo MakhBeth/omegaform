@@ -34,6 +34,24 @@ The `email`, `tel` and `url` inputs set `autocomplete` by themselves.
 
 `kind: "password"` hides the text on the screen. `Schema.Redacted` keeps the decoded value out of logs. Use both.
 
+## With the modules
+
+The name of the function says which input it is:
+
+```ts
+Input.text(form, "name")
+Input.email(form, "email")
+Input.password(form, "password")
+Input.tel(form, "phone")
+Input.url(form, "site")
+Input.search(form, "query")
+Input.textarea(form, "notes", { attrs: { rows: "4" } })
+```
+
+Use `Input.email` for an email address. `Input.text` accepts the same field, but it has no `type="email"` and no autofill, and for a wrong address it only says "Enter a valid value". `Input.email` brings the text that shows what an address looks like.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={InputsStories.TextTypes} />

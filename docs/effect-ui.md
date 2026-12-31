@@ -12,7 +12,7 @@ The two have different roles:
 - **Headless primitives (`effect/ui/kit`):** `Form`, `Field`, `Fieldset`, `Input`, `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Select`, `Combobox`, `Autocomplete`, `NumberField`, `DateField`, `DatePicker`, `TimeField`, `Switch`, `Slider`, `FileDrop`, and `FormFocusInvalid`. They manage IDs and ARIA attributes (`aria-invalid`, `aria-describedby`). They move the focus to the first invalid control after a submit, and they set data attributes (`data-touched`, `data-dirty`, `data-filled`, `data-disabled`).
 - **Validation helper (`Validation` in `effect/ui`):** `Validation.make` defines the `required` message and the rules of each field, including `Rule.email`, `Rule.fromSchema`, rules across fields and async checks. It supports the `onChange`, `onBlur` and `onSubmit` modes. It stores errors from the server with `reject`, and connects to `Field` through `fieldValidationProps`.
 
-OmegaForm already uses the primitives of `effect/ui/kit` where they fit: `FormFocusInvalid` in [`src/ui/form.ts`](../src/ui/form.ts), `Combobox` in [`src/ui/inputs/autocomplete.ts`](../src/ui/inputs/autocomplete.ts), and `Select` in [`src/ui/inputs/multiple.ts`](../src/ui/inputs/multiple.ts).
+OmegaForm already uses the primitives of `effect/ui/kit` where they fit: `FormFocusInvalid` in [`src/form/form.ts`](../src/form/form.ts), `Combobox` in [`src/ui/inputs/autocomplete.ts`](../src/ui/inputs/autocomplete.ts), and `Select` in [`src/ui/inputs/multiple.ts`](../src/ui/inputs/multiple.ts).
 
 ## Key differences
 
@@ -50,5 +50,5 @@ OmegaForm already uses the primitives of `effect/ui/kit` where they fit: `FormFo
 
 Use `effect/ui/kit` (and `Validation`) directly when:
 
-- You are building a custom renderer for OmegaForm, such as wrapping Effect UI's `Calendar` inside `OmegaForm.renderer` ([calendar example](../stories/customization/calendar-input.ts)) while OmegaForm handles the schema, the label, validation and submission.
+- You are building a custom renderer for OmegaForm, such as wrapping Effect UI's `Calendar` inside `OmegaForm.renderer` or `Input.make` ([calendar example](../stories/customization/calendar-input.ts)) while OmegaForm handles the schema, the label, validation and submission.
 - You want UX conventions that differ from those of OmegaForm, and you have strong evidence that they will improve the UX. Examples are `onChange` validation before the first submit, a `*` on required fields, toggle switches, or custom formatting in `NumberField`.

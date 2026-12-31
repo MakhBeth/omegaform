@@ -88,6 +88,37 @@ SignupForm.Form(h, {
 })
 ```
 
+### Only what a page needs
+
+`OmegaForm` has everything in one object, which adds about 40 kB to a page. You can also write the form with small modules, like those of Effect itself. A page then loads only what it names, and a form with one text field adds about 6 kB:
+
+```ts
+import * as Feedback from "@omega-effect/form/Feedback"
+import * as Form from "@omega-effect/form/Form"
+import * as Input from "@omega-effect/form/Input"
+import * as Messages from "@omega-effect/form/Messages"
+
+const SignupForm = Form.make("SignupForm", Signup).pipe(Form.withMessages(Messages.english))
+
+// Inside an Effect UI component view:
+SignupForm(h, {
+  props: { initial: { name: "Ada" } },
+  onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      Input.text(SignupForm, "name"),
+      Input.email(SignupForm, "email"),
+      Input.text(SignupForm, "nickname"),
+      Feedback.errors(SignupForm),
+      submit(h.button).children("Sign up")
+    )
+})
+```
+
+`OmegaForm` is made of these modules, so a form acts the same in both ways. See [Modules](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-modules-overview--docs) for all of them, and for a small and a large form written in both ways.
+
+### Several forms
+
 `make` creates one form. When several forms share translations, classes or custom inputs, set them once with `init`, then call `make` on the result:
 
 ```ts

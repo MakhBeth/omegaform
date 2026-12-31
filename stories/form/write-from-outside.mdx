@@ -59,6 +59,18 @@ PeopleForm.write(`${row.path}.city`, "Roma")
 
 With `people.0.city`, a slow lookup could write to the row of another person. `row.path` doesn't help if `write` replaces the whole list in the meantime, because the new rows take the keys of the old ones, by position.
 
+## With the modules
+
+`Form.write` takes the form, and you send its message to that form:
+
+```ts
+update: ($) => $.send(AddressForm, Form.write(AddressForm, "city", "Torino"))
+```
+
+The rest of this page applies here too. TypeScript checks the path and the value.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={FormStories.WriteFromOutside} />

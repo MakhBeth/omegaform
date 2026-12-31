@@ -1,0 +1,25 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import * as ModulesStories from "./modules.stories.ts"
+
+<Meta title="OmegaForm/Modules/A large form" />
+
+# A large form
+
+A list with rows, a union, an input of your own, and a save. The second contact stays empty, and the form leaves it out.
+
+<Canvas of={ModulesStories.Large} sourceState="none" />
+
+## With the modules
+
+<Source of={ModulesStories.Large} />
+
+## With `OmegaForm`
+
+<Source of={ModulesStories.LargeTogether} />
+
+## What differs
+
+- `Rows.make` and `Field.tag` take the form in its view, so the view starts with `(form) =>`. The parts `root` and `submit` come from it.
+- `text` is bound to the form once, at the top. Every text field then needs only its path.
+- `rating` is a function. In `OmegaForm`, you register it and choose it with `kind`.

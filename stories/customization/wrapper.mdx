@@ -35,6 +35,27 @@ const form = OmegaForm.init({
 - Show the error in text. The box alone doesn't tell people what is wrong.
 - Keep the control under the same parent, with or without an error. If you move it, people lose the focus.
 
+## With the modules
+
+`Form.withWrapper` takes the same function:
+
+```ts
+const AddressForm = Form.make("AddressForm", Address).pipe(
+  Form.withMessages(Messages.english),
+  Form.withWrapper((h, { error, errorId, hint, hintId, id, label, labelId, optional, tip, tipId }, control) =>
+    h.section(
+      h.label.attrs({ id: labelId, for: id }).children(label, optional === undefined ? null : ` (${optional})`),
+      hint === undefined ? null : h.p.attr("id", hintId).children(hint),
+      control,
+      error === undefined ? null : h.p.attr("id", errorId).children(error),
+      tip === undefined ? null : h.p.attr("id", tipId).children(tip)
+    )
+  )
+)
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={CustomizationStories.Wrapper} />

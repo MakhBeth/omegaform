@@ -97,6 +97,12 @@ You might expect the `view` to receive `isRefused`, `hasError`, or a similar pro
 
 We did warn you: we're biased and customer-centric :P
 
+## With the modules
+
+Fail with `Form.Rejected`. It is the same error as `OmegaForm.Rejected`, without the rest of `OmegaForm`, so your server can use it too. Without `Feedback.errors(form)`, nobody sees an error with an empty path.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={FormStories.Refused} />

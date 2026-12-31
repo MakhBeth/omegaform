@@ -148,6 +148,30 @@ values.method === "transfer" ? PaymentForm.Input(h, "iban") : null
 
 In this kind of union, every value stays when people switch branch, even if its type changes. If a field has different types in two branches, use `_tag`.
 
+## With the modules
+
+`Input.branch` draws the choice as radio buttons, and `Field.tag` says which branch the form is on:
+
+```ts
+OwnerForm(h, {
+  view: (form) =>
+    form.root(h.form).children(
+      Input.branch(form, "pet"),
+      Match.value(Field.tag(form, "pet")).pipe(
+        Match.tag("Cat", () => Input.number(form, "pet.lives", { label: "Lives left" })),
+        Match.tag("Dog", () => Input.text(form, "pet.breed")),
+        Match.when(null, () => null),
+        Match.exhaustive
+      )
+    )
+})
+```
+
+- `Input.branch` takes the path of the union, without `._tag`. For a union at the root, that path is `""`.
+- A union without `_tag` has no `Input.branch`. Draw its shared field with `Input.radio`, and add `Form.withUnions` to the form.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={RowsStories.Pet} />

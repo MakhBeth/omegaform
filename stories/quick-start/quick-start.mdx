@@ -40,6 +40,10 @@ Effect.runFork(Effect.scoped(Effect.andThen(BrowserHost.mountEffect(SignupPage, 
 
 Click **Sign up** with the form empty. The error summary lists what to fix and receives focus. Fill in the required fields and click **Sign up** again. The form saves and the page shows `Welcome, <name>`.
 
+## A smaller page
+
+`OmegaForm` has everything in one object. If a page has to stay small, write the form with [the modules](?path=/docs/omegaform-modules-overview--docs), which load only what the page names.
+
 ## Styling
 
 OmegaForm has an optional stylesheet, and we recommend it. It gives forms a neutral look in light and dark mode, and you can change that look with CSS custom properties. Without it, a form works in the same way and looks like plain HTML.
