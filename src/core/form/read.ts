@@ -85,10 +85,13 @@ export const valuesOf = ({ leaves }: Kind): ReadonlyArray<AST.LiteralValue> =>
   leaves.flatMap((leaf) => valuesIn(endOf(leaf)))
 
 /** What is on the key describes this field, so it wins. */
-export const noteOf = (steps: ReadonlyArray<AST.AST>, name: "title" | "format"): string | undefined =>
-  steps.flatMap(({ annotations, checks, context }) =>
-    [context?.annotations, checks?.at(-1)?.annotations, annotations].map((notes) => notes?.[name])
-  ).find(Predicate.isString)
+export const noteOf = (steps: ReadonlyArray<AST.AST>, name: "title" | "format"): string | undefined => {
+  for (const { annotations, checks, context } of steps) {
+    const found = context?.annotations?.[name] ?? checks?.at(-1)?.annotations?.[name] ?? annotations?.[name]
+    if (Predicate.isString(found)) return found
+  }
+  return undefined
+}
 
 export const fieldsOf = memoize((struct: AST.Objects): ReadonlyMap<string, AST.AST> =>
   new Map(struct.propertySignatures.flatMap(({ name, type }) => Predicate.isSymbol(name) ? [] : [[String(name), type]]))

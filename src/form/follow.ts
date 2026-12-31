@@ -19,14 +19,6 @@ type Follow = (result: never, sent: never) => {} | undefined
 
 type FollowOf<F> = (result: AnswerOf<F>, sent: ValueOf<F>) => InitialOf<F> | undefined
 
-interface Options {
-  /**
-   * The answer of a save also takes the place of what people changed while it was sent. Without it, such a change
-   * stays, and the form leaves the answer.
-   */
-  readonly answerWins?: boolean | undefined
-}
-
 type Props = Page["props"]
 
 // SAFETY: only this module writes here.
@@ -67,7 +59,7 @@ const settled = (form: Spec, model: Model, { initial }: Props): Model => {
 const changedInitial: Step<undefined> = (model, _, form, props: Props = {}) => {
   const isOld = isBaseline(form, model, props)
   // A page that read the values before the save says nothing new.
-  if (model.busy === true) return { model: waiting(model, { newer: isOld ? undefined : "while saving" }) }
+  if (model.busy) return { model: waiting(model, { newer: isOld ? undefined : "while saving" }) }
   if (isOld) return { model: waiting(model, { newer: undefined }) }
   const { refused: _refused, ...at } = model.at
   const next = settled(form, waiting({ ...model, at }, { newer: "before the save" }), props)
@@ -78,7 +70,7 @@ const changedInitial: Step<undefined> = (model, _, form, props: Props = {}) => {
 // The form waits until now for people who undid their edits by hand, or wrote the same value in another way, so no text
 // changes under their fingers. A save, and its refusal, take the focus away without them.
 const leftControl: Step<{ readonly isGone: boolean }> = (model, { isGone }, form, props: Props = {}) =>
-  !isGone || model.busy === true || (waitingIn(model).moving ?? 0) > 0
+  !isGone || model.busy || (waitingIn(model).moving ?? 0) > 0
     ? { model }
     : { model: settled(form, waiting(model, { typing: false }), props) }
 
@@ -125,7 +117,7 @@ const answerOf = <A, T>(follow: Follow, result: A, sent: T) =>
   // SAFETY: the types of `withFollowInitial` say what it takes: what the save answered, and what it got.
   follow(result as never, sent as never)
 
-const following = (follow: true | Follow, { answerWins = false }: Options): Spec["through"] & {} => (step) =>
+const following = (follow: true | Follow): Spec["through"] & {} => (step) =>
   (model, value, form, props: Props = {}) => {
     const before = waitingIn(model)
     const next = step(model, value, form, props)
@@ -135,13 +127,9 @@ const following = (follow: true | Follow, { answerWins = false }: Options): Spec
       if (before.newer === undefined || step === toEmpty) return next
       // From the newest `initial` when one is waiting, with nothing kept.
       const { rows = {}, starts = {} } = model.at
-      return { ...next, model: startFrom(form, { ...model, busy: next.model.busy, at: { starts, rows } }, props) }
+      return { ...next, model: startFrom(form, { ...model, at: { starts, rows } }, props) }
     }
-    // The command of the lock isn't one that moves the focus.
-    if (model.busy === "locked" && next.model.busy === false) {
-      return { model: settled(form, waiting(next.model, { moving: 0 }), props) }
-    }
-    if (model.busy === true && next.model.busy !== true) {
+    if (model.busy && !next.model.busy) {
       const isSent = model.at["saving"] !== undefined
       if (next.submitted === undefined) {
         // The error of a field is about the value people sent, so that value waits until they leave.
@@ -156,19 +144,18 @@ const following = (follow: true | Follow, { answerWins = false }: Options): Spec
       const answer = sent !== undefined && Result.isSuccess(sent) && follow !== true
         ? answerOf(follow, next.submitted.value, sent.success)
         : undefined
-      if (answer === undefined || (isDirty(now) && !answerWins)) return { ...next, model: settled(form, now, props) }
-      // An `initial` that came meanwhile may be newer than the answer.
+      // An `initial` that came meanwhile may be newer than the answer, and an edit made meanwhile stays.
       return {
         ...next,
-        model: newer === undefined
-          ? startFrom(form, now, { initial: answer }, { "": "saved" })
-          : startFrom(form, now, props)
+        model: answer === undefined || newer !== undefined || isDirty(now)
+          ? settled(form, now, props)
+          : startFrom(form, now, { initial: answer }, { "": "saved" })
       }
     }
     if ((before.moving ?? 0) > 0 && next.run !== undefined && !isTyping(value)) return moving(next)
     if (next.model === model && !isTyping(value)) return next
     const now = isTyping(value) ? waiting(next.model, { typing: true }) : next.model
-    return { ...next, model: now.busy === true ? now : settled(form, now, props) }
+    return { ...next, model: now.busy ? now : settled(form, now, props) }
   }
 
 /**
@@ -177,20 +164,19 @@ const following = (follow: true | Follow, { answerWins = false }: Options): Spec
  * under an old text, and a save can't overwrite what somebody else changed.
  *
  * With a function it also starts from what `save` answered: it gets the answer and what was sent, and gives the new
- * `initial`, or `undefined` when the answer doesn't have it. With `answerWins` it does so also when people changed
- * something while it saved.
+ * `initial`, or `undefined` when the answer doesn't have it.
  */
 export const withFollowInitial: {
-  <F extends { readonly form: Spec }>(form: F, follow?: FollowOf<F>, options?: Options): F
+  <F extends { readonly form: Spec }>(form: F, follow?: FollowOf<F>): F
   (): <F extends { readonly form: Spec }>(form: F) => F
-  <F extends { readonly form: Spec }>(follow: FollowOf<F>, options?: Options): (form: F) => F
+  <F extends { readonly form: Spec }>(follow: FollowOf<F>): (form: F) => F
 } = dual(
   (args) => Predicate.hasProperty(args[0], "form"),
   // SAFETY: the form takes and gives the same values.
-  ({ form }: { readonly form: Spec }, follow: true | Follow = true, options: Options = {}) =>
+  ({ form }: { readonly form: Spec }, follow: true | Follow = true) =>
     fromSpec({
       ...form,
-      through: following(follow, options),
+      through: following(follow),
       onProps: ({ initial }, previous) =>
         Equal.equals(initial, previous.initial) ? undefined : ask(changedInitial, undefined),
       onLeave: ({ within }) => within ? ask(leftControl, { isGone: true }) : ask(lostFocus, undefined)

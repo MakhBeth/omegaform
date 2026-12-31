@@ -12,8 +12,7 @@ export interface Model {
   readonly shown: ReadonlyArray<string>
   /** Whether this very draft was checked. */
   readonly checked?: boolean
-  /** `true` while it saves. A refusal can leave it `"locked"` for a while. */
-  readonly busy: boolean | "locked"
+  readonly busy: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
   readonly at: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
