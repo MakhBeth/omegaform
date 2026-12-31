@@ -46,6 +46,16 @@ const Example = Form.make("Example", schema)
 ${top}
 export const run = page((h) => Example(h, { view: (form) => form.root(h.form).children(${body}) }))`
 
+/** The values of a form without one: `found` has what is wrong with them. */
+const draft = (shown: string, top = "") => `
+import * as Draft from "#src/Draft.ts"
+${top}
+export const run = page((h) => {
+  const checked = Draft.check(Draft.set(Draft.make(schema), "name", "Ada"))
+  const found = checked._tag === "Failure" ? checked.failure : []
+  return h.form.attr("method", "post").children(h.input, String(${shown}))
+})`
+
 const full = `
 import { OmegaForm } from "#src/index.ts"
 const Example = OmegaForm.make("Example", schema, { save: () => null })
@@ -60,6 +70,12 @@ export const entries = {
     code: modules(`text("name")`, `const text = Input.text(Example, { required: true })`)
   },
   "one number input": { uses: ["number"], limit: [22530, 33600], code: modules(`Input.number(form, "age")`) },
+  "a draft, checked": { uses: [], limit: [7900, 9120], code: draft("found.length") },
+  "a draft, in English": {
+    uses: [],
+    limit: [8670, 9890],
+    code: draft("found.map((issue) => Messages.format(Messages.english, issue))", `import * as Messages from "#src/Messages.ts"`)
+  },
   "OmegaForm with one field": {
     uses: ["text", "number", "select", "dates", "choices", "autogen", "summary", "status", "shared"],
     limit: [39040, 50100],

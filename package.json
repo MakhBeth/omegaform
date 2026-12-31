@@ -34,8 +34,10 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./Draft": "./src/Draft.ts",
     "./Form": "./src/Form.ts",
     "./Input": "./src/Input.ts",
+    "./Messages": "./src/Messages.ts",
     "./oxlint": "./src/oxlint/index.ts",
     "./omega-form.css": "./src/ui/omega-form.css"
   },
@@ -49,6 +51,10 @@
         "types": "./dist/package/index.d.ts",
         "default": "./dist/package/index.js"
       },
+      "./Draft": {
+        "types": "./dist/package/Draft.d.ts",
+        "default": "./dist/package/Draft.js"
+      },
       "./Form": {
         "types": "./dist/package/Form.d.ts",
         "default": "./dist/package/Form.js"
@@ -56,6 +62,10 @@
       "./Input": {
         "types": "./dist/package/Input.d.ts",
         "default": "./dist/package/Input.js"
+      },
+      "./Messages": {
+        "types": "./dist/package/Messages.d.ts",
+        "default": "./dist/package/Messages.js"
       },
       "./oxlint": {
         "types": "./dist/package/oxlint/index.d.ts",

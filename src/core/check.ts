@@ -305,7 +305,7 @@ const collect = (
     const isClosed = issue.issues.length === 0
     // No errors inside: no branch applied, so what is wrong is the tag.
     const tag = isClosed ? openTag(context, path) : undefined
-    if (tag !== undefined) return [{ ...tag, ...text }]
+    if (tag !== undefined) return [text === undefined ? tag : { path: tag.path, ...text }]
     const known = text ?? pendingText(issue.input)
     return known !== undefined || isClosed || optionsOf(issue.ast) !== undefined
       ? here(() => known ?? unionText(issue, path, context))

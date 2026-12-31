@@ -252,6 +252,9 @@ describe("a union on none of its branches", () => {
   it("lets a message written in the schema win, on the tag too", () => {
     const schema = Schema.Struct({ figure: Figure.annotate({ message: "Choose a shape" }) })
     assert.deepStrictEqual(english(schema, { figure: {} }), [{ path: "figure._tag", message: "Choose a shape" }])
+    // Texts for "empty" are about fields without a message of their own.
+    const translated = validatorFor(schema, { "validation.empty": "Inserisci un valore" })({ figure: {} })
+    assert.deepStrictEqual(translated, Result.fail([{ path: "figure._tag", message: "Choose a shape" }]))
   })
 
   it("stays on the union when a member has no tag to choose", () => {

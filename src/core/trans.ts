@@ -103,7 +103,9 @@ export const isErrorKey = (key: string): key is ErrorKey => key.includes(".error
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
 export type TransInput = Trans | Messages
 
-export const resolveTrans = (input: TransInput | undefined): Trans | undefined => {
+export function resolveTrans(input: TransInput): Trans
+export function resolveTrans(input: TransInput | undefined): Trans | undefined
+export function resolveTrans(input: TransInput | undefined): Trans | undefined {
   if (input === undefined || Predicate.isFunction(input)) return input
   return (key, params) => {
     // SAFETY: the key was just found in it.
@@ -117,9 +119,9 @@ export const resolveTrans = (input: TransInput | undefined): Trans | undefined =
   }
 }
 
-export const mergeTrans = (override: Trans | undefined, base: Trans | undefined): Trans | undefined =>
-  override === undefined
-    ? base
-    : base === undefined
-      ? override
-      : (key, params) => override(key, params) ?? base(key, params)
+export function mergeTrans(override: Trans | undefined, base: Trans): Trans
+export function mergeTrans(override: Trans | undefined, base: Trans | undefined): Trans | undefined
+export function mergeTrans(override: Trans | undefined, base: Trans | undefined): Trans | undefined {
+  if (override === undefined || base === undefined) return override ?? base
+  return (key, params) => override(key, params) ?? base(key, params)
+}

@@ -1,6 +1,14 @@
 import { Predicate, Result, type Schema } from "effect"
 import { type FieldError, issuesFor, type ValidationIssue } from "./check.ts"
-import { type ErrorKey, type Params, resolveTrans, type Trans, type TransInput, type ValidationKey } from "./trans.ts"
+import {
+  type ErrorKey,
+  mergeTrans,
+  type Params,
+  resolveTrans,
+  type Trans,
+  type TransInput,
+  type ValidationKey
+} from "./trans.ts"
 
 /** An error of the server. With a `key`, `trans` can translate its message: `.errors.` keeps it apart from our own. */
 export interface ServerError extends FieldError {
@@ -15,8 +23,7 @@ const spoken = (day: unknown) => longDate.format(new Date(String(day)))
 const listed = (names: ReadonlyArray<string>) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 
-/** What each message says in English. */
-export const english = {
+const english = {
   "validation.empty": () => "Enter a value",
   "validation.again": () => "Enter it again",
   "validation.not_a_valid": ({ type, message }) => {
@@ -57,14 +64,23 @@ export const english = {
   "validation.email.invalid": () => "Enter an email address like name@example.com"
 } satisfies { readonly [K in ValidationKey]: (params: Params) => string }
 
-export const formatIssue = (issue: ValidationIssue, trans?: Trans, asRows = false): FieldError => {
-  if ("message" in issue) {
-    const { key, message, params, path } = issue
-    return { path, message: (key === undefined ? undefined : trans?.(key, params)) ?? message }
-  }
+/** What each check says in English. */
+export const inEnglish: Trans = (key, params) =>
+  // SAFETY: the key was just found in it.
+  Object.hasOwn(english, key) ? english[key as ValidationKey](params ?? {}) : undefined
+
+/** What `trans` says about an issue, with `asRows` when the list is drawn as rows. Without a text, the key. */
+export const textOf = (issue: ValidationIssue, trans: Trans, asRows = false): string => {
+  if ("message" in issue) return (issue.key === undefined ? undefined : trans(issue.key, issue.params)) ?? issue.message
   const { key, params } = asRows && issue.rows !== undefined ? issue.rows : issue
-  return { path: issue.path, message: trans?.(key, params) ?? english[key](params ?? {}) }
+  return trans(key, params) ?? key
 }
+
+/** The same, in English where `trans` has nothing to say. */
+export const formatIssue = (issue: ValidationIssue, trans?: Trans, asRows = false): FieldError => ({
+  path: issue.path,
+  message: textOf(issue, mergeTrans(trans, inEnglish), asRows)
+})
 
 /**
  * Decodes drafts of `schema`: the value on success, otherwise every error with its path and a message
