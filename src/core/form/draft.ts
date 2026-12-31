@@ -118,6 +118,9 @@ const emptyValue = (ast: AST.AST): unknown => {
   return optional ? absent : nothing.length > 0 ? undefined : emptyOf(kind)
 }
 
+/** Whether a struct can be taken out. Without its key, one with a decoding default would be saved as that default. */
+export const canGo = (ast: AST.AST): boolean => emptyValue(ast) !== absent || (kindOf(ast).optional && !comesBack(ast))
+
 export const isNothing = (value: unknown) => value === "" || value === null || value === undefined
 
 export const emptied = (ast: AST.AST, draft: unknown, path: string, isChoice: boolean) => {

@@ -72,7 +72,7 @@ export const drawnWhole = (kindName: string, renderer: AnyRenderer): Draw => {
 }
 
 /** What the values of any input need. */
-export const brings: Brings = (form, from) => days(unions(items(form, from)), from)
+export const brings: Brings = (form, from, page) => days(unions(items(form, from, page)), from, page)
 
 const ownKit = memoize((renderer: AnyRenderer): Kit => ({
   draw: drawnWhole("own", renderer),

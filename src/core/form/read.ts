@@ -28,7 +28,7 @@ const stepsOf = (ast: AST.AST): Steps => {
 
 export const endOf = (steps: ReadonlyArray<AST.AST>): AST.AST => steps.at(-1) ?? AST.never
 
-const membersOf = (steps: ReadonlyArray<AST.AST>): ReadonlyArray<ReadonlyArray<AST.AST>> => {
+export const membersOf = (steps: ReadonlyArray<AST.AST>): ReadonlyArray<ReadonlyArray<AST.AST>> => {
   const end = endOf(steps)
   return AST.isUnion(end) ? end.types.flatMap((type) => membersOf([...steps, ...stepsOf(type)])) : [steps]
 }

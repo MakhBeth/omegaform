@@ -69,8 +69,10 @@ const showing: Step<undefined, Renderer.Refs> = (model, _, form) => ({ model, ru
 const FocusRefused = Command.make("OmegaForm.focusRefused", {}, () =>
   moveFocus((_, active, button) => active === button, () => Effect.succeed(ask(showing, undefined))))
 
+const saved = { origin: { "": "saved" } }
+
 const answered: Step<unknown> = (model, result) => ({
-  model: { ...keeping(model, false, {}), baseline: isSent(model) ? model.at["saving"]?.["sent"] : model.baseline },
+  model: { ...keeping(model, false, isSent(model) ? saved : {}), baseline: isSent(model) ? model.at["saving"]?.["sent"] : model.baseline },
   submitted: { value: result }
 })
 

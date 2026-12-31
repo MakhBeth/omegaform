@@ -73,6 +73,7 @@ export type Draw = (h: H, field: Field) => UiView.Content<Message>
 export interface Kit {
   readonly draw: Draw
   readonly words?: Words
+  readonly rows?: "all" | "outer"
   /** What its values need of the form, such as a day that exists. */
   readonly brings?: Brings
   /** Whether the field needs an answer, when the schema at its path can't say. */
@@ -172,8 +173,7 @@ const Input = Html.component({
         path,
         label: options.label,
         id: id("control"),
-        brings: kit.brings,
-        words: kit.words
+        kit
       })
     }
   }
@@ -238,8 +238,7 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>): never => {
     const path = kit.at?.(field) ?? field
     // SAFETY: the elements are the ones of any view.
     return Input(Html.tags as never, {
-      // The key of a row stays when its index changes, and so do the elements.
-      key: path.replace(/\d+#/g, "#"),
+      key: path,
       props: { path, kit, options }
     })
   }

@@ -2,6 +2,7 @@
 import type { Schema } from "effect"
 import type { OmegaForm as Today } from "../../../src/index.ts"
 import { kitsFor } from "../../../src/form/any.ts"
+import { withInputs } from "../../../src/form/autogen.ts"
 import type { Classes } from "../../../src/form/classes.ts"
 import type { TransInput } from "../../../src/core/trans.ts"
 import { withLanguage } from "../../../src/form/language.ts"
@@ -65,6 +66,7 @@ interface Look {
 
 const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) => {
   const kits = kitsFor(inputs)
+  const { fields } = withInputs(inputs)
   return (name: string, schema: Schema.Codec<unknown, unknown>, { i18nNamespace, save }: Options = {}) => {
     const last = everything["~OmegaForm/Messages"]
     let form = Form.fromSpec(withLanguage(Form.make(name, schema).form, { last, namespace: i18nNamespace, trans }))
@@ -88,6 +90,7 @@ const makeWith = ({ classes, errors: view, inputs = {}, trans, wrapper }: Look) 
       Form: withParts(form),
       Errors: (h: never) => errors(h, view),
       Status: status,
+      AutoGen: (_: unknown, options?: never) => fields(form as never, options),
       Input: (_: unknown, path: string, { kind, ...options }: Input.Options & { readonly kind?: string } = {}) =>
         Input.callWith(kitOf(kind), [form, path, options])
     }

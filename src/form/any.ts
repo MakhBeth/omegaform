@@ -1,9 +1,12 @@
 /** An input that looks at the schema to choose how a field is drawn, or at the name of a kind. */
 import { SchemaAST as AST } from "effect"
+import { memoize } from "effect/Function"
+import type { FieldMeta } from "../core/meta.ts"
 import { listedIn } from "../core/form/choices.ts"
 import { isDate } from "../core/form/draft.ts"
 import { longest } from "../core/form/limits.ts"
-import { endOf, type Kind } from "../core/form/read.ts"
+import { metaOf } from "../core/form/meta.ts"
+import { endOf, type Kind, kindOf } from "../core/form/read.ts"
 import { everyWord } from "../core/form/all.ts"
 import { autocompleteInput, autocompleteMultipleInput } from "../ui/inputs/autocomplete.ts"
 import { checkboxesInput } from "../ui/inputs/checkboxes.ts"
@@ -73,14 +76,24 @@ const builtins = (): Readonly<Record<keyof Builtins, Draw>> => ({
 const dates = { iso: "date", string: "string", Date: "unknown" } as const
 
 /** The kind that draws a field when nobody gives one. */
-const chosenFor = ({ kind, more }: Field): keyof Builtins => {
-  // SAFETY: `around` made it.
-  const [, meta] = more as ReturnType<typeof around>
-  if (meta === undefined) return kind?.list !== undefined && listedIn(kind) !== undefined ? "checkboxes" : "unknown"
+const chosenOf = (kind: Kind | undefined, meta: FieldMeta | undefined): keyof Builtins => {
+  if (meta === undefined) {
+    const [row] = kind?.list?.rest ?? []
+    return row !== undefined && kindOf(row).list === undefined && listedIn(kind) !== undefined ? "checkboxes" : "unknown"
+  }
   if (meta.type === "string") return meta.format === "email" ? "email" : "string"
   if (meta.type === "select") return "radio"
   return meta.type === "date" ? dates[meta.encoded] : meta.type
 }
+
+const chosenFor = ({ kind, more }: Field) => {
+  // SAFETY: `around` made it.
+  const [, meta] = more as ReturnType<typeof around>
+  return chosenOf(kind, meta)
+}
+
+/** Whether one input can draw all of it. */
+export const isDrawable = memoize((ast: AST.AST): boolean => chosenOf(kindOf(ast), metaOf(ast)) !== "unknown")
 
 /** The kits of an app: its own renderers, and the built-in ones for every other kind. */
 export const kitsFor = (own: Readonly<Record<string, AnyRenderer>>) => {

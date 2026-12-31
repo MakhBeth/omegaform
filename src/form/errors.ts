@@ -2,10 +2,12 @@
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { kindAt } from "../core/form/read.ts"
+import { endOf, type Kind, kindAt } from "../core/form/read.ts"
 import { rowNumbers } from "../core/form/rows.ts"
+import { rowsWords } from "../core/form/rows-words.ts"
+import { nameOf } from "../core/path.ts"
 import { marked } from "./classes.ts"
-import { type Brings, FormKey, indexed, type Report, Root, type Shared } from "./form.ts"
+import { type Brings, FormKey, pathIn, type Report, Root, type Shared } from "./form.ts"
 import { labelOf } from "./input.ts"
 import { Container, FocusControl, SummaryMessage, type SummaryView, summaryWith } from "./summary.ts"
 
@@ -28,19 +30,28 @@ const FocusSummary = Command.make("OmegaForm.focusSummary", { args: { id: Schema
 const brings: Brings = (form, { id }) => ({ ...form, summary: { id, focus: () => [FocusSummary.make({ id })] } })
 
 const entriesOf = ({ form, found, model, parts }: Shared, id: string) => {
-  const drawn = new Map(parts.map((part) => [indexed(part.path), part]))
+  const drawn = new Map(parts.map((part) => [pathIn(model, part.path), part]))
   const { ast } = form
+  const generated = parts.flatMap(({ generated, kit }) => generated === undefined ? [] : [{ ...generated, ...kit }])
+  const labels = new Map(generated.flatMap(({ labels }) => [...labels]))
+  const isOut = (at: string, kind: Kind | undefined) =>
+    kind !== undefined && generated.length > 0
+    && generated.every((one) => one.leavesOut?.(one)(nameOf(at), endOf(kind.steps)))
   return [...Map.groupBy(found, ({ path }) => path)].flatMap(([path, [first]]) => {
     if (path === "" || first === undefined) return []
     const input = drawn.get(path)
     const kind = kindAt(ast, path, model.draft)
-    const label = input?.label ?? labelOf(form, path, kind)
-    const row = input?.label === undefined ? rowNumbers(ast, model.draft, path) : ""
+    const label = input === undefined ? labels.get(nameOf(path)) : input.label
+    const name = label ?? labelOf(form, path, kind)
+    const rows = rowNumbers(ast, model.draft, path)
+    const added = input?.label === undefined ? "all" : input.kit.rows
+    const row = added === "all" ? rows : added === undefined ? "" : rows.split(".").slice(0, -1).join(".")
     return [{
       path,
-      label: row === "" ? label : form.texts?.("form.row_label", { label, row }) ?? `${label} (row ${row})`,
-      message: form.say?.(first, model, form, input?.words) ?? "",
-      id: input?.id ?? (kind?.list?.rest.length === 1 ? `${id}-${path}` : undefined)
+      label: row === "" ? name : form.texts?.("form.row_label", { label: name, row }) ?? `${name} (row ${row})`,
+      // Nothing else on the page says that a list without an input is one of rows.
+      message: form.say?.(first, model, form, input === undefined ? rowsWords : input.kit.words) ?? "",
+      id: input?.id ?? (kind?.list?.rest.length === 1 && !isOut(path, kind) ? `${id}-${path}` : undefined)
     }]
   })
 }
@@ -55,7 +66,7 @@ const Errors = Html.component({
   model: Schema.Null,
   message: SummaryMessage,
   reads: {
-    form: { provider: FormKey, report: (_model, _props, id): Report => ({ path: "", id: id("summary"), brings }) }
+    form: { provider: FormKey, report: (_model, _props, id): Report => ({ path: "", id: id("summary"), kit: { brings } }) }
   }
 }).make({
   init: () => null,

@@ -6,19 +6,19 @@ import { child, parentOf, remove, segments, set } from "../core/path.ts"
 import type { Path } from "../core/path.ts"
 import type { Listed } from "../core/shape.ts"
 import type { Fields } from "../Form.ts"
-import { marked } from "./classes.ts"
+import { type Dress, marked } from "./classes.ts"
 import type { ListParts, RowPart } from "../ui/rows.ts"
 import { fresh, write } from "../core/form/draft.ts"
-import { ask, changed, indexed, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
+import { ask, changed, type Inside, type Message, type Model, pathIn, Root, type Step } from "./form.ts"
 import { kindAt, rowIn } from "../core/form/read.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 
 const controls = ["input:not([type='hidden'])", "select", "textarea", "button", "[tabindex]"]
-  .map((control) => `${control}:not(:disabled, [tabindex='-1'], [data-omega-form='row-remove'])`)
+  .map((control) => `${control}:not(:disabled, [tabindex='-1'], [data-omega-form$='-remove'])`)
   .join()
 
 /** Taking out a row takes its button too, and the focus with it. */
-const FocusRow = Command.make(
+export const FocusRow = Command.make(
   "OmegaForm.focusRow",
   { args: { path: Schema.String, mark: Schema.String, inside: Schema.Boolean } },
   ({ inside, mark, path }) =>
@@ -84,31 +84,36 @@ export interface InView<Name extends string, E, T> extends Fields<Name, E, T> {
   readonly root: unknown
 }
 
-const partsOf = ({ form, found, model, page }: Inside, given: string): ListParts => {
-  const list = indexed(given)
+export const dressOf = ({ form }: Inside): Dress => form.dress ?? ((part) => part)
+
+/** The buttons that change what is on the page. */
+export const buttonsFor = (inside: Inside) => (
+  mark: "row-add" | "row-remove" | "section-add" | "section-remove",
+  message: Message,
+  attrs: Readonly<Record<string, string | undefined>>
+) =>
+  dressOf(inside)(inside.page.part("button", (b) =>
+    b.attrs({ "data-omega-form": mark, type: "button", ...attrs })
+      .disabled(inside.model.busy)
+      // Leaving a field may draw its error, and move the button away before the click ends.
+      .on("mousedown", () => undefined, { preventDefault: "always" })
+      .on("click", message)), mark)
+
+export const partsOf = (inside: Inside, given: string): ListParts => {
+  const { form, found, model, page } = inside
+  const list = pathIn(model, given)
   const id = (name: string, key: string) => page.id(name, key)
   const issue = found.find(({ path }) => path === list)
   const errorId = id("row-error", given)
-  const dress = form.dress ?? ((part) => part)
-  const button = (
-    mark: "row-add" | "row-remove",
-    message: Message,
-    attrs: Readonly<Record<string, string | undefined>>
-  ) =>
-    dress(page.part("button", (b) =>
-      b.attrs({ "data-omega-form": mark, type: "button", ...attrs })
-        .disabled(model.busy)
-        // Leaving a field may draw its error, and move the button away before the click ends.
-        .on("mousedown", () => undefined, { preventDefault: "always" })
-        .on("click", message)), mark)
+  const [button, dress] = [buttonsFor(inside), dressOf(inside)]
   const error = page.part((b) =>
     b.attrs({ ...marked(form.classes ?? {}, "error"), id: errorId })
       .children(issue === undefined ? "" : form.say?.(issue, model, form, rowsWords) ?? ""))
   return {
-    rows: keysOf(model, list).keys.map((key, index): RowPart => {
-      const at = child(list, String(index))
-      // The index leads to the value. The key keeps the row's elements when it moves.
-      const path = `${child(given, String(index))}#${key}`
+    rows: (list === undefined ? [] : keysOf(model, list).keys).map((key, index): RowPart => {
+      const at = child(list ?? given, String(index))
+      // It leads to the row wherever that moves.
+      const path = child(given, `#${key}`)
       const [titleId, removeId] = [id("row-title", path), id("row-remove", path)]
       const root = dress(page.part((b) =>
         b.attrs({
@@ -123,7 +128,7 @@ const partsOf = ({ form, found, model, page }: Inside, given: string): ListParts
         index,
         path,
         // Two lists can be in one element.
-        root: withKey(root, path.replace(/\d+#/g, "#")),
+        root: withKey(root, path),
         title: dress(page.part((b) => b.attrs({ "data-omega-form": "row-title", id: titleId })), "row-title"),
         // Its own text, then the title of the row.
         remove: button("row-remove", ask(takeOut, path), { id: removeId, "aria-labelledby": `${removeId} ${titleId}` })

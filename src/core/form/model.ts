@@ -12,6 +12,8 @@ export interface Model {
   readonly edited: ReadonlyArray<string>
   /** Paths whose errors show. */
   readonly shown: ReadonlyArray<string>
+  /** Whether it was checked before a submit, when people left a control. */
+  readonly checked?: true
   /** While it saves. */
   readonly busy: boolean
   /** What the modules on the page keep about a field, by name and then by path. It moves along when a row goes. */
@@ -65,8 +67,8 @@ export const changed = (rules: Rules, model: Model, next: unknown, path: string)
   }
 }
 
-/** The path of a value, from the path of an input. In a row that one also has the key of the row: `people.0#3.name`. */
-export const indexed = (path: string): string => path.replace(/#\d+/g, "")
+/** The path of a value, from the path of an input: `people.#3.name` has the key of its row. */
+const indexed = (path: string): string => path.replaceAll("#", "")
 
 /** Finds where a path leads now, and `undefined` when its row is gone. */
 export type Find = (model: Model, path: string) => string | undefined

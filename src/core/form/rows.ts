@@ -20,14 +20,13 @@ export const keysOf = ({ at, draft }: Model, list: string): Keys => {
   return { keys: [...keys, ...added].slice(0, count), next: next + added.length }
 }
 
-/** A row is found by its key, `people.0#3` or `people.#3`. */
+/** A row is found by its key, as in `people.#3`. */
 const find: Find = (model, path) => {
   let now = ""
   for (const segment of segments(path)) {
-    const [index = "", key] = segment.split("#")
-    const at = key === undefined ? index : String(keysOf(model, now).keys.indexOf(Number(key)))
-    now = child(now, at)
-    if (key !== undefined && !has(model.draft, now)) return undefined
+    const isKey = segment.startsWith("#")
+    now = child(now, isKey ? String(keysOf(model, now).keys.indexOf(Number(segment.slice(1)))) : segment)
+    if (isKey && !has(model.draft, now)) return undefined
   }
   return now
 }

@@ -103,35 +103,35 @@ export const entries = {
   },
   "small: a text, own words": {
     uses: [],
-    limit: [5900, 15670],
+    limit: [5920, 15670],
     code: small(text, "", `Messages.withMessages(Form.make("Example", schema), Messages.make({ "validation.empty": "x" }))`)
   },
-  "small: a text, in English": { uses: [], limit: [5980, 15740], code: small(text) },
+  "small: a text, in English": { uses: [], limit: [5990, 15750], code: small(text) },
   "small: three texts, saved": {
     uses: [],
-    limit: [6510, 16300],
+    limit: [6550, 16320],
     code: small(
       `${text}, Input.text(form, "email"), Input.text(form, "message"), form.submit(h.button)`,
       smallModules,
       saved
     )
   },
-  "small: a number too": { uses: [], limit: [7960, 17740], code: small(`${text}, number(form, "age")`, smallModules) },
-  "small: a date too": { uses: [], limit: [8120, 17840], code: small(`${text}, date(form, "email")`, smallModules) },
+  "small: a number too": { uses: [], limit: [7980, 17750], code: small(`${text}, number(form, "age")`, smallModules) },
+  "small: a date too": { uses: [], limit: [8130, 17850], code: small(`${text}, date(form, "email")`, smallModules) },
   "small: rows too": {
     uses: [],
-    limit: [7490, 17300],
+    limit: [7560, 17330],
     code: small(`${text}, Rows.make(form, "people").rows.map((row) => row.root(h.div))`, smallModules)
   },
-  "small: a time too": { uses: [], limit: [6760, 16490], code: small(`${text}, time(form, "email")`, smallModules) },
+  "small: a time too": { uses: [], limit: [6770, 16510], code: small(`${text}, time(form, "email")`, smallModules) },
   "small: asks before leaving": {
     uses: [],
-    limit: [6180, 15950],
+    limit: [6210, 15980],
     code: small(text, smallModules, `withQuestion(Messages.withMessages(Form.make("Example", schema), Messages.english))`)
   },
   "small: a secret too": {
     uses: [],
-    limit: [7550, 17310],
+    limit: [7570, 17320],
     code: small(
       `${text}, Input.password(form, "email")`,
       `import { withSecrets } from "#src/form/secrets.ts"`,
@@ -140,16 +140,21 @@ export const entries = {
   },
   "small: drawn by a server": {
     uses: [],
-    limit: [6270, 16040],
+    limit: [6300, 16050],
     code: small(
       text,
       `import { withHydration } from "#src/form/hydration.ts"`,
       `withHydration(Messages.withMessages(Form.make("Example", schema), Messages.english))`
     )
   },
+  "small: fields drawn by themselves": {
+    uses: ["select", "choices"],
+    limit: [30800, 41380],
+    code: small("AutoGen.fields(form)", `import * as AutoGen from "#src/form/autogen.ts"`)
+  },
   "small: a select too": {
     uses: ["select"],
-    limit: [7840, 18180],
+    limit: [7860, 18200],
     code: small(
       `${text}, select(form, "email", { options: [{ value: "a", label: "A" }] })`,
       `import { select } from "#src/form/select.ts"`
@@ -157,7 +162,7 @@ export const entries = {
   },
   "small: checkboxes too": {
     uses: [],
-    limit: [7720, 18080],
+    limit: [7730, 18090],
     code: small(
       `${text}, checkboxes(form, "people", { options: [{ value: "a", label: "A" }] })`,
       `import { checkboxes } from "#src/form/checkboxes.ts"`
@@ -165,7 +170,7 @@ export const entries = {
   },
   "small: a summary too": {
     uses: [],
-    limit: [6860, 17230],
+    limit: [7240, 17600],
     code: small(
       `${text}, errors(h)`,
       `import { errors } from "#src/form/errors.ts"`
@@ -173,7 +178,7 @@ export const entries = {
   },
   "small: a status too": {
     uses: [],
-    limit: [6210, 15950],
+    limit: [6230, 15960],
     code: small(
       `${text}, status(h)`,
       `import { status } from "#src/form/status.ts"`
@@ -181,7 +186,7 @@ export const entries = {
   },
   "small: all so far, saved": {
     uses: ["select"],
-    limit: [14980, 25460],
+    limit: [15070, 25570],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
         range(form, "age"), Texts.textarea(form, "message"), Field.make(form, "name").input(h.input),

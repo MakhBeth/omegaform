@@ -1,19 +1,21 @@
 /** The smallest form: it starts from a schema, takes edits, and checks on submit. The rest a page names adds itself. */
-import { Effect, Equal, Option, Result, Schema } from "effect"
+import { Effect, Equal, Option, Result, Schema, type SchemaAST as AST } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { FormFocusInvalid } from "effect/ui/kit"
 import type * as Public from "../Form.ts"
 import { checkFor, type Found } from "../core/form/check.ts"
 import { start, write } from "../core/form/draft.ts"
-import { begin, changed, indexed, type Model, pathIn, pathsOf, type Reads, type Rules, wrongIn } from "../core/form/model.ts"
+import { begin, changed, type Model, pathIn, pathsOf, type Reads, type Rules, wrongIn } from "../core/form/model.ts"
+import type { Selection } from "../core/form/outline.ts"
 import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Classes, Dress } from "./classes.ts"
+import type { Generated } from "./autogen.ts"
 import type { Wrap } from "./input.ts"
 import { LeavingKey, type Unsaved } from "./unsaved.ts"
 
-export { changed, indexed, type Model, pathIn }
+export { changed, type Model, pathIn }
 
 /** What a step answers: the next state, and what to do then. */
 export interface Next<R = never> {
@@ -56,13 +58,21 @@ export interface Spec extends Rules {
   readonly wrap?: Wrap
   /** What is wrong and shows. */
   readonly found: (model: Model, form: Spec) => ReadonlyArray<Found>
+  /** Whether a field that isn't on the page has no value. */
+  readonly lacks?: (model: Model) => boolean
   /** What it says about it, with the words of the input at that path. */
   readonly say?: (found: Found, model: Model, form: Spec, words?: Words) => string | undefined
   readonly texts?: (key: string, params?: Params, words?: Words) => string | undefined
 }
 
 /** What an input or a summary brings along, as a `with…` function would add it. */
-export type Brings = (form: Spec, from: Report) => Spec
+export type Brings = (form: Spec, from: Report, page: Page) => Spec
+
+/** All that is on the page of a form. */
+export interface Page {
+  readonly parts: ReadonlyArray<Report>
+  readonly props: { readonly initial?: unknown }
+}
 
 /** What an input or a summary says about itself to its form. */
 export interface Report {
@@ -71,8 +81,16 @@ export interface Report {
   readonly label?: string | undefined
   readonly id: string
   // Compared on every draw, so nothing here may be made anew by one.
-  readonly brings?: Brings | undefined
-  readonly words?: Words | undefined
+  readonly kit: {
+    readonly brings?: Brings
+    readonly words?: Words
+    /** The row numbers a summary adds to a label given to the input. */
+    readonly rows?: "all" | "outer"
+    /** Whether a part that draws fields by itself leaves out the one with that name. */
+    readonly leavesOut?: (selection: Selection) => (name: string, ast: AST.AST) => boolean
+  }
+  /** What a part that draws fields by itself leaves out, and its labels. */
+  readonly generated?: Generated
 }
 
 interface Given {
@@ -83,9 +101,9 @@ interface Given {
 const lively = (form: Spec, { props, reads }: Given) => form.live?.(form, props, reads) ?? form
 
 /** A form with what the parts on the page bring, each once. */
-const using = (form: Spec, parts: ReadonlyArray<Report>) =>
-  [...new Map(parts.map((part) => [part.brings, part]))]
-    .reduce<Spec>((made, [brings, part]) => brings?.(made, part) ?? made, form)
+export const using = (form: Spec, page: Page) =>
+  [...new Map(page.parts.map((part) => [part.kit.brings, part]))]
+    .reduce<Spec>((made, [brings, part]) => brings?.(made, part, page) ?? made, form)
 
 /** A submit is a step too: the one of the form. An enum of `UiSchema` would bring its matching along. */
 export const Message = Schema.TaggedStruct("Asked", {
@@ -138,7 +156,7 @@ export const change = /* @__PURE__ */ within<{ readonly path: string; readonly v
 /** People left a control that is checked at once. */
 export const leave = /* @__PURE__ */ within<{ readonly path: string }>((model, { path }, form) => ({
   model: model.edited.includes(path)
-    ? { ...model, shown: pathsOf(wrongIn(form, model.draft, [...model.shown, path])) }
+    ? { ...model, checked: true, shown: pathsOf(wrongIn(form, model.draft, [...model.shown, path])) }
     : model
 }))
 
@@ -171,10 +189,13 @@ const FocusList = withElement("OmegaForm.focusList", Root, (form) => {
   if (first("[aria-invalid=true]") === null) first("[data-invalid]")?.focus()
 })
 
+/** What the parts on the page bring can change what a submit does. */
+const submitNow: Step<undefined> = (model, _, form, props) => form.submit(model, undefined, form, props)
+
 /** The field is left before the submit: it may still have something to say. */
-const pressed: Step<undefined> = (model, _, form) => ({
+const pressed: Step<undefined> = (model) => ({
   model,
-  run: [FocusPressed.make().pipe(Command.map(() => ask(form.submit, undefined)))]
+  run: [FocusPressed.make().pipe(Command.map(() => ask(submitNow, undefined)))]
 })
 
 /** Leads people to what is wrong. */
@@ -217,7 +238,8 @@ const component = (form: Spec) =>
       schema: FormKey.sharesSchema,
       value: ({ collected, model, ...given }): Shared => {
         const now = lively(form, given)
-        return { parts: collected, model, form: now, found: form.found(model, using(now, collected)) }
+        const used = using(now, { parts: collected, props: given.props })
+        return { parts: collected, model, form: now, found: used.found(model, used) }
       },
       receives: ["Asked"],
       collects: { schema: Reports }
@@ -241,12 +263,13 @@ const component = (form: Spec) =>
     update: ($, message) => {
       // SAFETY: a step comes with the value it takes.
       const value = message.value as never
-      const { model, run = [], submitted } = message.step($.model, value, using(lively(form, $), $.collected), $.props)
+      const now = using(lively(form, $), { parts: $.collected, props: $.props })
+      const { model, run = [], submitted } = message.step($.model, value, now, $.props)
       const next = $.set(model).run(...run)
       return submitted === undefined ? next : next.emit(Submitted.make(submitted))
     },
     parts: (p, model) => {
-      const used = using(lively(form, p), p.collected)
+      const used = using(lively(form, p), { parts: p.collected, props: p.props })
       const submit = p.part("button", (b) =>
         b.ref(SubmitButton).attrs({
           "data-omega-form": "submit",
@@ -257,16 +280,17 @@ const component = (form: Spec) =>
           // A field that is left can draw an error above the button and move it from under the pointer, and the click
           // is lost. So the field is left only after the click. Enter in a field clicks too, without a pointer.
           .on("mousedown", () => undefined, { preventDefault: "always" })
-          .on("click", ({ pointerType }) => ask(pointerType === "" ? form.submit : pressed, undefined), {
+          .on("click", ({ pointerType }) => ask(pointerType === "" ? submitNow : pressed, undefined), {
             preventDefault: "always"
           }))
       return {
-        root: postedByDefault(p.part("form", (b) => b.ref(Root).attr("novalidate", "").on("submit", ask(form.submit, undefined)))),
+        root: postedByDefault(p.part("form", (b) =>
+          b.ref(Root).attr("novalidate", "").on("submit", ask(submitNow, undefined)))),
         /** For the parts of other modules. */
         page: p,
         model,
         form: used,
-        found: form.found(model, used),
+        found: used.found(model, used),
         values: used.values?.(model.draft) ?? model.draft,
         isDirty: !Equal.equals(model.draft, model.baseline),
         submitted: model.submitted,
