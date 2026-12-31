@@ -130,7 +130,7 @@ export const entries = {
   "a text and a status": { uses: ["status"], limit: [6240, 15970], code: modules(`${text}, Feedback.status(form)`) },
   "a text, drawn by a server": { uses: [], limit: [6320, 16050], code: changed("Form.withHydration") },
   "a text that follows a changed initial": { uses: [], limit: [7480, 17240], code: changed("Form.withFollowInitial") },
-  "a text in a form that takes posts": { uses: ["posts"], limit: [10230, 20020], code: changed("Form.withPosts") },
+  "a text in a form that takes posts": { uses: ["posts"], limit: [10240, 20050], code: changed("Form.withPosts") },
   "a text, and a server that reads posts": {
     uses: ["posts"],
     limit: [14950, 24740],
@@ -173,7 +173,7 @@ export const entries = {
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
-    limit: [39930, 50620],
+    limit: [39980, 50670],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>

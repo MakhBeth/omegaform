@@ -29,13 +29,16 @@ const landOn = (page: Document | ShadowRoot, form: HTMLFormElement, id: string):
   const animations = Node.prototype.contains.call(form, target)
     ? opening(form)
     : [...opening(form), ...opening(target)]
-  if (animations.length === 0) return Effect.sync(() => target.focus())
+  // A press on the button moved the focus by script, and after that the browser draws a ring on every next one.
+  const land = () =>
+    target.focus({ focusVisible: page.activeElement === null || page.activeElement.matches("body, :focus-visible") })
+  if (animations.length === 0) return Effect.sync(land)
   const before = page.activeElement
   return Effect.promise(() => Promise.allSettled(animations)).pipe(
     Effect.andThen(Effect.sync(() => {
       if (!target.isConnected || target.childElementCount === 0) return
       const { activeElement, body } = form.ownerDocument
-      if (page.activeElement === before || activeElement === null || activeElement === body) target.focus()
+      if (page.activeElement === before || activeElement === null || activeElement === body) land()
     }))
   )
 }

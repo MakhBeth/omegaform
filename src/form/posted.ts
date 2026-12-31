@@ -82,12 +82,22 @@ const marksOf = ({ attrs, kind, path, value }: Field, marked: Mark | undefined) 
 }
 
 const draw = ({ draw: before }: Spec): DrawWith => (kit, h, field) => {
-  const drawn = before?.(kit, h, field) ?? kit.draw(h, field)
+  let isWrapped = false
+  const wrapped: Field = {
+    ...field,
+    wrap: (...args) => {
+      isWrapped = true
+      return field.wrap(...args)
+    }
+  }
+  const drawn = before?.(kit, h, wrapped) ?? kit.draw(h, wrapped)
   const hidden = marksOf(field, kit.mark).map(([name, value]) =>
     h.input.key(`mark-${name}`).attrs({ type: "hidden", name: `${field.path}.${name}`, value })
   )
   if (hidden.length === 0) return drawn
-  return View.isElementBuilder(drawn) ? View.withContent(drawn, hidden) : h.div.children(drawn, hidden)
+  if (View.isElementBuilder(drawn)) return View.withContent(drawn, hidden)
+  // An element around it would come between the page's layout and what a renderer draws by itself.
+  return isWrapped ? h.div.children(drawn, hidden) : drawn
 }
 
 /** For a form that works before the page's code has loaded, or without it. `Posted.read` reads what it sends. */
