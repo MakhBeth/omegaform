@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
-import { type Classes, marked } from "./classes.ts"
+import { type Classes, marked } from "../form/classes.ts"
 import type { Made } from "./form.ts"
 
 // Screen readers don't reliably announce that a button is loading.

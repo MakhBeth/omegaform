@@ -1,4 +1,4 @@
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { isLocked } from "../field.ts"
 import { renderer } from "../renderer.ts"
 

@@ -2,7 +2,7 @@ import { AsyncResult } from "effect/reactivity"
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { FieldOption } from "../../core/options.ts"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { sentWith } from "../options.ts"
 import type { Drawn, Field, InputMessage, Renderer } from "../renderer.ts"
 

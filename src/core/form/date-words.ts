@@ -1,11 +1,9 @@
 /** What only a date can have wrong, and the text of a date as `Date` reads it the same everywhere. */
 import { Exit, Predicate, Schema, type SchemaAST as AST, SchemaGetter, SchemaTransformation } from "effect"
 import { type DatePart, dateProblem, DateParts, hasTime, readDate, writeDate } from "../date.ts"
-import { get } from "../path.ts"
 import { hiddenIn, isDate } from "./draft.ts"
 import { HalfDate } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"
-import type { Model } from "./model.ts"
 import type { Kind } from "./read.ts"
 import { say, type Words } from "./words.ts"
 
@@ -49,8 +47,7 @@ export const readDay = (value: unknown, { leaves: [leaf = []] }: Kind): unknown 
 const isParts = Schema.is(DateParts)
 
 /** What to show of a date. What was typed stays while it says the value: `05` isn't rewritten as `5`. */
-export const shownDate = ({ at, draft }: Model, path: string): DateParts => {
-  const [value, typed] = [get(draft, path), at["typed"]?.[path]]
+export const shownDate = (value: unknown, typed: unknown): DateParts => {
   if (isHalfDate(value)) return value.parts
   if (!Predicate.isString(value)) return { day: "", month: "", year: "" }
   return isParts(typed) && writeDate(typed) === value ? typed : readDate(value)

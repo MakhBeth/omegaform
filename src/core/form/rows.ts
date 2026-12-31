@@ -1,7 +1,8 @@
 /** The rows of a list keep their key when others go, and what the form keeps by path moves along with them. */
-import { Array as Arr } from "effect"
-import { contains, get, segments } from "../path.ts"
+import { Array as Arr, type SchemaAST as AST } from "effect"
+import { contains, get, isIndex, segments } from "../path.ts"
 import type { Model } from "./model.ts"
+import { kindAt } from "./read.ts"
 
 /** The keys of the rows in a list, which stay with their row when others go. */
 export interface Keys {
@@ -50,3 +51,22 @@ export const without = (model: Model, list: string, index: number): Model => {
     { keys: keys.filter((_, row) => row !== index), next }
   )
 }
+
+/** The rows around a path, counted from 1: `2.1` for `users.1.phones.0.number`, and nothing outside any list. */
+export const rowNumbers = (ast: AST.AST, draft: unknown, path: string): string => {
+  const keys = segments(path)
+  return keys.flatMap((key, depth) =>
+    isIndex(key) && kindAt(ast, keys.slice(0, depth).join("."), draft)?.list?.rest.length === 1 ? [Number(key) + 1] : []
+  ).join(".")
+}
+
+/** The last row taken out. */
+export interface Removed {
+  readonly draft: unknown
+  readonly count: number
+  readonly row: number
+  readonly left: number
+}
+
+// SAFETY: only the rows write here.
+export const removedIn = ({ at }: Model) => at["removed"]?.[""] as Removed | undefined

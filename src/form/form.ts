@@ -9,6 +9,8 @@ import { start, write } from "../core/form/draft.ts"
 import { begin, changed, indexed, type Model, pathsOf, type Rules, wrongIn } from "../core/form/model.ts"
 import type { Words } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
+import type { Classes } from "./classes.ts"
+import type { Wrap } from "./input.ts"
 import { LeavingKey, type Unsaved } from "./unsaved.ts"
 
 export { changed, indexed, type Model }
@@ -37,6 +39,14 @@ export interface Spec extends Rules {
     readonly report: (model: Model, props: {}, id: (name: string) => string) => Unsaved
     readonly onChange: () => Message
   }
+  /** People land on it after a refused submit, and its entries take them to each field. */
+  readonly summary?: {
+    readonly id: string
+    readonly focus: () => ReadonlyArray<Command.Command<Component.Noop>>
+  }
+  readonly classes?: Classes
+  /** Draws what is around a control in another way. */
+  readonly wrap?: Wrap
   /** What is wrong and shows. */
   readonly found: (model: Model, form: Spec) => ReadonlyArray<Found>
   /** What it says about it, with the words of the input at that path. */
@@ -44,20 +54,24 @@ export interface Spec extends Rules {
   readonly texts?: (key: string, params?: Params, words?: Words) => string | undefined
 }
 
-/** What an input brings for its values, as a `with…` function would add it. */
-export type Brings = (form: Spec) => Spec
+/** What an input or a summary brings along, as a `with…` function would add it. */
+export type Brings = (form: Spec, from: Report) => Spec
 
-/** What an input says about itself to its form. */
+/** What an input or a summary says about itself to its form. */
 export interface Report {
+  /** Empty for a summary. */
   readonly path: string
-  readonly label: string | undefined
+  readonly label?: string | undefined
   readonly id: string
-  readonly brings: Brings | undefined
+  // Compared on every draw, so nothing here may be made anew by one.
+  readonly brings?: Brings | undefined
+  readonly words?: Words | undefined
 }
 
-/** A form with what the inputs on the page bring. */
-const using = (form: Spec, inputs: ReadonlyArray<Report>) =>
-  [...new Set(inputs.map(({ brings }) => brings))].reduce<Spec>((made, brings) => brings?.(made) ?? made, form)
+/** A form with what the parts on the page bring, each once. */
+const using = (form: Spec, parts: ReadonlyArray<Report>) =>
+  [...new Map(parts.map((part) => [part.brings, part]))]
+    .reduce<Spec>((made, [brings, part]) => brings?.(made, part) ?? made, form)
 
 /** A submit is a step too: the one of the form. An enum of `UiSchema` would bring its matching along. */
 export const Message = Schema.TaggedStruct("Asked", {
@@ -70,13 +84,15 @@ export type Message = typeof Message.Type
 export const ask = <V, R>(step: Step<V, R>, value: V): Message => Message.make({ step: step as never, value })
 
 export interface Shared {
+  /** The inputs on the page, and the summary. */
+  readonly parts: ReadonlyArray<Report>
   readonly model: Model
   readonly form: Spec
   readonly found: ReadonlyArray<Found>
 }
 
 /** What the small form gives the parts of other modules. */
-export interface Inside extends Shared {
+export interface Inside extends Omit<Shared, "parts"> {
   readonly page: Pick<Component.PartsHelper<Message, unknown, Html.Elements>, "part" | "id">
 }
 
@@ -138,13 +154,17 @@ const pressed: Step<undefined> = (model, _, form) => ({
   run: [FocusPressed.make().pipe(Command.map(() => ask(form.submit, undefined)))]
 })
 
+/** Leads people to what is wrong. */
+export const toWrong = ({ summary }: Spec) =>
+  summary?.focus() ?? [FocusList.make(), FormFocusInvalid.make({ ref: Root })]
+
 /** The submit of a form that only checks its values. */
-const submitted: Step<undefined> = (model, _, { check }) =>
-  Result.match(check(model.draft), {
+const submitted: Step<undefined> = (model, _, form) =>
+  Result.match(form.check(model.draft), {
     onSuccess: (value): Next => ({ model: { ...model, submitted: true, shown: [], edited: [] }, submitted: { value } }),
     onFailure: (found): Next => ({
       model: { ...model, submitted: true, shown: pathsOf(found) },
-      run: [FocusList.make(), FormFocusInvalid.make({ ref: Root })]
+      run: toWrong(form)
     })
   })
 
@@ -174,7 +194,7 @@ const component = (form: Spec) =>
       schema: FormKey.sharesSchema,
       value: ({ collected, model }): Shared => {
         const used = using(form, collected)
-        return { model, form: used, found: form.found(model, used) }
+        return { parts: collected, model, form, found: form.found(model, used) }
       },
       receives: ["Asked"],
       collects: { schema: Reports }

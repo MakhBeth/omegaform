@@ -2,10 +2,10 @@ import { Schema } from "effect"
 import { type Component, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DateParts, isPendingDate, isPendingTime, pendingDate, pendingTime } from "../core/date.ts"
-import { isPendingNumber, pendingNumber } from "../core/draft.ts"
+import { emptiesToText, isPendingNumber, pendingNumber } from "../core/draft.ts"
 import { type FieldMeta, isLeaf } from "../core/meta.ts"
 import { limitsOf } from "../core/number.ts"
-import { type FieldOption, optionsFor, textsFor } from "../core/options.ts"
+import { type FieldOption, listed, optionsFor, textsFor } from "../core/options.ts"
 import { type Path, segments } from "../core/path.ts"
 import { indexPath } from "../core/state.ts"
 import { controlAttrs, guides, isLocked, type Look, RowsToAdd, withAttrs } from "./field.ts"
@@ -133,6 +133,7 @@ const Control = Html.component({
       pendingDate: unfinishedDate,
       change: (value) => InputMessage.Changed({ value }),
       clear: () => InputMessage.Cleared(),
+      canClear: held !== "" || field.meta === undefined || !emptiesToText(field.meta),
       blur: () => InputMessage.Left(),
       control: (builder) => builder.attrs(attrs),
       attrs,
@@ -228,7 +229,7 @@ const Input = Html.component({
           decrease: form.trans?.("form.decrease", { label }) ?? `Decrease ${label}`
         }
       : undefined
-    const options = optionsFor(field.node, given, field.value, form.trans)
+    const options = optionsFor(listed(field.node), given, field.value, form.trans)
     const drawnAs = kind ?? detect(field.node)
     const dateLabels = drawnAs === "date"
       ? {

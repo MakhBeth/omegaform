@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Select } from "effect/ui/kit"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { isLocked } from "../field.ts"
 import { OptionProps, sentWith } from "../options.ts"
 

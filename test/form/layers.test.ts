@@ -8,8 +8,9 @@ const small = {
   "core/form/check": ["core/form/read"],
   "core/form/model": [],
   "form/unsaved": [],
+  "form/classes": [],
   "form/form": ["core/form/check", "core/form/draft", "core/form/model", "form/unsaved"],
-  "form/input": ["core/form/draft", "core/form/read", "form/form"]
+  "form/input": ["core/form/draft", "core/form/read", "form/classes", "form/form"]
 } satisfies Readonly<Record<string, ReadonlyArray<string>>>
 
 const above = {
@@ -22,12 +23,13 @@ const above = {
   "core/form/walk": ["core/form/draft", "core/form/read"],
   "core/form/issue": ["core/form/read", "core/form/words"],
   "core/form/branch": ["core/form/days", "core/form/draft", "core/form/half", "core/form/read", "core/form/unions"],
+  "core/form/choices": ["core/form/read"],
   "core/form/choice-words": ["core/form/read", "core/form/words"],
   "core/form/number-words": ["core/form/half", "core/form/limits", "core/form/read", "core/form/words"],
   "core/form/date-words": ["core/form/draft", "core/form/half", "core/form/limits", "core/form/words"],
   "core/form/email-words": ["core/form/read", "core/form/words"],
   "core/form/time-words": ["core/form/half", "core/form/words"],
-  "core/form/rows": [],
+  "core/form/rows": ["core/form/read"],
   "core/form/rows-words": ["core/form/words"],
   "core/form/secrets": ["core/form/check", "core/form/read"],
   "core/form/all": [
@@ -53,6 +55,16 @@ const above = {
   "form/branch": ["core/form/branch", "core/form/choice-words", "core/form/read", "form/form", "form/input", "form/unions"],
   "form/unions": ["core/form/unions", "form/form"],
   "form/rows": ["core/form/draft", "core/form/read", "core/form/rows", "core/form/rows-words", "form/form"],
+  "form/summary": ["form/classes"],
+  "form/errors": ["core/form/read", "core/form/rows", "form/classes", "form/form", "form/input", "form/summary"],
+  "form/status": ["core/form/rows", "form/classes", "form/form"],
+  "form/choice": ["core/form/choice-words", "core/form/choices", "core/form/draft", "form/input"],
+  "form/checkbox": ["core/form/choice-words", "form/choice", "form/input"],
+  "form/select": ["form/choice"],
+  "form/radio": ["form/choice"],
+  "form/checkboxes": ["form/choice"],
+  "form/multiple": ["form/choice"],
+  "form/autocomplete": ["form/choice"],
   "form/save": ["form/form"],
   "form/rejected": [],
   "form/write": ["form/form"],

@@ -7,8 +7,8 @@ import type * as Public from "../Input.ts"
 import { callWith, type Draw } from "./input.ts"
 import { type } from "./typed.ts"
 
-const drawNumber: Draw = (h, { ask, blur, control, model, path, text, value, wrap }) => {
-  const typed = model.at["typed"]?.[path]
+const drawNumber: Draw = (h, { ask, blur, control, kept, path, text, value, wrap }) => {
+  const typed = kept["typed"]
   const shown = () => {
     if (isHalfNumber(value)) return value.text
     if (!Predicate.isNumber(value)) return ""

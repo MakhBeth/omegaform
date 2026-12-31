@@ -1,5 +1,5 @@
 import { Predicate } from "effect"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { typing } from "../field.ts"
 import { type Attrs, type Builtins, type Field, renderer } from "../renderer.ts"
 

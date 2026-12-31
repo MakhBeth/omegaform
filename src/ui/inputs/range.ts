@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { formatNumber } from "../../core/number.ts"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { isLocked } from "../field.ts"
 import { renderer } from "../renderer.ts"
 

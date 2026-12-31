@@ -15,7 +15,7 @@ import {
   type UnionNode
 } from "./meta.ts"
 import { parseNumber } from "./number.ts"
-import { optionsFor } from "./options.ts"
+import { listed, optionsFor } from "./options.ts"
 import { around, child, get, segments, set } from "./path.ts"
 import type { Session } from "./session.ts"
 import type { Initial } from "./shape.ts"
@@ -90,7 +90,7 @@ const lines = (text: string) => text.replaceAll("\r\n", "\n")
 
 /** The option with that key. Text that is no option stays, for the schema to refuse. */
 const chosenIn = (leaf: FieldMeta, text: string): unknown =>
-  optionsFor(leaf, undefined, undefined, undefined)?.find(({ key }) => key === text)?.value ?? (text === "" ? undefined : text)
+  optionsFor(listed(leaf), undefined, undefined, undefined)?.find(({ key }) => key === text)?.value ?? (text === "" ? undefined : text)
 
 const fromText = (leaf: FieldMeta, text: string): unknown => {
   // First, since an option may be a space.

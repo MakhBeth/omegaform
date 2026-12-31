@@ -99,23 +99,25 @@ export interface Input<V, O = Options, Out = never> extends HasDefaults<Defaults
 }
 
 /** A `Bound` with options to choose from. */
-export interface BoundChoice<Name extends string, E, O> extends HasDefaults<Defaults<O>>, Pipeable.Pipeable {
+export interface BoundChoice<Name extends string, E, O, V = Choice>
+  extends HasDefaults<Defaults<O>>, Pipeable.Pipeable
+{
   <const P extends Path<E>, const C extends AnyOptions = never>(
-    path: P & Editable<E, P, Choice, C[number]["value"]>,
+    path: P & Editable<E, P, V, C[number]["value"]>,
     options?: O & ChoiceOptions<C>
   ): Drawn<Name>
 }
 
 /** An input that offers options: the ones given, or the ones the schema lists. */
-export interface ChoiceInput<O = Options> extends HasDefaults<Defaults<O>> {
-  <Name extends string, E>(form: Fields<Name, E>, defaults?: Defaults<O>): BoundChoice<Name, E, O>
+export interface ChoiceInput<O = Options, V = Choice> extends HasDefaults<Defaults<O>> {
+  <Name extends string, E>(form: Fields<Name, E>, defaults?: Defaults<O>): BoundChoice<Name, E, O, V>
   <const P extends string, const C extends AnyOptions = never>(
     path: P,
     options?: O & ChoiceOptions<C>
-  ): <Name extends string, E>(form: Fields<Name, E> & With<E, P, Choice, C[number]["value"]>) => Drawn<Name>
+  ): <Name extends string, E>(form: Fields<Name, E> & With<E, P, V, C[number]["value"]>) => Drawn<Name>
   <Name extends string, E, const P extends Path<E>, const C extends AnyOptions = never>(
     form: Fields<Name, E>,
-    path: P & Editable<E, P, Choice, C[number]["value"]>,
+    path: P & Editable<E, P, V, C[number]["value"]>,
     options?: O & ChoiceOptions<C>
   ): Drawn<Name>
 }

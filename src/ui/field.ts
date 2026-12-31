@@ -5,7 +5,7 @@ import { lookup, type Node } from "../core/meta.ts"
 import { get, segments } from "../core/path.ts"
 import { type FormState, rowNumbers } from "../core/state.ts"
 import type { Trans, TransInput } from "../core/trans.ts"
-import type { Classes } from "./classes.ts"
+import type { Classes } from "../form/classes.ts"
 import type { Attrs, Wrapper } from "./renderer.ts"
 
 export interface Texts {

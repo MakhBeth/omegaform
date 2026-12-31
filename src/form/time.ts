@@ -21,18 +21,18 @@ const typeTime: Step<{ readonly path: string; readonly value: unknown; readonly 
 ) =>
   type({ ...model, at: { ...model.at, left: {} } }, edit, form)
 
-const drawTime: Draw = (h, { ask, control, model, options, path, value, wrap }) => {
+const drawTime: Draw = (h, { ask, control, given, kept, path, value, wrap }) => {
   const held = Predicate.isString(value) ? value : ""
-  const text = model.at["typed"]?.[path]
+  const text = kept["typed"]
   // What was typed stays while it says the value: `2` is not rewritten as `02:00`.
   const typed = Predicate.isString(text) && parseTime(text) === held ? text : undefined
-  const isLeft = model.at["left"]?.[path] === true
+  const isLeft = kept["left"] === true
   const read = (text: string) => text.trim() === "" ? undefined : parseTime(text) ?? HalfTime.make({ text })
   return wrap(h.div(
     control(h.input.attrs({ type: "text", "data-omega-form": "input", ...typing }))
       .value(isHalfTime(value) ? value.text : typed ?? held)
       .on("input", ({ value }) => ask(typeTime, { path, typed: value, value: read(value) }))
-      .on("blur", ask(left, { path, isChecked: options.validateOnBlur === true })),
+      .on("blur", ask(left, { path, isChecked: given.validateOnBlur === true })),
     // Always on the page: screen readers announce what changes in an element already there.
     h.span.attrs({ role: "status", "data-omega-form": "time" })
       .children(isLeft && typed !== undefined && typed.trim() !== held ? held : "")

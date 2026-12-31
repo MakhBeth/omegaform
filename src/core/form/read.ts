@@ -65,12 +65,12 @@ export const answerOf = (ast: AST.AST, value: unknown): Result.Result<unknown, S
   }
 }
 
-/** Whether a field needs an answer: nothing isn't one, and neither is an empty text the schema refuses. */
+/** Whether a field needs an answer: nothing isn't one, and neither is an empty text or list the schema refuses. */
 export const isRequired = memoize((declared: AST.AST): boolean => {
-  const { leaves: [leaf = []], nothing, optional } = kindOf(declared)
+  const { leaves: [leaf = []], list, nothing, optional } = kindOf(declared)
   if (optional || nothing.length > 0) return false
-  if (!AST.isString(endOf(leaf))) return true
-  const answer = answerOf(declared, "")
+  if (list === undefined && !AST.isString(endOf(leaf))) return true
+  const answer = answerOf(declared, list ? [] : "")
   return answer !== undefined && Result.isFailure(answer)
 })
 

@@ -47,7 +47,7 @@ import {
   type UnfilledRows,
   withoutUnfilled
 } from "../core/unfilled.ts"
-import { marked, replaceable } from "./classes.ts"
+import { marked, replaceable } from "../form/classes.ts"
 import {
   controlAttrs,
   fieldReaderFor,

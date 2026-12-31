@@ -2,7 +2,7 @@ import { Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { type DatePart, dateProblem, DateParts, readDate, writeDate } from "../../core/date.ts"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { type Attrs, renderer } from "../renderer.ts"
 
 const Edit = UiSchema.TaggedEnum({

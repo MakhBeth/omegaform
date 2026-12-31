@@ -7,7 +7,7 @@ import type { Limits } from "../core/number.ts"
 import type { Choice, ChoiceOption, ChoiceTexts, ChoiceValue, FieldOption } from "../core/options.ts"
 import type { At, Each, Path } from "../core/path.ts"
 import type { Same } from "../core/shape.ts"
-import type { Classes } from "./classes.ts"
+import type { Classes } from "../form/classes.ts"
 
 export const InputMessage = UiSchema.TaggedEnum({
   Changed: { value: Schema.Unknown },
@@ -122,6 +122,8 @@ export interface Field<V> {
   readonly start: number
   readonly change: (value: V) => InputMessage
   readonly clear: () => InputMessage
+  /** `false` when the field holds the very value that `clear` would write. */
+  readonly canClear: boolean
   /** Text that isn't a number or a time yet, such as `-` or `9:`. `value` is `undefined` meanwhile. */
   readonly pendingText: string | undefined
   readonly pendingNumber: [V] extends [number] ? (text: string) => InputMessage : never

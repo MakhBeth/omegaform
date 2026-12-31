@@ -3,7 +3,7 @@ import { type Component, View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { child } from "../core/path.ts"
 import { indexPath, type Row, rowPath, rows } from "../core/state.ts"
-import { type Classes, type Mark, marked, replaceable } from "./classes.ts"
+import { type Classes, type Mark, marked, replaceable } from "../form/classes.ts"
 import type { Shared } from "./field.ts"
 
 type Replaceable<Tag extends string> = ReturnType<typeof replaceable<Tag, never>>

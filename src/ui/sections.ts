@@ -1,6 +1,6 @@
 import type { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import type { Classes } from "./classes.ts"
+import type { Classes } from "../form/classes.ts"
 import type { Shared } from "./field.ts"
 import { markedPartsFor } from "./rows.ts"
 

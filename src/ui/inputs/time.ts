@@ -2,7 +2,7 @@ import { Predicate, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { parseTime } from "../../core/time.ts"
-import { marked } from "../classes.ts"
+import { marked } from "../../form/classes.ts"
 import { typing } from "../field.ts"
 import { renderer } from "../renderer.ts"
 

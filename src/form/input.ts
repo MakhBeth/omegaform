@@ -4,10 +4,11 @@ import type { View as UiView } from "effect/ui"
 import type * as Public from "../Input.ts"
 import { Html } from "effect/ui/html"
 import { get, isIndex, segments } from "../core/path.ts"
-import { ask, type Brings, change, FormKey, indexed, leave, type Message, type Report, type Shared, stop } from "./form.ts"
+import { ask, type Brings, change, FormKey, indexed, leave, type Message, type Model, type Report, type Spec, stop } from "./form.ts"
 import { isDate } from "../core/form/draft.ts"
 import { endOf, isOwn, isRequired, type Kind, kindOf, noteOf, placesAt } from "../core/form/read.ts"
 import type { Words } from "../core/form/words.ts"
+import { type Classes, marked } from "./classes.ts"
 
 type Attrs = Readonly<Record<string, string | undefined>>
 
@@ -20,13 +21,31 @@ export interface Options {
   readonly attrs?: Attrs
 }
 
-export interface Field<V = unknown> extends Pick<Shared, "form" | "model"> {
+/** What the form knows about a field. The field is drawn again only when some of it changes. */
+interface About {
+  readonly form: Spec
   readonly path: string
+  /** What the schema has there. */
   readonly kind: Kind | undefined
-  readonly value: V
+  readonly value: unknown
+  /** What modules keep about this field in the state of the form, by name. */
+  readonly kept: Model["at"][string]
+  /** What its kit reads from the rest of the form. */
+  readonly more: ReadonlyArray<unknown> | undefined
+  readonly busy: boolean
+  /** Of the control. Its label has the same with `-label`, and what it `says` with the name of each. */
+  readonly id: string
   readonly label: string
+  readonly says: Readonly<Record<"hint" | "error" | "tip", string | undefined>>
+  readonly required: boolean
+}
+
+export interface Field<V = unknown> extends Omit<About, "value"> {
+  readonly value: V
   readonly attrs: Attrs
-  readonly options: Options
+  readonly classes: Classes
+  /** The options of this input. */
+  readonly given: Options
   /** `undefined` empties the field. */
   readonly change: (value: V | undefined) => Message
   readonly ask: typeof ask
@@ -37,7 +56,10 @@ export interface Field<V = unknown> extends Pick<Shared, "form" | "model"> {
   /** The control of the field, with everything that ties it to its label, hint and error. */
   readonly control: <B extends { readonly attrs: (attrs: Attrs) => B }>(builder: B) => B
   /** The label, hint, error and tip around it. */
-  readonly wrap: (control: UiView.Content<Message>) => UiView.Content<Message>
+  readonly wrap: (
+    control: UiView.Content<Message>,
+    options?: { readonly labelBeside?: boolean }
+  ) => UiView.Content<Message>
 }
 
 type H = Html.H<Message>
@@ -51,6 +73,8 @@ export interface Kit {
   readonly words?: Words
   /** What its values need of the form, such as a day that exists. */
   readonly brings?: Brings
+  /** What it needs from the rest of the form to draw. */
+  readonly more?: (form: Spec, model: Model, path: string) => ReadonlyArray<unknown>
   /** Where the value of the field at a path is, when it isn't all of it. */
   readonly at?: (path: string) => string
 }
@@ -59,24 +83,99 @@ export interface Kit {
 const readable = (name: string): string =>
   name.replace(/([A-Z])/g, " $1").trim().toLowerCase().replace(/^./, (first) => first.toUpperCase())
 
+export const labelOf = (form: Spec, path: string, kind: Kind | undefined): string => {
+  const names = segments(path).filter((key) => !isIndex(key))
+  return form.texts?.(`general.fields.${names.join(".")}`)
+    ?? noteOf(kind?.steps ?? [], "title")
+    ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
+}
+
 const reserved = ["id", "name", "value"]
+
+/** Puts the label, hint, error and tip around a control. `isBeside` for a checkbox, whose label comes after it. */
+export type Wrap = (h: H, field: Field, control: UiView.Content<Message>, isBeside: boolean) => UiView.Content<Message>
+
+const wrap: Wrap = (h, { classes, form, id, label, required, says }, control, isBeside) => {
+  const line = (name: "hint" | "error" | "tip") =>
+    says[name] === undefined ? null : h.p.attrs({ ...marked(classes, name), id: `${id}-${name}` }).children(says[name])
+  const name = h.label.attrs({ ...marked(classes, "label"), id: `${id}-label`, for: id })
+    .children(label, required || isBeside ? null : ` (${form.texts?.("form.optional") ?? "optional"})`)
+  return h.div.attrs(marked(classes, "field")).children(
+    isBeside ? null : name,
+    line("hint"),
+    isBeside ? h.div.key("control").attrs(marked(classes, "checkbox")).children(control, name) : control,
+    line("error"),
+    line("tip")
+  )
+}
+
+const kitProps = {
+  kit: Schema.declare((_): _ is Kit => true),
+  options: Schema.declare((_): _ is Options => true)
+}
 
 const Control = Html.component({
   name: "OmegaFormControl",
-  props: Schema.Struct({
-    path: Schema.String,
-    kit: Schema.declare((_): _ is Kit => true),
-    options: Schema.declare((_): _ is Options => true)
-  }),
+  props: Schema.Struct({ ...kitProps, about: Schema.declare((_): _ is About => true) }),
   model: Schema.Null,
-  message: Schema.declare((_): _ is Message => true),
-  reads: {
-    form: { provider: FormKey, report: (_model, { kit, options, path }, id): Report => ({ path, label: options.label, id: id("control"), brings: kit.brings }) }
-  }
+  message: Schema.declare((_): _ is Message => true)
 }).make({
   init: () => null,
   // SAFETY: a control only asks, it never submits.
   update: ($, message) => $.send(FormKey, message as never),
+  view: (h) => {
+    const { about, kit, options } = h.props
+    const { busy, form, id, path, required, says } = about
+    const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
+    const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(
+      own.filter(([name]) => !reserved.includes(name))
+    )
+    const attrs = {
+      id,
+      name: path,
+      disabled: busy ? "" : undefined,
+      "aria-required": required ? "true" : undefined,
+      "aria-invalid": says.error ? "true" : undefined,
+      "aria-describedby": Object.entries(says)
+        .flatMap(([name, text]) => text ? [`${id}-${name}`] : []).concat(more ?? []).join(" ") || undefined,
+      ...given
+    }
+    const field: Field = {
+      ...about,
+      classes: form.classes ?? {},
+      given: options,
+      attrs,
+      change: (value) => ask(change, { path, value }),
+      ask,
+      text: (key) => form.texts?.(key, undefined, kit.words),
+      blur: () => options.validateOnBlur === true ? ask(leave, path) : undefined,
+      control: (builder) => builder.attrs(attrs),
+      wrap: (control, { labelBeside = false } = {}) => (form.wrap ?? wrap)(h, field, control, labelBeside)
+    }
+    return kit.draw(h, field)
+  }
+})
+
+const Input = Html.component({
+  name: "OmegaFormInput",
+  props: Schema.Struct({ ...kitProps, path: Schema.String }),
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: {
+    form: {
+      provider: FormKey,
+      report: (_model, { kit, options, path }, id): Report => ({
+        path,
+        label: options.label,
+        id: id("control"),
+        brings: kit.brings,
+        words: kit.words
+      })
+    }
+  }
+}).make({
+  init: () => null,
+  update: ($) => $.model,
   view: (h) => {
     const { kit, options } = h.props
     const path = indexed(h.props.path)
@@ -86,61 +185,32 @@ const Control = Html.component({
     if (form.open === undefined && kind?.leaves.flat().some((step) => isOwn(step, "Redacted")) === true) {
       stop(form, `"${path}" is a secret. Add Form.withSecrets`)
     }
-    const names = segments(path).filter((key) => !isIndex(key))
-    const required = options.required ?? (place !== undefined && isRequired(place))
-    const label = options.label
-      ?? form.texts?.(`general.fields.${names.join(".")}`)
-      ?? noteOf(kind?.steps ?? [], "title")
-      ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
     const issue = found.find((one) => one.path === path)
-    const id = h.id("control")
-    const own = Object.entries(options.attrs ?? {}).map(([name, value]) => [name.toLowerCase(), value] as const)
-    const { "aria-describedby": more, ...given }: Attrs = Object.fromEntries(
-      own.filter(([name]) => !reserved.includes(name))
-    )
-    const describing: Array<string> = []
-    const part = (name: string, text: string | undefined) => {
-      if (text === undefined) return null
-      if (text !== "") describing.push(`${id}-${name}`)
-      return h.p.attrs({ id: `${id}-${name}`, "data-omega-form": name }).children(text)
-    }
-    const hint = part("hint", options.hint)
-    // Always on the page: screen readers announce what changes in an element already there.
-    const error = part("error", issue === undefined ? "" : form.say?.(issue, model, form, kit.words))
-    const tip = part("tip", options.tip)
-    if (more !== undefined) describing.push(more)
-    const attrs = {
-      id,
-      name: path,
-      disabled: model.busy ? "" : undefined,
-      "aria-required": required ? "true" : undefined,
-      "aria-invalid": issue === undefined ? undefined : "true",
-      "aria-describedby": describing.join(" ") || undefined,
-      ...given
-    }
-    return kit.draw(h, {
-      form,
-      model,
-      path,
-      kind,
-      label,
-      options,
-      value: get(model.draft, path),
-      attrs,
-      change: (value) => ask(change, { path, value }),
-      ask,
-      text: (key) => form.texts?.(key, undefined, kit.words),
-      blur: () => options.validateOnBlur === true ? ask(leave, path) : undefined,
-      control: (builder) => builder.attrs(attrs),
-      wrap: (control) =>
-        h.div.attr("data-omega-form", "field").children(
-          h.label.attrs({ id: `${id}-title`, for: id, "data-omega-form": "label" })
-            .children(label, required ? null : ` (${form.texts?.("form.optional") ?? "optional"})`),
-          hint,
-          h.div.key("control").children(control),
-          error,
-          tip
-        )
+    return Control(h, {
+      props: {
+        kit,
+        options,
+        about: {
+          form,
+          path,
+          kind,
+          value: get(model.draft, path),
+          kept: Object.fromEntries(
+            Object.entries(model.at).flatMap(([name, held]) => path in held ? [[name, held[path]]] : [])
+          ),
+          more: kit.more?.(form, model, path),
+          busy: model.busy,
+          id: h.id("control"),
+          label: options.label ?? labelOf(form, path, kind),
+          // The error is always on the page: screen readers announce what changes in an element already there.
+          says: {
+            hint: options.hint,
+            error: issue ? form.say?.(issue, model, form, kit.words) : "",
+            tip: options.tip
+          },
+          required: options.required ?? (place !== undefined && isRequired(place))
+        }
+      }
     })
   }
 })
@@ -160,7 +230,7 @@ export const callWith = (kit: Kit, args: ReadonlyArray<unknown>): never => {
   const drawn = (field: string, options: Options = {}) => {
     const path = kit.at?.(field) ?? field
     // SAFETY: the elements are the ones of any view.
-    return Control(Html.tags as never, {
+    return Input(Html.tags as never, {
       // The key of a row stays when its index changes, and so do the elements.
       key: path.replace(/\d+#/g, "#"),
       props: { path, kit, options }

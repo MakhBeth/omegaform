@@ -1,10 +1,9 @@
 /** Saving. The form is busy until the command answers, and what the server refuses shows on its field. */
 import { Effect, Option, Schema } from "effect"
 import { Command, Component, Renderer } from "effect/ui"
-import { FormFocusInvalid } from "effect/ui/kit"
 import { contains } from "../core/path.ts"
 import type { Found } from "../core/form/check.ts"
-import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton } from "./form.ts"
+import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
 
 interface Rejection {
   readonly path: string
@@ -31,7 +30,7 @@ const isSent = ({ at }: Model) => at["saving"] !== undefined
 /** Moves the focus when the page lost it, or when `isDue`. */
 const moveFocus = (
   isDue: (form: HTMLFormElement, active: Element | null, button: HTMLButtonElement) => boolean,
-  move: (button: HTMLButtonElement) => Effect.Effect<unknown, never, Renderer.Refs>
+  move: (button: HTMLButtonElement) => Effect.Effect<Message | Component.Noop>
 ) =>
   Effect.gen(function*() {
     const refs = yield* Renderer.Refs
@@ -41,7 +40,7 @@ const moveFocus = (
       const { activeElement, body } = button.ownerDocument
       // SAFETY: the button is on the page, so its root is the document or a shadow root.
       const { activeElement: active } = button.getRootNode() as Document | ShadowRoot
-      if (activeElement === null || activeElement === body || isDue(form, active, button)) yield* move(button)
+      if (activeElement === null || activeElement === body || isDue(form, active, button)) return yield* move(button)
     }
     return Component.noop
   })
@@ -49,11 +48,18 @@ const moveFocus = (
 const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   moveFocus(
     (form, active) => active !== null && active.matches(":disabled") && Node.prototype.contains.call(form, active),
-    (button) => Effect.sync(() => button.focus())
+    (button) =>
+      Effect.sync(() => {
+        button.focus()
+        return Component.noop
+      })
   ))
 
+const showing: Step<undefined, Renderer.Refs> = (model, _, form) => ({ model, run: toWrong(form) })
+
+/** Unless people moved on while it saved. */
 const FocusRefused = Command.make("OmegaForm.focusRefused", {}, () =>
-  moveFocus((_, active, button) => active === button, () => FormFocusInvalid.make({ ref: Root }).effect))
+  moveFocus((_, active, button) => active === button, () => Effect.succeed(ask(showing, undefined))))
 
 const answered: Step<unknown> = (model, result) => ({
   model: { ...keeping(model, false, {}), baseline: isSent(model) ? model.at["saving"]?.["sent"] : model.baseline },

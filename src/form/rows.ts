@@ -1,14 +1,14 @@
 /** Lists people add rows to and take rows from. */
 import { Effect, Option, Predicate, Schema } from "effect"
 import { Command, Component, Renderer, View } from "effect/ui"
-import { keep, keysOf, without } from "../core/form/rows.ts"
+import { keep, keysOf, removedIn, without } from "../core/form/rows.ts"
 import { child, parentOf, remove, segments, set } from "../core/path.ts"
 import type { Path } from "../core/path.ts"
 import type { Listed } from "../core/shape.ts"
 import type { Fields } from "../Form.ts"
 import type { ListParts, RowPart } from "../ui/rows.ts"
 import { fresh, write } from "../core/form/draft.ts"
-import { ask, changed, indexed, type Inside, type Message, Root, type Step } from "./form.ts"
+import { ask, changed, indexed, type Inside, type Message, type Model, Root, type Step } from "./form.ts"
 import { kindAt, rowIn } from "../core/form/read.ts"
 import { rowsWords } from "../core/form/rows-words.ts"
 
@@ -48,6 +48,12 @@ const add: Step<string, Renderer.Refs> = (model, list, form) => {
   }
 }
 
+/** `Status` says it until the values change again. The number of the row tells two in a row apart. */
+const announced = (model: Model, { left, row }: { readonly left: number; readonly row: number }): Model => ({
+  ...model,
+  at: { ...model.at, removed: { "": { draft: model.draft, count: (removedIn(model)?.count ?? 0) + 1, left, row } } }
+})
+
 const takeOut: Step<string, Renderer.Refs> = (model, path, form) => {
   const [list, index] = [parentOf(path), Number(segments(path).at(-1))]
   const kind = kindAt(form.ast, list, model.draft)
@@ -57,7 +63,7 @@ const takeOut: Step<string, Renderer.Refs> = (model, path, form) => {
   const isEmptied = left === 0 && (kind?.optional === true || (kind?.nothing.length ?? 0) > 0)
   const draft = isEmptied ? write(form.ast, model.draft, list, undefined, form.choose) : remove(model.draft, path)
   return {
-    model: changed(form, moved, draft, list),
+    model: announced(changed(form, moved, draft, list), { row: index + 1, left }),
     // The row that takes its place, or the one before, or the button that adds one.
     run: [left === 0
       ? FocusRow.make({ path: list, mark: "row-add", inside: false })
@@ -112,6 +118,7 @@ const partsOf = ({ form, found, model, page }: Inside, given: string): ListParts
     error: View.wrapPart(error, <B extends View.PartTarget<string>>(element: B): ReturnType<B["attr"]> | null =>
       issue === undefined ? null : error(element)),
     add: button("row-add", ask(add, list), {
+      id: form.summary && `${form.summary.id}-${list}`,
       "data-path": list,
       "data-invalid": issue === undefined ? undefined : "",
       "aria-describedby": issue === undefined ? undefined : errorId

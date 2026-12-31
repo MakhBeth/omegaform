@@ -36,7 +36,8 @@ export interface ChoiceTexts {
 export const isValue = (value: unknown): value is ChoiceValue & Choice =>
   Predicate.isString(value) || Predicate.isNumber(value) || Predicate.isBoolean(value) || Predicate.isBigInt(value)
 
-const listed = (node: Node | undefined): ReadonlyArray<unknown> | undefined => {
+/** What a node lists, itself or in its rows. */
+export const listed = (node: Node | undefined): ReadonlyArray<unknown> | undefined => {
   if (node?.type === "select") return node.options
   if (node?.type === "boolean") return [true, false]
   return node?.type === "array" && node.rest !== undefined ? listed(node.rest) : undefined
@@ -48,7 +49,7 @@ const freeKey = (taken: ReadonlySet<string>, key: string): string =>
 
 /** `undefined` for a field nobody chooses from. */
 export const optionsFor = (
-  node: Node | undefined,
+  declared: ReadonlyArray<unknown> | undefined,
   given: ReadonlyArray<ChoiceOption<unknown>> | undefined,
   held: unknown,
   trans: Trans | undefined
@@ -58,7 +59,6 @@ export const optionsFor = (
     if (value === false) return trans?.("form.no") ?? "No"
     return value === "" ? trans?.("form.empty") ?? "Empty" : String(value)
   }
-  const declared = listed(node)
   const offered = given ?? declared?.map((value) => ({ value, label: labelOf(value) }))
   if (offered === undefined) return undefined
   const known = new Set(offered.map(({ value }) => value))

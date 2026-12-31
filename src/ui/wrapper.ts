@@ -1,4 +1,4 @@
-import { type Classes, marked } from "./classes.ts"
+import { type Classes, marked } from "../form/classes.ts"
 import type { Wrapper } from "./renderer.ts"
 
 export const wrapperWith = (classes: Classes): Wrapper => (
