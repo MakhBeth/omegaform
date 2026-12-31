@@ -6,7 +6,7 @@ import type { Said } from "../core/form/words.ts"
 import type { Params } from "../core/trans.ts"
 import type { Found } from "../core/form/check.ts"
 import { ask, fromSpec, type Message, type Model, Root, type Spec, type Step, SubmitButton, toWrong } from "./form.ts"
-import { endLock, Unlock } from "./lock.ts"
+import { Unlock } from "./lock.ts"
 import { leavingFirst } from "./press.ts"
 import type { Saved, SaveWith, ValueOf } from "./types.ts"
 
@@ -81,11 +81,10 @@ export const answered: Step<unknown> = (model, result) => ({
 
 const failed: Step<Refusal> = (model, { errors, lockedUntil }) => {
   const run = [FocusRefused.make()]
-  if (!isSent(model)) return { model: keeping(model, false, {}), run }
-  const refused = Object.fromEntries(Map.groupBy(errors, ({ path }) => path))
+  const kept = isSent(model) ? { refused: Object.fromEntries(Map.groupBy(errors, ({ path }) => path)) } : {}
   return lockedUntil === undefined
-    ? { model: keeping(model, false, { refused }), run }
-    : { model: keeping(model, "locked", { refused }), run: [...run, Unlock(lockedUntil).make()] }
+    ? { model: keeping(model, false, kept), run }
+    : { model: keeping(model, "locked", kept), run: [...run, Unlock(lockedUntil).make()] }
 }
 
 type Save = (value: never) => Command.Unmatched<unknown, Refusal, never, "Effect">
@@ -108,7 +107,6 @@ export const withSave: {
   // SAFETY: only what a submit does changes.
   return fromSpec(leavingFirst({
     ...form,
-    onStart: [endLock],
     submit: (model, _, spec) => {
       if (model.busy) return { model }
       const { submitted, ...rest } = form.submit(model, undefined, spec)

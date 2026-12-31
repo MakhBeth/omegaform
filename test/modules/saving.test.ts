@@ -112,7 +112,7 @@ layer(Layer.mergeAll(TestHost.layer(), SaveNote.layer), { buildPerTest: true })(
     }))
 
   for (const [title, NoteForm] of [["", saving], [" that follows its initial", winning["in a pipe"]]] as const) {
-    it.effect(`can lock a form${title} until an effect is done, or until a reset`, () =>
+    it.effect(`can lock a form${title} until an effect is done, also after a reset`, () =>
       Effect.gen(function*() {
         const refuse = (lockedUntil: Effect.Effect<void>) =>
           Deferred.fail(answer, new Form.Rejected({ errors: [{ path: "text", message: "Taken" }], lockedUntil }))
@@ -133,8 +133,29 @@ layer(Layer.mergeAll(TestHost.layer(), SaveNote.layer), { buildPerTest: true })(
         yield* refuse(Effect.never)
         yield* play.expect(text).toBeDisabled()
         yield* play.click(button("Reset"))
-        yield* play.expect(text).toHaveAttribute("disabled", false)
         yield* play.expect(text).toHaveValue("one")
+        yield* play.expect(output).toHaveText("1 false true false")
+        yield* play.expect(text).toBeDisabled()
+      }))
+
+    it.effect(`can lock a form${title} that was reset while it saved, without the errors`, () =>
+      Effect.gen(function*() {
+        const play = yield* open(NoteForm)
+        const gate = Deferred.makeUnsafe<void>()
+        yield* play.type(text, "mine")
+        yield* play.click(button("Save"))
+        yield* play.click(button("Reset"))
+        yield* Deferred.fail(
+          answer,
+          new Form.Rejected({ errors: [{ path: "text", message: "Taken" }], lockedUntil: Deferred.await(gate) })
+        )
+        yield* play.expect(output).toHaveText("1 false true false")
+        yield* play.expect(text).toBeDisabled()
+        yield* play.expect(text).toHaveValue("one")
+        yield* play.expect(text).toHaveAttribute("aria-invalid", false)
+        yield* Deferred.succeed(gate, undefined)
+        yield* play.expect(output).toHaveText("1 false false false")
+        yield* play.expect(text).toHaveAttribute("disabled", false)
       }))
   }
 })

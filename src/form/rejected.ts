@@ -29,8 +29,8 @@ const Until = Schema.declare((value): value is Effect.Effect<void> => Effect.isE
  * ```
  *
  * `lockedUntil` locks the form until that effect is done, for example while people have to wait before they try again:
- * the fields, the buttons of the rows and the submit button. What people wrote stays. A reset ends the lock, and so
- * does taking the form off the page. No server can send an effect: add it in the command that saves.
+ * the fields, the buttons of the rows and the submit button. What people wrote stays. The lock isn't about what is in
+ * the form, so a reset leaves it on. No server can send an effect: add it in the command that saves.
  */
 export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()("OmegaForm.Rejected", {
   errors: Errors,

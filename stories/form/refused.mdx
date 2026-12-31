@@ -59,7 +59,7 @@ new OmegaForm.Rejected({
 
 - The fields and the buttons for rows are disabled. The submit button gets `aria-disabled` and ignores presses, so it can keep the focus. What people wrote stays, and so do the errors.
 - The view gets `locked`, and so does a renderer of your own, as `f.locked`. `saving` is `false`.
-- `reset` and `clear` still work. They end the lock and stop the effect. Taking the form off the page also stops it.
+- `reset` and `clear` still work, but the form stays locked: the server still refuses. The same goes when people reset while the form saves. Taking the form off the page stops the effect.
 - Say in the error why people have to wait: nothing else on the page does.
 - An effect can't come from a server. The server sends how long to wait, and your save command makes the effect.
 

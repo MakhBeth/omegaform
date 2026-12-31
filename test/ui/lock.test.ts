@@ -15,12 +15,14 @@ const Team = Schema.Struct({
 /** Each save is refused with the next of these. */
 let refusals: ReadonlyArray<OmegaForm.Rejected> = []
 let saves = 0
+/** What the server waits for before it answers. */
+let answers: Effect.Effect<void> = Effect.void
 
 class SaveTeam extends Command.Service<SaveTeam>()("SaveTeam", { error: OmegaForm.Rejected }) {
   static readonly layer = Layer.fresh(this.toLayer(() =>
     Effect.suspend(() => {
       const refusal = refusals[saves++]
-      return refusal === undefined ? Effect.void : Effect.fail(refusal)
+      return Effect.andThen(answers, refusal === undefined ? Effect.void : Effect.fail(refusal))
     })
   ))
 }
@@ -90,15 +92,18 @@ const lock = () => {
   }
 }
 
-const open = (...next: ReadonlyArray<OmegaForm.Rejected>) =>
+const openWith = (answer: Effect.Effect<void>, ...next: ReadonlyArray<OmegaForm.Rejected>) =>
   Effect.gen(function*() {
     refusals = next
     saves = 0
+    answers = answer
     const play = yield* HtmlPlay.make(Page, {})
     yield* play.type(name, "mine")
     yield* play.click(save)
     return play
   })
+
+const open = (...next: ReadonlyArray<OmegaForm.Rejected>) => openWith(Effect.void, ...next)
 
 layer(Layer.mergeAll(TestHost.layer(), SaveTeam.layer), { buildPerTest: true })("a refusal with lockedUntil", (it) => {
   it.effect("locks the fields and the buttons until its effect is done, and keeps what people wrote", () =>
@@ -128,26 +133,51 @@ layer(Layer.mergeAll(TestHost.layer(), SaveTeam.layer), { buildPerTest: true })(
     }))
 
   for (const [label, value] of [["Reset", "one"], ["Clear", ""]] as const) {
-    it.effect(`ends with a ${label.toLowerCase()}, and its effect stops`, () =>
+    it.effect(`stays after a ${label.toLowerCase()}`, () =>
       Effect.gen(function*() {
-        const { dropped, refusal } = lock()
+        const { end, isDropped, refusal } = lock()
         const play = yield* open(refusal)
         yield* play.click(button(label))
+        yield* play.expect(name).toHaveValue(value)
+        yield* play.expect(output).toHaveText("locked true, saving false")
+        yield* play.expect(name).toBeDisabled()
+        yield* play.click(save)
+        assert.strictEqual(saves, 1)
+        assert.isFalse(yield* isDropped)
+        yield* end
         yield* play.expect(output).toHaveText("locked false, saving false")
         yield* play.expect(name).toHaveAttribute("disabled", false)
-        yield* play.expect(name).toHaveValue(value)
-        yield* dropped
       }))
   }
 
-  it.effect("gives way to the lock of the next refusal", () =>
+  for (const [label, value] of [["Reset", "one"], ["Clear", ""]] as const) {
+    it.effect(`comes with a refusal after a ${label.toLowerCase()} too, without the errors`, () =>
+      Effect.gen(function*() {
+        const { end, refusal } = lock()
+        const late = Deferred.makeUnsafe<void>()
+        const play = yield* openWith(Deferred.await(late), refusal)
+        yield* play.expect(output).toHaveText("locked false, saving true")
+        yield* play.click(button(label))
+        yield* Deferred.succeed(late, undefined)
+        yield* play.expect(output).toHaveText("locked true, saving false")
+        yield* play.expect(name).toBeDisabled()
+        yield* play.expect(name).toHaveValue(value)
+        yield* play.expect(Locator.text("Too many tries")).toHaveCount(0)
+        yield* play.click(save)
+        assert.strictEqual(saves, 1)
+        yield* end
+        yield* play.expect(output).toHaveText("locked false, saving false")
+        yield* play.expect(name).toHaveAttribute("disabled", false)
+      }))
+  }
+
+  it.effect("comes again with the next refusal", () =>
     Effect.gen(function*() {
       const [first, second] = [lock(), lock()]
       const play = yield* open(first.refusal, second.refusal)
-      yield* play.click(button("Reset"))
-      yield* play.click(save)
-      yield* play.expect(output).toHaveText("locked true, saving false")
       yield* first.end
+      yield* play.expect(output).toHaveText("locked false, saving false")
+      yield* play.click(save)
       yield* play.expect(output).toHaveText("locked true, saving false")
       assert.isFalse(yield* second.isDropped)
       yield* second.end

@@ -1,6 +1,6 @@
 import { Equal, Schema } from "effect"
 import { ask, fromSpec, type Spec, type Step } from "./form.ts"
-import { restart } from "./reset.ts"
+import { toStart } from "./reset.ts"
 import type { LeavingProps, WithProps } from "./types.ts"
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
 const asks = ({ askBeforeLeaving = true }: Props) => askBeforeLeaving
 
 const discard: Step<undefined> = (model, _, form, props = {}) =>
-  asks(props) ? restart(model, undefined, form) : { model }
+  asks(props) ? toStart(model, undefined, form) : { model }
 
 /** For a form inside a `Leaving`: it asks before people lose what they changed. */
 export const withQuestion = <F extends { readonly form: Spec }>(

@@ -135,7 +135,7 @@ const following = (follow: true | Follow, { answerWins = false }: Options): Spec
       if (before.newer === undefined || step === toEmpty) return next
       // From the newest `initial` when one is waiting, with nothing kept.
       const { rows = {}, starts = {} } = model.at
-      return { ...next, model: startFrom(form, { ...model, busy: next.model.busy, at: { starts, rows } }, props) }
+      return { ...next, model: startFrom(form, { ...model, at: { starts, rows } }, props) }
     }
     // The command of the lock isn't one that moves the focus.
     if (model.busy === "locked" && next.model.busy === false) {
