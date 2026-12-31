@@ -259,8 +259,8 @@ export const entries = {
     )
   },
   "small: all so far, saved": {
-    uses: ["number", "dates", "select", "rows", "save"],
-    limit: [15640, 26110],
+    uses: ["number", "dates", "choices", "rows", "save"],
+    limit: [15690, 26130],
     code: small(
       `${text}, number(form, "age"), date(form, "email"), branch(form, "message"),
         range(form, "age"), Texts.textarea(form, "message"), Field.make(form, "name").input(h.input),

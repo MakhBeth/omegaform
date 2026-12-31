@@ -5,7 +5,7 @@ import { emptied } from "../core/form/draft.ts"
 import { isRequired, kindAt, placesAt, tagsOf } from "../core/form/read.ts"
 import { rekeyed } from "../core/form/rows.ts"
 import { child, contains, get, parentOf, segments } from "../core/path.ts"
-import { selectInput } from "../ui/inputs/select.ts"
+import { radioInput } from "../ui/inputs/radio.ts"
 import { choosing, type Offered, offered } from "./choice.ts"
 import { ask, changed, leave, type Model, type Spec, within } from "./form.ts"
 import { callWith, type Draw, type Field, type Kit } from "./input.ts"
@@ -54,7 +54,7 @@ export const branching = ({ path, target }: Field): Partial<Pick<Field, "blur" |
     ? { change: (value) => ask(toBranch, { path: target, value }), blur: () => ask(leaveBranch, { path: target }) }
     : {}
 
-const draw = /* @__PURE__ */ choosing(selectInput)
+const draw = /* @__PURE__ */ choosing(radioInput)
 
 const drawBranch: Draw = (h, field) => draw(h, { ...field, ...branching(field) })
 
@@ -67,6 +67,6 @@ const branchKit: Kit = {
   at: (path) => child(path, "_tag")
 }
 
-/** The choice between the branches of a union: `branch(form, "pet")`. */
+/** The choice between the branches of a union, as radio buttons: `branch(form, "pet")`. */
 /* @__NO_SIDE_EFFECTS__ */
 export const branch = (...args: ReadonlyArray<unknown>) => callWith(branchKit, args)

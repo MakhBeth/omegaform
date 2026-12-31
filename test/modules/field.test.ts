@@ -61,7 +61,7 @@ layer(TestHost.layer(), { buildPerTest: true })("Field", (it) => {
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.expect(HtmlLocator.role("note")).toHaveCount(1)
-      yield* play.change(HtmlLocator.role("combobox", { name: "Pet (optional)" }), "Dog")
+      yield* play.click(HtmlLocator.role("radio", { name: "Dog" }))
       yield* play.expect(textbox("Breed")).toHaveCount(1)
       yield* play.expect(textbox("Lives")).toHaveCount(0)
     }))

@@ -25,7 +25,7 @@ export class SaveSupplier extends Command.Service<SaveSupplier>()("SaveSupplier"
 }) {
   // It stands in for your server.
   static readonly layer = this.toLayer(({ supplier }) =>
-    Effect.succeed(`${supplier.name}, ${supplier.contacts.length} contacts`).pipe(Effect.delay("1 second"))
+    Effect.succeed(`${supplier.name}, ${supplier.score} stars, contacts: ${supplier.contacts.length}`).pipe(Effect.delay("1 second"))
   )
 }
 

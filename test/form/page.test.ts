@@ -108,7 +108,7 @@ layer(TestHost.layer(), { buildPerTest: true })("a small form with a few modules
   it.effect("starts another branch, and keeps what people wrote", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(pageWith("Ada"), {})
-      yield* play.change(HtmlLocator.role("combobox", { name: "By" }), "Phone")
+      yield* play.click(HtmlLocator.role("radio", { name: "Phone" }))
       yield* play.expect(Locator.attr("data-values", "now")).toHaveText(
         JSON.stringify({ name: "Ada", age: 36, by: { _tag: "Phone", note: "hi", email: "a@b.c", phone: "" } })
       )
