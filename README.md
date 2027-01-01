@@ -49,7 +49,7 @@ For the full component, see [stories/intro/invite.ts](stories/intro/invite.ts).
 
 OmegaForm brings the full Effect model into your forms, and `effect` is its only runtime dependency. The schema is the single source of truth. Paths and decoded values are type-safe from end to end. Errors are typed, and you save with Effect commands. "If you can express it in a Schema, it can become a form" is the dream.
 
-The [core](src/core/index.ts) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
+The [core](src/core) derives field metadata from an Effect schema. It keeps a draft of what people enter. It then decodes that draft into a typed value or a list of errors.
 
 - **Efficient by design.** You don't have to wire up a form again on every screen. The API is intentionally small: bind fields by path or use `AutoGen`, and let the library handle the rest. People have less boilerplate to read and maintain. Coding agents generate far fewer tokens and lines of code (see the [benchmark](#ai-agent-and-code-benchmark)).
 - **Predictable, tested UX and accessibility.** OmegaForm includes established UX patterns for forms: visible labels, ARIA attributes, focus management, validation on submit, error summaries and saving states. Browser tests verify them. AI output varies from one run to the next, so you don't have to rely on it for subtle details of interaction and accessibility. Every form behaves the same way.
@@ -87,6 +87,37 @@ SignupForm.Form(h, {
     )
 })
 ```
+
+### Only what a page needs
+
+`OmegaForm` has everything in one object, which adds about 40 kB to a page. You can also write the form with small modules, like those of Effect itself. A page then loads only what it names, and a form with one text field adds about 6 kB:
+
+```ts
+import * as Feedback from "@omega-effect/form/Feedback"
+import * as Form from "@omega-effect/form/Form"
+import * as Input from "@omega-effect/form/Input"
+import * as Messages from "@omega-effect/form/Messages"
+
+const SignupForm = Form.make("SignupForm", Signup).pipe(Form.withMessages(Messages.english))
+
+// Inside an Effect UI component view:
+SignupForm(h, {
+  props: { initial: { name: "Ada" } },
+  onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+  view: ({ root, submit }) =>
+    root(h.form).children(
+      Input.text(SignupForm, "name"),
+      Input.email(SignupForm, "email"),
+      Input.text(SignupForm, "nickname"),
+      Feedback.errors(SignupForm),
+      submit(h.button).children("Sign up")
+    )
+})
+```
+
+`OmegaForm` is made of these modules, so a form acts the same in both ways. See [Modules](https://makhbeth.github.io/omegaform/?path=/docs/omegaform-modules-overview--docs) for all of them, and for a small and a large form written in both ways.
+
+### Several forms
 
 `make` creates one form. When several forms share translations, classes or custom inputs, set them once with `init`, then call `make` on the result:
 

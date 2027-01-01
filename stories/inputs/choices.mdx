@@ -53,6 +53,22 @@ visa: Schema.Literals([true, false])
 - If people type a whole option and leave the autocomplete, the field picks that option. If they type any other text, the field discards it and shows its current value
 - In an autocomplete with several values, Backspace in the empty input removes the last value
 
+## With the modules
+
+Each input has its own function, and a page loads only the ones that it uses:
+
+```ts
+Input.radio(form, "plan")
+Input.checkboxes(form, "days")
+Input.checkbox(form, "news")
+Input.select(form, "plan")
+Input.autocomplete(form, "country", { options: [{ value: "IT", label: "Italy" }, { value: "DE", label: "Germany" }] })
+Input.multiple(form, "days")
+Input.autocompleteMultiple(form, "days")
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={InputsStories.Choices} />

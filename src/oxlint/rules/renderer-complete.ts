@@ -1,5 +1,6 @@
 import type { Rule } from "@oxlint/plugins"
-import { calledName, isFunction } from "../ast.ts"
+import { isFunction } from "../ast.ts"
+import { isRenderer } from "../modules.ts"
 import { inBackticks, namesUsed } from "../uses.ts"
 
 const drawnByWrap = ["label", "id", "hintId", "errorId", "tipId"]
@@ -15,7 +16,7 @@ export const rendererComplete: Rule = {
   create: ({ report }) => ({
     CallExpression: (call) => {
       const [render] = call.arguments
-      const used = calledName(call) === "renderer" && isFunction(render) ? namesUsed(render, 1) : undefined
+      const used = isFunction(render) && isRenderer(call) ? namesUsed(render, 1) : undefined
       if (render === undefined || used === undefined) return
       const missing = [
         ...used.has("control") || used.has("attrs") ? [] : ["control"],

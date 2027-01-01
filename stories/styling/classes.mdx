@@ -265,6 +265,19 @@ In plain CSS:
 }
 ```
 
+## With the modules
+
+```ts
+const SignupForm = Form.make("SignupForm", Signup).pipe(
+  Form.withMessages(Messages.english),
+  Form.withClasses({ label: "font-medium", input: "rounded-md border" })
+)
+```
+
+The keys are the same. If you call `Form.withClasses` again, the later classes win, key by key. In this way, a group of forms can change only what differs.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={StylingStories.Classes} />

@@ -1,13 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
-import { describe as describeSchema, lookup, type Node } from "../../src/core/meta.ts"
-import { type Block, leavesOut, outline, type OutlineOptions, type Selection } from "../../src/core/outline.ts"
-import { init } from "../../src/core/state.ts"
-
-const drawable = (node: Node): boolean =>
-  node.type === "array"
-    ? node.rest?.type === "select"
-    : ["string", "number", "boolean", "select"].includes(node.type) || (node.type === "date" && node.encoded !== "Date")
+import { start } from "../../src/core/form/draft.ts"
+import { begin } from "../../src/core/form/model.ts"
+import { type Block, leavesOut, outline, type Selection } from "../../src/core/form/outline.ts"
+import { placesAt } from "../../src/core/form/read.ts"
+import { segments } from "../../src/core/path.ts"
+import { isDrawable } from "../../src/form/any.ts"
 
 const brief = (blocks: ReadonlyArray<Block>): string =>
   blocks.map((block) => {
@@ -31,14 +29,41 @@ const brief = (blocks: ReadonlyArray<Block>): string =>
     }
   }).join(" ")
 
-interface Options extends Omit<Partial<OutlineOptions>, "drawn"> {
+export interface Options extends Selection {
+  readonly order?: ReadonlyArray<string>
   readonly initial?: unknown
   readonly drawn?: ReadonlyArray<string>
 }
 
-const blocksOf = (schema: Schema.Top, { drawn = [], initial, ...options }: Options = {}) => {
-  const root = describeSchema(schema)
-  return outline(root, init(root, initial), { drawable, ...options, drawn: new Set(drawn) })
+interface Subject {
+  readonly blocksOf: (schema: Schema.Top, options?: Options) => ReadonlyArray<Block>
+  readonly leftOut: (schema: Schema.Top, selection: Selection, names: ReadonlyArray<string>) => ReadonlyArray<boolean>
+}
+
+/** Here each list counts its own rows. The test expects one count for the whole form, as today's has. */
+const counted = (blocks: ReadonlyArray<Block>): ReadonlyArray<Block> => {
+  const numbers = new Map<string, number>()
+  const named = (path: string) =>
+    segments(path).map((key, depth, keys) => {
+      const number = numbers.get(keys.slice(0, depth + 1).join("."))
+      return number === undefined ? key : `#${number}`
+    }).join(".")
+  const visit = (block: Block): Block => {
+    const path = named(block.path)
+    if (block.type === "section") return { ...block, path, blocks: block.blocks.map(visit) }
+    if (block.type !== "list") return { ...block, path }
+    for (const row of block.rows) numbers.set(row.path, numbers.size)
+    const rows = block.rows.map((row) => ({ ...row, path: named(row.path), blocks: row.blocks.map(visit) }))
+    return { ...block, path, rows }
+  }
+  return blocks.map(visit)
+}
+
+const { blocksOf, leftOut }: Subject = {
+  blocksOf: ({ ast }, { drawn = [], initial, ...options } = {}) =>
+    counted(outline(ast, begin(start(ast, initial)), { drawable: isDrawable, ...options, drawn: new Set(drawn) })),
+  leftOut: ({ ast }, selection, names) =>
+    names.map((name) => leavesOut(selection)(name, placesAt(ast, name, undefined)[0] ?? assert.fail(name)))
 }
 
 const draws = (schema: Schema.Top, expected: string, options?: Options) =>
@@ -374,15 +399,14 @@ describe("outline", () => {
 
 describe("leavesOut", () => {
   const Inner = Schema.Struct({ b: Schema.Struct({ c: Text }), d: Text })
-  const root = describeSchema(Schema.Struct({
+  const schema = Schema.Struct({
     a: Inner,
     e: Text,
     rows: Schema.Array(Inner),
     address: Schema.Struct({ id: Text }),
     addressee: Text
-  }))
-  const left = (selection: Selection, names: ReadonlyArray<string>) =>
-    names.map((name) => leavesOut(selection)(name, lookup(root, name) ?? assert.fail(name)))
+  })
+  const left = (selection: Selection, names: ReadonlyArray<string>) => leftOut(schema, selection, names)
 
   it("covers what a name holds", () => {
     assert.deepStrictEqual(left({ omit: ["address"] }, ["address", "address.id", "addressee"]), [true, true, false])

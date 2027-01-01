@@ -1,0 +1,24 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks"
+import { Source } from "../../.storybook/source.ts"
+import * as ModulesStories from "./modules.stories.ts"
+
+<Meta title="OmegaForm/Modules/A small form" />
+
+# A small form
+
+Two fields, a summary of the errors, and a save that takes a second.
+
+<Canvas of={ModulesStories.Small} sourceState="none" />
+
+## With the modules
+
+<Source of={ModulesStories.Small} />
+
+## With `OmegaForm`
+
+<Source of={ModulesStories.SmallTogether} />
+
+## What differs
+
+- With the modules, the page names its inputs: `Input.text` and `Input.email`. `OmegaForm` finds them in the schema.
+- With the modules, you name the texts, so that a page in another language doesn't load the English ones.

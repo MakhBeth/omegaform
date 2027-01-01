@@ -1,0 +1,66 @@
+import { Markdown, Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="OmegaForm/Modules/Side by side" />
+
+# Side by side
+
+What each part of `OmegaForm` is called in the modules. Use this page to move a form, one form at a time.
+
+<Markdown>{`
+| \`OmegaForm\` | Modules |
+|---|---|
+| \`OmegaForm.make("A", S)\` | \`Form.make("A", S).pipe(Form.withMessages(Messages.english))\` |
+| \`A.Form(h, { … })\` | \`A(h, { … })\`, with the same props, events and view |
+| \`A.Input(h, "name")\` | \`Input.text(A, "name")\`, or the input that you want |
+| \`A.Input(h, "name", { kind: "textarea" })\` | \`Input.textarea(A, "name")\` |
+| \`A.Input(h, "pet._tag")\` | \`Input.branch(A, "pet")\` |
+| \`A.Errors(h)\`, \`A.Status(h)\` | \`Feedback.errors(A)\`, \`Feedback.status(A)\` |
+| \`A.AutoGen(h, { … })\` | \`AutoGen.fields(A, { … })\` |
+| \`A.write("city", "Roma")\`, sent to \`A.Form\` | \`Form.write(A, "city", "Roma")\`, sent to \`A\` |
+`}</Markdown>
+
+## In the view
+
+<Markdown>{`
+| \`OmegaForm\` | Modules |
+|---|---|
+| \`root\`, \`submit\`, \`values\`, \`isDirty\`, \`submitted\`, \`saving\` | The same |
+| \`array("people")\` | \`Rows.make(form, "people")\` |
+| \`field("name")\` | \`Field.make(form, "name")\` |
+| \`tag("pet")\` | \`Field.tag(form, "pet")\` |
+| \`isValid\` | \`Form.isValid(form)\` |
+| \`reset\`, \`clear\` | \`Form.reset(form)\`, \`Form.clear(form)\` |
+| Only in \`AutoGen\` | \`Rows.optional(form, "address")\` |
+`}</Markdown>
+
+## Options
+
+<Markdown>{`
+| \`OmegaForm\` | Modules |
+|---|---|
+| \`save\` | \`Form.withSave\` |
+| \`followInitial\` | \`Form.withFollowInitial\` |
+| \`omitUnfilledRows\` | \`Form.withoutUnfilledRows\` |
+| \`i18nNamespace\` | \`Messages.nested\` |
+| \`trans\` | \`Form.withMessages\`, with \`Messages.make\` |
+| \`trans: { from, texts }\` | \`Messages.fromShared\` |
+| \`classes\`, \`wrapper\` | \`Form.withClasses\`, \`Form.withWrapper\` |
+| \`errors\` | \`Feedback.errors(form, { view })\` |
+| \`inputs\` | Your own input is a function. \`AutoGen.withInputs\` for generated forms |
+| \`OmegaForm.renderer\` | \`Input.make\` |
+| \`OmegaForm.Leaving\` | \`Leaving.make\`, and \`Leaving.withQuestion\` on each form in it |
+| \`OmegaForm.read\` | \`Posted.read\`, and \`Form.withPosts\` on the form |
+| \`OmegaForm.Rejected\` | \`Form.Rejected\` |
+| Always on | \`Form.withHydration\`, \`Form.withSecrets\`, \`Form.withUnions\`: add them where you need them |
+`}</Markdown>
+
+## Move a form
+
+1. Turn the options of `make` into `Form.with…` functions, and name the texts.
+2. Replace `A.Form(h, …)` with `A(h, …)`.
+3. Replace each `A.Input` with the input that it draws. If you aren't sure which one that is, `AutoGen.input(form, "name")` picks it from the schema until you know.
+4. Replace `array`, `field` and `tag`, and change the view to `(form) =>` if it uses them.
+5. Replace `Errors` and `Status`.
+6. Remove the import of `OmegaForm` from the page. As long as it is there, the page loads everything.
+
+`AutoGen` loads every input too. If you want a small page, end with the inputs named.

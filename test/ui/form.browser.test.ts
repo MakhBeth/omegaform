@@ -2,7 +2,7 @@ import { Deferred, Effect, Exit, Schema, Scope } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { BrowserHost, Html } from "effect/ui/html"
 import { afterEach, expect, it } from "vitest"
-import { page, userEvent } from "vitest/browser"
+import { type Locator, page, userEvent } from "vitest/browser"
 import { OmegaForm } from "../../src/index.ts"
 
 const form = OmegaForm.init()
@@ -148,6 +148,26 @@ it("submits on Enter, and takes people to the first error", async () => {
   await c.fill("no")
   await userEvent.keyboard("{Enter}")
   await expect.element(page.getByRole("status")).toHaveTextContent("ok yes no")
+})
+
+it("leaves the field for the button at a click, also when nothing is saved", async () => {
+  await open((container) => BrowserHost.mountEffect(PlainPage, {}, container))
+  for (const field of [a, b, c]) await field.fill("ok")
+  await save.click()
+  await expect.element(save).toHaveFocus()
+})
+
+it("draws a control below its label, also without the style sheet", async () => {
+  const Page = Html.component(base).make({
+    init: () => "",
+    update: (_, { text }) => text,
+    view: (h) => Plain.Form(h, { view: ({ root }) => root(h.form).children(Plain.Input(h, "a", { tip: "A tip" })) })
+  })
+  await open((container) => BrowserHost.mountEffect(Page, {}, container))
+  const box = (locator: Locator) => locator.element().getBoundingClientRect()
+  const control = box(page.getByRole("textbox", { name: "A" }))
+  expect(control.top).toBeGreaterThanOrEqual(box(page.getByText("A", { exact: true })).bottom)
+  expect(box(page.getByText("A tip")).top).toBeGreaterThanOrEqual(control.bottom)
 })
 
 it("keeps the focus while it saves, and takes people to what was refused", async () => {

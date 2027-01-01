@@ -1,82 +1,86 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Redacted, Schema } from "effect"
-import { describe as describeSchema } from "../../src/core/meta.ts"
+import { items } from "../../src/form/choice.ts"
+import * as Form from "../../src/form/form.ts"
+import { writing as write } from "../../src/form/write.ts"
 import {
-  addRowTo,
-  changeField,
-  clearSession,
-  leaveField,
-  decoderFor,
-  removeRowFrom,
-  resetSession,
-  type Session,
-  startSession,
+  addRow,
+  change,
+  clear,
+  init,
+  leave,
+  refused,
+  removeRow,
+  reset,
+  rows,
+  shown,
+  type State,
   trySubmit,
-  visibleErrors
-} from "../../src/core/session.ts"
-import { unfilled } from "../../src/core/state.ts"
-import { type FieldError, validatorFor } from "../../src/core/validate.ts"
+  unfilled
+} from "./page.ts"
 
 const Text = Schema.String.check(Schema.isMinLength(2))
 const Pair = Schema.Struct({ a: Text, b: Text })
 
-const form = <T, E>(schema: Schema.Codec<T, E>) => {
-  const root = describeSchema(schema)
-  const validate = validatorFor(schema)
-  let runs = 0
-  const decoder = decoderFor((draft) => {
-    runs++
-    return validate(draft)
-  })
-  return {
-    decoder,
-    runs: () => runs,
-    start: (initial?: unknown) => startSession(root, initial),
-    change: (session: Session, path: string, value: unknown, isControl = true) =>
-      changeField(root, decoder, session, path, value, isControl),
-    leave: (session: Session, path: string) => leaveField(decoder, session, path),
-    add: (session: Session, path: string) => addRowTo(root, decoder, session, path),
-    remove: (session: Session, path: string, index: number) => removeRowFrom(root, decoder, session, path, index),
-    submit: (session: Session, stopped?: boolean) => trySubmit(decoder, session, stopped)
+const form = <T, E>(schema: Schema.Codec<T, E>) => ({
+  paths: (state: State) => shown(schema, state),
+  start: (initial?: unknown) => init(schema, initial),
+  change: (state: State, path: string, value: unknown) => change(schema, state, path, value),
+  leave: (state: State, path: string) => leave(schema, state, path),
+  add: (state: State, path: string) => addRow(schema, state, path),
+  remove: (state: State, path: string, index: number) => removeRow(schema, state, path, index),
+  submit: (state: State) => {
+    const { state: next, value } = trySubmit(schema, state)
+    return { state: next, value: value as Option.Option<T> }
   }
+})
+
+/** A text that counts how often a form decoded it. */
+const counted = (text: Schema.Codec<string>) => {
+  let runs = 0
+  const field = text.check(Schema.makeFilter(() => {
+    runs++
+    return true
+  }))
+  return { field, runs: () => runs }
 }
 
-const paths = (session: Session) => session.shown.map(({ path }) => path)
+const countedPair = () => {
+  const { field, runs } = counted(Text)
+  return { runs, ...form(Schema.Struct({ a: field, b: Text })) }
+}
 
 describe("validation", () => {
   it("stays quiet until the first submit", () => {
-    const { change, runs, start } = form(Pair)
-    const session = change(change(start(), "a", "x"), "a", "y")
+    const { change, paths, runs, start } = countedPair()
+    const state = change(change(start(), "a", "x"), "a", "y")
     assert.strictEqual(runs(), 0)
-    assert.isUndefined(session.isValid)
-    assert.deepStrictEqual(session.shown, [])
+    assert.deepStrictEqual(paths(state), [])
   })
 
-  it("returns the same session when nothing changed", () => {
+  it("returns the same state when nothing changed", () => {
     const { change, start } = form(Pair)
-    const session = start({ a: "ok" })
-    assert.strictEqual(change(session, "a", "ok"), session)
+    const state = start({ a: "ok" })
+    assert.strictEqual(change(state, "a", "ok"), state)
   })
 
   it("shows every error on a failed submit, and only refreshes those afterwards", () => {
-    const { change, runs, start, submit } = form(Pair)
+    const { change, paths, runs, start, submit } = countedPair()
     const failed = submit(start({ a: "", b: "" }))
     assert.isTrue(Option.isNone(failed.value))
-    assert.deepStrictEqual(paths(failed.session), ["a", "b"])
-    assert.isTrue(failed.session.state.submitted)
-    assert.isFalse(failed.session.isValid)
+    assert.deepStrictEqual(paths(failed.state), ["a", "b"])
+    assert.isTrue(failed.state.submitted)
 
-    const fixedA = change(failed.session, "a", "ok")
-    assert.deepStrictEqual([paths(fixedA), fixedA.isValid], [["b"], false])
+    const fixedA = change(failed.state, "a", "ok")
+    assert.deepStrictEqual(paths(fixedA), ["b"])
     const brokeA = change(fixedA, "a", "x")
-    assert.deepStrictEqual([paths(brokeA), brokeA.isValid], [["b"], false])
+    assert.deepStrictEqual(paths(brokeA), ["b"])
     const fixedB = change(brokeA, "b", "ok")
-    assert.deepStrictEqual([paths(fixedB), fixedB.isValid], [[], false])
+    assert.deepStrictEqual(paths(fixedB), [])
 
     const before = runs()
-    const quiet = change(fixedB, "a", "xy")
+    assert.deepStrictEqual(paths(change(fixedB, "a", "xy")), [])
     assert.strictEqual(runs(), before)
-    assert.isUndefined(quiet.isValid)
   })
 
   it("clears an error whose cause is another field", () => {
@@ -87,49 +91,47 @@ describe("validation", () => {
         )
       )
     for (const path of [["confirmation"], []]) {
-      const { change, start, submit } = form(matching(path))
-      const failed = submit(start({ password: "secret", confirmation: "secre" })).session
-      assert.deepStrictEqual(failed.shown, [{ path: path.join("."), message: "Passwords do not match" }])
-      const corrected = change(failed, "password", "secre")
-      assert.deepStrictEqual([corrected.shown, corrected.isValid], [[], true])
+      const { change, paths, start, submit } = form(matching(path))
+      const failed = submit(start({ password: "secret", confirmation: "secre" })).state
+      assert.deepStrictEqual(paths(failed), [path.join(".")])
+      assert.deepStrictEqual(paths(change(failed, "password", "secre")), [])
     }
   })
 
   it("checks on leaving only an edited field, and shows only its error", () => {
-    const { change, leave, runs, start } = form(Pair)
+    const { change, leave, paths, runs, start } = countedPair()
     const fresh = start()
     assert.strictEqual(leave(fresh, "a"), fresh)
     assert.strictEqual(runs(), 0)
     const left = leave(change(fresh, "a", "x"), "a")
-    assert.deepStrictEqual([paths(left), left.isValid, left.state.submitted], [["a"], false, false])
+    assert.deepStrictEqual([paths(left), left.submitted], [["a"], false])
     assert.strictEqual(leave(left, "b"), left)
   })
 
   it("checks a tag on leaving it, though changing it changes its whole union", () => {
     const A = Schema.Struct({ _tag: Schema.Literal("A"), a: Text })
     const B = Schema.Struct({ _tag: Schema.Literal("B"), b: Text })
-    const { change, leave, start } = form(Schema.Struct({ u: Schema.Union([A, B]) }))
+    const { change, leave, paths, start } = form(Schema.Struct({ u: Schema.Union([A, B]) }))
     const left = leave(change(start(), "u._tag", "C"), "u._tag")
     assert.deepStrictEqual(paths(left), ["u._tag"])
   })
 
   it("goes back to the start on reset", () => {
-    const { change, start, submit } = form(Pair)
-    const session = resetSession(submit(change(start({ a: "ok" }), "a", "x")).session)
-    assert.deepStrictEqual(session.state.draft, start({ a: "ok" }).state.draft)
-    assert.deepStrictEqual([session.shown, session.isValid, session.state.submitted], [[], undefined, false])
+    const { change, paths, start, submit } = form(Pair)
+    const state = reset(submit(change(start({ a: "ok" }), "a", "x")).state)
+    assert.deepStrictEqual(state.draft, start({ a: "ok" }).draft)
+    assert.deepStrictEqual([paths(state), state.submitted], [[], false])
   })
 
   it("goes back to the defaults on clear, with keys never used before", () => {
     const schema = Schema.Struct({
       tags: Schema.Array(Schema.String).pipe(Schema.withConstructorDefault(Effect.succeed(["a", "b"])))
     })
-    const root = describeSchema(schema)
-    const keys = ({ state }: Session) => Object.values(state.rowKeys).flat()
-    const started = startSession(root, { tags: ["x", "y", "z"] })
-    const cleared = clearSession(root, started)
-    const again = clearSession(root, cleared)
-    for (const { state } of [cleared, again]) {
+    const keys = (state: State) => rows(state, "tags").map(({ key }) => key)
+    const started = init(schema, { tags: ["x", "y", "z"] })
+    const cleared = clear(schema, started)
+    const again = clear(schema, cleared)
+    for (const state of [cleared, again]) {
       assert.deepStrictEqual([state.draft, state.baseline], [{ tags: ["a", "b"] }, { tags: ["a", "b"] }])
     }
     const used = [...keys(started), ...keys(cleared), ...keys(again)]
@@ -138,33 +140,13 @@ describe("validation", () => {
   })
 })
 
-describe("a stopped submit", () => {
-  it("hands nothing out of a valid draft, and doesn't decode it again when it goes", () => {
-    const { change, runs, start, submit } = form(Pair)
-    const typed = change(start({ a: "ok", b: "" }), "b", "ok")
-    const { session, value } = submit(typed, true)
-    assert.isTrue(Option.isNone(value))
-    assert.deepStrictEqual([session.shown, session.isValid], [[], false])
-    assert.deepStrictEqual([session.state.submitted, session.state.edited], [true, ["b"]])
-    assert.deepStrictEqual(submit(session).value, Option.some({ a: "ok", b: "ok" }))
-    assert.strictEqual(runs(), 1)
-  })
-
-  it("shows the errors of an invalid draft as any other", () => {
-    const { change, start, submit } = form(Pair)
-    const typed = change(start({ a: "ok" }), "b", "x")
-    assert.deepStrictEqual(paths(submit(typed, true).session), ["b"])
-    assert.deepStrictEqual(submit(typed, true), submit(typed))
-  })
-})
-
 describe("values nobody gave", () => {
   it("are the ones only initial gave after a clear, and after the reset that follows", () => {
-    const root = describeSchema(Schema.Struct({ id: Schema.String }))
+    const schema = Schema.Struct({ id: Schema.String })
     for (const id of ["42", ""]) {
-      const cleared = clearSession(root, startSession(root, { id }))
-      for (const { state } of [cleared, resetSession(cleared)]) {
-        assert.deepStrictEqual(unfilled(root, state, (name) => name === "id"), ["id"])
+      const cleared = clear(schema, init(schema, { id }))
+      for (const state of [cleared, reset(cleared)]) {
+        assert.deepStrictEqual(unfilled(schema, state, (name) => name === "id"), ["id"])
       }
     }
   })
@@ -176,8 +158,8 @@ describe("rows", () => {
   const named = (...names: ReadonlyArray<string>) => ({ users: names.map((name) => ({ name })) })
 
   it("keep their errors when another one goes", () => {
-    const { remove, start, submit } = form(Users)
-    const failed = submit(start(named("", "b", ""))).session
+    const { paths, remove, start, submit } = form(Users)
+    const failed = submit(start(named("", "b", ""))).state
     assert.deepStrictEqual(paths(failed), ["users.0.name", "users.2.name"])
     assert.deepStrictEqual(paths(remove(failed, "users", 1)), ["users.0.name", "users.1.name"])
     assert.deepStrictEqual(paths(remove(failed, "users", 0)), ["users.1.name"])
@@ -185,10 +167,10 @@ describe("rows", () => {
   })
 
   it("show no errors when new, until the next submit", () => {
-    const { add, start, submit } = form(Users)
-    const added = add(submit(start(named("", "b", ""))).session, "users")
+    const { add, paths, start, submit } = form(Users)
+    const added = add(submit(start(named("", "b", ""))).state, "users")
     assert.deepStrictEqual(paths(added), ["users.0.name", "users.2.name"])
-    assert.deepStrictEqual(paths(submit(added).session), ["users.0.name", "users.2.name", "users.3.name"])
+    assert.deepStrictEqual(paths(submit(added).state), ["users.0.name", "users.2.name", "users.3.name"])
   })
 
   it("show nothing on leaving a field nobody touched, a tag included", () => {
@@ -196,7 +178,7 @@ describe("rows", () => {
       Schema.Struct({ _tag: Schema.Literal("Cat"), name: Schema.NonEmptyString }),
       Schema.Struct({ _tag: Schema.Literal("Dog"), name: Schema.NonEmptyString })
     ])
-    const { add, change, leave, start } = form(Schema.Struct({ pets: Schema.Array(Pet) }))
+    const { add, change, leave, paths, start } = form(Schema.Struct({ pets: Schema.Array(Pet) }))
     const added = add(start(), "pets")
     assert.strictEqual(leave(added, "pets.0._tag"), added)
     assert.strictEqual(leave(added, "pets.0.name"), added)
@@ -207,7 +189,7 @@ describe("rows", () => {
   })
 
   it("show nothing on leaving a field that started again with its branch", () => {
-    const { change, leave, start } = form(Schema.Struct({
+    const { change, leave, paths, start } = form(Schema.Struct({
       pet: Schema.Union([
         Schema.TaggedStruct("Cat", { x: Schema.String, name: Schema.NonEmptyString }),
         Schema.TaggedStruct("Dog", { x: Schema.Literals(["S", "M"]), name: Schema.NonEmptyString })
@@ -223,9 +205,9 @@ describe("rows", () => {
     const Place = Schema.Struct({ lat: Schema.Finite, name: Schema.NonEmptyString })
     const { change, leave, start } = form(Schema.Struct({ place: Schema.NullOr(Place) }))
     const typed = change(change(change(start(), "place", {}), "place.lat", 5), "place.lat", "")
-    assert.deepStrictEqual(typed.state.edited, ["place", "place.lat"])
+    assert.deepStrictEqual(typed.edited, ["place", "place.lat"])
     const back = change(change(typed, "place", undefined), "place", {})
-    assert.deepStrictEqual(back.state.edited, ["place"])
+    assert.deepStrictEqual(back.edited, ["place"])
     assert.strictEqual(leave(back, "place.lat"), back)
   })
 
@@ -240,23 +222,23 @@ describe("rows", () => {
   })
 
   it("take what people changed with them", () => {
-    const { change, leave, remove, start } = form(Users)
+    const { change, leave, paths, remove, start } = form(Users)
     const typed = change(start(named("a", "b")), "users.1.name", "")
     assert.deepStrictEqual(paths(leave(remove(typed, "users", 0), "users.0.name")), ["users.0.name"])
   })
 
   it("come and go without decoding while no error is on show", () => {
-    const { add, remove, runs, start } = form(Users)
-    const session = remove(add(start(named("a")), "users"), "users", 0)
+    const { field, runs } = counted(Schema.NonEmptyString)
+    const { add, paths, remove, start } = form(Schema.Struct({ users: Schema.Array(Schema.Struct({ name: field })) }))
+    assert.deepStrictEqual(paths(remove(add(start(named("a")), "users"), "users", 0)), [])
     assert.strictEqual(runs(), 0)
-    assert.isUndefined(session.isValid)
   })
 
   const AtLeastTwo = Schema.Struct({ users: Schema.Array(User).check(Schema.isMinLength(2)) })
 
   it("lose the error on their list as soon as there are enough", () => {
-    const { add, change, start, submit } = form(AtLeastTwo)
-    const failed = submit(start(named("a"))).session
+    const { add, change, paths, start, submit } = form(AtLeastTwo)
+    const failed = submit(start(named("a"))).state
     assert.deepStrictEqual(paths(failed), ["users"])
     const added = add(failed, "users")
     assert.deepStrictEqual(paths(added), [])
@@ -264,36 +246,35 @@ describe("rows", () => {
   })
 
   it("show nothing below the minimum until the submit", () => {
-    const { remove, start, submit } = form(AtLeastTwo)
+    const { paths, remove, start, submit } = form(AtLeastTwo)
     const removed = remove(start(named("a", "b")), "users", 0)
     assert.deepStrictEqual(paths(removed), [])
-    assert.deepStrictEqual(paths(submit(removed).session), ["users"])
+    assert.deepStrictEqual(paths(submit(removed).state), ["users"])
   })
 })
 
 describe("server errors", () => {
-  const rejected: ReadonlyArray<FieldError> = [{ path: "a", message: "taken" }]
-  const visible = (session: Session) => visibleErrors(session, rejected).map(({ path }) => path)
+  const visible = (state: State) => refused(Pair, state, ["a"])
 
   it("do not come back on a corrected field when the schema stops the submit", () => {
     const { change, start, submit } = form(Pair)
-    const sent = submit(start({ a: "first", b: "ok" })).session
+    const sent = submit(start({ a: "first", b: "ok" })).state
     assert.deepStrictEqual(visible(sent), ["a"])
-    const stopped = submit(change(change(sent, "a", "other"), "b", "x")).session
+    const stopped = submit(change(change(sent, "a", "other"), "b", "x")).state
     assert.deepStrictEqual(visible(stopped), ["b"])
   })
 
   it("stay while other fields change and the schema stops the submit", () => {
     const { change, start, submit } = form(Pair)
-    const sent = submit(start({ a: "first", b: "ok" })).session
-    assert.deepStrictEqual(visible(submit(change(sent, "b", "x")).session), ["b", "a"])
+    const sent = submit(start({ a: "first", b: "ok" })).state
+    assert.deepStrictEqual(visible(submit(change(sent, "b", "x")).state), ["b", "a"])
   })
 })
 
 describe("decoding", () => {
   it("decodes a draft once until its value is handed out", () => {
-    const { change, runs, start, submit } = form(Pair)
-    const failed = submit(submit(start({ a: "ok", b: "" })).session).session
+    const { change, runs, start, submit } = countedPair()
+    const failed = submit(submit(start({ a: "ok", b: "" })).state).state
     assert.strictEqual(runs(), 1)
     const corrected = change(failed, "b", "ok")
     assert.strictEqual(runs(), 2)
@@ -314,7 +295,7 @@ describe("decoding", () => {
     assert.deepStrictEqual(first.born, second.born)
 
     Redacted.wipeUnsafe(first.pin)
-    const again = Option.getOrThrow(submit(one.session).value)
+    const again = Option.getOrThrow(submit(one.state).value)
     assert.strictEqual(Redacted.value(again.pin), "1234")
   })
 
@@ -330,22 +311,35 @@ describe("a value written whole", () => {
   const All = Schema.Struct({ address: Address, people: Schema.Array(Address), tags: Schema.Array(Text) })
 
   it("shows no error that wasn't there", () => {
-    const { change, start, submit } = form(All)
+    const { change, paths, start, submit } = form(All)
     const failed = submit(start({
       address: { name: "Ada", city: "" },
       people: [{ name: "Ada", city: "" }],
       tags: ["ok", ""]
-    })).session
+    })).state
     assert.deepStrictEqual(paths(failed), ["address.city", "people.0.city", "tags.1"])
-    assert.notInclude(paths(change(failed, "address", { city: "Roma" }, false)), "address.name")
+    assert.notInclude(paths(change(failed, "address", { city: "Roma" })), "address.name")
     const people = [{ name: "Ada", city: "" }, { name: "Eva", city: "" }]
-    assert.deepStrictEqual(paths(change(failed, "people", people, false)), ["address.city", "people.0.city", "tags.1"])
-    assert.deepStrictEqual(paths(change(failed, "tags", ["", ""], false)), ["address.city", "people.0.city", "tags.1"])
+    assert.deepStrictEqual(paths(change(failed, "people", people)), ["address.city", "people.0.city", "tags.1"])
+    assert.deepStrictEqual(paths(change(failed, "tags", ["", ""])), ["address.city", "people.0.city", "tags.1"])
   })
 
   it("shows the errors of a list in one control wherever they moved", () => {
-    const { change, start, submit } = form(Schema.Struct({ tags: Schema.Array(Text) }))
-    const failed = submit(start({ tags: ["ok", ""] })).session
-    assert.deepStrictEqual(paths(change(failed, "tags", ["", "ok"])), ["tags.0"])
+    const { form: bare } = Form.make("Example", Schema.Struct({ tags: Schema.Array(Text) }))
+    const one = { path: "tags", id: "tags", kit: {} }
+    const made = items(bare, one, { parts: [one], props: {} })
+    const begun = made.begin({ initial: { tags: ["ok", ""] } }, made)
+    const failed = made.submit(begun, undefined, made).model
+    const { step, value } = write("tags", ["", "ok"])
+    const moved = step(failed, value as never, made).model
+    assert.deepStrictEqual([failed, moved].map((model) => made.found(model, made).map(({ path }) => path)), [["tags"], ["tags"]])
+  })
+
+  it("leaves the error of a row that has its own select on that row", () => {
+    const { form: bare } = Form.make("Example", Schema.Struct({ tags: Schema.Array(Schema.Literals(["a", "b"])) }))
+    const one = { path: "tags.0", id: "tags.0", kit: {} }
+    const made = items(bare, one, { parts: [one], props: {} })
+    const failed = made.submit(made.begin({ initial: { tags: ["x"] } }, made), undefined, made).model
+    assert.deepStrictEqual(made.found(failed, made).map(({ path }) => path), ["tags.0"])
   })
 })

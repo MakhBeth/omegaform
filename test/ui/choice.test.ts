@@ -87,4 +87,33 @@ layer(TestHost.layer(), { buildPerTest: true })("choices", (it) => {
       yield* play.click(HtmlLocator.role("button", { name: "Save" }))
       yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Choose from IT, DE/)
     }))
+
+  it.effect("says on the control what is wrong with an item it offers itself", () =>
+    Effect.gen(function*() {
+      const Tags = OmegaForm.init().make(
+        "TagsForm",
+        Schema.Struct({ tags: Schema.Array(Schema.String.check(Schema.isMinLength(2))) })
+      )
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          Tags.Form(h, {
+            props: { initial: { tags: ["ok", "x"] } },
+            onEmit: { Submitted: () => undefined },
+            view: ({ root, submit }) =>
+              root(h.form).children(
+                Tags.Input(h, "tags", {
+                  kind: "checkboxes",
+                  options: [{ value: "ok", label: "Ok" }, { value: "x", label: "X" }]
+                }),
+                submit(h.button).children("Save")
+              )
+          })
+      })
+      const play = yield* HtmlPlay.make(Page, {})
+      const field = Locator.attr("data-omega-form", "field")
+      yield* play.click(HtmlLocator.role("button", { name: "Save" }))
+      yield* play.expect(field).toHaveText(/at least 2/)
+    }))
 })

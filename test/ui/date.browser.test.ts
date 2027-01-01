@@ -157,6 +157,16 @@ it("validates on leaving the group, not a part", async () => {
   await expect.element(page.getByText("Enter the month and the year")).toBeVisible()
 })
 
+it("a click on Save counts, also when leaving the last field draws an error above it", async () => {
+  await mount(pageOf({ validateOnBlur: true }))
+  const [day, month] = await parts()
+  await day.locator.fill("5")
+  // As long as a person holds the button down.
+  await save.click({ delay: 100 })
+  await expect.element(month.locator).toHaveFocus()
+  await expect.element(page.getByText("Enter the month and the year")).toBeVisible()
+})
+
 it("Enter submits a time, and not while it confirms a composition", async () => {
   await mount(TimePage)
   const { input, locator } = await textbox("At (optional)")

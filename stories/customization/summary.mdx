@@ -30,6 +30,28 @@ If a field isn't on the page, its entry has no `id`. Show its label without a li
 
 OmegaForm still draws the element around your summary. That element announces the errors and receives the focus.
 
+## With the modules
+
+The view is an option of `Feedback.errors`:
+
+```ts
+Feedback.errors(form, {
+  view: (h, { entries, focus }) =>
+    h.ol(entries.map(({ id, label, message, path }) =>
+      h.li.key(path).children(
+        id === undefined
+          ? label
+          : h.a.attr("href", `#${id}`).on("click", focus(id), { preventDefault: true }).children(label),
+        `: ${message}`
+      )
+    ))
+})
+```
+
+To use it everywhere, keep the view in a function of your own.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={CustomizationStories.Summary} />

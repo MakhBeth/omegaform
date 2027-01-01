@@ -1,11 +1,13 @@
 import type { Redacted, SchemaAST as AST } from "effect"
-import type { PendingNumber } from "./draft.ts"
+import type { HalfNumber } from "./form/half.ts"
 import type { At, Each, NoRows, Path } from "./path.ts"
 
 export type Initial<E> = E extends Redacted.Redacted<unknown> ? E
   : E extends ReadonlyArray<unknown> ? { readonly [K in keyof E]: Initial<E[K]> }
   : [Path<E, 1>] extends [never] ? E
   : { readonly [K in keyof E]?: Initial<E[K]> }
+
+type PendingNumber = typeof HalfNumber.Type
 
 /** What the form holds while people type: half a number, the text of a secret, an emptied row. */
 export type Draft<E> = E extends number ? E | PendingNumber
@@ -57,6 +59,21 @@ type ListInBranch<B> = B extends [infer V] ? IsList<NonNullable<V>> : never
 
 /** The paths of `P` that hold a list people can add to and take from, so no tuple, in at least one branch. */
 export type Listed<E, P extends string> = P extends unknown ? true extends ListInBranch<Each<E, P>> ? P : never : never
+
+type IsMissable<V> = 0 extends 1 & V ? false
+  : null extends V ? true
+  : undefined extends V ? true
+  : false
+
+/** The paths of `P` that hold a struct which can be missing: `null`, `undefined` or no key. */
+export type Missable<E, P extends string> = P extends unknown
+  ? IsMissable<At<E, P>> extends true
+    ? NonNullable<At<E, P>> extends ReadonlyArray<unknown> ? never
+    : [Path<NonNullable<At<E, P>>, 1>] extends [never] ? never
+    : IsUnion<NonNullable<At<E, P>>> extends true ? never
+    : P
+  : never
+  : never
 
 type LacksFields<V> = V extends ReadonlyArray<unknown> ? true
   : V extends unknown ? [Path<V, 1>] extends [never] ? true : never

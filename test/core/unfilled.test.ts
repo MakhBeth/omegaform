@@ -1,19 +1,62 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Result, Schema } from "effect"
-import { describe as nodeOf } from "../../src/core/meta.ts"
-import { startSession } from "../../src/core/session.ts"
-import { addRow, rows } from "../../src/core/state.ts"
-import { errorsOnPage, keepOnly, type UnfilledRows, withoutUnfilled } from "../../src/core/unfilled.ts"
-import { validatorFor } from "../../src/core/validate.ts"
+import { issuesFor } from "../../src/core/form/all.ts"
+import { keepOnly, onPage, withoutBlank } from "../../src/core/form/blank.ts"
+import { fresh, start } from "../../src/core/form/draft.ts"
+import { begin, type Model } from "../../src/core/form/model.ts"
+import { kindAt } from "../../src/core/form/read.ts"
+import { keysOf } from "../../src/core/form/rows.ts"
+import { child, get, set } from "../../src/core/path.ts"
+import { formatIssue } from "./core.ts"
 
-/** What is saved, and what stays on the page. */
-const leaveOut = (schema: Schema.Codec<unknown, unknown>, initial: unknown, lists: UnfilledRows = "all") => {
-  const root = nodeOf(schema)
-  const start = startSession(root, initial).state
-  const filled = withoutUnfilled(root, start.draft, lists)
-  const result = errorsOnPage(validatorFor(schema)(filled.draft), filled.kept)
-  const state = keepOnly(start, filled)
-  return { saved: Result.isSuccess(result) ? result.success : result.failure, page: state.draft, state }
+interface Left {
+  readonly saved: unknown
+  readonly page: unknown
+  readonly keys: Readonly<Record<string, ReadonlyArray<string | number>>>
+  /** The lists that are empty on purpose. */
+  readonly blanks: ReadonlyArray<string>
+}
+
+interface Subject {
+  /** What is saved, and what stays on the page. `added` gets a row first. */
+  readonly leaveOut: (
+    schema: Schema.Codec<unknown, unknown>,
+    initial: unknown,
+    lists?: "all" | ReadonlyArray<string>,
+    added?: string
+  ) => Left
+}
+
+/** The keys of every list, by its path with the keys of the rows around it. */
+const keysIn = (model: Model, now = "", path = ""): ReadonlyArray<readonly [string, ReadonlyArray<number>]> => {
+  const held = get(model.draft, now)
+  if (typeof held !== "object" || held === null) return []
+  if (!Array.isArray(held)) {
+    return Object.keys(held).flatMap((name) => keysIn(model, child(now, name), child(path, name)))
+  }
+  const { keys } = keysOf(model, now)
+  return [[path, keys], ...keys.flatMap((key, index) => keysIn(model, child(now, `${index}`), child(path, `#${key}`)))]
+}
+
+const { leaveOut }: Subject = {
+  leaveOut: (schema, initial, lists = "all", added) => {
+    const { ast } = schema
+    const draft = start(ast, initial)
+    const row = added === undefined ? undefined : kindAt(ast, added, draft)?.list?.rest[0]
+    const model = begin(row === undefined || added === undefined ? draft : set(draft, child(added, "0"), fresh(row)))
+    const filled = withoutBlank(ast, model.draft, lists)
+    const result = issuesFor(schema)(filled.draft)
+    const left = keepOnly(model, filled)
+    const pathOf = (path: string) => onPage(filled, { path, issues: [] }).path
+    return {
+      saved: Result.isSuccess(result)
+        ? result.success
+        : result.failure.map((issue) => formatIssue({ ...issue, path: pathOf(issue.path) })),
+      page: left.draft,
+      keys: Object.fromEntries(keysIn(left)),
+      blanks: Object.keys(left.at["given"] ?? {})
+    }
+  }
 }
 
 const Named = Schema.Struct({ name: Schema.NonEmptyString })
@@ -45,15 +88,16 @@ describe("rows nobody filled in", () => {
   it("can hold other rows nobody filled in", () => {
     const TeamOf = Schema.Struct({ title: Schema.String, people: Schema.Array(Named) })
     const Teams = Schema.Struct({ teams: Schema.Array(TeamOf) })
-    const { page, saved, state } = leaveOut(Teams, {
+    const { keys, page, saved } = leaveOut(Teams, {
       teams: [{ people: [{}] }, { title: "A", people: [{}, { name: "Ada" }] }, { title: "B", people: [{}] }]
     })
     const teams = [{ title: "A", people: [{ name: "Ada" }] }, { title: "B", people: [] }]
     assert.deepStrictEqual(saved, { teams })
     assert.deepStrictEqual(page, { teams })
-    assert.strictEqual(rows(state, "teams").length, 2)
-    assert.strictEqual(rows(state, "teams.0.people").length, 1)
-    assert.strictEqual(rows(state, "teams.1.people").length, 0)
+    const [first, second] = keys["teams"] ?? []
+    assert.lengthOf(keys["teams"] ?? [], 2)
+    assert.lengthOf(keys[`teams.#${first}.people`] ?? [], 1)
+    assert.lengthOf(keys[`teams.#${second}.people`] ?? [], 0)
   })
 
   it("aren't the ones where people chose No, or an empty option", () => {
@@ -143,7 +187,8 @@ describe("rows nobody filled in", () => {
 
   it("aren't the ones where people changed a default, also to no", () => {
     const News = Schema.Boolean.pipe(Schema.withConstructorDefault(Effect.succeed(true)))
-    const Members = Schema.Struct({ people: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, news: News })) })
+    const Member = Schema.Struct({ name: Schema.NonEmptyString, news: News })
+    const Members = Schema.Struct({ people: Schema.Array(Member) })
     assert.deepStrictEqual(leaveOut(Members, { people: [{}] }).saved, { people: [] })
     assert.deepStrictEqual(leaveOut(Members, { people: [{ news: false }] }).saved, [
       { path: "people.0.name", message: "Enter a value" }
@@ -208,15 +253,13 @@ describe("rows nobody filled in", () => {
   it("leave nothing of theirs behind", () => {
     const Member = Schema.Struct({ name: Schema.NonEmptyString, phones: Schema.Array(Named) })
     const Team = Schema.Struct({ people: Schema.Array(Member) })
-    const { state } = leaveOut(Team, { people: [{ name: "", phones: [{ name: "" }] }] })
-    assert.deepStrictEqual(state.rowKeys, { people: [] })
-    assert.deepStrictEqual(state.blanks, ["people"])
+    const { blanks, keys } = leaveOut(Team, { people: [{ name: "", phones: [{ name: "" }] }] })
+    assert.deepStrictEqual(keys, { people: [] })
+    assert.deepStrictEqual(blanks, ["people"])
   })
 
   it("mark a list as empty only once", () => {
     const Team = Schema.Struct({ people: Schema.Array(Named) })
-    const root = nodeOf(Team)
-    const added = addRow(root, startSession(root, { people: [] }).state, "people")
-    assert.deepStrictEqual(keepOnly(added, withoutUnfilled(root, added.draft, "all")).blanks, ["people"])
+    assert.deepStrictEqual(leaveOut(Team, { people: [] }, "all", "people").blanks, ["people"])
   })
 })

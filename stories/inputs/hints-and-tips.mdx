@@ -25,6 +25,16 @@ AccountForm.Input(h, "password", {
 
 Both stay visible while people type, unlike a placeholder. Screen readers read them together with the control.
 
+## With the modules
+
+Every input takes `hint` and `tip`:
+
+```ts
+Input.text(form, "name", { hint: "As on your passport", tip: "You can change it later." })
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={InputsStories.HintsAndTips} />

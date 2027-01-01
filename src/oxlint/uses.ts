@@ -30,12 +30,14 @@ export const parameterReads = (fn: InlineFunction, index: number): ReadonlyArray
   fn.params.slice(index, index + 1).flatMap(localNames).flatMap((local) => reads(fn, local))
 
 /**
- * The `wrapper` written inline in `init` or `extend`. Other libraries have an `extend` too, so there only a function
- * with the three parameters of a wrapper counts.
+ * The wrapper written inline in `Form.withWrapper`, `init` or `extend`. Other libraries have an `extend` too, so there
+ * only a function with the three parameters of a wrapper counts.
  */
 export const wrapperIn = (call: ESTree.CallExpression): InlineFunction | undefined => {
   const name = calledName(call)
-  const wrapper = name === "init" || name === "extend" ? property(call.arguments[0], "wrapper") : undefined
+  if (name === "withWrapper") return call.arguments.find(isFunction)
+  const isOurs = name === "init" || name === "extend"
+  const wrapper = isOurs ? property(call.arguments[0], "wrapper") : undefined
   return isFunction(wrapper) && (name === "init" || wrapper.params.length === 3) ? wrapper : undefined
 }
 

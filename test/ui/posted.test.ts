@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest"
-import { Effect, Option, Redacted, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { Html, HtmlServer } from "effect/ui/html"
-import { fromJson, toJson } from "../../src/core/json.ts"
+import { plain } from "../../src/core/form/json.ts"
 import { OmegaForm } from "../../src/index.ts"
 import { ContactForm, ContactPage } from "./contact.ts"
 
@@ -187,9 +187,9 @@ it.effect("asks for the fields of another branch, and then saves them", () =>
 
 it("says as JSON everything a draft holds, except a file", () => {
   const draft = { a: undefined, b: null, c: 12n, d: new Date(0), e: ["", undefined, 1.5], f: { g: false } }
-  const json = Option.getOrThrow(toJson(draft))
-  // SAFETY: it was JSON before.
-  assert.deepStrictEqual(fromJson(JSON.parse(JSON.stringify(json)) as Schema.Json), draft)
-  assert.isTrue(Option.isNone(toJson({ a: [new File([], "x")] })))
-  assert.isTrue(Option.isNone(toJson({ a: { "~": "undefined", text: "" } })))
+  const sent = Schema.toCodecJson(plain<unknown>())
+  const json = Schema.encodeUnknownSync(sent)(draft)
+  assert.deepStrictEqual(Schema.decodeUnknownSync(sent)(JSON.parse(JSON.stringify(json))), draft)
+  assert.throws(() => Schema.encodeUnknownSync(sent)({ a: [new File([], "x")] }))
+  assert.throws(() => Schema.encodeUnknownSync(sent)({ a: { "~": "undefined", text: "" } }))
 })

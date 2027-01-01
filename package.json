@@ -34,6 +34,16 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./AutoGen": "./src/AutoGen.ts",
+    "./Draft": "./src/Draft.ts",
+    "./Feedback": "./src/Feedback.ts",
+    "./Field": "./src/Field.ts",
+    "./Form": "./src/Form.ts",
+    "./Input": "./src/Input.ts",
+    "./Leaving": "./src/Leaving.ts",
+    "./Messages": "./src/Messages.ts",
+    "./Posted": "./src/Posted.ts",
+    "./Rows": "./src/Rows.ts",
     "./oxlint": "./src/oxlint/index.ts",
     "./omega-form.css": "./src/ui/omega-form.css"
   },
@@ -46,6 +56,46 @@
       ".": {
         "types": "./dist/package/index.d.ts",
         "default": "./dist/package/index.js"
+      },
+      "./AutoGen": {
+        "types": "./dist/package/AutoGen.d.ts",
+        "default": "./dist/package/AutoGen.js"
+      },
+      "./Draft": {
+        "types": "./dist/package/Draft.d.ts",
+        "default": "./dist/package/Draft.js"
+      },
+      "./Feedback": {
+        "types": "./dist/package/Feedback.d.ts",
+        "default": "./dist/package/Feedback.js"
+      },
+      "./Field": {
+        "types": "./dist/package/Field.d.ts",
+        "default": "./dist/package/Field.js"
+      },
+      "./Form": {
+        "types": "./dist/package/Form.d.ts",
+        "default": "./dist/package/Form.js"
+      },
+      "./Input": {
+        "types": "./dist/package/Input.d.ts",
+        "default": "./dist/package/Input.js"
+      },
+      "./Leaving": {
+        "types": "./dist/package/Leaving.d.ts",
+        "default": "./dist/package/Leaving.js"
+      },
+      "./Messages": {
+        "types": "./dist/package/Messages.d.ts",
+        "default": "./dist/package/Messages.js"
+      },
+      "./Posted": {
+        "types": "./dist/package/Posted.d.ts",
+        "default": "./dist/package/Posted.js"
+      },
+      "./Rows": {
+        "types": "./dist/package/Rows.d.ts",
+        "default": "./dist/package/Rows.js"
       },
       "./oxlint": {
         "types": "./dist/package/oxlint/index.d.ts",
@@ -63,9 +113,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "node bench/run.ts",
+    "bench:size": "node bench/size.ts",
     "bench:agent": "node bench/agent/eval.ts",
     "verify": "pnpm check && pnpm lint && pnpm lint:anti-slop && pnpm test",
-    "build": "rm -rf dist/package && tsc -p tsconfig.build.json && node scripts/mark-pure.js && cp src/ui/omega-form.css dist/package/ui/",
+    "build": "rm -rf dist/package && tsc -p tsconfig.build.json && node scripts/mark-pure.ts && cp src/ui/omega-form.css dist/package/ui/",
     "prepack": "pnpm build",
     "verify:package": "bash scripts/verify-package.sh",
     "storybook": "storybook dev -p 6006",

@@ -1,15 +1,51 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Redacted, Schema } from "effect"
-import { pendingDate, pendingTime } from "../../src/core/date.ts"
-import { pendingNumber } from "../../src/core/draft.ts"
-import { type PostedEntries, read, type Read } from "../../src/core/posted.ts"
+import type { ValidationIssue } from "../../src/core/issue.ts"
+import type { PostedEntries } from "../../src/core/form/posted.ts"
+import { begin } from "../../src/core/form/model.ts"
+import { keysOf } from "../../src/core/form/rows.ts"
+import { withoutUnfilledRows } from "../../src/form/blank.ts"
+import * as Form from "../../src/form/form.ts"
+import { type Posted, read as readPost, withPosts } from "../../src/form/posted.ts"
+import { withSecrets } from "../../src/form/secrets.ts"
+import { pendingDate, pendingNumber, pendingTime } from "./page.ts"
+
+interface Reading {
+  readonly schema: Schema.Codec<unknown, unknown>
+  readonly omitUnfilledRows?: "all" | ReadonlyArray<string>
+}
+
+type Result<S> =
+  | { readonly ok: true; readonly value: unknown; readonly state: S }
+  | { readonly ok: false; readonly state: S }
+
+/** `S` is the state for drawing the form again, which only the form knows. */
+interface Subject<S> {
+  readonly read: (form: Reading, data: PostedEntries, options?: { readonly initial?: unknown }) => Result<S>
+  readonly draftIn: (read: Result<S>) => unknown
+  readonly keysIn: (read: Result<S>) => unknown
+  readonly issuesIn: (read: Result<S>) => ReadonlyArray<ValidationIssue>
+}
+
+const { draftIn, issuesIn, keysIn, read }: Subject<Posted> = {
+  read: ({ omitUnfilledRows, schema }, data, options) => {
+    const form = withPosts(withSecrets(Form.fromSpec(Form.make("Example", schema).form)))
+    const all = omitUnfilledRows === undefined ? form : withoutUnfilledRows(form, omitUnfilledRows)
+    return readPost(all as never, data, options)
+  },
+  draftIn: ({ state }) => state.draft,
+  keysIn: ({ state: { draft } }) =>
+    Object.fromEntries(
+      Object.entries(draft as {}).flatMap(([name, held]) =>
+        Array.isArray(held) ? [[name, keysOf(begin(draft), name).keys]] : []
+      )
+    ),
+  issuesIn: ({ state }) => state.errors
+}
 
 type Pairs = ReadonlyArray<readonly [string, string | File]>
 
 const post = (...pairs: Pairs): PostedEntries => pairs
-
-const draftIn = ({ state }: Read<unknown>) => state.session.state.draft
-const issuesIn = ({ state }: Read<unknown>) => state.session.shown
 
 /** What the schema gives for one field called `a`. */
 const valueOf = (field: Schema.Codec<unknown, unknown>, pairs: Pairs, initial?: unknown) => {
@@ -79,9 +115,9 @@ describe("read", () => {
     const empty: Pairs = [["a", ""]]
     assert.deepStrictEqual(valueOf(Schema.String, empty, "x"), { a: "" })
     assert.deepStrictEqual(valueOf(Schema.NullOr(Schema.String), empty, "x"), { a: null })
-    assert.deepStrictEqual(valueOf(Schema.optionalKey(Schema.String) as never, empty, "x"), {} as never)
+    assert.deepStrictEqual(valueOf(Schema.optionalKey(Schema.String) as never, empty, "x"), {})
     // Nobody touched it, so it isn't written as `null`.
-    assert.deepStrictEqual(valueOf(Schema.optionalKey(Schema.NullOr(Schema.String)) as never, empty), {} as never)
+    assert.deepStrictEqual(valueOf(Schema.optionalKey(Schema.NullOr(Schema.String)) as never, empty), {})
     assert.deepStrictEqual(valueOf(Schema.NonEmptyString, empty), ["a validation.empty"])
   })
 
@@ -188,7 +224,9 @@ describe("secrets", () => {
       post(["email", "a@b.c"], ["password", "hunter2hunter2"], ["pin", "hunter2"], ["keys.0.secret", "hunter2"])
     )
     assert.isTrue(posted.ok)
-    if (posted.ok) assert.strictEqual(Redacted.value(posted.value.password), "hunter2hunter2")
+    if (posted.ok) {
+      assert.deepNestedPropertyVal(posted.value, "password", Redacted.make("hunter2hunter2"))
+    }
     assert.notInclude(JSON.stringify(posted.state), "hunter2")
     assert.deepStrictEqual(issuesIn(posted), [
       { path: "password", key: "validation.again" },
@@ -285,9 +323,9 @@ describe("what the page would have given", () => {
 
   it("leaves no row where a file was taken out", () => {
     const Files = Schema.Struct({ files: Schema.Array(Schema.File), name: Schema.NonEmptyString })
-    const { state } = read({ schema: Files }, post(["files.0", new File(["x"], "x.txt")], ["name", ""])).state.session
-    assert.deepStrictEqual(state.draft, { files: [], name: "" })
-    assert.deepStrictEqual(state.rowKeys, { files: [] })
+    const posted = read({ schema: Files }, post(["files.0", new File(["x"], "x.txt")], ["name", ""]))
+    assert.deepStrictEqual(draftIn(posted), { files: [], name: "" })
+    assert.deepStrictEqual(keysIn(posted), { files: [] })
   })
 
   it("tells apart options that read the same", () => {
@@ -425,7 +463,7 @@ describe("a post nobody should trust", () => {
   it("reads a hundred rows, right or wrong", () => {
     const rows = Array.from({ length: 100 }, (_, index) => [`people.${index}.name`, "x"] as const)
     const posted = read({ schema: List }, rows)
-    assert.strictEqual(posted.ok && posted.value.people.length, 100)
+    assert.nestedPropertyVal(posted.ok && posted.value, "people.length", 100)
     const Pins = Schema.Array(Schema.Redacted(Schema.NonEmptyString))
     const blanks = Array.from({ length: 100 }, (_, index) => [`a.${index}`, ""] as const)
     assert.deepStrictEqual(valueOf(Pins, blanks), blanks.map(([path]) => `${path} validation.empty`))

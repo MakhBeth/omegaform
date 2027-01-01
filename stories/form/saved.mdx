@@ -81,6 +81,20 @@ A page can also get its values late. Somebody saves 20, then 21, and only then d
 - **It arrives after 21 is saved:** the form shows 20 until the page reads again. Cancel older reads when a save starts.
 - **With `followInitial: true`, when the server adds something to the values, such as a revision:** the form can't tell this 20 is its own, so it shows 20 when the save ends. If your page reads again after each save, pass the function instead.
 
+## With the modules
+
+```ts
+const PriceForm = Form.make("PriceForm", Price).pipe(
+  Form.withMessages(Messages.english),
+  Form.withSave((price) => SavePrice.make({ price })),
+  Form.withFollowInitial((saved) => saved)
+)
+```
+
+Without a function, `Form.withFollowInitial` only takes a changed `initial`. With one, put it after `Form.withSave`: the type of `saved` comes from there.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={FormStories.Saved} />

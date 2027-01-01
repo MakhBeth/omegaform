@@ -49,7 +49,7 @@ If your service refuses the values, add its errors:
 
 ## Hydrate the page
 
-`HtmlHydrate.hydrate` from Effect UI continues from the page as it is, and keeps what people typed before the code ran. There is one exception: a form whose `initial` contains values that JSON can't represent, such as a file or an object with a `~` key. The browser draws that form again from `initial`, and people lose what they typed.
+`HtmlHydrate.hydrate` from Effect UI continues from the page as it is, and keeps what people typed before the code ran. There is one exception: a form whose `initial` contains values that JSON can't represent, such as a file or an object with a `~` key. The page still works: the browser draws that form again from `initial`, and people lose what they typed. The server logs a warning that names the form and the value, such as `draft.files.0`.
 
 ## Fields that the page doesn't draw
 
@@ -65,7 +65,7 @@ OmegaForm.read(UserForm, data, { initial: user })
 
 ## Passwords and files
 
-After a post with errors, passwords and files come back empty. If such a field has no other error, it says "Enter it again". This applies to:
+`read` gives files with the other values. After a post with errors, passwords and files come back empty. If such a field has no other error, it says "Enter it again". This applies to:
 
 - a field with `Schema.Redacted` or `Schema.RedactedFromValue`, however you draw it
 - a field that `Input` draws as a password, with `kind: "password"` or `type: "password"`
@@ -98,3 +98,23 @@ Radio buttons use the name of their field, such as `plan`. They previously used 
 Your own renderer works if it uses `field.wrap` and its control has the name `field.attrs.name`. `wrap` adds a hidden input when the post alone doesn't contain enough information, as with an unticked box.
 
 A control that is built with `<button>`, like the `Switch` of Effect UI, submits nothing on its own. Pass `name: field.attrs.name` to `Switch`, so that it adds a hidden input with its value. People need JavaScript to change a `Switch`. If they must be able to edit the field without JavaScript, keep the built-in checkbox.
+
+## With the modules
+
+Add `Form.withPosts` to the form, and read the post with `Posted.read`:
+
+```ts
+const ContactForm = Form.make("ContactForm", Contact).pipe(
+  Form.withMessages(Messages.english),
+  Form.withPosts,
+  Form.withHydration
+)
+
+export const read = (data: FormData) => Posted.read(ContactForm, data, { initial: { topic: "Other" } })
+```
+
+- Only your server needs the module `Posted`. The page doesn't load it.
+- `Posted.read` stops with an error if the form doesn't have `Form.withPosts`.
+- For a password in the schema, add `Form.withSecrets`. It never sends a secret to the page.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).

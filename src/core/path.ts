@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Predicate, type Redacted } from "effect"
+import { Predicate, type Redacted } from "effect"
 
 type Primitive = string | number | boolean | bigint | symbol | null | undefined
 
@@ -93,6 +93,8 @@ export const nameOf = (path: string): string =>
 
 export const child = (path: string, name: string): string => path === "" ? name : `${path}.${name}`
 
+export const parentOf = (path: string): string => segments(path).slice(0, -1).join(".")
+
 export const contains = (around: string, path: string): boolean =>
   around === "" || path === around || path.startsWith(`${around}.`)
 
@@ -105,19 +107,25 @@ export const around = (path: string): ReadonlyArray<string> => {
 const hasOwn = (value: unknown, key: string): value is Readonly<Record<string, unknown>> =>
   Predicate.isObjectOrArray(value) && Object.hasOwn(value, key) && (!Array.isArray(value) || isIndex(key))
 
-const find = (value: unknown, path: string): Option.Option<unknown> =>
-  Arr.reduce(segments(path), Option.some(value), (found, key) =>
-    Option.flatMap(found, (current) => hasOwn(current, key) ? Option.some(current[key]) : Option.none()))
+interface Held {
+  readonly value: unknown
+}
 
-export const has = (value: unknown, path: string): boolean => Option.isSome(find(value, path))
+const find = (value: unknown, path: string): Held | undefined =>
+  segments(path).reduce<Held | undefined>(
+    (found, key) => found !== undefined && hasOwn(found.value, key) ? { value: found.value[key] } : undefined,
+    { value }
+  )
+
+export const has = (value: unknown, path: string): boolean => find(value, path) !== undefined
 
 /** The value at `path`, or `undefined` when a step is missing. `has` tells the two apart. */
-export const get = (value: unknown, path: string): unknown => Option.getOrUndefined(find(value, path))
+export const get = (value: unknown, path: string): unknown => find(value, path)?.value
 
 const withEntry = (container: unknown, key: string, next: unknown): unknown => {
   if (Array.isArray(container) || (isIndex(key) && !Predicate.isObjectOrArray(container))) {
     // Neither a spread nor `with`: they would fill in the rows that are missing.
-    return Object.assign(Array.isArray(container) ? container.slice() : [], { [Number(key)]: next })
+    return Object.assign(Array.isArray(container) ? container.slice() : [], { [key]: next })
   }
   return { ...(Predicate.isObjectOrArray(container) ? container : undefined), [key]: next }
 }
@@ -138,14 +146,12 @@ export const set = (value: unknown, path: string, next: unknown): unknown => {
 
 /** Takes out a key, or a row with the ones after it moving up. */
 export const remove = (value: unknown, path: string): unknown => {
-  const keys = segments(path)
-  const key = keys.at(-1)
+  const key = segments(path).at(-1)
   if (key === undefined || !has(value, path)) return value
-  const parentPath = keys.slice(0, -1).join(".")
+  const parentPath = parentOf(path)
   const parent = get(value, parentPath)
-  // SAFETY: `has` found `key` in `parent`, so `parent` is an object or an array, and the first branch takes an array.
-  const next = Array.isArray(parent)
-    ? parent.filter((_, row) => row !== Number(key))
-    : Object.fromEntries(Object.entries(parent as object).filter(([name]) => name !== key))
+  if (Array.isArray(parent)) return set(value, parentPath, parent.filter((_, row) => row !== Number(key)))
+  // SAFETY: `has` found `key` in `parent`, so `parent` is an object.
+  const { [key]: _, ...next } = parent as { readonly [name: string]: unknown }
   return set(value, parentPath, next)
 }

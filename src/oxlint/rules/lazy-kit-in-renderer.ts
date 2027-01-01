@@ -1,5 +1,6 @@
 import type { Rule } from "@oxlint/plugins"
-import { calledName, callsIn, descendants, memberKey, type Node, programOf } from "../ast.ts"
+import { callsIn, descendants, memberKey, type Node, programOf } from "../ast.ts"
+import { isRenderer } from "../modules.ts"
 import { inBackticks } from "../uses.ts"
 
 /** Each adds 10 kB or more, gzipped, to a page with a form. The others, such as `Switch`, are too small to split. */
@@ -35,7 +36,7 @@ export const lazyKitInRenderer: Rule = {
     ImportDeclaration: (node) => {
       if (node.source.value !== "effect/ui/kit" || node.importKind === "type") return
       const program = programOf(node)
-      if (!callsIn(program).some((call) => calledName(call) === "renderer")) return
+      if (!callsIn(program).some(isRenderer)) return
       const names = node.specifiers.flatMap((specifier) => {
         if (specifier.type !== "ImportSpecifier") return membersOf(program, specifier.local.name)
         return specifier.importKind !== "type" && specifier.imported.type === "Identifier" ? [specifier.imported.name] : []

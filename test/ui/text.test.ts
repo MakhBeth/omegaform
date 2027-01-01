@@ -6,7 +6,6 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { vi } from "vitest"
 import { OmegaForm } from "../../src/index.ts"
-import type { TextKind } from "../../src/ui/inputs/text.ts"
 import type { ControlAttributes } from "../../src/ui/renderer.ts"
 
 const form = OmegaForm.init()
@@ -24,7 +23,7 @@ const noTyping = { autocapitalize: false, autocorrect: false, spellcheck: false 
 
 type Options =
   | { readonly kind?: undefined; readonly attrs?: ControlAttributes }
-  | { readonly kind: TextKind; readonly attrs?: ControlAttributes }
+  | { readonly kind: "email" | "password" | "textarea" | "tel" | "url" | "search" | "color"; readonly attrs?: ControlAttributes }
 
 const pageOf = (
   form: typeof NameForm,

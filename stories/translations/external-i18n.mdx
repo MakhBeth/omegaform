@@ -35,6 +35,16 @@ SignupForm.Form(h, {
 })
 ```
 
+## With the modules
+
+`Messages.make` also takes a function:
+
+```ts
+const messages = Messages.make((key, params) => t(key, params)).pipe(Messages.orElse(Messages.english))
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={TranslationsStories.ExternalI18n} />

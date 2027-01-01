@@ -4,7 +4,9 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 # Setup
 
-A form without its `Status` compiles, but people who use a screen reader don't hear that it is saving. The oxlint plugin finds 17 mistakes like this one, and tells you what to write instead.
+The plugin knows both ways to write a form, `OmegaForm` and [the modules](?path=/docs/omegaform-modules-overview--docs).
+
+A form without its `Status` compiles, but people who use a screen reader don't hear that it is saving. The oxlint plugin finds 18 mistakes like this one, and tells you what to write instead.
 
 ## Turn it on
 
@@ -22,7 +24,7 @@ Add one line to `.oxlintrc.json`. This turns on every rule, each at its own leve
 
 Then run `npx oxlint`.
 
-Ten rules are errors. They find mistakes that break something for people or lose something without a message. Seven rules are warnings. They give advice that you can decline.
+Ten rules are errors. They find mistakes that break something for people or lose something without a message. Eight rules are warnings. They give advice that you can decline.
 
 ## Change a level
 
@@ -54,6 +56,15 @@ SignupForm.Form(h, {
   view: ({ root, submit }) => root(h.form).children(fields(h), submit(h.button).children("Sign up"))
 })
 ```
+
+With the modules, a rule also follows a bound input, defaults and an input that waits for its form, if they are in the same file:
+
+```ts
+const text = Input.withDefaults(Input.text(SignupForm), { required: true })
+text("name")
+```
+
+A form from another file counts as a form if its view takes `submit`. An input from another file counts if you call it with the form and the path, such as `rating(form, "score")`.
 
 ## The version of oxlint
 

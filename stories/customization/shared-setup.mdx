@@ -77,3 +77,26 @@ When both bases set the same option, the later one wins:
 - `inputs`: [Custom kind](?path=/docs/omegaform-customization-custom-kind--docs)
 - `wrapper`: [Wrapper](?path=/docs/omegaform-customization-wrapper--docs)
 - `errors`: [Summary](?path=/docs/omegaform-customization-summary--docs)
+
+## With the modules
+
+A few lines of your own do what `init` and `extend` do:
+
+```ts
+// form.ts
+export const make = <const Name extends string, T, E>(name: Name, schema: Schema.Codec<T, E>) =>
+  Form.make(name, schema).pipe(
+    Form.withMessages(Messages.orElse(italian, Messages.english)),
+    Form.withClasses({ label: "font-medium" })
+  )
+
+// admin/form.ts
+export const makeAdmin = <const Name extends string, T, E>(name: Name, schema: Schema.Codec<T, E>) =>
+  make(name, schema).pipe(Form.withClasses({ hint: "text-sm" }))
+```
+
+- **Later wins:** classes merge key by key, and messages one by one. A wrapper replaces the one before.
+- **Inputs** aren't part of a form, so they aren't part of this either. Put yours in a module, with their defaults, and import them.
+- `OmegaForm.init` is still there. Use it if you prefer `kind` and `SignupForm.Input(h, "name")`, and don't mind that a page loads every input.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).

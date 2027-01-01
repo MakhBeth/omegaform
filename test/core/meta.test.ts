@@ -1,11 +1,35 @@
 import { assert, describe, it, vi } from "@effect/vitest"
 import { Effect, Result, Schema, SchemaGetter } from "effect"
-import { describe as describeSchema, type FieldMeta, lookup, type Node } from "../../src/core/meta.ts"
+import { start } from "../../src/core/form/draft.ts"
+import { leafOf, metaOf, nullableOf } from "../../src/core/form/meta.ts"
+import { begin } from "../../src/core/form/model.ts"
+import { isRequired, kindOf, placesAt } from "../../src/core/form/read.ts"
+import type { FieldMeta } from "../../src/core/meta.ts"
+import * as Form from "../../src/form/form.ts"
+import { metaAt } from "../../src/form/renderer.ts"
+import { withSecrets } from "../../src/form/secrets.ts"
+
+type Node = Readonly<Record<string, unknown>>
 
 const NonEmpty255 = Schema.NonEmptyString.check(Schema.isMaxLength(255))
 
-const at = (schema: Schema.Top, path: string, draft?: unknown): Node | undefined =>
-  lookup(describeSchema(schema), path, draft)
+const at = (schema: Schema.Top, path: string, draft?: unknown): Node | undefined => {
+  const { form } = withSecrets(Form.fromSpec(Form.make("Example", schema as Schema.Codec<unknown, unknown>).form))
+  const [place] = placesAt(form.ast, path, draft)
+  if (place === undefined) return undefined
+  const { leaves, list, structs } = kindOf(place)
+  const meta = metaAt(form, begin(draft), path)
+  if (meta !== undefined) return { ...meta }
+  const type = structs.length === 0 ? "array" : leaves.length === 0 ? "struct" : "union"
+  const [row] = list?.rest ?? []
+  return {
+    type,
+    required: isRequired(place),
+    nullable: nullableOf(kindOf(place)),
+    ...(row !== undefined && { rest: leafOf(row) }),
+    ...(type === "union" && { leaf: leafOf(place) })
+  }
+}
 
 const expectAt = (schema: Schema.Top, path: string, expected: Readonly<Record<string, unknown>>, draft?: unknown) => {
   const node = at(schema, path, draft)
@@ -116,10 +140,10 @@ describe("fields", () => {
     for (const [name, schema] of Object.entries(schemas)) {
       const required = Result.isFailure(Schema.decodeResult(schema)(""))
       expectAt(Schema.Struct({ [name]: schema }), name, { required })
-      expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, secret: { wrapped: true } })
+      expectAt(Schema.Struct({ [name]: Schema.Redacted(schema) }), name, { required, secret: {} })
       expectAt(Schema.Struct({ [name]: Schema.RedactedFromValue(schema) }), name, {
         required,
-        secret: { wrapped: false }
+        secret: {}
       })
       expectAt(Schema.Struct({ [name]: Schema.optionalKey(schema) }), name, { required: false })
     }
@@ -154,8 +178,22 @@ describe("fields", () => {
   })
 
   it("leaves out symbol keys", () => {
-    const node = describeSchema(Schema.Struct({ name: Schema.String, [Symbol("hidden")]: Schema.String }))
-    assert.deepStrictEqual(node.type === "struct" && Object.keys(node.fields), ["name"])
+    const { ast } = Schema.Struct({ name: Schema.String, [Symbol("hidden")]: Schema.String })
+    assert.deepStrictEqual(start(ast), { name: "" })
+  })
+
+  it("reads the title of the schema when the one of its key, or of a check, isn't text", () => {
+    // Annotations from code without types can hold anything.
+    const odd = { title: 5, format: 5 } as {}
+    const text = Schema.String.annotate({ title: "Mail", format: "email" })
+    const schema = Schema.Struct({
+      key: text.annotateKey(odd),
+      check: text.check(Schema.isMinLength(2)).annotate(odd),
+      none: Schema.String.annotate(odd)
+    })
+    expectAt(schema, "key", { title: "Mail", format: "email" })
+    expectAt(schema, "check", { title: "Mail", format: "email" })
+    assert.isUndefined(at(schema, "none")?.["title"])
   })
 
   it("reads format and title annotations", () => {
@@ -172,11 +210,11 @@ describe("fields", () => {
     expectAt(schema, "maybeEmail", { format: "email" })
     expectAt(schema, "key", { title: "Key", format: "email" })
     expectAt(schema, "choice", { type: "select", title: "Choice" })
-    assert.isUndefined(at(schema, "titled")?.title)
+    assert.isUndefined(at(schema, "titled")?.["title"])
     expectAt(schema, "email", { format: "email", title: "Mail" })
     expectAt(schema, "maybe", { title: "Inner" })
     expectAt(schema, "born", { title: "Born" })
-    assert.isUndefined(at(schema, "plain")?.title)
+    assert.isUndefined(at(schema, "plain")?.["title"])
   })
 
   it("describes a union by the member that takes any value, not by a literal before it", () => {
@@ -213,13 +251,13 @@ describe("fields", () => {
       plain: Schema.String
     })
     const meta = { type: "string", minLength: 1, maxLength: 255 }
-    const wrapped = { wrapped: true, label: undefined }
-    expectAt(schema, "password", { ...meta, required: true, secret: wrapped })
-    expectAt(schema, "fromValue", { ...meta, required: true, secret: { wrapped: false } })
-    expectAt(schema, "loose", { type: "string", required: false, secret: wrapped })
-    expectAt(schema, "maybe", { ...meta, required: false, nullable: "null", secret: wrapped })
-    expectAt(schema, "key", { ...meta, required: false, optionalKey: true, secret: wrapped })
-    assert.isUndefined((at(schema, "plain") as FieldMeta).secret)
+    const secret = { label: undefined }
+    expectAt(schema, "password", { ...meta, required: true, secret })
+    expectAt(schema, "fromValue", { ...meta, required: true, secret: {} })
+    expectAt(schema, "loose", { type: "string", required: false, secret })
+    expectAt(schema, "maybe", { ...meta, required: false, nullable: "null", secret })
+    expectAt(schema, "key", { ...meta, required: false, optionalKey: true, secret })
+    assert.isUndefined(at(schema, "plain")?.["secret"])
   })
 
   it("reads the label a secret must carry", () => {
@@ -227,8 +265,8 @@ describe("fields", () => {
       pin: Schema.Redacted(Schema.String, { label: "pin" }),
       maybe: Schema.NullOr(Schema.Redacted(Schema.String, { label: "maybe" }))
     })
-    expectAt(schema, "pin", { secret: { wrapped: true, label: "pin" } })
-    expectAt(schema, "maybe", { secret: { wrapped: true, label: "maybe" } })
+    expectAt(schema, "pin", { secret: { label: "pin" } })
+    expectAt(schema, "maybe", { secret: { label: "maybe" } })
   })
 })
 
@@ -241,12 +279,12 @@ describe("secrets around unions", () => {
       other: Schema.NullOr(Schema.Redacted(Schema.UndefinedOr(Schema.String))),
       pin: Schema.NullOr(Schema.Redacted(Schema.Literals(["1", "2"])))
     })
-    const wrapped = { wrapped: true }
-    expectAt(schema, "other", { type: "string", secret: wrapped, nullable: "null" })
-    expectAt(schema, "inside", { type: "string", secret: wrapped, nullable: false })
-    expectAt(schema, "both", { type: "string", secret: wrapped, nullable: "null" })
-    expectAt(schema, "raw", { type: "string", secret: { wrapped: false }, nullable: "null" })
-    expectAt(schema, "pin", { type: "select", options: ["1", "2"], secret: wrapped, nullable: "null" })
+    const secret = {}
+    expectAt(schema, "other", { type: "string", secret, nullable: "null" })
+    expectAt(schema, "inside", { type: "string", secret, nullable: false })
+    expectAt(schema, "both", { type: "string", secret, nullable: "null" })
+    expectAt(schema, "raw", { type: "string", secret: {}, nullable: "null" })
+    expectAt(schema, "pin", { type: "select", options: ["1", "2"], secret, nullable: "null" })
   })
 })
 
@@ -263,14 +301,13 @@ describe("secrets that hold more than one value", () => {
       rawUnion: Schema.RedactedFromValue(cards),
       mixed: Schema.Union([Schema.Redacted(card), Schema.Struct({ open: Schema.String })])
     })
-    const wrapped = { struct: true, raw: false, maybe: true, rows: true, union: true, rawUnion: false }
-    for (const [path, isWrapped] of Object.entries(wrapped)) {
-      expectAt(schema, path, { type: "unknown", secret: { wrapped: isWrapped } })
+    for (const path of ["struct", "raw", "maybe", "rows", "union", "rawUnion"]) {
+      expectAt(schema, path, { type: "unknown", secret: {} })
       assert.isUndefined(at(schema, `${path}.pin`), path)
     }
     assert.isUndefined(at(schema, "mixed.pin"))
     expectAt(schema, "mixed.open", { type: "string" })
-    assert.isUndefined((at(schema, "mixed.open") as FieldMeta).secret)
+    assert.isUndefined(at(schema, "mixed.open")?.["secret"])
   })
 })
 
@@ -455,8 +492,8 @@ describe("tagged unions", () => {
   it("never warns about a tag written as a plain literal", () => {
     const warn = vi.spyOn(console, "warn")
     const legacy = Schema.Struct({ _tag: Schema.Literal("Legacy"), x: Schema.String })
-    const root = describeSchema(Schema.Struct({ u: Schema.Union([legacy, Schema.TaggedStruct("New", { x: Schema.String })]) }))
-    assert.isDefined(lookup(root, "u.x", { u: { _tag: "Legacy" } }))
+    const root = Schema.Struct({ u: Schema.Union([legacy, Schema.TaggedStruct("New", { x: Schema.String })]) })
+    assert.isDefined(at(root, "u.x", { u: { _tag: "Legacy" } }))
     assert.strictEqual(warn.mock.calls.length, 0)
     warn.mockRestore()
   })
@@ -602,8 +639,8 @@ describe("lookup", () => {
   })
 
   it("narrows by type", () => {
-    const meta = at(Schema.Struct({ n: Schema.Int }), "n") as FieldMeta
-    if (meta.type === "number") assert.isTrue(meta.integer)
+    const meta: FieldMeta | undefined = metaOf(Schema.Int.ast)
+    if (meta?.type === "number") assert.isTrue(meta.integer)
     else assert.fail("expected a number")
   })
 })

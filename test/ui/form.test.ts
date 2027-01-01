@@ -4,7 +4,7 @@ import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { pendingDate } from "../../src/core/date.ts"
+import { pendingDate } from "../core/page.ts"
 import { OmegaForm } from "../../src/index.ts"
 
 const form = OmegaForm.init()

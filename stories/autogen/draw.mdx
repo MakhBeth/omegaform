@@ -55,3 +55,13 @@ CustomerForm.AutoGen<Message, SearchCity | SearchPerson>(h, {
   }
 })
 ```
+
+## With the modules
+
+```ts
+AutoGen.fields(form, {
+  draw: { notes: (path) => Input.textarea(form, path, { hint: "Only you see them" }) }
+})
+```
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).

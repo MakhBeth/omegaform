@@ -12,9 +12,10 @@ export const requireAddWithRows: Rule = {
   },
   create: ({ report, sourceCode }) =>
     formVisitor(({ hasUnseenHelper, lists }) => {
-      const isSame = ({ call: { arguments: path } }: List, { call: { arguments: other } }: List) =>
-        path.map((node) => sourceCode.getText(node)).join() === other.map((node) => sourceCode.getText(node)).join()
-        && haveSameItems(path.flatMap(rowsIn), other.flatMap(rowsIn))
+      const isSame = ({ path }: List, { path: other }: List) =>
+        path !== undefined && other !== undefined
+        && sourceCode.getText(path) === sourceCode.getText(other)
+        && haveSameItems(rowsIn(path), rowsIn(other))
       const complete = lists.filter(({ isGivenWhole, uses }) => isGivenWhole || uses("add").length > 0)
       if (hasUnseenHelper) return
       lists

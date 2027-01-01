@@ -84,7 +84,8 @@ export type Messages = {
   readonly [K in MessageKey]?:
     keyof MessageParams[K] extends never
       ? string
-      : string | ((params: MessageParams[K]) => string)
+      // `undefined` leaves the text to the messages after these.
+      : string | ((params: MessageParams[K]) => string | undefined)
 } & {
   readonly [key: `${string}.fields.${string}`]: string | undefined
 } & {
@@ -103,23 +104,25 @@ export const isErrorKey = (key: string): key is ErrorKey => key.includes(".error
 /** Either a translator function (for i18n libraries) or a typed dictionary of overrides. */
 export type TransInput = Trans | Messages
 
-export const resolveTrans = (input: TransInput | undefined): Trans | undefined => {
+export function resolveTrans(input: TransInput): Trans
+export function resolveTrans(input: TransInput | undefined): Trans | undefined
+export function resolveTrans(input: TransInput | undefined): Trans | undefined {
   if (input === undefined || Predicate.isFunction(input)) return input
   return (key, params) => {
     // SAFETY: the key was just found in it.
     const entry: unknown = Object.hasOwn(input, key) ? input[key as keyof Messages] : undefined
     if (Predicate.isString(entry)) return entry
     if (Predicate.isFunction(entry)) {
-      // SAFETY: `Messages` only permits functions taking the key's params object and returning `string`.
-      return (entry as (params: Params) => string)(params ?? {})
+      // SAFETY: `Messages` only permits functions taking the key's params object and returning text or `undefined`.
+      return (entry as (params: Params) => string | undefined)(params ?? {})
     }
     return undefined
   }
 }
 
-export const mergeTrans = (override: Trans | undefined, base: Trans | undefined): Trans | undefined =>
-  override === undefined
-    ? base
-    : base === undefined
-      ? override
-      : (key, params) => override(key, params) ?? base(key, params)
+export function mergeTrans(override: Trans | undefined, base: Trans): Trans
+export function mergeTrans(override: Trans | undefined, base: Trans | undefined): Trans | undefined
+export function mergeTrans(override: Trans | undefined, base: Trans | undefined): Trans | undefined {
+  if (override === undefined || base === undefined) return override ?? base
+  return (key, params) => override(key, params) ?? base(key, params)
+}

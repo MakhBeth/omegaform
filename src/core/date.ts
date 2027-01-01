@@ -6,23 +6,7 @@ export const DateParts = Schema.Struct({ day: Schema.String, month: Schema.Strin
 export type DateParts = typeof DateParts.Type
 export type DatePart = keyof DateParts
 
-const PendingDate = Schema.TaggedStruct("PendingDate", { parts: DateParts })
-export type PendingDate = typeof PendingDate.Type
-
-/** A date that is incomplete or doesn't exist, as typed. */
-export const pendingDate = (parts: DateParts): PendingDate => PendingDate.make({ parts })
-
-export const isPendingDate = Schema.is(PendingDate)
-
-const PendingTime = Schema.TaggedStruct("PendingTime", { text: Schema.String })
-export type PendingTime = typeof PendingTime.Type
-
-/** Text that isn't a time, as typed. */
-export const pendingTime = (text: string): PendingTime => PendingTime.make({ text })
-
-export const isPendingTime = Schema.is(PendingTime)
-
-export interface DateProblem {
+interface DateProblem {
   readonly key: "validation.date.missing" | "validation.date.day" | "validation.date.month" | "validation.date.year"
   readonly params?: Params
   /** The parts to fix. */

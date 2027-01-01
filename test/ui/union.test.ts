@@ -4,7 +4,10 @@ import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import * as Form from "../../src/Form.ts"
+import * as Field from "../../src/form/field.ts"
 import { OmegaForm } from "../../src/index.ts"
+import * as Messages from "../../src/Messages.ts"
 
 const form = OmegaForm.init()
 const Emitted = UiSchema.TaggedEnum({ Sent: { value: Schema.Unknown } })
@@ -137,6 +140,37 @@ layer(TestHost.layer(), { buildPerTest: true })("a union", (it) => {
         Emitted.Sent({ value: { _tag: "A", a: "aaaa", common: "hello" } }),
         Emitted.Sent({ value: { _tag: "B", b: 42 } })
       ])
+    }))
+
+  it.effect("has no tag without a branch, or on one the schema doesn't know", () =>
+    Effect.gen(function*() {
+      const Pets = Schema.Struct({ none: Schema.NullOr(AorB), empty: AorB, wrong: AorB, right: AorB })
+      const PetsForm = form.make("PetsForm", Pets)
+      const Small = Form.make("SmallForm", Pets).pipe(Form.withMessages(Messages.english))
+      // SAFETY: the test starts from values the schema refuses.
+      const initial = { none: null, empty: {}, wrong: { _tag: "C" as "A" }, right: { _tag: "B" } } as const
+      const expected = JSON.stringify([null, null, null, { _tag: "B" }])
+      const Big = pageOf((h) =>
+        PetsForm.Form(h, {
+          props: { initial },
+          view: ({ root, tag }) =>
+            root(h.form).children(h.output(JSON.stringify([tag("none"), tag("empty"), tag("wrong"), tag("right")])))
+        })
+      )
+      const Bare = pageOf((h) =>
+        Small(h, {
+          props: { initial },
+          view: (view) =>
+            view.root(h.form).children(h.output(JSON.stringify([
+              Field.tag(view, "none"),
+              Field.tag(view, "empty"),
+              Field.tag(view, "wrong"),
+              Field.tag(view, "right")
+            ])))
+        })
+      )
+      yield* (yield* HtmlPlay.make(Big, {})).expect(output).toHaveText(expected)
+      yield* (yield* HtmlPlay.make(Bare, {})).expect(output).toHaveText(expected)
     }))
 
   it.effect("that can be null draws no branch before a choice, nor after ×", () =>

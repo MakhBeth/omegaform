@@ -49,7 +49,7 @@ const withCode = (
 export const CustomUi = withCode(
   caseStory(Case.make(customUi.ReviewPage, { story: {} }).story),
   "./custom-ui.ts",
-  { imported: ["./rating.ts"] }
+  { imported: ["./rating.ts", "./stars.ts"] }
 )
 
 export const EffectUi = withCode(

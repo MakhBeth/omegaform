@@ -1,7 +1,7 @@
 import type { ESTree, Rule } from "@oxlint/plugins"
 import { Predicate } from "effect"
 import { ancestors, calledName, descendants, haveSameItems, isOnMatch, type Node, rowsIn } from "../ast.ts"
-import { formVisitor } from "../form.ts"
+import { type Drawing, formVisitor } from "../form.ts"
 
 export const branchInputInMatch: Rule = {
   meta: {
@@ -12,8 +12,7 @@ export const branchInputInMatch: Rule = {
     }
   },
   create: ({ report, sourceCode }) => {
-    const pathOf = (call: ESTree.CallExpression): ReadonlyArray<Path> => {
-      const [, path] = call.arguments
+    const pathOf = ({ call, path }: Drawing): ReadonlyArray<Path> => {
       if (path?.type === "Literal" && Predicate.isString(path.value)) return [{ call, text: path.value, rows: [] }]
       if (path?.type !== "TemplateLiteral") return []
       const rows = path.expressions.flatMap(rowsIn)
@@ -22,7 +21,7 @@ export const branchInputInMatch: Rule = {
     }
 
     return formVisitor(({ drawn, isKept, view }) => {
-      const paths = drawn("Input").filter((input) => !isKept(input)).flatMap(pathOf)
+      const paths = drawn("Input").filter(({ call }) => !isKept(call)).flatMap(pathOf)
       paths.filter(({ call }) => !isOnBranch(call, view)).forEach((path) => {
         const other = paths.find((candidate) => isUnder(candidate, path) || isUnder(path, candidate))
         if (other === undefined) return

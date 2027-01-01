@@ -16,13 +16,13 @@ export const ownedAttrs: Rule = {
   meta: {
     type: "suggestion",
     messages: {
-      type: "`type` changes the control, not how OmegaForm reads it. Choose a `kind` instead.",
+      type: "`type` changes the control, not how OmegaForm reads it. Choose another input, such as `Input.email`, or another `kind`.",
       form: "`form` ties the control to another form, so Enter no longer submits this one. Remove it.",
       required:
-        "`required` makes some screen readers call an empty field invalid before any submit. Use the `required` option of `Input`.",
+        "`required` makes some screen readers call an empty field invalid before any submit. Use the `required` option of the input.",
       disabled:
         "OmegaForm sets `disabled` while it saves, and this overrides it. Remove it. For a value people can't change, show text instead of a field.",
-      ariaRequired: "OmegaForm sets `aria-required` from the schema. Use the `required` option of `Input`.",
+      ariaRequired: "OmegaForm sets `aria-required` from the schema. Use the `required` option of the input.",
       ariaInvalid: "OmegaForm sets `aria-invalid` with the error, and moves the focus by it. Remove it."
     }
   },

@@ -54,6 +54,33 @@ const errorFirst: OmegaForm.Wrapper = (h, f, control) =>
   )
 
 layer(TestHost.layer(), { buildPerTest: true })("a registered renderer", (it) => {
+  it.effect("gets options only for a field with a choice", () =>
+    Effect.gen(function*() {
+      const seen: Record<string, ReadonlyArray<unknown>> = {}
+      const noting = <V>() =>
+        OmegaForm.renderer<V>((h, f) => {
+          seen[f.label] = f.options.map(({ value }) => value)
+          return f.wrap(f.control(h.input))
+        })
+      const NotedForm = OmegaForm.init({ inputs: { noted: noting<string>(), picked: noting<"S" | "M">() } })
+        .make("NotedForm", Schema.Struct({ name: Text, size: Schema.Literals(["S", "M"]) }))
+      const Page = Html.component(page).make({
+        init: () => null,
+        update: ($, message) => $.emit(message),
+        view: (h) =>
+          NotedForm.Form(h, {
+            props: { initial: { name: "Ada", size: "M" } },
+            view: ({ root }) =>
+              root(h.form).children(
+                NotedForm.Input(h, "name", { kind: "noted" }),
+                NotedForm.Input(h, "size", { kind: "picked" })
+              )
+          })
+      })
+      yield* HtmlPlay.make(Page, {})
+      assert.deepStrictEqual(seen, { Name: [], Size: ["S", "M"] })
+    }))
+
   it.effect("edits the field of the path, whatever the options carry", () =>
     Effect.gen(function*() {
       const stored = { path: "name", kind: "rating" } as const

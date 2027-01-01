@@ -1,4 +1,4 @@
-import type { NumberMeta } from "./meta.ts"
+import { Predicate } from "effect"
 
 export interface Limits {
   readonly min: number | undefined
@@ -26,13 +26,24 @@ const decimals = (value: number): number => Math.min(formatNumber(value, ".").sp
 // Rounded to the decimals of its terms, so that 0.1 + 0.2 is 0.3.
 const sum = (a: number, b: number): number => Number((a + b).toFixed(Math.max(decimals(a), decimals(b))))
 
+export const finiteIn = (value: unknown): number | undefined =>
+  Predicate.isNumber(value) && Number.isFinite(value) ? value : undefined
+
+export interface Checks {
+  readonly integer: boolean
+  readonly minimum?: number | undefined
+  readonly maximum?: number | undefined
+  readonly exclusiveMinimum?: number | undefined
+  readonly exclusiveMaximum?: number | undefined
+}
+
 const strongest = (select: (...values: Array<number>) => number, ...limits: ReadonlyArray<number | undefined>) => {
   const found = limits.filter((limit) => limit !== undefined)
   return found.length === 0 ? undefined : select(...found)
 }
 
 export const limitsOf = (
-  { exclusiveMaximum: below, exclusiveMinimum: above, integer, maximum, minimum }: NumberMeta,
+  { exclusiveMaximum: below, exclusiveMinimum: above, integer, maximum, minimum }: Checks,
   options: { readonly [K in "min" | "max" | "step"]?: number | undefined }
 ): Limits => {
   const step = options.step ?? 1

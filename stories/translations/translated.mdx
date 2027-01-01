@@ -52,6 +52,27 @@ const italian: OmegaForm.Messages = {
 
 These are plain annotations. If you share a schema with your server, the schema needs nothing from OmegaForm. If there is no `key`, or no translation for it, people see the message from the schema.
 
+## With the modules
+
+Name the texts of a form with `Form.withMessages`. A page doesn't compile without them.
+
+```ts
+const italian = Messages.make({
+  "signup.fields.name": "Nome",
+  "form.optional": "opzionale"
+})
+
+const SignupForm = Form.make("SignupForm", Signup).pipe(
+  Form.withMessages(Messages.orElse(italian, Messages.english).pipe(Messages.nested("signup")))
+)
+```
+
+`Messages.nested("signup")` does what `i18nNamespace` does: the label of `name` comes from `signup.fields.name`, then from `general.fields.name`. It is called like `ConfigProvider.nested` in Effect.
+
+`Messages.english` has the texts of the form itself. Each input brings its own, such as the ones about numbers. For errors that you format without a form, `Messages.everything` has all of them.
+
+To learn about this way to write a form, see [Modules](?path=/docs/omegaform-modules-overview--docs).
+
 ## Full code
 
 <Source of={TranslationsStories.Translated} />

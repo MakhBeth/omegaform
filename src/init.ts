@@ -1,38 +1,64 @@
-import type { Schema } from "effect"
-import type { Component } from "effect/ui"
+/** `OmegaForm`: every module at once, for an app whose forms may use all of it. */
+import { Predicate, type Schema } from "effect"
+import type { Component, View } from "effect/ui"
+import type { Html } from "effect/ui/html"
 import type { At, Path } from "./core/path.ts"
 import type { Initial, RowsIn } from "./core/shape.ts"
 import { mergeTrans, resolveTrans, type TransInput } from "./core/trans.ts"
-import { autoGenFor } from "./ui/autogen.ts"
-import type { Classes } from "./ui/classes.ts"
-import { errorsFor, summaryWith, type SummaryView } from "./ui/errors.ts"
-import {
-  type FollowInitial,
-  formFor,
-  FormMessage,
-  type FormOptions,
-  type ProviderTexts,
-  type SaveWith
-} from "./ui/form.ts"
-import { inputFor } from "./ui/input.ts"
-import { builtins } from "./ui/inputs/index.ts"
-import { type AnyTransFrom, isFrom, textsFrom, type TransFrom } from "./ui/trans-from.ts"
-import type { AnyRenderer, Builtins, Inputs, Merge, Overrides, Wrapper } from "./ui/renderer.ts"
-import { statusFor } from "./ui/status.ts"
-import { wrapperWith } from "./ui/wrapper.ts"
+import { kitsFor } from "./form/any.ts"
+import { type AutoGenOptions, fieldsOf } from "./form/autogen.ts"
+import { withoutUnfilledRows } from "./form/blank.ts"
+import type { Classes } from "./form/classes.ts"
+import { everything } from "./form/english.ts"
+import { errors } from "./form/errors.ts"
+import * as Field from "./form/field.ts"
+import { withFollowInitial } from "./form/follow.ts"
+import * as Form from "./form/form.ts"
+import { callWith, type Options as InputGiven } from "./form/input.ts"
+import type { InputOptions } from "./form/input-types.ts"
+import { make as messagesOf, type Messages as Texts, nested, orElse } from "./form/dictionary.ts"
+import { fromProps, fromShared, type Readable } from "./form/language.ts"
+import { withMessages } from "./form/messages.ts"
+import { withClasses, withWrapper } from "./form/look.ts"
+import { type PostedEntries, type Read, read as readPosted, withPosts } from "./form/posted.ts"
+import { leavingFirst } from "./form/press.ts"
+import { withQuestion } from "./form/question.ts"
+import { clear, reset } from "./form/reset.ts"
+import * as Rows from "./form/rows.ts"
+import { withSave } from "./form/save.ts"
+import { withSecrets } from "./form/secrets.ts"
+import { status } from "./form/status.ts"
+import type { SummaryView } from "./form/summary.ts"
+import type { Drawing, Fields, FollowInitial, FormParts, FormProps, SaveWith } from "./form/types.ts"
+import { withUnions } from "./form/unions.ts"
+import { isValid } from "./form/valid.ts"
+import { writing } from "./form/write.ts"
+import type {
+  AnyOptions as AnyChoices,
+  AnyRenderer,
+  AttributesOf,
+  Builtins,
+  ChoiceOptions,
+  ControlAttributes,
+  Merge,
+  NumberOptionsAt,
+  Overrides,
+  Usable,
+  Wrapper
+} from "./ui/renderer.ts"
 
 export type { DateParts } from "./core/date.ts"
-export { type Posted, type PostedEntries, read, type Read } from "./core/posted.ts"
+export type { Posted, PostedEntries, Read } from "./form/posted.ts"
 export type { Choice, ChoiceOption, ChoiceTexts, FieldOption } from "./core/options.ts"
 export type { MessageKey, MessageParams, Messages, Trans, TransInput } from "./core/trans.ts"
-export type { Classes } from "./ui/classes.ts"
-export type { Summary, SummaryView } from "./ui/errors.ts"
-export { Rejected } from "./ui/form.ts"
-export { Leaving, type LeavingParts } from "./ui/leaving.ts"
+export type { Attrs } from "./form/attrs.ts"
+export type { Classes } from "./form/classes.ts"
+export type { Summary, SummaryView } from "./form/summary.ts"
+export { Rejected } from "./form/rejected.ts"
+export { Leaving, type LeavingParts } from "./form/leaving.ts"
 export { renderer } from "./ui/renderer.ts"
 export type {
   AnyRenderer,
-  Attrs,
   Builtins,
   ControlAttributes,
   Field,
@@ -46,136 +72,164 @@ export type {
   WrapperField
 } from "./ui/renderer.ts"
 
-interface Parts {
-  readonly wrapper: Wrapper
-  readonly errors: SummaryView
-  readonly classes: Classes
+/** Where the texts come from: `from` is a provider of the app, and `texts` gets what it shares. */
+interface TransFrom<P extends Component.Shared.Provider> {
+  readonly from: P & Readable<P>
+  readonly texts: (shared: Component.Shared.Value<P>) => TransInput | undefined
+}
+
+interface AnyTransFrom {
+  readonly from: Component.Shared.Provider
+  readonly texts: (shared: never) => TransInput | undefined
+}
+
+const isFrom = (trans: TransInput | AnyTransFrom | undefined): trans is AnyTransFrom =>
+  Predicate.isObject(trans) && "from" in trans && "texts" in trans && Predicate.isFunction(trans.texts)
+
+/** `attrs` are extra attributes for the control. `undefined` removes one. */
+interface Untyped extends InputOptions {
+  readonly kind?: undefined
+  readonly attrs?: ControlAttributes
+}
+
+interface Typed<T> extends InputOptions {
+  /** The renderer to use: a built-in one, such as `"textarea"`, or one passed to `init` or `extend`. */
+  readonly kind: T
+  readonly attrs?: AttributesOf<T>
 }
 
 /** What a base holds. Without a `wrapper` or `errors` of its own, `make` draws the default ones with its `classes`. */
-interface Setup<Reg> {
-  readonly registry: Reg & Inputs
+interface Setup {
+  /** The app's own. The built-in ones are always there. */
+  readonly registry: Readonly<Record<string, AnyRenderer>>
   readonly classes: Classes
   readonly wrapper: Wrapper | undefined
   readonly errors: SummaryView | undefined
   readonly trans?: TransInput | undefined
-  readonly provided?: ProviderTexts | undefined
+  /** From a provider of the app, over the fixed ones before it. */
+  readonly provided?: { readonly messages: Texts; readonly fixed: Texts } | undefined
 }
 
-const componentsFor = <const Name extends string, T, E, A, R, Reg>(
-  name: Name,
-  schema: Schema.Codec<T, E>,
-  registry: Reg & Inputs,
-  parts: Parts,
-  options: FormOptions<T, E, A, R>
-) => {
-  const made = formFor(name, schema, options, parts.classes)
-  const { Input, draw } = inputFor(name, made, registry, parts.wrapper, parts.classes)
-  return {
-    /** The schema given to `make`, for `OmegaForm.read`. */
-    schema,
-    /** As given to `make`, for `OmegaForm.read`. */
-    omitUnfilledRows: options.omitUnfilledRows,
-    /**
-     * The form. Its `view` receives the parts to attach to your markup. `Input`, `AutoGen`, `Errors` and `Status` work
-     * only inside it.
-     *
-     * `Submitted` has what `save` returned, or the decoded value in a form without `save`.
-     *
-     * @example
-     * ```ts
-     * SignupForm.Form(h, {
-     *   key: user.id,
-     *   props: { initial: { name: user.name } },
-     *   onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
-     *   view: ({ root, submit }) =>
-     *     root(h.form).children(
-     *       SignupForm.Input(h, "name"),
-     *       SignupForm.Errors(h),
-     *       submit(h.button).children("Sign up"),
-     *       SignupForm.Status(h)
-     *     )
-     * })
-     * ```
-     */
-    Form: made.Form,
-    /**
-     * The message that writes a field from another component, rendered in the `view` of `Form`. It counts as a user
-     * edit: it updates visible errors and never shows new ones.
-     *
-     * In a list, build the path from `row.path`: it follows the row and does nothing once the row is removed. With
-     * `people.0.city`, a slow lookup could write to another person's row. If the whole list is replaced in the
-     * meantime, `row.path` points to the new row in the same position.
-     *
-     * @example
-     * ```ts
-     * update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Roma"))
-     * ```
-     */
-    // `P extends Path<E>` would stop TypeScript on a 1000-field schema (TS2589).
-    // With one field TypeScript infers nothing for `P`, and takes the default: the path of that field.
-    write: <const P extends string = Path<E>>(path: P & Path<E>, value: Initial<At<E, P>>) =>
-      FormMessage.ChangedField({ path, value }),
-    /**
-     * One field, with its label, hint, tip and error. The schema chooses the control; `kind` selects another control
-     * for the same type.
-     *
-     * @example
-     * ```ts
-     * SignupForm.Input(h, "email")
-     * SignupForm.Input(h, "notes", { kind: "textarea", hint: "Only we read them" })
-     * TeamForm.Input(h, `${person.path}.name`) // in a row of `array("people")`
-     * OwnerForm.Input(h, "pet._tag", { label: "Pet" }) // the choice of a union
-     * ```
-     */
-    Input,
-    /**
-     * Every field of the schema, with sections, rows and unions. It doesn't include `Errors`, `Status` or the submit
-     * button. A field it can't render, such as a record, is omitted with a console warning.
-     *
-     * A field excluded by `omit` or `pick` is still saved. If it is required and has no value in `initial`, no schema
-     * default and no `Input` elsewhere, it blocks submission.
-     *
-     * @example
-     * ```ts
-     * SupplierForm.AutoGen(h, {
-     *   omit: ["id"],
-     *   labelMap: { "people.name": "Full name" },
-     *   draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
-     * })
-     * ```
-     */
-    AutoGen: autoGenFor(name, made, draw, parts.classes),
-    /**
-     * The error summary, with a link to each field rendered by `Input` or `AutoGen`. It receives focus after a failed
-     * submission, unless focus moved elsewhere while the form was saving. Always render it right before the buttons,
-     * even when there are no errors.
-     *
-     * @example
-     * ```ts
-     * SignupForm.Errors(h),
-     * submit(h.button).children("Sign up")
-     * ```
-     */
-    Errors: errorsFor(name, made, parts.errors, parts.classes),
-    /**
-     * Announces to screen readers when the form is saving or a row is removed. Always render it in forms with `save` or
-     * rows. It doesn't announce a successful save: that is up to the page.
-     *
-     * @example
-     * ```ts
-     * submit(h.button).children("Sign up"),
-     * SignupForm.Status(h)
-     * ```
-     */
-    Status: statusFor(name, made, parts.classes)
-  }
+type InForm<Name extends string> = Component.Shared<Name>
+
+type FormOf<Name extends string, T, E, A, R> =
+  & Drawing<Name, FormProps<E>, A, FormParts<T, E> & Fields<Name, E>, R>
+  & Fields<Name, E>
+
+interface Input<Name extends string, E, Reg> {
+  <M, const P extends Path<E>, const T extends keyof Reg & string, const O extends AnyChoices = never>(
+    h: Html.H<M>,
+    path: P & Usable<E, P, Reg, T, O[number]["value"]>,
+    options: Typed<T> & NumberOptionsAt<E, P> & ChoiceOptions<O>
+  ): View.Node<M, InForm<Name>>
+  <M, const P extends Path<E>, const O extends AnyChoices = never>(
+    h: Html.H<M>,
+    path: P & Usable<E, P, Reg, never, O[number]["value"]>,
+    options?: Untyped & NumberOptionsAt<E, P> & ChoiceOptions<O>
+  ): View.Node<M, InForm<Name>>
 }
 
 // An interface, so that the declarations of an app name it instead of the internal types inside it.
 /** What `make` returns. */
-export interface Components<Name extends string, T, E, A, R, Reg>
-  extends ReturnType<typeof componentsFor<Name, T, E, A, R, Reg>> {}
+export interface Components<Name extends string, T, E, A, R, Reg> {
+  /** The schema given to `make`, for `OmegaForm.read`. */
+  readonly schema: Schema.Codec<T, E>
+  /**
+   * The form. Its `view` receives the parts to attach to your markup. `Input`, `AutoGen`, `Errors` and `Status` work
+   * only inside it.
+   *
+   * `Submitted` has what `save` returned, or the decoded value in a form without `save`.
+   *
+   * @example
+   * ```ts
+   * SignupForm.Form(h, {
+   *   key: user.id,
+   *   props: { initial: { name: user.name } },
+   *   onEmit: { Submitted: ({ value }) => Message.SignedUp({ name: value.name }) },
+   *   view: ({ root, submit }) =>
+   *     root(h.form).children(
+   *       SignupForm.Input(h, "name"),
+   *       SignupForm.Errors(h),
+   *       submit(h.button).children("Sign up"),
+   *       SignupForm.Status(h)
+   *     )
+   * })
+   * ```
+   */
+  readonly Form: FormOf<Name, T, E, A, R>
+  /**
+   * The message that writes a field from another component, rendered in the `view` of `Form`. It counts as a user
+   * edit: it updates visible errors and never shows new ones.
+   *
+   * In a list, build the path from `row.path`: it follows the row and does nothing once the row is removed. With
+   * `people.0.city`, a slow lookup could write to another person's row. If the whole list is replaced in the
+   * meantime, `row.path` points to the new row in the same position.
+   *
+   * @example
+   * ```ts
+   * update: ($) => $.send(AddressForm.Form, AddressForm.write("city", "Roma"))
+   * ```
+   */
+  // `P extends Path<E>` would stop TypeScript on a 1000-field schema (TS2589).
+  // With one field TypeScript infers nothing for `P`, and takes the default: the path of that field.
+  readonly write: <const P extends string = Path<E>>(path: P & Path<E>, value: Initial<At<E, P>>) => Form.Message
+  /**
+   * One field, with its label, hint, tip and error. The schema chooses the control; `kind` selects another control
+   * for the same type.
+   *
+   * @example
+   * ```ts
+   * SignupForm.Input(h, "email")
+   * SignupForm.Input(h, "notes", { kind: "textarea", hint: "Only we read them" })
+   * TeamForm.Input(h, `${person.path}.name`) // in a row of `array("people")`
+   * OwnerForm.Input(h, "pet._tag", { label: "Pet" }) // the choice of a union
+   * ```
+   */
+  readonly Input: Input<Name, E, Reg>
+  /**
+   * Every field of the schema, with sections, rows and unions. It doesn't include `Errors`, `Status` or the submit
+   * button. A field it can't render, such as a record, is omitted with a console warning.
+   *
+   * A field excluded by `omit` or `pick` is still saved. If it is required and has no value in `initial`, no schema
+   * default and no `Input` elsewhere, it blocks submission.
+   *
+   * @example
+   * ```ts
+   * SupplierForm.AutoGen(h, {
+   *   omit: ["id"],
+   *   labelMap: { "people.name": "Full name" },
+   *   draw: { notes: (path) => SupplierForm.Input(h, path, { kind: "textarea" }) }
+   * })
+   * ```
+   */
+  readonly AutoGen: <M, D = never>(
+    h: Html.H<M>,
+    options?: AutoGenOptions<E, M, D | InForm<Name>>
+  ) => View.Node<M, D | InForm<Name>>
+  /**
+   * The error summary, with a link to each field rendered by `Input` or `AutoGen`. It receives focus after a failed
+   * submission, unless focus moved elsewhere while the form was saving. Always render it right before the buttons,
+   * even when there are no errors.
+   *
+   * @example
+   * ```ts
+   * SignupForm.Errors(h),
+   * submit(h.button).children("Sign up")
+   * ```
+   */
+  readonly Errors: <M>(h: Html.H<M>) => View.Node<M, InForm<Name>>
+  /**
+   * Announces to screen readers when the form is saving or a row is removed. Always render it in forms with `save` or
+   * rows. It doesn't announce a successful save: that is up to the page.
+   *
+   * @example
+   * ```ts
+   * submit(h.button).children("Sign up"),
+   * SignupForm.Status(h)
+   * ```
+   */
+  readonly Status: <M>(h: Html.H<M>) => View.Node<M, InForm<Name>>
+}
 
 type MakeOptions<E> = {
   /** Where `trans` looks for labels first: with `"signup"`, the label for `name` is `signup.fields.name`. */
@@ -211,8 +265,9 @@ export interface Make<Reg, Needs = never> {
       readonly save: SaveWith<T, A, R>
       /**
        * With `true`, a form with nothing unsaved starts again when `initial` changes, for example when somebody else
-       * has saved the same record. While something is unsaved or being saved, it keeps what people wrote, and takes the
-       * newest `initial` after a reset. The same values in a new object change nothing.
+       * has saved the same record. While something is unsaved, all of the form waits, also the fields nobody
+       * touched: it takes the newest `initial` only after a save, a reset or undoing the edit. So a new revision number
+       * never stands under an old text. The same values in a new object change nothing.
        *
        * A server may write a value its own way, such as `19.95` for `19.9500`, and `initial` stays as it was. To show
        * that too, give a function: it gets what `save` succeeded with and the value sent, and returns the new
@@ -363,45 +418,118 @@ export interface Init {
   ): Base<Merge<Builtins, I>>
 }
 
-const makeWith = <Reg>({
-  classes,
-  errors = summaryWith(classes),
-  provided,
-  registry,
-  trans,
-  wrapper = wrapperWith(classes)
-}: Setup<Reg>): Make<Reg> =>
-  <const Name extends string, T, E, A, R>(
-    name: Name,
+interface Options<T, E, A, R> extends MakeOptions<E> {
+  readonly save?: SaveWith<T, A, R> | undefined
+  readonly followInitial?: FollowInitial<T, E, A>
+}
+
+/** The view gets what a page of the modules names by itself. */
+const withParts = (form: Form.Form): Form.Form =>
+  // SAFETY: only what the view gets changes, and the types of `make` have it.
+  Object.assign((h: never, drawing: { readonly view: (parts: {}) => never }) =>
+    // SAFETY: the drawing is the page's, with a view that asks for no more.
+    form(h, {
+      ...drawing,
+      view: (inside: never) =>
+        drawing.view({
+          // SAFETY: the parts are an object.
+          ...inside as {},
+          reset: reset(inside),
+          clear: clear(inside),
+          // Asked only by a page that reads it: it checks the values.
+          get isValid() {
+            return isValid(inside)
+          },
+          field: Field.make(inside),
+          // SAFETY: without a path it is the union at the root.
+          tag: (path?: never) => Field.tag(inside, path as never),
+          array: Rows.make(inside)
+        })
+    } as never), form) as never
+
+const makeWith = <Reg>({ classes, errors: view, provided, registry, trans, wrapper }: Setup): Make<Reg> => {
+  const kits = kitsFor(registry)
+  const fields = fieldsOf(kits(undefined)!)
+  const fixed = messagesOf(trans ?? {})
+  const own = provided === undefined ? fixed : orElse(fixed, provided.messages)
+  const messages = orElse(fromProps, orElse(own, everything))
+  const make = <T, E, A, R>(
+    name: string,
     schema: Schema.Codec<T, E>,
-    options?: MakeOptions<E> & {
-      readonly save?: SaveWith<T, A, R> | undefined
-      readonly followInitial?: FollowInitial<T, E, A>
+    { followInitial = false, i18nNamespace, omitUnfilledRows, save }: Options<T, E, A, R> = {}
+  ) => {
+    // SAFETY: the types of `make` say what the form needs above it.
+    let form: Form.Form = withMessages(
+      Form.make(name, schema),
+      i18nNamespace === undefined ? messages : nested(messages, i18nNamespace)
+    ) as never
+    form = withUnions(withQuestion(withSecrets(form)))
+    if (omitUnfilledRows !== undefined) form = withoutUnfilledRows(form, omitUnfilledRows)
+    // SAFETY: the types of `make` say that it takes what the schema makes.
+    form = save === undefined ? Form.fromSpec(leavingFirst(form.form)) : withSave(form, save as never)
+    form = withPosts(form)
+    if (followInitial !== false) {
+      // SAFETY: the types of `make` say what it takes.
+      form = withFollowInitial(form, followInitial === true ? undefined : followInitial as never)
     }
-  ) =>
-    componentsFor(name, schema, registry, { wrapper, errors, classes }, {
-      trans,
-      provided,
-      i18nNamespace: options?.i18nNamespace,
-      save: options?.save,
-      followInitial: options?.followInitial,
-      omitUnfilledRows: options?.omitUnfilledRows
-    })
+    form = withClasses(form, classes)
+    if (wrapper !== undefined) form = withWrapper(form, wrapper)
+    const warned = new Set<string>()
+    const kitOf = (kind: string | undefined) => {
+      const kit = kits(kind)
+      if (kit !== undefined) return kit
+      if (!warned.has(String(kind))) {
+        warned.add(String(kind))
+        console.warn(`OmegaForm ${name}: no renderer for the kind "${kind}", drawing a text input`)
+      }
+      return kits("unknown")!
+    }
+    // SAFETY: the interfaces above have the types of this form.
+    const typed = form as never
+    return {
+      schema,
+      Form: withParts(form),
+      write: writing,
+      Input: (_: {}, path: string, { kind, ...options }: InputGiven & { readonly kind?: string } = {}) =>
+        callWith(kitOf(kind), [form, path, options]),
+      AutoGen: (_: {}, options?: never) => fields(typed, options),
+      Errors: () => errors(typed, { view }),
+      Status: () => status(typed)
+    }
+  }
+  // SAFETY: the interfaces above say what the forms, inputs and parts of the modules take and give.
+  return make as never
+}
 
 type AnyOptions = LookOptions & {
   readonly inputs?: Readonly<Record<string, AnyRenderer>>
   readonly trans?: TransInput | AnyTransFrom
 }
 
+const providedBy = (
+  { from, texts }: AnyTransFrom,
+  before: TransInput | undefined,
+  provided: Setup["provided"]
+) => {
+  // SAFETY: `init` checked that `texts` takes what `from` shares, and adds `from` to what a form requires.
+  const own: Texts = fromShared(from as never, (shared: never) => {
+    const given = texts(shared)
+    return given && messagesOf(given)
+  }) as never
+  const under = messagesOf(before ?? {})
+  const fixed = provided === undefined ? under : orElse(under, provided.fixed)
+  return { messages: orElse(own, fixed), fixed }
+}
+
 /** Fixed messages go over those of a provider. A provider goes over the fixed ones, and replaces the one before. */
-const textsOver = <Reg>({ provided, trans: before }: Setup<Reg>, trans: AnyOptions["trans"]) =>
+const textsOver = ({ provided, trans: before }: Setup, trans: AnyOptions["trans"]) =>
   isFrom(trans)
-    ? { trans: undefined, provided: textsFrom(trans, mergeTrans(resolveTrans(before), provided?.under)) }
+    ? { trans: undefined, provided: providedBy(trans, before, provided) }
     : { trans: mergeTrans(resolveTrans(trans), resolveTrans(before)), provided }
 
 // Each option is read by name: a spread would lose the methods of a class instance.
-const over = <Reg>(
-  setup: Setup<Reg>,
+const over = (
+  setup: Setup,
   { classes, errors = setup.errors, inputs, trans, wrapper = setup.wrapper }: AnyOptions
 ) => ({
   ...textsOver(setup, trans),
@@ -411,14 +539,33 @@ const over = <Reg>(
   classes: { ...setup.classes, ...classes }
 })
 
-const baseWith = <Reg>(setup: Setup<Reg>): Base<Reg> => ({
+const baseWith = <Reg>(setup: Setup): Base<Reg> => ({
   make: makeWith(setup),
   extend: (options: AnyOptions) => baseWith(over(setup, options))
 })
 
-const defaults: Setup<Builtins> = { registry: builtins, classes: {}, wrapper: undefined, errors: undefined }
+const defaults: Setup = { registry: {}, classes: {}, wrapper: undefined, errors: undefined }
 
 // Marked, so a bundler drops it from an app that only uses `init`.
 export const make: Make<Builtins> = /* @__PURE__ */ makeWith(defaults)
 
 export const init: Init = (options: AnyOptions = {}) => baseWith(over(defaults, options))
+
+interface Drawn<T, E> {
+  readonly schema: Schema.Codec<T, E>
+  readonly Form: {}
+}
+
+/**
+ * What the browser posted, checked as `Posted.read` does. `state` draws the form again: pass it to `Form` as `from`.
+ */
+export const read = <T, E>(
+  { Form }: Drawn<T, E>,
+  data: PostedEntries,
+  options?: {
+    /** The `initial` the page was drawn with. A field the page doesn't draw keeps its value from here. */
+    readonly initial?: Initial<E> | undefined
+  }
+): Read<T> =>
+  // SAFETY: `Form` is the one `make` made of the schema.
+  readPosted(Form as never, data, options as never)

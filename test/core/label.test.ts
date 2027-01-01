@@ -1,28 +1,44 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { fieldLabel, typeLabel } from "../../src/core/label.ts"
-import { describe as describeSchema, lookup } from "../../src/core/meta.ts"
-import type { Trans } from "../../src/core/validate.ts"
+import { type Kind, kindAt } from "../../src/core/form/read.ts"
+import type { Trans } from "../../src/core/trans.ts"
+import { branchLabelOf } from "../../src/form/autogen.ts"
+import * as Form from "../../src/form/form.ts"
+import { labelOf } from "../../src/form/input.ts"
+import { withMessages } from "../../src/form/messages.ts"
+import * as Messages from "../../src/Messages.ts"
 
 const translations = (texts: Readonly<Record<string, string>>): Trans => (key) => texts[key]
 
 const Users = Schema.Struct({
   users: Schema.Array(Schema.Struct({ name: Schema.String.annotate({ title: "Full name" }) }))
 })
-const nameNode = lookup(describeSchema(Users), "users.0.name")
+const nameNode = kindAt(Users.ast, "users.0.name", undefined)
 
 const everyText = translations({
   "user.fields.users.name": "From the namespace",
   "general.fields.users.name": "From general"
 })
 
-describe("field labels", () => {
-  it("take the label given first", () => {
-    const label = fieldLabel({ path: "users.0.name", node: nameNode, label: "Given", trans: everyText, i18nNamespace: "user" })
-    assert.strictEqual(label, "Given")
-  })
+interface Asked {
+  readonly path: string
+  readonly node: Kind | undefined
+  readonly trans?: Trans
+  readonly i18nNamespace?: string
+}
 
-  it("then the translation in the form's namespace, without row indices", () => {
+const formWith = ({ i18nNamespace, trans = () => undefined }: Asked) => {
+  const messages = Messages.make(trans)
+  return Form.make("Example", Users).pipe(
+    withMessages(i18nNamespace === undefined ? messages : Messages.nested(messages, i18nNamespace))
+  ).form
+}
+
+const fieldLabel = (asked: Asked) => labelOf(formWith(asked), asked.path, asked.node)
+const typeLabel = (asked: Asked) => branchLabelOf(formWith(asked), asked.path, asked.node)
+
+describe("field labels", () => {
+  it("take the translation in the form's namespace, without row indices", () => {
     const label = fieldLabel({ path: "users.0.name", node: nameNode, trans: everyText, i18nNamespace: "user" })
     assert.strictEqual(label, "From the namespace")
   })
@@ -57,8 +73,7 @@ describe("field labels", () => {
 
   it("name the choice of a union without a name of its own", () => {
     const trans = translations({ "general.fields.stops._tag": "Kind of stop" })
-    const titled = describeSchema(Schema.Struct({}).annotate({ title: "Stop" }))
-    assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled, label: "Given", trans }), "Given")
+    const titled = kindAt(Schema.Struct({}).annotate({ title: "Stop" }).ast, "", undefined)
     assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled, trans }), "Kind of stop")
     assert.strictEqual(typeLabel({ path: "stops.0._tag", node: titled }), "Stop")
     assert.strictEqual(typeLabel({ path: "_tag", node: undefined }), "Type")
@@ -70,9 +85,8 @@ describe("field labels", () => {
       Schema.TaggedStruct("Cat", { name: Schema.String.annotate({ title: "Cat's name" }) })
     ])
     const schema = Schema.Struct({ pet: Pet, pets: Schema.Array(Pet) })
-    const root = describeSchema(schema)
     const draft = { pet: { _tag: "Cat" }, pets: [{ _tag: "Dog" }, { _tag: "Cat" }] }
-    const labelAt = (path: string) => fieldLabel({ path, node: lookup(root, path, draft) })
+    const labelAt = (path: string) => fieldLabel({ path, node: kindAt(schema.ast, path, draft) })
     assert.strictEqual(labelAt("pet.name"), "Cat's name")
     assert.strictEqual(labelAt("pets.0.name"), "Dog's name")
     assert.strictEqual(labelAt("pets.1.name"), "Cat's name")

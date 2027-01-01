@@ -118,15 +118,15 @@ const decoded = Schema.decodeSync(Every)(full)
 
 it("reads what the browser sends for every control", async () => {
   const posted = OmegaForm.read(EveryForm, new FormData(await drawn(full)))
-  expect(posted.state.session.shown).toEqual([])
+  expect(posted.state.errors.map(({ path }) => path)).toEqual([])
   expect(posted.ok && posted.value).toEqual(decoded)
 })
 
 it("reads controls people emptied, over an initial value", async () => {
   const posted = OmegaForm.read(EveryForm, new FormData(await drawn()), { initial: full })
-  expect(posted.state.session.state.draft).toMatchObject({ text: "", notes: "", yes: false, no: false, checkboxes: [], multiple: [], chips: [] })
-  expect(posted.state.session.state.draft).not.toHaveProperty("radio")
-  expect(posted.state.session.shown.map(({ path }) => path)).toEqual(["number", "radio", "select", "autocomplete", "date"])
+  expect(posted.state.draft).toMatchObject({ text: "", notes: "", yes: false, no: false, checkboxes: [], multiple: [], chips: [] })
+  expect(posted.state.draft).not.toHaveProperty("radio")
+  expect(posted.state.errors.map(({ path }) => path)).toEqual(["number", "radio", "select", "autocomplete", "date"])
 })
 
 it("leaves disabled controls at their initial value", async () => {
