@@ -16,6 +16,7 @@ const drawTextarea: Draw = (h, field) => {
     field.control(h.textarea.attrs({ ...marked(field.classes, "input"), ...typing }))
       .value(text)
       .on("input", onInput)
+      .on("change", onInput)
       .on("blur", field.blur)
   )
 }

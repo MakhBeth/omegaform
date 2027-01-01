@@ -79,10 +79,10 @@ export const buttonsFor = (inside: Inside) => (
 export const partsOf = (inside: Inside, given: string): ListParts => {
   const { form, found, model, page } = inside
   const list = pathIn(model, given)
-  const id = (name: string, key: string) => page.id(name, key)
   const issue = found.find(({ path }) => path === list)
-  const errorId = id("row-error", given)
-  const [button, dress] = [buttonsFor(inside), dressOf(inside)]
+  const errorId = page.id("row-error", given)
+  const button = buttonsFor(inside)
+  const dress = dressOf(inside)
   const error = page.part((b) =>
     b.attrs({ ...marked(form.classes ?? {}, "error"), id: errorId })
       .children(issue === undefined ? "" : form.say?.(issue, model, form, rowsWords) ?? ""))
@@ -91,7 +91,7 @@ export const partsOf = (inside: Inside, given: string): ListParts => {
       const at = child(list ?? given, String(index))
       // It leads to the row wherever that moves.
       const path = child(given, `#${key}`)
-      const [titleId, removeId] = [id("row-title", path), id("row-remove", path)]
+      const [titleId, removeId] = [page.id("row-title", path), page.id("row-remove", path)]
       const root = dress(page.part((b) =>
         b.attrs({
           "data-omega-form": "row",

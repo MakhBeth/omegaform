@@ -53,11 +53,7 @@ const moveFocus = (
 export const FocusSubmit = Command.make("OmegaForm.focusSubmit", {}, () =>
   moveFocus(
     (form, active) => active !== null && active.matches(":disabled") && Node.prototype.contains.call(form, active),
-    (button) =>
-      Effect.sync(() => {
-        button.focus()
-        return Component.noop
-      })
+    (button) => Effect.as(Effect.sync(() => button.focus()), Component.noop)
   ))
 
 const showing: Step<undefined, Renderer.Refs> = (model, _, form) => ({ model, run: toWrong(form) })

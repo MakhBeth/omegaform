@@ -47,8 +47,7 @@ const isParts = Schema.is(DateParts)
 /** What was typed stays while it says the value: `05` isn't rewritten as `5`. */
 export const shownDate = (value: unknown, typed: unknown): DateParts => {
   if (isHalfDate(value)) return value.parts
-  if (!Predicate.isString(value)) return { day: "", month: "", year: "" }
-  return isParts(typed) && writeDate(typed) === value ? typed : readDate(value)
+  return isParts(typed) && writeDate(typed) === value ? typed : readDate(Predicate.isString(value) ? value : "")
 }
 
 const longDate = /* @__PURE__ */ new Intl.DateTimeFormat("en-GB", {

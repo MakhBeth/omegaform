@@ -90,7 +90,7 @@ export const labelOf = (form: Spec, path: string, kind: Kind | undefined): strin
   const names = segments(path).filter((key) => !isIndex(key))
   return form.texts?.(`general.fields.${names.join(".")}`)
     ?? noteOf(kind?.steps ?? [], "title")
-    ?? readable((names.length > 1 ? names.filter((name) => name !== "_tag") : names).at(-1) ?? "")
+    ?? readable(names.findLast((name, at) => at === 0 || name !== "_tag") ?? "")
 }
 
 /**
@@ -256,7 +256,8 @@ export const typed = ({ change, form, kind, path, value }: Field) => {
   if (!isText(kind)) stop(form, `"${path}" needs its own input`)
   return {
     text: Predicate.isString(value) ? value : "",
-    // An emptied text says nothing, also where a branch of a union has `""` as a choice.
+    // Also for `change`, the only event of some programs that fill a page. When people leave a field it says what the
+    // form holds, which is no edit. An emptied text says nothing, also where a branch of a union has `""` as a choice.
     onInput: ({ value }: { readonly value: string }) => change(value === "" ? undefined : value)
   }
 }
@@ -267,6 +268,7 @@ export const drawText = (type: string, own: Attrs): Draw => (h, field) => {
     field.control(h.input.attrs({ ...marked(field.classes, "input"), type, ...own }))
       .value(text)
       .on("input", onInput)
+      .on("change", onInput)
       .on("blur", field.blur)
   )
 }

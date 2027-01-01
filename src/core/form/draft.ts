@@ -79,8 +79,7 @@ export const fill = (ast: AST.AST, value: unknown, building: Building = []): unk
   return parts.reduce((made, [name, type]) => {
     if (type === undefined) return made
     const field = has(value, name) ? fill(type, get(value, name), within) : fresh(type, within)
-    if (field === absent) return remove(made, name)
-    return has(value, name) && Object.is(field, get(value, name)) ? made : set(made, name, field)
+    return field === absent ? remove(made, name) : set(made, name, field)
   }, value)
 }
 

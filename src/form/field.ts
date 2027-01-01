@@ -20,6 +20,7 @@ const partsOf = ({ form, found, model, page }: Inside, given: string, { validate
   const required = place !== undefined && isRequired(place)
   const [id, errorId] = [form.idOf?.(path) ?? page.id("field", given), page.id("error", given)]
   const isWrong = errors.length > 0
+  const onInput = ({ value }: { readonly value: string }) => ask(change, { path: given, value })
   return {
     value,
     label: labelOf(form, path, place && kindOf(place)),
@@ -38,7 +39,8 @@ const partsOf = ({ form, found, model, page }: Inside, given: string, { validate
       })
         .disabled(model.busy)
         .value(value)
-        .on("input", ({ value }) => ask(change, { path: given, value }))
+        .on("input", onInput)
+        .on("change", onInput)
         .on("blur", () => validateOnBlur === true ? ask(leave, { path: given }) : undefined))
   }
 }

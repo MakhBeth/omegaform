@@ -33,10 +33,12 @@ const drawTime: Draw = (h, field) => {
   // What was typed stays while it says the value: `2` is not rewritten as `02:00`.
   const typed = Predicate.isString(text) && parseTime(text) === held ? text : undefined
   const read = (text: string) => text.trim() === "" ? undefined : parseTime(text) ?? HalfTime.make({ text })
+  const onInput = ({ value }: { readonly value: string }) => ask(typeTime, { path, typed: value, value: read(value) })
   return wrap(h.div(
     control(h.input.attrs({ ...marked(classes, "input"), type: "text", ...typing }))
       .value(isHalfTime(value) ? value.text : typed ?? held)
-      .on("input", ({ value }) => ask(typeTime, { path, typed: value, value: read(value) }))
+      .on("input", onInput)
+      .on("change", onInput)
       .on("blur", ask(left, { path, isChecked: given.validateOnBlur === true })),
     // Always on the page: screen readers announce what changes in an element already there.
     h.span.attrs({ role: "status", ...marked(classes, "time") })

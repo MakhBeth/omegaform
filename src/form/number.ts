@@ -57,6 +57,7 @@ const drawNumber: Draw = (h, field) => {
     : current === undefined
       ? ""
       : Predicate.isString(typed) && parseNumber(typed) === current ? typed : formatNumber(current, decimalSeparator)
+  const onInput = ({ value }: { readonly value: string }) => ask(typeNumber, { path, text: value })
   const keys = new Map<string, Pick<Move, "by" | "to">>([
     ["ArrowUp", { by: step }],
     ["ArrowDown", { by: -step }],
@@ -88,7 +89,8 @@ const drawNumber: Draw = (h, field) => {
       inputmode: min === undefined || min < 0 ? undefined : integer ? "numeric" : "decimal"
     }))
       .value(shown)
-      .on("input", ({ value }) => ask(typeNumber, { path, text: value }))
+      .on("input", onInput)
+      .on("change", onInput)
       .on("blur", blur)
       // Only a key that acts returns a message, so every other one keeps its default.
       .on("keydown", ({ alt, composing, ctrl, key, meta, shift }) => {

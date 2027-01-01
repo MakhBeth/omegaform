@@ -16,8 +16,8 @@ const typePart = /* @__PURE__ */ within<{
 }>((model, { part, path, text }, form): Next => {
   // Worked out from the state here: autofill writes the three parts before the view draws again.
   const typed = { ...shownDate(get(model.draft, path), model.at["typed"]?.[path]), [part]: text }
-  const isEmpty = dateParts.every((name) => typed[name].trim() === "")
-  const value = isEmpty ? undefined : writeDate(typed) ?? HalfDate.make({ parts: typed })
+  const isFilled = dateParts.some((name) => typed[name].trim())
+  const value = isFilled ? writeDate(typed) ?? HalfDate.make({ parts: typed }) : undefined
   return type(model, { path, value, typed }, form)
 })
 
@@ -55,6 +55,7 @@ const drawDate: Draw = (h, field) => {
           const id = part === main ? attrs["id"] : `${attrs["id"]}-${part}`
           const labelId = `${attrs["id"]}-${part}-label`
           const isWrong = toFix.includes(part)
+          const onInput = ({ value }: { readonly value: string }) => ask(typePart, { path: target, part, text: value })
           return h.div.key(part).attrs(marked(classes, "date-part")).children(
             h.label.attrs({ ...marked(classes, "date-label"), id: labelId, for: id })
               .children(text(`form.${part}`) ?? part),
@@ -74,7 +75,8 @@ const drawDate: Draw = (h, field) => {
                 "aria-describedby": isWrong ? `${controlId}-error` : undefined
               })
               .value(parts[part])
-              .on("input", ({ value }) => ask(typePart, { path: target, part, text: value }))
+              .on("input", onInput)
+              .on("change", onInput)
           )
         })
       )
