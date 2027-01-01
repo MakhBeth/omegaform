@@ -1,6 +1,6 @@
 import { Predicate, SchemaAST as AST } from "effect"
 import { tagsOf } from "./read.ts"
-import { lengthIn, say, type Words } from "./words.ts"
+import { lengthIn, say, seenIn, type Words } from "./words.ts"
 
 const optionsOf = (ast: AST.AST | undefined): string | undefined =>
   ast !== undefined && AST.isUnion(ast) && ast.types.every(AST.isLiteral)
@@ -10,7 +10,7 @@ const optionsOf = (ast: AST.AST | undefined): string | undefined =>
 export const choiceWords: Words = {
   read: (facts) => {
     const { held, kind, last } = facts
-    const length = Array.isArray(held) ? lengthIn(facts) : undefined
+    const length = Array.isArray(seenIn(facts)) ? lengthIn(facts) : undefined
     if (length !== undefined) {
       if (!length.isLow) return say("validation.array.maxLength", { maxLength: length.most })
       return length.least === 1

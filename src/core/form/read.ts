@@ -1,4 +1,4 @@
-import { Predicate, Result, Schema, SchemaAST as AST } from "effect"
+import { Predicate, Result, Schema, SchemaAST as AST, type SchemaIssue } from "effect"
 import { memoize } from "effect/Function"
 import { get, isIndex, segments } from "../path.ts"
 
@@ -83,6 +83,12 @@ export const valuesIn = (ast: AST.AST): ReadonlyArray<AST.LiteralValue> =>
 
 export const valuesOf = ({ leaves }: Kind): ReadonlyArray<AST.LiteralValue> =>
   leaves.flatMap((leaf) => valuesIn(endOf(leaf)))
+
+/** The issues that only lead to one inside say nothing. */
+export const annotationsOf = (issue: SchemaIssue.Issue): unknown =>
+  get(issue, "filter.annotations") ?? ("issue" in issue || Predicate.isTagged(issue, "Composite")
+    ? undefined
+    : get(issue, "annotations") ?? get(issue, "ast.annotations"))
 
 /** What is on the key describes this field, so it wins. */
 export const noteOf = (steps: ReadonlyArray<AST.AST>, name: "title" | "format"): string | undefined =>

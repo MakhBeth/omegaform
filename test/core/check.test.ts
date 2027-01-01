@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Redacted, Result, Schema, SchemaGetter } from "effect"
+import { Effect, Predicate, Redacted, Result, Schema, SchemaGetter, type SchemaIssue } from "effect"
 import type { FieldError } from "../../src/core/issue.ts"
 import type { Messages, Trans } from "../../src/core/trans.ts"
 import { core, formatIssue } from "./core.ts"
@@ -697,6 +697,94 @@ describe("dates and times", () => {
       assert.strictEqual(refusal(check, after, english), "Enter 1 January 2027 or earlier")
     }
   })
+})
+
+describe("what another schema says, returned by a check", () => {
+  const checked = (inner: Schema.Codec<unknown, unknown>, annotations?: { readonly message: string }) =>
+    Schema.Unknown.check(Schema.makeFilter((value) => {
+      const result = Schema.decodeUnknownResult(inner)(value)
+      return Result.isFailure(result) ? result.failure.issue : undefined
+    }, annotations))
+
+  // The issue as it is, without the way to it.
+  const checkOf = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
+    if (Predicate.isTagged(issue, "Composite")) return checkOf(issue.issues[0])
+    return Predicate.isTagged(issue, "Pointer") ? checkOf(issue.issue) : issue
+  }
+  const Input = Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)) })
+  const Draft = Schema.Struct({ name: Schema.NullOr(Schema.String) })
+  const rules = (value: typeof Draft.Type) => {
+    const result = Schema.decodeResult(Input)({ name: value.name ?? "" })
+    return Result.isFailure(result) ? [{ path: ["name"], issue: checkOf(result.failure.issue) }] : []
+  }
+
+  it("has the text of the check that failed", () => {
+    const Rules = Draft.check(Schema.makeFilter(rules))
+    for (const name of [null, ""]) {
+      assert.deepStrictEqual(errorsOf(Rules, { name }), [{ path: "name", message: "validation.empty" }])
+    }
+  })
+
+  it("has the message of the check around it, when that writes one", () => {
+    const Rules = Draft.check(Schema.makeFilter(rules, { message: "Fill in the name" }))
+    assert.deepStrictEqual(errorsOf(Rules, { name: null }), [{ path: "name", message: "Fill in the name" }])
+  })
+
+  it("has the message written inside, and the outermost when there are two", () => {
+    const inner = Schema.String.check(Schema.isMinLength(3, { message: "Inner" }))
+    assert.deepStrictEqual(errorsOf(Schema.Struct({ name: checked(inner) }), { name: "a" }), [
+      { path: "name", message: "Inner" }
+    ])
+    assert.deepStrictEqual(errorsOf(Schema.Struct({ name: checked(inner, { message: "Outer" }) }), { name: "a" }), [
+      { path: "name", message: "Outer" }
+    ])
+  })
+
+  const aDay = Schema.isBetweenDate({
+    minimum: new Date("2024-01-02T00:00:00.000Z"),
+    maximum: new Date("2024-02-02T00:00:00.000Z")
+  })
+
+  it.each<readonly [string, Schema.Codec<unknown, unknown>, unknown, string]>([
+    ["a short text", Schema.String.check(Schema.isMinLength(3)), "a", "string.minLength {\"minLength\":3}"],
+    ["a long text", Schema.String.check(Schema.isBetweenLength(3, 5)), "abcdef", "string.maxLength {\"maxLength\":5}"],
+    ["a short list", Schema.Array(Schema.String).check(Schema.isMinLength(2)), ["a"], "array.minLength {\"minLength\":2}"],
+    ["a part of a number", Schema.Finite.check(Schema.isInt()), 1.5, "integer.expected {\"actualValue\":\"1.5\"}"],
+    [
+      "a low number",
+      Schema.Finite.check(Schema.isBetween({ minimum: 3, maximum: 5 })),
+      1,
+      "number.min {\"minimum\":3,\"isExclusive\":false}"
+    ],
+    [
+      "an early day",
+      Schema.Date.check(aDay),
+      new Date("2024-01-01T00:00:00.000Z"),
+      "date.min {\"minimum\":\"2024-01-02\",\"isExclusive\":false}"
+    ]
+  ])("has the text for %s, through any number of checks", (_, inner, value, message) => {
+    for (const schema of [inner, checked(inner), checked(checked(inner)), checked(checked(checked(inner)))]) {
+      assert.deepStrictEqual(errorsOf(Schema.Struct({ it: schema }), { it: value }), [{ path: "it", message: `validation.${message}` }])
+    }
+  })
+
+  it("has the message of the check around a union once, for all of it", () => {
+    const Either = Schema.Union([
+      Schema.String.check(Schema.isMinLength(3)),
+      Schema.String.check(Schema.isStartingWith("x"))
+    ])
+    assert.deepStrictEqual(errorsOf(Schema.Struct({ it: checked(Either, { message: "Outer" }) }), { it: "a" }), [
+      { path: "it", message: "Outer" }
+    ])
+  })
+})
+
+it("the length that counts is that of the value the check saw", () => {
+  const schema = Schema.Struct({ name: Schema.Trim.check(Schema.isBetweenLength(3, 5)) })
+  assert.strictEqual(
+    messageAt(schema, { name: "ab          " }, "name"),
+    "validation.string.minLength {\"minLength\":3}"
+  )
 })
 
 describe("a message the schema writes itself", () => {

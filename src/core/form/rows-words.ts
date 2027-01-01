@@ -6,7 +6,7 @@ export const rowsWords: Words = {
     const { held, kind, last } = facts
     if (kind?.list === undefined || kind.list.rest.length === 0) return undefined
     const length = lengthIn(facts)
-    const count = Array.isArray(held) ? held.length : 0
+    const count = length?.count ?? (Array.isArray(held) ? held.length : 0)
     const tooFew = (minLength: number) => say("validation.rows.minLength", { minLength, missing: minLength - count })
     if (length !== undefined) {
       const { isLow, least, most } = length

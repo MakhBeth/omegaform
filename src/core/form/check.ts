@@ -1,6 +1,6 @@
 import { Predicate, Result, Schema, type SchemaAST as AST, type SchemaIssue } from "effect"
-import { child, parentOf } from "../path.ts"
-import { kindAt } from "./read.ts"
+import { child, get, parentOf } from "../path.ts"
+import { annotationsOf, kindAt } from "./read.ts"
 import type { Said } from "./words.ts"
 
 export interface Found {
@@ -20,17 +20,18 @@ const find = (
   around: ReadonlyArray<SchemaIssue.Issue> = []
 ): ReadonlyArray<Found> => {
   const issues = [...around, issue]
-  if (Predicate.isTagged(issue, "Pointer")) {
-    return find(ast, draft, issue.issue, issue.path.reduce((at: string, key) => child(at, String(key)), path), issues)
+  if ("issue" in issue) {
+    const keys = Predicate.isTagged(issue, "Pointer") ? issue.path : []
+    return find(ast, draft, issue.issue, keys.reduce((at: string, key) => child(at, String(key)), path), issues)
   }
-  if ("issue" in issue) return find(ast, draft, issue.issue, path, issues)
   const isUnion = Predicate.isTagged(issue, "AnyOf")
-  // What the schema itself says about a union is about all of it.
-  if ("issues" in issue && issue.issues.length > 0 && !(isUnion && issue.ast.annotations?.["message"] !== undefined)) {
+  // What the schema itself says about a union, or a check around it, is about all of it.
+  const isSaid = isUnion && issues.some((one) => get(annotationsOf(one), "message"))
+  if ("issues" in issue && issue.issues.length > 0 && !isSaid) {
     return issue.issues.flatMap((inner) => find(ast, draft, inner, path, isUnion ? [] : issues))
   }
   // A row that isn't there: the list lacks it.
-  const isRow = Predicate.isTagged(issue, "MissingKey") && (kindAt(ast, parentOf(path), draft)?.list?.rest.length ?? 0) > 0
+  const isRow = Predicate.isTagged(issue, "MissingKey") && kindAt(ast, parentOf(path), draft)?.list?.rest[0] !== undefined
   return [{ path: isRow ? parentOf(path) : path, issues }]
 }
 

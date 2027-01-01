@@ -4,7 +4,7 @@ import { hiddenIn, isDate } from "./draft.ts"
 import { HalfDate } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"
 import { isOwn, type Kind } from "./read.ts"
-import { say, type Words } from "./words.ts"
+import { say, seenIn, type Words } from "./words.ts"
 
 export const dateParts: ReadonlyArray<DatePart> = ["day", "month", "year"]
 
@@ -71,7 +71,8 @@ const dayOf = (limit: unknown) => {
 }
 
 export const dateWords: Words = {
-  read: ({ filter, held, kind }) => {
+  read: (facts) => {
+    const { filter, held, kind } = facts
     // A page can also start with a day that doesn't exist. Text that is no date at all isn't half of one.
     const isText = Predicate.isString(held) && kind?.leaves.some((leaf) => leaf.some(isDate)) === true
     const parts = isHalfDate(held) ? held.parts : isText ? readDate(held) : undefined
@@ -79,7 +80,7 @@ export const dateWords: Words = {
     if (problem !== undefined) return say(problem.key, problem.params)
     const limit = filter && limitIn(filter)
     if (filter === undefined || limit === undefined || !limit.isDate) return undefined
-    const isEarly = isLow(limit, Number(filter.input), (least) => Date.parse(String(least)))
+    const isEarly = isLow(limit, Number(seenIn(facts)), (least) => Date.parse(String(least)))
     const { day, isMidnight } = dayOf(isEarly ? limit.least : limit.most)
     return isEarly
       ? say("validation.date.min", { minimum: day, isExclusive: limit.isAbove || !isMidnight })

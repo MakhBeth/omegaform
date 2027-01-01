@@ -2,16 +2,8 @@ import { Predicate, SchemaAST as AST, type SchemaIssue } from "effect"
 import { get } from "../path.ts"
 import { isErrorKey, type Params } from "../trans.ts"
 import type { Found } from "./check.ts"
-import { kindAt } from "./read.ts"
+import { annotationsOf, kindAt } from "./read.ts"
 import { type Facts, lengthIn, type Said, say, type Words } from "./words.ts"
-
-/** The issues that only lead to one inside say nothing. */
-const annotationsOf = (issue: SchemaIssue.Issue): unknown =>
-  "filter" in issue
-    ? issue.filter.annotations
-    : "issue" in issue || Predicate.isTagged(issue, "Composite")
-      ? undefined
-      : get(issue, "annotations") ?? get(issue, "ast.annotations")
 
 /** The text a filter returns has its `key` on the filter. */
 const written = (issues: ReadonlyArray<SchemaIssue.Issue>): Said | undefined => {
@@ -47,7 +39,8 @@ const otherwise = ({ last }: Facts): Said => {
 export const issueOf = ({ held, isSecret, issues, path, said }: Found, ast: AST.AST, draft: unknown, read?: Words["read"]): Said => {
   const facts: Facts = {
     last: issues.at(-1),
-    filter: issues.find((issue) => "filter" in issue),
+    // A check can return what another schema says, whose own check is further in.
+    filter: issues.findLast((issue) => "filter" in issue),
     held: held ?? get(draft, path),
     isSecret,
     // An error on the tag of a union is about the union.

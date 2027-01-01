@@ -2,21 +2,22 @@ import { Predicate, Schema, SchemaAST as AST } from "effect"
 import { HalfNumber } from "./half.ts"
 import { isLow, limitIn } from "./limits.ts"
 import { endOf } from "./read.ts"
-import { say, type Words } from "./words.ts"
+import { say, seenIn, type Words } from "./words.ts"
 
 export const isHalfNumber = Schema.is(HalfNumber)
 
 export const numberWords: Words = {
-  read: ({ filter, held, isSecret, kind, last }) => {
+  read: (facts) => {
+    const { filter, held, isSecret, kind, last } = facts
     const actual = (value: unknown) => ({ actualValue: isSecret === true ? "<redacted>" : String(value) })
     if (isHalfNumber(held)) return say("validation.number.expected", actual(held.text))
     const limit = filter && limitIn(filter)
     if (filter !== undefined && limit?.name === "Int") {
-      return say("validation.integer.expected", actual(filter.input))
+      return say("validation.integer.expected", actual(seenIn(facts)))
     }
     if (filter !== undefined && limit !== undefined && !limit.isDate && !limit.name.endsWith("Length")) {
       const { isAbove, isBelow, least, most } = limit
-      if (isLow(limit, Number(filter.input))) {
+      if (isLow(limit, Number(seenIn(facts)))) {
         return say(least === 0 ? "validation.number.positive" : "validation.number.min", { minimum: least, isExclusive: isAbove })
       }
       if (most !== undefined) return say("validation.number.max", { maximum: most, isExclusive: isBelow })
