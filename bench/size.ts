@@ -107,7 +107,7 @@ export const entries = {
   "a text and a time": { uses: [], limit: [6810, 16530], code: modules(`${text}, Input.time(form, "email")`) },
   "a text and a select": {
     uses: ["select"],
-    limit: [7890, 18330],
+    limit: [7890, 18326],
     code: modules(`${text}, Input.select(form, "email", { options: [{ value: "a", label: "A" }] })`)
   },
   "a text and checkboxes": {
@@ -128,9 +128,9 @@ export const entries = {
   },
   "a text and a summary": { uses: ["summary"], limit: [7470, 17900], code: modules(`${text}, Feedback.errors(form)`) },
   "a text and a status": { uses: ["status"], limit: [6240, 15970], code: modules(`${text}, Feedback.status(form)`) },
-  "a text, drawn by a server": { uses: [], limit: [6330, 16050], code: changed("Form.withHydration") },
+  "a text, drawn by a server": { uses: [], limit: [6321, 16050], code: changed("Form.withHydration") },
   "a text that follows a changed initial": { uses: [], limit: [7480, 17200], code: changed("Form.withFollowInitial") },
-  "a text in a form that takes posts": { uses: ["posts"], limit: [10260, 20060], code: changed("Form.withPosts") },
+  "a text in a form that takes posts": { uses: ["posts"], limit: [10258, 20060], code: changed("Form.withPosts") },
   "a text, and a server that reads posts": {
     uses: ["posts"],
     limit: [14950, 24740],
@@ -165,15 +165,15 @@ export const entries = {
       { form: `Form.withClasses(Form.withSave(${english}, () => null), { input: "wide" })` }
     )
   },
-  "a draft, checked": { uses: [], limit: [8440, 9980], code: draft("found.length") },
+  "a draft, checked": { uses: [], limit: [8440, 9971], code: draft("found.length") },
   "a draft, in English": {
     uses: [],
-    limit: [8740, 10250],
+    limit: [8740, 10244],
     code: draft("found.map((issue) => Messages.format(Messages.everything, issue))", `import * as Messages from "#src/Messages.ts"`)
   },
   "OmegaForm with one field": {
     uses: ["number", "dates", "select", "choices", "rows", "autogen", "summary", "status", "save", "posts", "shared"],
-    limit: [39830, 50500],
+    limit: [39824, 50500],
     code: full
   }
 } satisfies Readonly<Record<string, Entry>>
